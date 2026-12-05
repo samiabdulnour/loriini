@@ -382,7 +382,11 @@ class Service:
             self.store.log("key not emailed: no mail server set", licence.serial)
             return False
         key = read(licence.key, self.public)
-        message = licence_issue.email(key, licence.key, sender=settings.sender)
+        # Where to cancel is said to a licence Stripe bills, and is Stripe's own
+        # address, so it works whatever of ours is down (D200). A licence paid
+        # by invoice has no account there to sign in to.
+        portal = self.terms().portal if licence.subscription else ""
+        message = licence_issue.email(key, licence.key, sender=settings.sender, portal=portal)
         try:
             self._send(
                 message,

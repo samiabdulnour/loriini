@@ -323,6 +323,36 @@ def test_an_online_keys_email_says_there_is_no_new_key_to_come() -> None:
     assert "a new key comes by email" not in body
 
 
+def test_the_email_says_where_to_cancel_to_a_subscriber_and_to_nobody_else() -> None:
+    """D200: Stripe's portal, for a subscription; left out for a trial, for a
+    licence that never lapses, and when there is no portal to name."""
+    portal = "https://billing.stripe.com/p/login/test_abc123"
+
+    def body(*, portal: str = portal, **order: Any) -> str:
+        issued, text = licence_issue.issue(
+            licence_issue.Order(email="office@fuse.example", holder="Fuse", **order),
+            bytes(range(32)),
+            serial=5,
+            today=dt.date(2026, 9, 29),
+        )
+        said = licence_issue.email(issued, text, sender="sami@example.com", portal=portal)
+        return str(said.get_content())
+
+    for subscribed in (body(online=True), body()):
+        assert "To change the card or the number of seats, or to cancel" in subscribed
+        # On a line of its own, so that no full stop is taken into the link.
+        assert f"\n    {portal}\n" in subscribed
+        assert subscribed.index(portal) < subscribed.index("Keep this email")
+    for other in (
+        body(online=True, portal=""),
+        body(online=True, portal="  "),
+        body(trial=True),
+        body(online=True, complimentary=True),
+    ):
+        assert "billing.stripe.com" not in other
+        assert "customer portal" not in other
+
+
 def _vendor(monkeypatch: pytest.MonkeyPatch, running: Any, *arguments: str) -> tuple[int, str, str]:
     """The vendor's script, run against the service with its admin token."""
     from tests.unit.licence_service_helpers import TOKEN

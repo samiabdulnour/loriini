@@ -103,13 +103,53 @@ uv run python scripts/licence.py service https://licence.loriini.app
    fly secrets set --app loriini-licences STRIPE_WEBHOOK_SECRET=whsec_...
    ```
 
-4. **The customer portal.** Turn it on (Settings → Billing → Customer portal),
-   so that practices change their card and their seats themselves, and give its
-   link to the service, so a failed payment's notice points there:
+4. **The customer portal.** It is the one place a practice cancels, or
+   changes its card or its seats, and it is Stripe's, so it answers whether or
+   not anything of ours does (D200). Link, where a buyer sees the
+   subscription under *Recurring*, has no cancel button for a subscription
+   like these: it offers *Manage at Loriini.app* and leaves the rest to the
+   merchant. In Settings → Billing → Customer portal:
+
+   - **Activate link**, under *Ways to get started*. That makes the portal's
+     login link, `https://billing.stripe.com/p/login/...`, where a subscriber
+     signs in with their email address and a code Stripe mails them. Through
+     the API it is `login_page[enabled]=true` on the billing portal
+     configuration, and the link is its `login_page.url`.
+   - **Cancellations:** on, *at the end of the billing period* -- the terms
+     say a cancelled subscription runs to the end of the period paid, and the
+     service drops a licence's grace when Stripe says its subscription is set
+     to end (`cancel_at_period_end`, `stripe_events._subscription`).
+   - **Payment methods:** update on. **Subscriptions:** quantity update on,
+     for the seats. **Invoice history:** on.
+   - In Settings → Business → Public details: the support email
+     `hi@loriini.app`, and as the website and the support address
+     `https://loriini.app/account`, which nginx sends on to the login link
+     with a 302 (`deploy/site/default.conf`).
+
+   The login link is public, and it goes in three places. On the site: the
+   placeholder in `site/` and `deploy/site/default.conf` (website.md, "Before
+   it goes live", item 4). In the service, by Stripe's own address and not
+   `/account`, so that a lapsed licence's sentence, a failed payment's notice
+   and the key's email all work while the site is down:
 
    ```
    uv run python scripts/licence.py set portal=https://billing.stripe.com/p/login/...
+   uv run python scripts/licence.py set          # says every setting as it stands
    ```
+
+   The *Website* workflow does the same after every deploy, with the address
+   it finds in `deploy/site/default.conf`, so pasting the link into the site
+   and pushing is enough where the repository holds `LORIINI_ADMIN_TOKEN`.
+
+   The key's email names it to a licence Stripe bills (`Service.send_key`), and
+   not to a trial or a licence paid by invoice, which have no account there.
+   And Stripe's own emails: once the link is active Stripe adds it to the
+   receipts it sends, which is worth seeing on one before believing it.
+
+   Then try it the way a subscriber would, in test mode first: subscribe
+   through a test payment link, open the portal from the receipt, cancel, and
+   see `status` show the licence's log say *set to end*. Afterwards see where
+   Link's *Manage at Loriini.app* now lands.
 
 5. **Retries.** Stripe's Smart Retries try a failed card up to eight times over
    two weeks. That window is the 14 days' grace every lease allows past what is

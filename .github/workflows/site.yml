@@ -25,7 +25,8 @@ name: Website
 #
 # With LORIINI_ADMIN_TOKEN set as well (the backup workflow's), the licence
 # service is told where the download page is after each deploy, so a
-# recall's notice can point there.
+# recall's notice can point there, and where the customer portal is (D200),
+# so a lapsed licence, a failed payment and the key's email can.
 
 on:
   push:
@@ -69,6 +70,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+
+      # Sign in, the prices, the terms and /account all go to Stripe's
+      # customer portal, the one place a subscriber cancels (D200). A site
+      # put up with the link still unfilled would send all four nowhere, so
+      # it is not put up; the one already serving stays as it is.
+      - name: Check the customer portal's link is filled in
+        run: |
+          set -u
+          if grep -n "REPLACE_WITH_THE_LOGIN_LINK" site/*.html deploy/site/default.conf; then
+            echo "::error::The customer portal's login link is still the placeholder. Paste Stripe's (Settings > Billing > Customer portal) over it in the files above; docs/website.md says how."
+            exit 1
+          fi
 
       - name: Fetch the current builds
         env:
@@ -156,6 +169,14 @@ jobs:
           curl -sS "https://loriini.app/latest.json" > "$RUNNER_TEMP/latest.json"
           cat "$RUNNER_TEMP/latest.json"
           cmp -s "$RUNNER_TEMP/latest.json" site/latest.json || { echo "::error::The site serves a latest.json other than the one deployed."; exit 1; }
+          # Where a subscriber cancels (D200): /account has to go on to
+          # Stripe's customer portal.
+          to=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "https://loriini.app/account")
+          echo "/account: $to"
+          case "$to" in
+            "302 https://billing.stripe.com/p/login/"*) ;;
+            *) echo "::error::loriini.app/account does not go on to Stripe's customer portal."; exit 1 ;;
+          esac
 
       # The page rather than one platform's zip, now that there are two: a
       # recall's notice reaches Macs and PCs alike. The Windows zip's old
@@ -171,5 +192,11 @@ jobs:
           fi
           pip install --quiet uv
           uv sync --no-dev
-          uv run --no-dev python scripts/licence.py set --service https://licence.loriini.app \
-            download=https://loriini.app/download
+          # And where a subscriber cancels (D200): Stripe's own address, as
+          # nginx's /account has it, and not /account itself, so that what the
+          # service says of it works while this site is down. An empty value
+          # would clear the setting, so it is only sent when found.
+          portal=$(grep -o 'https://billing\.stripe\.com/p/login/[A-Za-z0-9_-]*' deploy/site/default.conf | head -n 1 || true)
+          set -- download=https://loriini.app/download
+          if [ -n "$portal" ]; then set -- "$@" "portal=$portal"; fi
+          uv run --no-dev python scripts/licence.py set --service https://licence.loriini.app "$@"
