@@ -1,4 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
+import importlib.util
 import subprocess
 from pathlib import Path, PurePath
 from PyInstaller.utils.hooks import collect_data_files
@@ -75,14 +76,31 @@ hiddenimports += collect_submodules('typer')
 # leases, and a program that carried the code that makes them would be
 # advertising where to look.
 hiddenimports += [m for m in collect_submodules('sun_study') if not m.startswith(('sun_study.ingest.rhino', 'sun_study.licence_issue', 'sun_study.licence_service'))]
-# ifcopenshell: the package and its wrapper, without the express rules, the
-# MVD examples and the schema dumps nothing here imports -- 20 MB of the
-# 106 MB it weighs when collected whole.
+# ifcopenshell: the package and its wrapper, without the express tooling, the
+# MVD examples and the schema dumps nothing here imports.
+#
+# Two things under express/ stay, because reading any model needs them.
+# Asking an element for an attribute its class does not have -- LongName of a
+# wall -- sends ifcopenshell to ``ifcopenshell.express.rules.<schema>`` for a
+# derived one, so the rules stay, one module per schema. And importing that
+# package runs express/__init__.py, which looks for express_parser.py as a
+# *file* beside itself and tries to write one when it is not there. In a
+# bundle the modules are in the archive and the folder does not exist, so the
+# write fails, ifcopenshell swallows that, and what comes out is "Couldn't
+# find express file 'ifc4.exp'" for every model. So that one file is carried
+# as data, where the package looks for it. A build without these started,
+# listed its rulesets, and could not read an IFC file at all.
 tmp_ret = collect_all('ifcopenshell')
 _unwanted = ('/express/', '/mvd/', '/util/schema/')
 datas += [d for d in tmp_ret[0] if not any(u in PurePath(d[0]).as_posix() for u in _unwanted)]
 binaries += tmp_ret[1]
-hiddenimports += [m for m in tmp_ret[2] if not m.startswith(('ifcopenshell.express', 'ifcopenshell.mvd', 'ifcopenshell.validate'))]
+_tooling = ('ifcopenshell.express.', 'ifcopenshell.mvd', 'ifcopenshell.validate')
+hiddenimports += [
+    m for m in tmp_ret[2]
+    if m.startswith('ifcopenshell.express.rules') or not m.startswith(_tooling)
+]
+_express = Path(importlib.util.find_spec('ifcopenshell').origin).parent / 'express'
+datas += [(str(_express / 'express_parser.py'), 'ifcopenshell/express')]
 
 # shapely: the flat shadow plans merge Archicad's shadow pieces with it, and its
 # GEOS libraries are loaded by name at import, which a static scan may not see.
