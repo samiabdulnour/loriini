@@ -773,29 +773,39 @@ def _open_space_grid(
     whose normal points *down* out of the volume, offsetting against that
     normal to rise off the floor, and then flipping the normals back up. Open
     space faces the sky whichever way the face it was derived from pointed.
+
+    Either way the grid is clipped to the face itself. Unclipped it covers the
+    face's bounding rectangle on the project axes, which is the balcony only
+    when the balcony is a rectangle drawn square to them: the same building
+    turned thirty degrees, north compensated, sampled 46.5 m2 of balcony where
+    it has 24.0 and lost a quarter to a third of every balcony's minutes to
+    the samples that stood inside the flat or out over the street (D203). The
+    floor patch drawn for the same balcony was always clipped, so the picture
+    and the figure disagreed about where the balcony ends.
     """
-    if element.ifc_class != "IfcSpace":
-        return planar_face_grid(
-            element.mesh,
+
+    def grid(clip_to_face: bool) -> SamplePoints | None:
+        if element.ifc_class != "IfcSpace":
+            return planar_face_grid(
+                element.mesh,
+                owner_id,
+                np.array([0.0, 0.0, 1.0]),
+                spacing_m=config.grid_spacing_m,
+                surface_offset_m=config.open_space_height_m,
+                clip_to_face=clip_to_face,
+            )
+        return zone_floor_grid(
+            element,
             owner_id,
-            np.array([0.0, 0.0, 1.0]),
             spacing_m=config.grid_spacing_m,
-            surface_offset_m=config.open_space_height_m,
+            height_m=config.open_space_height_m,
+            clip_to_face=clip_to_face,
         )
 
-    return zone_floor_grid(
-        element,
-        owner_id,
-        spacing_m=config.grid_spacing_m,
-        height_m=config.open_space_height_m,
-        # Unclipped, which is what this path has always done. It over-measures
-        # any balcony that is not an axis-aligned rectangle, because the grid
-        # covers the face's bounding rectangle -- and ``_floor_grid`` clips the
-        # same Zone, so the drawn patch and the measured number can already
-        # disagree about a balcony's extent. Turning it on changes published
-        # ADG figures, so it is a decision rather than a tidy-up.
-        clip_to_face=False,
-    )
+    # A sliver narrower than the grid can fall between its points and clip to
+    # nothing. An apartment that then read as having no open space at all
+    # would be assessed on other terms, so the rectangle is measured instead.
+    return grid(True) or grid(False)
 
 
 #: How far above the ground a sample must sit to be measuring the sky rather
