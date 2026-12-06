@@ -52,7 +52,9 @@ INSTRUCTIONS = (
     "machine, for a development application in New South Wales. Start with "
     "archicad_instances to find the port of the project, then project_options to read its "
     "layers, zone names, layer combinations, master layouts and pen sets: the studies take "
-    "those names exactly as the project spells them. A study writes layouts, views and "
+    "those names exactly as the project spells them. Give each study the project's name "
+    "as expect_project, so that it stops rather than draw into another project that has "
+    "taken the port since. A study writes layouts, views and "
     "elements into the project on its own layers and takes minutes; its lines arrive as log "
     "messages while it runs, and the answer is the run's last lines with its exit code. Run "
     "one study at a time. loriini_help gives every option of a command, and run_loriini "
@@ -122,6 +124,16 @@ class RunArguments(Arguments):
 
 
 class StudyArguments(ProjectArguments):
+    expect_project: str | None = Field(
+        default=None,
+        description=(
+            "The project this study is for, as archicad_instances or project_options named "
+            "it: its name, or its file's path. Give it. The study then stops before changing "
+            "anything if the Archicad on that port has another project open by the time it "
+            "runs. A study never moves to another Archicad when the port it was given has "
+            "gone: it stops, and archicad_instances says what is open now."
+        ),
+    )
     timeout_seconds: float = Field(
         default=DEFAULT_TIMEOUT_SECONDS,
         gt=0,
@@ -548,8 +560,19 @@ def _validated(model: type[T], arguments: Mapping[str, Any]) -> T:
 
 
 def _common(arguments: StudyArguments) -> list[str]:
-    """What every study is sent, as the window sends it."""
-    return ["--port", str(arguments.port), "--timeout", f"{arguments.timeout_seconds:g}"]
+    """What every study is sent, as the window sends it.
+
+    The port always, which is what holds a study to that Archicad: a run that
+    names its port stops if nothing answers there, where one that names none
+    goes to whichever Archicad is running.
+    """
+    return [
+        "--port",
+        str(arguments.port),
+        "--timeout",
+        f"{arguments.timeout_seconds:g}",
+        *_option("--expect-project", arguments.expect_project),
+    ]
 
 
 def _option(flag: str, value: object) -> list[str]:
@@ -805,6 +828,8 @@ def project_options(arguments: Mapping[str, Any], call: Call) -> ToolResult:
             is_error=True,
         )
     lines = [f"project: {found.project}"]
+    if found.project_identity and found.project_identity != found.project:
+        lines.append(f"file: {found.project_identity}")
     if found.tapir_missing:
         lines.append("the Loriini add-on is not installed in this Archicad: no study can run")
     elif found.tapir:

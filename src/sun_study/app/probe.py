@@ -16,6 +16,7 @@ from sun_study.archicad.connection import (
     Instance,
     TapirUnavailableError,
     find_instances,
+    project_identity,
     project_name,
 )
 from sun_study.archicad.cos_schedule import schedule_names
@@ -91,6 +92,10 @@ class ProjectOptions:
     """The choices this project offers, each read from it."""
 
     project: str = ""
+    project_identity: str = ""
+    """What a run is told to expect on this port: the project's path where
+    Archicad gives one, else its name. Blank when the project was not read."""
+
     layers: tuple[str, ...] = ()
     zone_layers: tuple[str, ...] = ()
     """Layers that carry Zones -- the apartment picker's candidates."""
@@ -316,6 +321,7 @@ def options(port: int) -> ProjectOptions:
         version = connection.tapir_version
         info = connection.run_tapir("GetProjectInfo", {}) or {}
         project = project_name(info)
+        identity = project_identity(info)
     except TapirUnavailableError:
         # Archicad answered; the add-on did not. A different failure from a
         # port with nothing on it, and a different thing to tell somebody.
@@ -395,6 +401,7 @@ def options(port: int) -> ProjectOptions:
 
     return ProjectOptions(
         project=project,
+        project_identity=identity,
         tapir=version,
         archicad_version=archicad,
         properties=own_properties or (),

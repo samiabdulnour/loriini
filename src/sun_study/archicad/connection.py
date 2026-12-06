@@ -44,7 +44,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -64,6 +64,8 @@ __all__ = [
     "Transport",
     "confirm_current_database",
     "find_instances",
+    "is_project",
+    "project_identity",
     "project_name",
     "where_archicad_actually_is",
 ]
@@ -303,13 +305,45 @@ def _project_name(probe: HttpTransport) -> str:
     return ""
 
 
-def project_name(info: dict[str, Any]) -> str:
+def project_name(info: Mapping[str, Any]) -> str:
     """The name in a ``GetProjectInfo`` answer: ``UNTITLED`` for a project
     never saved, blank when there is none to give."""
     name = info.get("projectName") or info.get("projectPath") or ""
     if isinstance(name, str) and name:
         return name
     return UNTITLED if info.get("isUntitled") is True else ""
+
+
+def project_identity(info: Mapping[str, Any]) -> str:
+    """The most particular thing a ``GetProjectInfo`` answer says about which
+    project is open: its path where it has one, else its name, ``UNTITLED``
+    for one never saved, blank where no project is open.
+
+    The path, because a name is not enough: an office keeps last month's copy
+    of a job beside this month's under the same file name, and the two are
+    different projects. What a run is told to expect is this, so the two can
+    be told apart wherever Archicad says where the file is.
+    """
+    path = info.get("projectPath")
+    if isinstance(path, str) and path.strip():
+        return path
+    return project_name(info)
+
+
+def is_project(expected: str, info: Mapping[str, Any]) -> bool:
+    """Whether the open project is the one a run was started for.
+
+    ``expected`` is a path or a name, as ``project_identity`` gave it or as a
+    person typed it, and letter case is not held against it: Windows does not
+    hold it against a path either. A project never saved has neither, so it is
+    the one expected only by ``UNTITLED`` -- which is all that can be known of
+    it: two files never saved cannot be told apart from here.
+    """
+    wanted = expected.strip().casefold()
+    if info.get("isUntitled") is True:
+        return wanted == UNTITLED.casefold()
+    known = (info.get("projectPath"), info.get("projectName"))
+    return any(isinstance(one, str) and one.strip().casefold() == wanted for one in known if one)
 
 
 #: Archicad refuses every API call while a modal dialog is open, and answers
