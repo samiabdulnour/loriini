@@ -47,7 +47,7 @@ from sun_study.archicad.draw import Pen, create_texts
 from sun_study.archicad.layers import combination_states
 from sun_study.archicad.layout import LayoutSheet, layout_sheet
 from sun_study.archicad.series import database_of
-from sun_study.archicad.sheets import MM, enter_layout, legend_place
+from sun_study.archicad.sheets import MM, clear_layout, enter_layout, legend_place
 from sun_study.archicad.site_analysis import attribute_index
 from sun_study.archicad.sun_eyes import sheet_cells_for
 
@@ -355,16 +355,6 @@ def boundary_rings(
     return rings
 
 
-def _clear(connection: ArchicadConnection) -> None:
-    """Every text and fill on the current layout: the last run's legend and
-    outlines. The drawings are another element type and stay."""
-    for kind in ("Text", "Hatch"):
-        found = connection.run_tapir("GetElementsByType", {"elementType": kind})
-        elements = found.get("elements") if isinstance(found, dict) else None
-        if isinstance(elements, list) and elements:
-            connection.run_tapir("DeleteElements", {"elements": elements})
-
-
 def _open(ring: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
     """A ring without its closing point, and without a point repeated in a row.
 
@@ -424,7 +414,7 @@ def draw_legend_and_outline(
     legend rows and the outlines drawn.
     """
     enter_layout(connection, layout_database_id)
-    _clear(connection)
+    clear_layout(connection, layout_database_id)
     sheet: LayoutSheet
     sheet, _ = layout_sheet(connection, layout_database_id)
     left, top = legend_place(sheet, title_block_mm)

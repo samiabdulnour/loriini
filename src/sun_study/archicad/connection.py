@@ -62,6 +62,7 @@ __all__ = [
     "Instance",
     "TapirUnavailableError",
     "Transport",
+    "confirm_current_database",
     "find_instances",
     "project_name",
     "where_archicad_actually_is",
@@ -461,6 +462,72 @@ def activate(connection: ArchicadConnection, database_id: str, window_type: str)
     )
     raise ArchicadError(
         f"Could not make {window_type} database {database_id} current: {result!r}.{hint}"
+    )
+
+
+def confirm_current_database(
+    connection: ArchicadConnection, database_id: str, window_type: str, *, before: str
+) -> None:
+    """Refuse unless Archicad itself says this database is the current one.
+
+    What stands in front of every delete that goes by "everything of this
+    kind in the current database" -- emptying a worksheet before it is
+    redrawn, clearing a sheet's legend. Such a delete has no other scope: the
+    elements are whatever a read of the current database returns, so pointed
+    at the wrong database it takes a floor plan's fills, texts and lines with
+    exactly the confidence it takes the tool's own.
+
+    The move that came before is not evidence. Tapir's ``ChangeWindow``
+    answers success for a move it did not make (D40), an add-on from before
+    ``SetCurrentDatabase`` read its own move back says ``success`` on trust,
+    and a move answered as made and not made has been seen here: a clear of
+    449 elements recounted as 6,875, the other sheet's. So the question is
+    asked afresh, of the add-on's ``GetCurrentDatabase``, and both halves of
+    the answer have to agree -- the id and the kind of database.
+
+    **Not being able to ask is a refusal, not a pass.** An add-on too old to
+    have the command, or a read that fails, leaves it unknown where the run
+    is standing, and unknown is not a place to delete from. ``before`` says
+    what was about to happen, for the message: "empty the worksheet ...".
+    """
+    try:
+        here = connection.run_loriini("GetCurrentDatabase", {})
+    except ArchicadError as error:
+        if isinstance(error, TapirUnavailableError) or "not have the registered" in str(error):
+            raise ArchicadError(
+                f"Cannot {before}: the installed Loriini add-on cannot say which "
+                f"database is current -- it has no GetCurrentDatabase -- so there is no "
+                f"way to be sure the delete would land in this {window_type} and not "
+                f"in a floor plan. Nothing was deleted. Install the current Loriini "
+                f"add-on, restart Archicad and run again."
+            ) from error
+        raise ArchicadError(
+            f"Cannot {before}: Archicad would not say which database is current "
+            f"({error}), so there is no way to be sure the delete would land in this "
+            f"{window_type}. Nothing was deleted. Run again; if it says the same, "
+            f"install the current Loriini add-on and restart Archicad."
+        ) from error
+
+    identifier = here.get("databaseId") if isinstance(here, dict) else None
+    here_id = str(identifier.get("guid", "")) if isinstance(identifier, dict) else ""
+    here_type = str(here.get("windowType", "")) if isinstance(here, dict) else ""
+    if not here_id or not here_type:
+        raise ArchicadError(
+            f"Cannot {before}: the Loriini add-on's answer does not say which "
+            f"database is current ({here!r}). Nothing was deleted. Install the "
+            f"current Loriini add-on, restart Archicad and run again."
+        )
+    # Compared without case: Archicad writes a GUID upper case in one place
+    # and lower in another, and a refusal over that alone would be a fault.
+    if here_id.upper() == database_id.upper() and here_type == window_type:
+        return
+    name = str(here.get("name", "")).strip()
+    raise ArchicadError(
+        f"Cannot {before}: Archicad is standing in a {here_type}"
+        f"{' called ' + repr(name) if name else ''}, not in the {window_type} the run "
+        f"moved to, although the move was answered as made. Deleting now would take "
+        f"that {here_type}'s elements instead. Nothing was deleted. Open the "
+        f"{window_type} in Archicad -- double-click it in the Navigator -- and run again."
     )
 
 
