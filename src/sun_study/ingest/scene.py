@@ -74,6 +74,12 @@ WINDOW_MAX_DISTANCE_M = 2.0
 #: ``_belongs_elsewhere`` for why a bare comparison is not enough.
 UNASSESSED_OWNER_MARGIN_M = 0.5
 
+#: How far to step off a window, each way, to find which side its room is on.
+#: From inside a thin partition to past a thick masonry wall; the first reach
+#: at which the two sides differ decides, so a narrow light well beyond the
+#: glass is not mistaken for the room. See ``_outward_from``.
+OUTWARD_PROBE_REACHES_M = (0.15, 0.25, 0.4, 0.6, 0.9, 1.3)
+
 
 @dataclass(frozen=True)
 class SceneConfig:
@@ -637,23 +643,121 @@ def _distance_to_box(point: FloatArray, lower: FloatArray, upper: FloatArray) ->
     return float(np.linalg.norm(outside))
 
 
+def _plan_outline(space: IfcElement) -> FloatArray:
+    """A space's outline in plan, as the triangles it is made of: every face
+    that is not upright, flattened. ``(n, 3, 2)``; empty for a mesh with none.
+
+    Floor and ceiling both, because either alone can be missing or cut about
+    by what the Zone was trimmed against, and together they cover the plan.
+    """
+    if space.mesh.triangle_count == 0:
+        return np.zeros((0, 3, 2), dtype=np.float64)
+    normals, areas = _triangle_normals_and_areas(space.mesh)
+    flat = (areas > 1e-12) & (np.abs(normals[:, 2]) > 0.3)
+    return np.asarray(space.mesh.triangles()[flat][:, :, :2], dtype=np.float64)
+
+
+def _plan_distance(point: FloatArray, outline: FloatArray) -> float:
+    """How far a point is, in plan, from an outline of triangles: zero inside."""
+    p = np.asarray(point, dtype=np.float64)[:2]
+    a, b, c = outline[:, 0], outline[:, 1], outline[:, 2]
+
+    def side(start: FloatArray, end: FloatArray) -> FloatArray:
+        along, to = end - start, p - start
+        return np.asarray(along[:, 0] * to[:, 1] - along[:, 1] * to[:, 0])
+
+    ab, bc, ca = side(a, b), side(b, c), side(c, a)
+    inside = ((ab >= -1e-9) & (bc >= -1e-9) & (ca >= -1e-9)) | (
+        (ab <= 1e-9) & (bc <= 1e-9) & (ca <= 1e-9)
+    )
+    if inside.any():
+        return 0.0
+
+    def to_edge(start: FloatArray, end: FloatArray) -> FloatArray:
+        along = end - start
+        length = np.maximum(np.einsum("ij,ij->i", along, along), 1e-18)
+        t = np.clip(np.einsum("ij,ij->i", p - start, along) / length, 0.0, 1.0)
+        return np.asarray(np.linalg.norm(start + t[:, None] * along - p, axis=1))
+
+    return float(np.min(np.minimum(np.minimum(to_edge(a, b), to_edge(b, c)), to_edge(c, a))))
+
+
+def _distance_to_space(point: FloatArray, space: IfcElement) -> float:
+    """How far a point is from a space's own shape: zero inside it.
+
+    Its shape, not its box. An L-shaped living room's bounding box takes in
+    the notch the L leaves, and whatever stands in the notch -- a bedroom, its
+    window -- is then "inside" the living room by the box and metres from it
+    by the plan (D204). Upright the space is a plain extent, so the box is
+    exact there.
+    """
+    lower, upper = space.bounds
+    outline = _plan_outline(space)
+    if not len(outline):
+        return _distance_to_box(point, lower, upper)
+    plan = _plan_distance(point, outline)
+    upright = max(float(lower[2] - point[2]), float(point[2] - upper[2]), 0.0)
+    return float(np.hypot(plan, upright))
+
+
 def _nearest_space(
     element: IfcElement, spaces: tuple[IfcElement, ...], max_distance_m: float
 ) -> IfcElement | None:
     """The space an element most likely belongs to, or None if none is close.
 
     A window sits in the wall and a balcony hangs off it, so neither is
-    *inside* its space; nearest-bounding-box is the workable test. The distance
-    limit matters: without it every stairwell window and communal terrace gets
+    *inside* its space; nearest is the workable test. The distance limit
+    matters: without it every stairwell window and communal terrace gets
     attached to whichever apartment happens to be nearest, which is a silently
     wrong answer rather than a missing one.
+
+    Nearest to the space's own outline. It was nearest to its bounding box,
+    and a bedroom window standing in the notch of an L-shaped living room was
+    counted as that living room's glazing: 180 minutes reported for a room
+    whose own windows had none.
     """
-    if not spaces:
+    # The box is never further than the shape inside it, so it rules a space
+    # out cheaply; only what is left is measured properly.
+    near = [
+        space
+        for space in spaces
+        if _distance_to_box(element.centroid, *space.bounds) <= max_distance_m
+    ]
+    if not near:
         return None
-    nearest = min(spaces, key=lambda s: _distance_to_box(element.centroid, *s.bounds))
-    if _distance_to_box(element.centroid, *nearest.bounds) > max_distance_m:
-        return None
-    return nearest
+    distances = [_distance_to_space(element.centroid, space) for space in near]
+    best = int(np.argmin(distances))
+    return near[best] if distances[best] <= max_distance_m else None
+
+
+def _outward_from(window: IfcElement, space: IfcElement) -> FloatArray:
+    """Which way a window looks out, given the space it serves.
+
+    Away from the room it is in the wall of. That was taken as away from the
+    room's *centroid*, which is the same thing for a rectangle and is not for
+    an L: on the wall of the notch, the centroid is behind the window's back
+    as often as in front of it, the inner face was the one measured, and a
+    living room in full sun read 0 minutes, DOES NOT COMPLY.
+
+    So the room is asked where it is. A step off the glass each way, growing
+    until one side lands in the room's plan and the other does not: outward is
+    the other. Where that never happens -- a skylight, a window nowhere near
+    the plan it was given to -- the centroid is still the best there is.
+    """
+    towards_centroid: FloatArray = window.centroid - space.centroid
+    outline = _plan_outline(space)
+    if window.mesh.triangle_count == 0 or not len(outline):
+        return towards_centroid
+    normals, areas = _triangle_normals_and_areas(window.mesh)
+    normal = normals[int(np.argmax(areas))]
+    if abs(float(normal[2])) > 0.7 or not float(np.linalg.norm(normal)):
+        return towards_centroid
+    for reach in OUTWARD_PROBE_REACHES_M:
+        ahead = _plan_distance(window.centroid + reach * normal, outline) == 0.0
+        behind = _plan_distance(window.centroid - reach * normal, outline) == 0.0
+        if ahead != behind:
+            return np.asarray(-normal if ahead else normal, dtype=np.float64)
+    return towards_centroid
 
 
 def _assign_windows(
@@ -713,9 +817,18 @@ def _belongs_elsewhere(
     """
     if not unassessed:
         return False
-    here = _distance_to_box(element.centroid, *owner.bounds)
-    there = min(_distance_to_box(element.centroid, *space.bounds) for space in unassessed)
-    return there + UNASSESSED_OWNER_MARGIN_M < here
+    here = _distance_to_space(element.centroid, owner)
+    # A box is never further than the space in it, so one already too far to
+    # be the better owner needs no closer look.
+    rivals = [
+        space
+        for space in unassessed
+        if _distance_to_box(element.centroid, *space.bounds) + UNASSESSED_OWNER_MARGIN_M < here
+    ]
+    return any(
+        _distance_to_space(element.centroid, space) + UNASSESSED_OWNER_MARGIN_M < here
+        for space in rivals
+    )
 
 
 def _drop_other_rooms_windows(
@@ -1284,7 +1397,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
         space = space_by_id[assignment.space_id]
         # Outward is away from the space the window serves. Using the building
         # centroid instead would point the wrong way for a courtyard window.
-        hint = window.centroid - space.centroid
+        hint = _outward_from(window, space)
         samples = planar_face_grid(
             window.mesh,
             assignment.space_id,

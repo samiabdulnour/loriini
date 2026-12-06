@@ -1429,3 +1429,77 @@ def test_a_space_finds_its_storey_through_the_aggregate_when_it_has_no_container
     assert ifc_module._storey_name(Space(Building(), Storey())) == "LEVEL 02"
 
     assert ifc_module._storey_name(Space()) is None
+
+
+# ---------------------------------------------------------------------------
+# An L-shaped living room. Its bounding box and its centroid both describe a
+# rectangle it is not, and each was trusted where the room's own outline was
+# wanted.
+# ---------------------------------------------------------------------------
+def _an_l_shaped_room() -> Any:
+    """Two legs meeting at the origin corner: 10 x 4 m along x, 4 x 6 m up y.
+    The notch they leave is x 4..10, y 4..10."""
+    from sun_study.core.geometry import TriangleMesh, box
+
+    mesh = TriangleMesh.concatenate(
+        [box((0.0, 0.0, 0.0), (10.0, 4.0, 2.7)), box((0.0, 4.0, 0.0), (4.0, 10.0, 2.7))]
+    )
+    return _thing("living", "IfcSpace", mesh)
+
+
+def _a_window(x0: float, y0: float, x1: float, y1: float) -> Any:
+    from sun_study.core.geometry import box
+
+    return _thing("window", "IfcWindow", box((x0, y0, 0.9), (x1, y1, 2.1)))
+
+
+def test_a_window_on_the_notch_wall_of_an_l_looks_out_not_in() -> None:
+    """The room's centroid is behind this window's back. Outward was taken as
+    away from the centroid, so the inner face was measured: 0 minutes and DOES
+    NOT COMPLY for a living room in full sun."""
+    from sun_study.ingest.scene import _outward_from
+
+    room = _an_l_shaped_room()
+    # In the 200 mm wall along y = 4, on the long leg, looking north into the notch.
+    window = _a_window(7.0, 4.0, 9.0, 4.2)
+
+    assert (window.centroid - room.centroid)[1] < 0.0, "the fixture must have the trap in it"
+    outward = _outward_from(window, room)
+    assert outward[1] == pytest.approx(1.0) and outward[0] == pytest.approx(0.0)
+
+    grid = planar_face_grid(window.mesh, "living", outward)
+    assert grid is not None
+    assert np.allclose(grid.normals, [0.0, 1.0, 0.0])
+    assert grid.positions[:, 1].min() > 4.2, "sampled on the face that sees the sky"
+
+
+def test_a_window_on_an_ordinary_wall_still_looks_out() -> None:
+    from sun_study.ingest.scene import _outward_from
+
+    room = _an_l_shaped_room()
+    south = _outward_from(_a_window(2.0, -0.2, 4.0, 0.0), room)
+    west = _outward_from(_a_window(-0.2, 6.0, 0.0, 8.0), room)
+    assert south[1] == pytest.approx(-1.0)
+    assert west[0] == pytest.approx(-1.0)
+
+
+def test_a_window_in_the_notch_of_an_l_is_not_the_living_rooms() -> None:
+    """A bedroom fills the notch and has a window on the far wall. By its box
+    the living room contains that window; by its plan it is three metres off.
+    Nearest-box gave the bedroom's glazing to the living room: 180 minutes
+    reported for a room whose own windows had none."""
+    from sun_study.ingest.scene import WINDOW_MAX_DISTANCE_M, _distance_to_space, _nearest_space
+
+    room = _an_l_shaped_room()
+    bedrooms = _a_window(10.0, 6.0, 10.2, 8.0)
+    own = _a_window(7.0, 4.0, 9.0, 4.2)
+
+    lower, upper = room.bounds
+    assert bool(
+        np.all(bedrooms.centroid >= lower - 0.2) and np.all(bedrooms.centroid <= upper + 0.2)
+    )
+    assert _distance_to_space(bedrooms.centroid, room) == pytest.approx(3.0, abs=0.01)
+    assert _nearest_space(bedrooms, (room,), WINDOW_MAX_DISTANCE_M) is None
+
+    assert _distance_to_space(own.centroid, room) == pytest.approx(0.1, abs=0.01)
+    assert _nearest_space(own, (room,), WINDOW_MAX_DISTANCE_M) is room
