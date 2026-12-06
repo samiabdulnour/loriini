@@ -23,6 +23,7 @@ __all__ = [
     "PRODUCT",
     "STATUS",
     "STOP_FILE_VAR",
+    "WINDOW_CHILD_VAR",
     "__version__",
     "user_folder",
 ]
@@ -59,6 +60,12 @@ COPYRIGHT = "Copyright (c) 2026 Sami Abdulnour and Zofia Kosova. All rights rese
 #: the name must not import each other: the window would pull in the whole
 #: command line, numpy and all, to start up.
 STOP_FILE_VAR = "SUN_STUDY_STOP_FILE"
+
+#: Set on a run the window started. A packaged build reads it to be the command
+#: line rather than a second window, and the command line reads it to write
+#: UTF-8, which is what the window reads its child as whatever the code page.
+#: Here for the same reason as ``STOP_FILE_VAR``.
+WINDOW_CHILD_VAR = "SUN_STUDY_RUN_CLI"
 
 #: The Archicad versions an add-on is built for. An add-on is compiled against
 #: one major version and loads in no other, so the ``Archicad add-on``

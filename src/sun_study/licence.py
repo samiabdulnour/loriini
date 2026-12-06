@@ -24,7 +24,7 @@ tool somebody uses twice a week for a year.
 What *is* here is the message it gives when it fires, and it names the reason.
 Refusing to run is a decision this tool is entitled to make; refusing to run
 while pretending to be broken is not. The person it stops is an architect on a
-deadline, and the difference between "the licence ran out on 1 January 2027"
+deadline, and the difference between "the licence ran out on 1 January 2028"
 and an inscrutable failure is a phone call versus a day lost to a bug hunt.
 
 How much protection this is
@@ -45,8 +45,8 @@ paid for, plus a few days' grace, and each renewal brings a new one. A build
 without a public key takes no keys and behaves exactly as above, so an office
 build and a sold build are the same code with one line different.
 
-The build's own term stays as the floor for those keys: a key good until 2028
-does not make a beta build that ends in 2027 run past its end. And the same
+The build's own term stays as the floor for those keys: a key good until 2029
+does not make a beta build that ends in 2028 run past its end. And the same
 speed bump applies -- a key is checked against the system clock, and a key
 cannot be revoked once issued, which is accepted for keys that run a year.
 What a start without a usable key refuses is the work: the commands that only
@@ -86,6 +86,7 @@ from sun_study import (
     AUTHOR,
     PRODUCT,
     SUPPORT_EMAIL,
+    WEBSITE,
     __version__,
     licence_online,
     licence_public_key,
@@ -125,9 +126,10 @@ __all__ = [
     "standing",
 ]
 
-#: The last day this build runs. Chosen as a term, not a countdown -- see the
-#: module docstring for why a prototype gets one at all.
-EXPIRES = dt.date(2027, 1, 1)
+#: The day this build stops: it runs up to the day before, and not on this
+#: one. Chosen as a term, not a countdown -- see the module docstring for why
+#: a prototype gets one at all.
+EXPIRES = dt.date(2028, 1, 1)
 
 
 class LicenceError(Exception):
@@ -240,7 +242,7 @@ KEY_FILE = "licence.key"
 #: The commands a start without a usable key still runs: the ones that only
 #: say something, and the one that installs a key. Everything else touches a
 #: project, and is the work a licence is for.
-FREE_COMMANDS = frozenset({"licence", "rulesets", "info"})
+FREE_COMMANDS = frozenset({"licence", "license", "rulesets", "info"})
 
 #: What a start with no key at all says, before how to give it one.
 NO_KEY = "Loriini needs a licence key, and none is installed."
@@ -575,7 +577,8 @@ def explain() -> str:
         f"{PRODUCT}'s licence period ended on {EXPIRES:%d %B %Y} and this "
         f"build no longer runs. Nothing is wrong with the model or the "
         f"project -- the build itself has reached the end of its term. "
-        f"Contact {AUTHOR} for a current one."
+        f"The current one is at {WEBSITE}/download; {AUTHOR} ({SUPPORT_EMAIL}) "
+        f"can help."
     )
 
 

@@ -63,8 +63,18 @@ permissions:
 jobs:
   deploy:
     name: Put the site up
-    # A build that failed has no new folder to serve: nothing to put up.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # A build that failed has no new folder to serve: nothing to put up. And a
+    # build is only one of ours when it was started here, by a push or from
+    # the Actions tab. The repository is public, a pull request from a fork
+    # runs the add-on workflow as the fork wrote it, and a fork may call its
+    # branch windows: without this, that run's artifact could become the
+    # download. "Fetch the current builds" below holds each run to the same.
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -78,11 +88,31 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The run named, or else the newest successful one of the workflow on windows.
+          # A run whose build may be served: started in this repository, by a
+          # push or from the Actions tab, and never by a pull request, whose
+          # workflow and artifact are whatever the pull request says they are.
+          ours='(.event == "push" or .event == "workflow_dispatch") and .head_repository.full_name == env.GITHUB_REPOSITORY'
+
+          # The run named, or else the newest successful one of the workflow on
+          # windows that is ours.
           run_of() {
             if [ -n "$2" ]; then echo "$2"; return; fi
-            gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" \
-              --branch windows --status success --json databaseId --limit 1 --jq '.[0].databaseId'
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?branch=windows&status=success&per_page=50" \
+              --jq "[.workflow_runs[] | select($ours)][0].id // empty"
+          }
+
+          # Stop unless the run is ours and succeeded. A run named by hand is
+          # held to it as the newest one is.
+          ours_or_stop() {
+            local run="$1" facts
+            facts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+                      --jq '"\(.conclusion) \(.event) \(.head_repository.full_name) \(.head_branch)"')
+            if [ -z "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+                         --jq "select(.conclusion == \"success\" and ($ours)) | .id")" ]; then
+              echo "::error::Run $run is not a successful build started in this repository by a push or from the Actions tab ($facts); its artifact is not served."
+              exit 1
+            fi
+            echo "Run $run: $facts"
           }
 
           # The run's artifact of that name, as GitHub serves it, into the file.
@@ -92,6 +122,7 @@ jobs:
               echo "::error::No successful $workflow run on windows to take the build from."
               exit 1
             fi
+            ours_or_stop "$run"
             artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
                          --jq ".artifacts[] | select(.name == \"$name\" and .expired == false) | .id")
             if [ -z "$artifact" ]; then

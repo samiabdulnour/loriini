@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from sun_study.archicad.connection import ArchicadConnection
+from sun_study.archicad.connection import ArchicadConnection, ArchicadError
 from sun_study.archicad.read import export_model
 from sun_study.core.geometry import TriangleMesh
 from sun_study.ingest.ifc import IfcElement, IfcModel
@@ -173,3 +173,40 @@ def test_the_export_asks_for_transparency_and_an_old_add_on_is_asked_again_witho
         assert "transparency" not in transport.asked[1]
     else:
         assert len(transport.asked) == 1
+
+
+class _CannotOpen:
+    """An add-on that could not open the file it was asked to write."""
+
+    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+        refusal = {
+            "success": False,
+            "error": {
+                "message": "Could not write the model file. Check the path is writable.",
+                "code": -2130312312,
+            },
+        }
+        return {"succeeded": True, "result": {"addOnCommandResponse": refusal}}
+
+
+def test_a_folder_an_older_add_on_cannot_spell_is_named_as_the_cause(tmp_path: Path) -> None:
+    """The add-on opened the file by its name in Windows' code page until
+    6 December 2026, so a user called Jiří on a Western European Windows had
+    every export fail with advice about a folder that was writable."""
+    with pytest.raises(ArchicadError) as refused:
+        export_model(ArchicadConnection(_CannotOpen()), tmp_path / "Jiří" / "model.loriini")
+
+    said = str(refused.value)
+    assert "Could not write the model file" in said
+    assert "older Loriini add-on cannot open" in said
+    assert "Jiří" in said and "restart Archicad" in said
+
+
+def test_a_plainly_spelt_folder_that_cannot_be_written_is_left_as_the_add_on_said(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(ArchicadError) as refused:
+        export_model(ArchicadConnection(_CannotOpen()), tmp_path / "model.loriini")
+
+    assert "Could not write the model file" in str(refused.value)
+    assert "older" not in str(refused.value)

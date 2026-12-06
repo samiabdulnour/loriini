@@ -52,24 +52,24 @@ needs_tk = pytest.mark.skipif(not _tkinter_imports(), reason="this machine has n
 
 
 def test_the_build_runs_up_to_the_last_day_of_its_term() -> None:
-    assert not licence.has_expired(dt.date(2026, 12, 31))
+    assert not licence.has_expired(dt.date(2027, 12, 31))
 
 
 def test_the_build_stops_on_the_date_itself() -> None:
     """The date is the end of the term, not the last day of it."""
-    assert licence.has_expired(dt.date(2027, 1, 1))
-    assert licence.has_expired(dt.date(2027, 6, 30))
+    assert licence.has_expired(dt.date(2028, 1, 1))
+    assert licence.has_expired(dt.date(2028, 6, 30))
 
 
 def test_check_is_silent_inside_the_term() -> None:
     """Raises nothing -- the run proceeds as though this module were not
     there."""
-    licence.check(dt.date(2026, 12, 31))
+    licence.check(dt.date(2027, 12, 31))
 
 
 def test_check_raises_once_the_term_is_over() -> None:
     with pytest.raises(licence.LicenceExpiredError):
-        licence.check(dt.date(2027, 1, 2))
+        licence.check(dt.date(2028, 1, 2))
 
 
 def test_what_it_says_names_the_date_the_reason_and_who_to_ask() -> None:
@@ -77,7 +77,7 @@ def test_what_it_says_names_the_date_the_reason_and_who_to_ask() -> None:
     worked around: there is no setting to change and no bug to report."""
     said = licence.explain()
 
-    assert "01 January 2027" in said
+    assert "01 January 2028" in said
     assert AUTHOR in said
     assert "licence" in said.lower()
     assert "Nothing is wrong with the model" in said
@@ -97,7 +97,7 @@ def test_nothing_on_screen_mentions_the_term(command: str) -> None:
 
     assert invocation.exit_code == 0
     lowered = invocation.output.lower()
-    for word in ("licence", "license", "expire", "expiry", "2027"):
+    for word in ("licence", "license", "expire", "expiry", "2028"):
         assert word not in lowered, f"{word!r} reached the screen inside the term"
 
 
@@ -108,7 +108,7 @@ def test_the_expiry_is_not_advertised_in_any_command_help() -> None:
     for command in ("massing", "archicad-run", "run", "info"):
         invocation = runner.invoke(app, [command, "--help"])
         assert invocation.exit_code == 0
-        assert "2027" not in invocation.output
+        assert "2028" not in invocation.output
         assert "licence" not in invocation.output.lower()
 
 
@@ -125,7 +125,7 @@ licence_public_key.SERVICE = None
 class Frozen(dt.date):
     @classmethod
     def today(cls):
-        return cls(2027, 3, 1)
+        return cls(2028, 3, 1)
 
 dt.date = Frozen
 licence.dt.date = Frozen
@@ -155,7 +155,7 @@ def test_the_command_line_refuses_and_says_why() -> None:
         "    print('exit', stop.code)\n"
     )
 
-    assert "01 January 2027" in finished.stderr
+    assert "01 January 2028" in finished.stderr
     assert AUTHOR in finished.stderr
     assert "exit 4" in finished.stdout
 
@@ -176,13 +176,13 @@ def test_an_expired_build_stops_before_it_opens_anything() -> None:
         "    pass\n"
     )
 
-    assert "01 January 2027" in finished.stderr
+    assert "01 January 2028" in finished.stderr
     assert "port" not in finished.stdout.lower(), "it should never have reached Archicad"
 
 
 def test_the_window_child_process_refuses_too() -> None:
-    """``cli.main`` is not what starts a run launched from the window, so the
-    child needs its own check or the window path has none at all."""
+    """A run launched from the window starts at the packaged executable's own
+    entry, not at ``sun-study``, and has to be refused there all the same."""
     finished = _run_entry_point(
         "import os, sys\n"
         "os.environ['SUN_STUDY_RUN_CLI'] = '1'\n"
@@ -195,7 +195,7 @@ def test_the_window_child_process_refuses_too() -> None:
         "    print('exit', stop.code)\n"
     )
 
-    assert "01 January 2027" in finished.stderr
+    assert "01 January 2028" in finished.stderr
     assert "exit 4" in finished.stdout
 
 
@@ -219,7 +219,7 @@ def test_the_window_says_it_in_a_box_and_never_opens(monkeypatch: pytest.MonkeyP
 
     entry.main()
 
-    assert said and "01 January 2027" in said[0]
+    assert said and "01 January 2028" in said[0]
     assert not opened, "an expired build must not get as far as a window"
 
 
@@ -267,7 +267,7 @@ def test_the_summary_never_mentions_the_term(clause: str) -> None:
     for is exactly the nag the docstring rules out.
     """
     lowered = clause.lower()
-    for word in ("expire", "expiry", "2027", "term ends", "stops running"):
+    for word in ("expire", "expiry", "2028", "term ends", "stops running"):
         assert word not in lowered, f"{word!r} reached the licence summary"
 
 
