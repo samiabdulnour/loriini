@@ -94,6 +94,7 @@ from sun_study.archicad.read import (
 from sun_study.archicad.write import (
     APARTMENT_PROPERTIES,
     NOT_ASSESSED_HOURS,
+    NOT_IN_RUN,
     PROPERTY_GROUP_NAME,
     all_properties,
     default_property_value,
@@ -1217,7 +1218,55 @@ def _write_responses(names: list[str], results: list[Any] | None = None) -> dict
             "elementsByIFCIds": [{"ifcId": "apt-1", "elements": [{"elementId": {"guid": "z1"}}]}]
         },
         "SetPropertyValuesOfElements": {"executionResults": results or []},
+        # The project's Zones, asked for after the write to find any an
+        # earlier run wrote to. Here there is the one, and it is this run's.
+        "GetElementsByType": {"elements": [{"elementId": {"guid": "z1"}}]},
     }
+
+
+def _stamps(*stamps: str | None) -> dict[str, Any]:
+    """Tapir's answer for the run stamp on some Zones, in the order asked.
+
+    ``None`` is a Zone the property is not available to, which Tapir answers
+    with an error where the value would be.
+    """
+    return {
+        "propertyValuesForElements": [
+            {
+                "propertyValues": [
+                    {"error": {"code": -2130312908, "message": "Property not found or invalid"}}
+                    if stamp is None
+                    else {"propertyValue": {"value": stamp}}
+                ]
+            }
+            for stamp in stamps
+        ]
+    }
+
+
+def _with_other_zones(
+    names: list[str], others: dict[str, str | None], reset: list[Any] | None = None
+) -> dict[str, Any]:
+    """A project where ``apt-1`` is Zone ``z1`` and takes every value, and
+    which holds these other Zones too, each with the run stamp it carries.
+    ``reset`` is how Archicad answers the second write, the one that resets."""
+    responses = _write_responses(names)
+    responses["GetElementsByType"] = {
+        "elements": [{"elementId": {"guid": guid}} for guid in ("z1", *others)]
+    }
+    responses["GetPropertyValuesOfElements"] = _stamps(*others.values())
+    # Asked only of the Zones about to be reset, for their names: in these
+    # tests that is all of the others or none of them.
+    responses["GetDetailsOfElements"] = {
+        "detailsOfElements": [
+            {"details": {"numberStr": guid.upper(), "name": "Flat"}} for guid in others
+        ]
+    }
+    responses["SetPropertyValuesOfElements"] = Sequential(
+        {"executionResults": [{"success": True}] * len(names)},
+        {"executionResults": reset or []},
+    )
+    return responses
 
 
 def test_write_sends_display_strings_in_hours() -> None:
@@ -1248,20 +1297,212 @@ def test_write_sends_display_strings_in_hours() -> None:
     assert report.values_written == len(names)
 
 
-def test_an_apartment_without_open_space_leaves_that_property_undefined() -> None:
+def test_an_apartment_without_open_space_has_that_property_written_as_not_assessed() -> None:
+    """Left out, the property kept what the last run wrote: the hours of a
+    balcony the apartment no longer has, beside this run's stamp."""
     names = [spec.name for spec in APARTMENT_PROPERTIES]
-    responses = _write_responses(names, [{"success": True}] * (len(names) - 1))
+    responses = _write_responses(names, [{"success": True}] * len(names))
     connection, transport = connect(responses)
 
     report = write_assessment(connection, _assessment(_apartment("apt-1", open_space=None)))
 
     values = transport.parameters_for("SetPropertyValuesOfElements")["elementPropertyValues"]
     identifiers = {name: f"prop-{index}" for index, name in enumerate(names)}
-    written = {entry["propertyId"]["guid"] for entry in values}
+    by_property = {entry["propertyId"]["guid"]: entry["propertyValue"]["value"] for entry in values}
 
-    assert identifiers["Private Open Space Sunlight (h)"] not in written
-    assert report.values_skipped == 1
+    assert by_property[identifiers["Private Open Space Sunlight (h)"]] == "-1.00"
+    assert float(by_property[identifiers["Private Open Space Sunlight (h)"]]) == NOT_ASSESSED_HOURS
+    assert by_property[identifiers["Living Room Sunlight (h)"]] == "2.35"
+    assert report.values_not_assessed == 1
+    assert report.values_written == len(names)
     assert report.complete
+    assert "1 of them as not assessed" in report.describe()
+
+
+def test_a_zone_an_earlier_run_wrote_to_and_this_one_did_not_is_reset() -> None:
+    """Dropped from the study, it went on reading "Meets Minimum: Yes"."""
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    responses = _with_other_zones(
+        names, {"z9": "2026-08-01 09:00 UTC"}, reset=[{"success": True}] * len(names)
+    )
+    connection, transport = connect(responses)
+
+    report = write_assessment(
+        connection, _assessment(_apartment("apt-1")), run_stamp="2026-08-13 00:00 UTC"
+    )
+
+    asked = transport.parameters_for("GetPropertyValuesOfElements")
+    identifiers = {name: f"prop-{index}" for index, name in enumerate(names)}
+    assert asked == {
+        "elements": [{"elementId": {"guid": "z9"}}],
+        "properties": [{"propertyId": {"guid": identifiers["Solar Analysis Run"]}}],
+    }, "only the Zones this run did not write, and only the stamp"
+
+    first, second = transport.all_parameters_for("SetPropertyValuesOfElements")
+    assert {entry["elementId"]["guid"] for entry in first["elementPropertyValues"]} == {"z1"}
+    reset = second["elementPropertyValues"]
+    assert {entry["elementId"]["guid"] for entry in reset} == {"z9"}
+    by_property = {entry["propertyId"]["guid"]: entry["propertyValue"]["value"] for entry in reset}
+    assert by_property == {
+        identifiers["Living Room Sunlight (h)"]: "-1.00",
+        identifiers["Private Open Space Sunlight (h)"]: "-1.00",
+        identifiers["Governing Sunlight (h)"]: "-1.00",
+        # Blank, and neither word: "No" is a verdict too.
+        identifiers["Meets Minimum"]: "",
+        identifiers["No Direct Sunlight"]: "",
+        identifiers["Counted in Compliance"]: "",
+        identifiers["Solar Analysis Note"]: "",
+        identifiers["Solar Analysis Ruleset"]: "",
+        identifiers["Solar Analysis Run"]: "Not in the run of 2026-08-13 00:00 UTC",
+    }
+    assert reset[-1]["propertyId"]["guid"] == identifiers["Solar Analysis Run"], (
+        "the stamp goes last, so a Zone that refuses a figure keeps its old stamp"
+    )
+
+    assert report.zones_reset == ("Z9 Flat",)
+    assert report.values_written == len(names), "this run's values, not the reset's"
+    assert report.complete
+    assert "1 zones held an earlier run's results" in report.describe()
+    assert "Z9 Flat" in report.describe()
+
+
+def test_a_zone_the_tool_never_wrote_to_is_left_alone() -> None:
+    """An empty stamp, or a Zone the property is not available to: neither
+    holds anything of this tool's, and neither is written to."""
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    responses = _with_other_zones(names, {"lobby": "", "plant": None, "shop": "<Undefined>"})
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")))
+
+    values = transport.parameters_for("SetPropertyValuesOfElements")["elementPropertyValues"]
+    assert {entry["elementId"]["guid"] for entry in values} == {"z1"}
+    assert report.zones_reset == ()
+    assert report.earlier_unchecked == ""
+    assert report.complete
+
+
+def test_a_zone_already_reset_is_not_reset_again_on_every_run() -> None:
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    responses = _with_other_zones(names, {"z9": f"{NOT_IN_RUN}2026-08-01 09:00 UTC"})
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")))
+
+    assert len(transport.all_parameters_for("SetPropertyValuesOfElements")) == 1
+    assert report.zones_reset == ()
+
+
+def test_a_zone_this_run_matched_is_never_reset_even_when_it_refused_the_write() -> None:
+    """It is in the run. Refusing the values does not make it an earlier
+    run's Zone, and its old figures are reported as a refusal instead."""
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    refused = {"success": False, "error": {"code": -2130312909, "message": "no access"}}
+    responses = _write_responses(names)
+    responses["GetElementsByIFCIds"] = {
+        "elementsByIFCIds": [
+            {"ifcId": "apt-1", "elements": [{"elementId": {"guid": "z1"}}]},
+            {"ifcId": "apt-2", "elements": [{"elementId": {"guid": "z2"}}]},
+        ]
+    }
+    responses["GetElementsByType"] = {
+        "elements": [{"elementId": {"guid": "z1"}}, {"elementId": {"guid": "z2"}}]
+    }
+    responses["SetPropertyValuesOfElements"] = {
+        "executionResults": [{"success": True}] * len(names) + [refused] * len(names)
+    }
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1"), _apartment("apt-2")))
+
+    assert "GetPropertyValuesOfElements" not in transport.commands(), "no Zone left to ask about"
+    assert report.zones_refused == ("z2",)
+    assert report.zones_reset == ()
+
+
+def test_a_failed_read_of_the_stamps_still_writes_this_run_and_says_so() -> None:
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    responses = _with_other_zones(names, {"z9": "2026-08-01 09:00 UTC"})
+    responses["GetPropertyValuesOfElements"] = {
+        "error": {"code": -2130313112, "message": "the property read was refused"}
+    }
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")))
+
+    values = transport.parameters_for("SetPropertyValuesOfElements")["elementPropertyValues"]
+    assert {entry["elementId"]["guid"] for entry in values} == {"z1"}
+    assert report.values_written == len(names)
+    assert report.zones_written == ("z1",)
+    assert report.zones_reset == ()
+    assert "the property read was refused" in report.earlier_unchecked
+    assert report.complete, "this run's own results are whole"
+    described = report.describe()
+    assert "WARNING" in described
+    assert "were not checked or reset" in described
+
+
+def test_a_zone_list_without_this_runs_zones_is_not_taken_for_the_projects() -> None:
+    """The list follows the current database (D40). From a layout it is
+    empty, which would read as "no earlier Zones" and reset nothing, quietly."""
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    responses = _write_responses(names, [{"success": True}] * len(names))
+    responses["GetElementsByType"] = {"elements": []}
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")))
+
+    assert "GetPropertyValuesOfElements" not in transport.commands()
+    assert "not the whole project's" in report.earlier_unchecked
+    assert report.values_written == len(names)
+
+
+def test_a_zone_that_will_not_be_reset_is_named_and_the_write_is_not_complete() -> None:
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    refused = {"success": False, "error": {"code": -2130312909, "message": "no access"}}
+    responses = _with_other_zones(
+        names,
+        {"z8": "2026-08-01 09:00 UTC", "z9": "2026-08-01 09:00 UTC"},
+        reset=[{"success": True}] * len(names) + [refused] * len(names),
+    )
+    connection, _ = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")))
+
+    assert report.zones_reset == ("Z8 Flat",)
+    assert report.zones_reset_refused == ("Z9 Flat",)
+    assert not report.complete
+    assert "would not be reset" in report.describe()
+
+
+def test_a_caller_whose_apartments_are_a_sample_can_leave_every_other_zone_alone() -> None:
+    """The self-test writes invented figures onto a few Zones. Resetting the
+    rest would clear a real run's results to make room for a test."""
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    responses = _with_other_zones(names, {"z9": "2026-08-01 09:00 UTC"})
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")), reset_earlier=False)
+
+    assert transport.commands().count("SetPropertyValuesOfElements") == 1
+    assert "GetElementsByType" not in transport.commands()
+    assert report.zones_reset == ()
+    assert report.earlier_unchecked == ""
+
+
+def test_nothing_is_reset_when_nothing_of_this_run_landed() -> None:
+    """A run that reached none of the project's Zones -- the wrong export, a
+    locked file -- is no ground for clearing the ones an earlier run reached."""
+    names = [spec.name for spec in APARTMENT_PROPERTIES]
+    refused = {"success": False, "error": {"code": -2130312909, "message": "no access"}}
+    responses = _write_responses(names, [refused] * len(names))
+    connection, transport = connect(responses)
+
+    report = write_assessment(connection, _assessment(_apartment("apt-1")))
+
+    assert "GetElementsByType" not in transport.commands()
+    assert report.zones_reset == ()
+    assert "nothing of this run landed" in report.earlier_unchecked
 
 
 def test_an_empty_execution_result_is_a_failure_naming_the_cause() -> None:

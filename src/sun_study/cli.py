@@ -3224,11 +3224,17 @@ def report_write(connection: ArchicadConnection, written: WriteReport) -> None:
     to work out which. The project can answer that, so it is asked rather than
     left as an exercise -- but only after a failure, because it costs calls.
     """
-    typer.secho(
-        written.describe(),
-        fg=typer.colors.GREEN if written.complete else typer.colors.RED,
-        bold=True,
+    # Yellow for a write that is whole but could not look at the Zones an
+    # earlier run wrote to: nothing failed, and the schedule may still hold
+    # figures that are not this run's.
+    colour = (
+        typer.colors.RED
+        if not written.complete
+        else typer.colors.YELLOW
+        if written.earlier_unchecked
+        else typer.colors.GREEN
     )
+    typer.secho(written.describe(), fg=colour, bold=True)
     if not written.zones_refused:
         return
     diagnosis = diagnose_write_access(connection, written.zones_refused)
@@ -5723,8 +5729,15 @@ def archicad_selftest(
             init_properties(connection, classified)
             typer.echo(f"  properties ready in group {property_group_name()!r}")
 
+            # Not the whole study, so nothing else is reset: these are a few
+            # Zones given invented figures, and the Zones beside them may hold
+            # a real run's results.
             written = write_assessment(
-                connection, assessment, match=match, run_stamp="SELFTEST -- not a measurement"
+                connection,
+                assessment,
+                match=match,
+                run_stamp="SELFTEST -- not a measurement",
+                reset_earlier=False,
             )
             report_write(connection, written)
 
