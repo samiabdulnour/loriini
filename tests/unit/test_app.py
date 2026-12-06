@@ -565,6 +565,125 @@ def test_the_sun_angle_off_a_wall_goes_to_every_study_loriini_reads_the_sun_for(
     assert hidden_window.sun_angle.get() == "5"
 
 
+def every_study_ticked(hidden_window: Any) -> None:
+    """The three solar studies and the two shadow drawings, all queued."""
+    hidden_window.apartments.set("06 | Zone.Units")
+    hidden_window.communal.set("06 | Zone.Balcony")
+    for tick in (hidden_window.do_facade, hidden_window.do_plans, hidden_window.do_communal):
+        tick.set(True)
+    hidden_window.do_shadows.set(True)
+    hidden_window.do_shadow_hours.set(True)
+
+
+def test_the_adg_minimum_is_two_hours_and_says_nothing_until_it_is_three(
+    hidden_window: Any,
+) -> None:
+    """The window could only ever assess at Sydney's 2 hours, and a site in
+    Orange or Albury passed apartments the ADG fails. 2 hours is the ruleset's
+    own area and sends nothing, so a study set up before the choice existed
+    makes the commands it always made."""
+    assert list(hidden_window.adg_area._buttons) == ["sydney_metro", "other"]
+    assert [str(tile.cget("text")) for tile in hidden_window.adg_area._buttons.values()] == [
+        "2 hours",
+        "3 hours",
+    ]
+    assert hidden_window.adg_area.get() == "sydney_metro"
+    every_study_ticked(hidden_window)
+
+    assert not any("--area" in job.args for job in hidden_window.jobs())
+
+
+def test_three_hours_goes_to_every_study_held_against_the_adg_minimum(
+    hidden_window: Any,
+) -> None:
+    """The facade, the apartments and the communal space: the apartments pass
+    or fall short against it, and the other two total their areas at it. The
+    shadows are geometry and have no minimum to be held to."""
+    every_study_ticked(hidden_window)
+    hidden_window.adg_area.set("other")
+
+    jobs = hidden_window.jobs()
+    solar = (window.FACADE_JOB, window.PLANS_JOB, window.COMMUNAL_JOB)
+    carrying = [job for job in jobs if flag(job.args, "--area")]
+    assert len(carrying) == 3
+    for name in solar:
+        (job,) = [job for job in carrying if job.label.startswith(name)]
+        assert flag(job.args, "--area") == ["other"], name
+    assert {job.args[0] for job in carrying} == {"massing", "archicad-run"}
+    assert {job.args[0] for job in jobs if job not in carrying} >= {"shadow-plans", "shadows"}
+
+
+def test_the_adg_minimum_is_saved_with_the_settings_and_with_a_preset(
+    hidden_window: Any, settings_file: Path, tmp_path: Path
+) -> None:
+    """Where the site is belongs to the job, so it travels in the job's preset
+    as well as coming back the next morning."""
+    hidden_window.adg_area.set("other")
+    assert hidden_window.settings()["adg_area"] == "other"
+
+    hidden_window._remember()
+    preset = hidden_window.save_preset(tmp_path / "job" / "orange.json")
+    assert preset is not None
+
+    hidden_window.apply(hidden_window.factory)
+    assert hidden_window.adg_area.get() == "sydney_metro", "back to the defaults first"
+    hidden_window.apply(preferences.load())
+    assert hidden_window.adg_area.get() == "other"
+
+    hidden_window.apply(hidden_window.factory)
+    assert hidden_window.load_preset(preset) is True
+    assert hidden_window.adg_area.get() == "other"
+    assert hidden_window.adg_area._on == {"other"}, "and its tile is the lit one"
+
+
+def test_settings_from_before_the_adg_minimum_open_at_two_hours(hidden_window: Any) -> None:
+    """A file saved by the window that had no such row does not name it, and
+    reads as what that window did."""
+    older = {key: value for key, value in hidden_window.settings().items() if key != "adg_area"}
+    hidden_window.adg_area.set("other")
+
+    hidden_window.apply(hidden_window.factory)
+    hidden_window.apply(older)
+
+    assert hidden_window.adg_area.get() == "sydney_metro"
+
+
+@pytest.mark.parametrize("damaged", ["regional", "", "3", "OTHER", "sydney_metro, other"])
+def test_an_area_the_adg_does_not_have_opens_as_the_two_hours(
+    hidden_window: Any, damaged: str
+) -> None:
+    """A settings file edited by hand, or cut short. The other tile rows keep
+    a value they do not offer, with no tile lit; an area nobody offered is no
+    area, and held it would show no choice while the study ran at 2 hours. So
+    it costs that one setting and no more."""
+    hidden_window.adg_area.set("other")
+    every_study_ticked(hidden_window)
+
+    hidden_window.apply({"adg_area": damaged, "livable_suffix": "_M"})
+
+    assert hidden_window.adg_area.get() == "sydney_metro"
+    assert hidden_window.adg_area._on == {"sydney_metro"}, "one tile is always lit"
+    assert hidden_window.livable.get() == "_M", "the rest of the file is still read"
+    assert not any("--area" in job.args for job in hidden_window.jobs())
+
+
+@pytest.mark.parametrize("damaged", ['"elsewhere"', "3", "true", "null", '["other"]'])
+def test_a_damaged_area_in_the_settings_file_is_the_two_hours_when_the_window_opens(
+    hidden_window: Any, settings_file: Path, damaged: str
+) -> None:
+    """The same from the file itself, through the reading every start-up does:
+    a value that is not text is dropped or ignored there, and text that is no
+    area is put right here."""
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(f'{{"adg_area": {damaged}, "livable_suffix": "_M"}}', encoding="utf-8")
+
+    hidden_window.apply(preferences.load())
+
+    assert hidden_window.adg_area.get() == "sydney_metro"
+    assert hidden_window.adg_area._on == {"sydney_metro"}
+    assert hidden_window.livable.get() == "_M"
+
+
 def test_a_neighbouring_layer_is_exported_and_kept_out_of_the_denominator(
     hidden_window: Any,
 ) -> None:

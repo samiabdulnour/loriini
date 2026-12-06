@@ -2787,8 +2787,8 @@ BLOCK_RADIUS = 2
 #: maps and the facade's skin are banded on the one ramp, so the panel says
 #: hours of sun the way the sheets do.
 HOURS_RAMP = ("#141B70", "#3440BC", "#8590EE", "#4F9A1E", "#FFE04A", "#FFA01E", "#FF5A3D")
-#: The two answers to the ADG's two hours: the sun's amber for a flat that
-#: reaches them, the grey of no sun for one that falls short. Not blue:
+#: The two answers to the ADG's minimum: the sun's amber for a flat that
+#: reaches it, the grey of no sun for one that falls short. Not blue:
 #: on these sheets blue is the pin and the rail line, never an answer.
 MEETS, FALLS_SHORT = LIT, "#E6E6E6"
 
@@ -3185,7 +3185,7 @@ def _draw_drawing(
         box(t, outline=theme.FACE_EDGE, radius=corner)
 
     if kind.startswith("Apartments") and "total" in kind.lower():
-        # Each flat against the two hours: the share that meets it in the
+        # Each flat against the ADG's minimum: the share that meets it in the
         # sun's amber, the share that falls short in the grey of no sun.
         boundary()
         plate((MEETS, MEETS, FALLS_SHORT, MEETS, FALLS_SHORT, MEETS))
@@ -5124,6 +5124,25 @@ class Window:
             "three studies.",
         )
         self.sun_angle.set("5")
+
+        self.adg_area, row = self._tiles(
+            frame,
+            row,
+            "ADG minimum",
+            "The hours of sun the ADG asks for where the site is: 2 in Sydney, "
+            "Newcastle and Wollongong, 3 elsewhere in NSW.",
+            "The ADG asks for 2 hours of midwinter sun in the Sydney "
+            "Metropolitan Area and in the Newcastle and Wollongong local "
+            "government areas, and for 3 hours everywhere else in NSW. It is "
+            "the line each apartment passes or falls short of, and the one "
+            "the facade's and the communal space's areas are totalled at: the "
+            "area reaching 2 hours, or 3. The sun is measured the same either "
+            "way, so the bands and the heat maps do not move. A site outside "
+            "those three areas assessed at 2 hours passes apartments that "
+            "should fail. The communal study's threshold plan is drawn for "
+            "its own Minimum hours, not for this. Used by all three studies.",
+        )
+        self.adg_area.set(self.ADG_AREA)
 
         self.do_plans = tk.BooleanVar(value=False)
         # The study's own box. Everything from here to the end of the block
@@ -7898,6 +7917,7 @@ class Window:
             "floor_grid": self.floor_grid,
             "see_through_glass": self.see_glass,
             "sun_angle": self.sun_angle,
+            "adg_area": self.adg_area,
             "layout_subset": self.subset,
             **{f"shadow_layers_{short.lower()}": box for short, _role, box in self.shadow_rows},
             "shadow_terrain_layers": self.terrain_layers,
@@ -8060,6 +8080,12 @@ class Window:
                 continue
             box.delete(0, "end")
             box.insert(0, value)
+        # A row of tiles keeps a value it does not offer, which is right for
+        # a number somebody once typed. An area is not that: the ADG has these
+        # two and no third, and one held unlit would read as no choice made
+        # while the study quietly ran at 2 hours. So it is the 2 hours, lit.
+        if self.adg_area.get() not in self.TILE_WORDS["ADG minimum"]:
+            self.adg_area.set(self.ADG_AREA)
         for name, state in self._ticks().items():
             ticked = saved.get(name)
             if isinstance(ticked, bool):
@@ -8872,6 +8898,7 @@ class Window:
         "Drawing quality": GRID_WORDS,
         "Glass": {"off": "Solid", "30": "All glass", "80": "Clear only"},
         "Sun on a wall": {"5": "From 5°", "0": "From 0°"},
+        "ADG minimum": {"sydney_metro": "2 hours", "other": "3 hours"},
         "Site lands at": {
             "Project location": "Project location",
             "Project origin": "Project origin",
@@ -9031,6 +9058,16 @@ class Window:
                 "From 0° — the sun counts until it is parallel to the wall.",
             ),
         ),
+        # The values are the ruleset's two areas, as ``--area`` spells them.
+        "ADG minimum": (
+            (
+                "sydney_metro",
+                "adg_2_hours",
+                "2 hours — the Sydney Metropolitan Area and the Newcastle and "
+                "Wollongong local government areas.",
+            ),
+            ("other", "adg_3_hours", "3 hours — everywhere else in NSW."),
+        ),
         "Floor use": (
             (
                 "By level",
@@ -9150,6 +9187,17 @@ class Window:
         the commands it makes now (D199)."""
         chosen = self.sun_angle.get().strip()
         return ["--min-sun-angle", chosen] if chosen and chosen != "5" else []
+
+    #: The ruleset's own area, and so the one ``--area`` is not sent for.
+    ADG_AREA: ClassVar[str] = "sydney_metro"
+
+    def _area_args(self) -> list[str]:
+        """``--area other`` for the 3 hours, or nothing for the ruleset's own
+        2 -- so the commands a study made before the choice existed are the
+        commands it makes now, as with the angle above. Only ever the other
+        area: anything else is not one the ruleset has, and the command would
+        refuse it."""
+        return ["--area", "other"] if self.adg_area.get().strip() == "other" else []
 
     def _day_args(self, day: str) -> list[str]:
         """``--date`` for one day, or nothing on the ruleset's own.
@@ -9844,7 +9892,7 @@ class Window:
             # the model to them and drop whatever else the scheme casts.
             for name in self._listed(self.context):
                 args += ["--require-layer", name]
-            args += self._band_args() + self._glass_args() + self._angle_args()
+            args += self._band_args() + self._glass_args() + self._angle_args() + self._area_args()
             args += [
                 "--model-bands",
                 "--model-flat" if self.do_floors.get() else "--no-model-flat",
@@ -9931,7 +9979,7 @@ class Window:
             # total alone, it would switch on a second ray cast for nothing.
             if times or heat:
                 args += ["--patch-grid", self.floor_grid.get().strip() or "0.25"]
-            args += self._band_args() + self._glass_args() + self._angle_args()
+            args += self._band_args() + self._glass_args() + self._angle_args() + self._area_args()
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
             if self.shadow_subset.get():
@@ -9978,7 +10026,7 @@ class Window:
                 args += ["--layer-combination", self.combination.get()]
             for name in self._listed(self.hide):
                 args += ["--hide-layer", name]
-            args += self._band_args() + self._glass_args() + self._angle_args()
+            args += self._band_args() + self._glass_args() + self._angle_args() + self._area_args()
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
             if self.adg_subset.get():
@@ -10391,7 +10439,9 @@ class Window:
             "A solar analysis run leaves each apartment's measured sun on its zone, "
             "saved with the project, with the date of the run. The export reads it, "
             "however long ago it was run, and says the date; an apartment with none is "
-            "copied as the fields below say. Off: the two are always copied.",
+            "copied as the fields below say. Solar 2h is the field's name whatever "
+            "the site: what it holds is whether the apartment met the ADG minimum "
+            "that run was set to, 2 hours or 3. Off: the two are always copied.",
             title="Solar from the solar study",
         )
         row += 1
