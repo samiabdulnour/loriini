@@ -175,8 +175,15 @@ class BuildingAssessment:
         )
 
 
+#: How far under the minimum still meets it, in minutes. A figure is a weighted
+#: sum of floating-point terms, and one that is two hours exactly on paper can
+#: arrive as 119.99999999999999; that is the arithmetic and not the apartment.
+#: A thousandth of a second is far below anything a run can resolve.
+MEETS_TOLERANCE_MINUTES = 1e-5
+
+
 def _meets(value: float | None, minimum: float) -> bool:
-    return value is not None and value >= minimum
+    return value is not None and value >= minimum - MEETS_TOLERANCE_MINUTES
 
 
 def assess_building(
@@ -208,13 +215,13 @@ def assess_building(
                 no_sunlight = living <= 0.0
                 governing = living
             else:  # living_room_only
-                meets = living >= minimum
+                meets = _meets(living, minimum)
                 no_sunlight = living <= 0.0
                 governing = living
         elif interpretation.compliance_requires is Requires.BOTH:
             # The apartment is governed by whichever of the two is worse.
             governing = min(living, open_space)
-            meets = governing >= minimum
+            meets = _meets(governing, minimum)
             no_sunlight = (
                 max(living, open_space) <= 0.0
                 if interpretation.no_sunlight_requires is Requires.BOTH

@@ -66,6 +66,7 @@ __all__ = [
     "BandedResult",
     "SunlightResult",
     "Weighting",
+    "area_weighted_mean",
     "band_by_area",
     "candidate_rays",
     "cumulative_minutes",
@@ -339,6 +340,18 @@ class SunlightResult:
         return dict(zip(self.parent_ids, self.cumulative_minutes.tolist(), strict=True))
 
 
+def area_weighted_mean(values: FloatArray, areas: FloatArray) -> float:
+    """The mean of ``values``, each counted for the area its sample stands for.
+
+    The plain mean when the areas carry no weight at all, which is a group of
+    samples nobody measured rather than a figure of zero.
+    """
+    total = float(np.sum(areas))
+    if total <= 0.0:
+        return float(np.mean(values))
+    return float(areas @ values) / total
+
+
 def lit_share_per_instant(points: SamplePoints, sunlit: BoolArray) -> FloatArray:
     """Area-weighted sunlit share of each parent at each instant.
 
@@ -396,20 +409,17 @@ def summarise_by_parent(
 
     parents = points.unique_parents
 
-    # Wrapped rather than bound to `np.mean`/`np.min` directly: the two are
-    # overloaded, and the type of a variable holding either one is not
-    # something a type checker can call.
-    def reduce(values: FloatArray) -> float:
-        return float(np.mean(values) if reducer == "mean" else np.min(values))
+    # The mean is weighted by the area each sample stands for, as
+    # ``lit_share_per_instant`` is and for its reason: an element's samples
+    # are not all the same size once it has more than one face or window.
+    def reduce(values: FloatArray, mask: BoolArray) -> float:
+        if reducer == "mean":
+            return area_weighted_mean(values[mask], points.areas[mask])
+        return float(np.min(values[mask]))
 
-    cumulative = np.array(
-        [reduce(per_sample_cumulative[points.mask_for(pid)]) for pid in parents],
-        dtype=np.float64,
-    )
-    continuous = np.array(
-        [reduce(per_sample_continuous[points.mask_for(pid)]) for pid in parents],
-        dtype=np.float64,
-    )
+    masks = [points.mask_for(pid) for pid in parents]
+    cumulative = np.array([reduce(per_sample_cumulative, mask) for mask in masks], dtype=np.float64)
+    continuous = np.array([reduce(per_sample_continuous, mask) for mask in masks], dtype=np.float64)
 
     return SunlightResult(
         parent_ids=parents,
