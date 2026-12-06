@@ -2209,9 +2209,17 @@ def report_area_bands(
         else np.zeros(len(series.floor_minutes), dtype=bool)
     )
 
+    # Totalled at the minimum the run was assessed against, not at the 2 hours
+    # the banding defaults to: on a site held to 3, a table headed ">2hrs"
+    # beside apartments failing at 3 is two answers to one question.
+    minimum = result.assessment.minimum_minutes
     tables = {
-        "inside (rooms)": band_by_area(samples, series.floor_minutes, mask=~outside),
-        "outside (open space)": band_by_area(samples, series.floor_minutes, mask=outside),
+        "inside (rooms)": band_by_area(
+            samples, series.floor_minutes, threshold_minutes=minimum, mask=~outside
+        ),
+        "outside (open space)": band_by_area(
+            samples, series.floor_minutes, threshold_minutes=minimum, mask=outside
+        ),
     }
     for where, table in tables.items():
         typer.secho(f"  {where}: {table.total_area_m2:.1f} m2 of floor", bold=True)
@@ -2245,7 +2253,7 @@ def report_area_bands(
     sheet_tables: dict[str, Sequence[TableRow]] = {}
     sheet_titles: dict[str, str] = {}
     if bands:
-        whole = band_by_area(samples, series.floor_minutes)
+        whole = band_by_area(samples, series.floor_minutes, threshold_minutes=minimum)
         # The same figures the console prints, on the sheet where a reader
         # looks for them rather than in a terminal nobody keeps.
         sheet_tables["Bands"] = (
@@ -3224,11 +3232,17 @@ def report_write(connection: ArchicadConnection, written: WriteReport) -> None:
     to work out which. The project can answer that, so it is asked rather than
     left as an exercise -- but only after a failure, because it costs calls.
     """
-    typer.secho(
-        written.describe(),
-        fg=typer.colors.GREEN if written.complete else typer.colors.RED,
-        bold=True,
+    # Yellow for a write that is whole but could not look at the Zones an
+    # earlier run wrote to: nothing failed, and the schedule may still hold
+    # figures that are not this run's.
+    colour = (
+        typer.colors.RED
+        if not written.complete
+        else typer.colors.YELLOW
+        if written.earlier_unchecked
+        else typer.colors.GREEN
     )
+    typer.secho(written.describe(), fg=colour, bold=True)
     if not written.zones_refused:
         return
     diagnosis = diagnose_write_access(connection, written.zones_refused)
@@ -5723,8 +5737,15 @@ def archicad_selftest(
             init_properties(connection, classified)
             typer.echo(f"  properties ready in group {property_group_name()!r}")
 
+            # Not the whole study, so nothing else is reset: these are a few
+            # Zones given invented figures, and the Zones beside them may hold
+            # a real run's results.
             written = write_assessment(
-                connection, assessment, match=match, run_stamp="SELFTEST -- not a measurement"
+                connection,
+                assessment,
+                match=match,
+                run_stamp="SELFTEST -- not a measurement",
+                reset_earlier=False,
             )
             report_write(connection, written)
 
@@ -5939,6 +5960,19 @@ def archicad_run(
         bool,
         typer.Option("--write/--no-write", help="Write the results back onto the project's Zones."),
     ] = False,
+    reset_earlier: Annotated[
+        bool,
+        typer.Option(
+            "--reset-earlier/--keep-earlier",
+            help=(
+                "With --write: a Zone that holds an earlier run's results and is not in "
+                "this run is set back to not assessed, so a schedule never shows two "
+                "runs as one. Say --keep-earlier when this run is deliberately of part "
+                "of the project -- one building of two -- and the rest should keep "
+                "what it has."
+            ),
+        ),
+    ] = True,
     draw: Annotated[
         bool,
         typer.Option(
@@ -6450,7 +6484,13 @@ def archicad_run(
             typer.echo("")
             who = licence.licensee()
             try:
-                written = write_assessment(connection, result.assessment, match=match, licensee=who)
+                written = write_assessment(
+                    connection,
+                    result.assessment,
+                    match=match,
+                    licensee=who,
+                    reset_earlier=reset_earlier,
+                )
             except ArchicadError as error:
                 # Not fatal when a drawing was also asked for. A fill is
                 # geometry on a layer: it needs no property, no classification

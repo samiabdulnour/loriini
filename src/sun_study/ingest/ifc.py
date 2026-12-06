@@ -28,6 +28,7 @@ convention is documented and tested.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -67,11 +68,13 @@ FloatArray = npt.NDArray[np.float64]
 __all__ = [
     "GLAZING_CLASSES",
     "OCCLUDER_CLASSES",
+    "VEGETATION_LAYER_WORDS",
     "VOID_CLASSES",
     "GeoreferencingError",
     "GlassReport",
     "IfcElement",
     "IfcModel",
+    "VegetationReport",
     "read_ifc",
     "read_model",
 ]
@@ -105,6 +108,20 @@ OCCLUDER_CLASSES = (
     "IfcMember",
     "IfcBeam",
 )
+
+
+#: Words in a layer's name that say it holds planting. Matched whole, so a
+#: layer of street furniture is not a layer of trees; and ``plant`` is not
+#: here, because a plant room is not planting. See ``IfcElement.is_vegetation``.
+VEGETATION_LAYER_WORDS = frozenset(
+    {"tree", "trees", "vegetation", "planting", "shrub", "shrubs", "hedge", "hedges", "foliage"}
+)
+
+#: What a tree placed from a library is exported as: an object or a morph is
+#: a proxy from the add-on and from most translators, and a furnishing element
+#: from some. Nothing else is taken for planting on its layer's word alone --
+#: a wall or a slab on a layer called "Planting" is a planter, and it shades.
+_PLANTED_CLASSES = ("IfcBuildingElementProxy", "IfcFurnishingElement", "IfcGeographicElement")
 
 
 class GeoreferencingError(Exception):
@@ -158,6 +175,28 @@ class IfcElement:
     """
 
     @property
+    def is_vegetation(self) -> bool:
+        """Whether this is planting, which solar access is measured without
+        (D10: "not including trees").
+
+        A model says so in one of two ways. IFC 4.3 has a type for it. Short
+        of that, a tree is an object like any other, and what marks it is the
+        layer the office keeps its planting on -- so an object on a layer
+        named for trees or planting is taken for one. A terrain mesh never is:
+        the add-on sends it as a geographic element with no type, and the
+        ground shades whatever layer it is on.
+        """
+        if self.ifc_class not in _PLANTED_CLASSES:
+            return False
+        if self.ifc_class == "IfcGeographicElement":
+            kind = self.predefined_type.upper()
+            if kind == "VEGETATION":
+                return True
+            if kind in ("", "TERRAIN"):
+                return False
+        return not VEGETATION_LAYER_WORDS.isdisjoint(re.findall(r"[a-z]+", self.layer.casefold()))
+
+    @property
     def centroid(self) -> FloatArray:
         return np.asarray(self.mesh.vertices.mean(axis=0), dtype=np.float64)
 
@@ -201,6 +240,28 @@ class GlassReport:
             + (f", {self.removed} of them all glass" if self.removed else "")
             + "; windows, doors and curtain walls stay solid"
         )
+
+
+@dataclass(frozen=True)
+class VegetationReport:
+    """What ``IfcModel.without_vegetation`` took out."""
+
+    elements: int
+    layers: tuple[str, ...]
+    """The layers they were on, for somebody to check against their own."""
+
+    def describe(self) -> str:
+        if not self.elements:
+            return (
+                "no vegetation recognised: nothing in the model is typed as vegetation "
+                "and no object is on a layer named for trees or planting, so a tree "
+                "modelled on any other layer casts a shadow in this run"
+            )
+        count = f"{self.elements} element{'' if self.elements == 1 else 's'}"
+        where = ", ".join(repr(layer) for layer in self.layers[:6])
+        more = f" and {len(self.layers) - 6} more" if len(self.layers) > 6 else ""
+        on = f" on {where}{more}" if where else " typed as vegetation"
+        return f"vegetation left out: {count}{on}"
 
 
 @dataclass(frozen=True)
@@ -305,6 +366,22 @@ class IfcModel:
             from_pct=from_pct, faces=faces, elements=touched, removed=removed, carried=carried
         )
         return replace(self, elements=tuple(kept)), report
+
+    def without_vegetation(self) -> tuple[IfcModel, VegetationReport]:
+        """The model with its planting taken out, and what that was.
+
+        Every header said "vegetation excluded" and nothing excluded it: a
+        tree a metre from a window took it from 360 minutes to 32 under that
+        line. Done to the model rather than to an occluder set, as
+        ``without_glass`` is and for its reason.
+        """
+        planted = [element for element in self.elements if element.is_vegetation]
+        if not planted:
+            return self, VegetationReport(0, ())
+        gone = {element.global_id for element in planted}
+        layers = tuple(sorted({element.layer for element in planted if element.layer}))
+        kept = tuple(element for element in self.elements if element.global_id not in gone)
+        return replace(self, elements=kept), VegetationReport(len(planted), layers)
 
     def by_id(self, global_id: str) -> IfcElement | None:
         return next((e for e in self.elements if e.global_id == global_id), None)

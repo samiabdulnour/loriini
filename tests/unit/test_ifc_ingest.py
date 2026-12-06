@@ -477,6 +477,93 @@ def test_provenance_records_the_assumptions(scene: Any) -> None:
     assert "context radius unlimited" in scene.config.describe()
 
 
+def _a_tree(layer: str, ifc_class: str = "IfcBuildingElementProxy", kind: str = "") -> Any:
+    """A four-metre block where a tree would stand, as an export sends one."""
+    from sun_study.core.geometry import box
+    from sun_study.ingest.ifc import IfcElement
+
+    return IfcElement(
+        global_id=f"tree-on-{layer}-{ifc_class}",
+        ifc_class=ifc_class,
+        name="Tree 01",
+        long_name="",
+        predefined_type=kind,
+        storey=None,
+        mesh=box((2.0, -3.0, 0.0), (4.0, -1.0, 4.0)),
+        layer=layer,
+    )
+
+
+@pytest.mark.parametrize(
+    ("layer", "ifc_class", "kind", "planted"),
+    [
+        ("L | Trees", "IfcBuildingElementProxy", "", True),
+        ("Landscape-Planting", "IfcFurnishingElement", "", True),
+        ("03 Site.Vegetation.Existing", "IfcBuildingElementProxy", "", True),
+        ("anything", "IfcGeographicElement", "VEGETATION", True),
+        ("L | Trees", "IfcGeographicElement", "USERDEFINED", True),
+        # Whole words: a street is not a tree, and a plant room is not planting.
+        ("Street Furniture", "IfcBuildingElementProxy", "", False),
+        ("M | Plant Room", "IfcBuildingElementProxy", "", False),
+        # A planter is built, and shades: only an object goes on its layer's word.
+        ("Landscape-Planting", "IfcWall", "", False),
+        ("Landscape-Planting", "IfcSlab", "", False),
+        # The ground, which the add-on sends untyped and an IFC as terrain.
+        ("L | Trees", "IfcGeographicElement", "", False),
+        ("L | Trees", "IfcGeographicElement", "TERRAIN", False),
+        ("", "IfcBuildingElementProxy", "", False),
+    ],
+)
+def test_what_is_taken_for_planting(layer: str, ifc_class: str, kind: str, planted: bool) -> None:
+    assert _a_tree(layer, ifc_class, kind).is_vegetation is planted
+
+
+def test_a_tree_casts_no_shadow_and_the_run_says_what_it_left_out() -> None:
+    """D10: solar access is measured "not including trees". Every header said
+    "vegetation excluded" and nothing excluded it -- a tree a metre from a
+    window took it from 360 minutes to 32 under that line."""
+    from dataclasses import replace
+
+    model = read_ifc(SAMPLE)
+    config = SceneConfig(timezone="Australia/Sydney")
+    bare = build_scene(model, config)
+
+    planted = build_scene(replace(model, elements=(*model.elements, _a_tree("L | Trees"))), config)
+    assert planted.occluders.triangle_count == bare.occluders.triangle_count
+    assert planted.provenance["vegetation"] == "vegetation left out: 1 element on 'L | Trees'"
+    assert "vegetation left out: 1 element on 'L | Trees'" in planted.describe()
+
+    # On a layer that says nothing, it is a block like any other and shades;
+    # the run cannot know, and says that it cannot.
+    unmarked = build_scene(replace(model, elements=(*model.elements, _a_tree("Objects"))), config)
+    assert unmarked.occluders.triangle_count == bare.occluders.triangle_count + 12
+    assert "no vegetation recognised" in unmarked.describe()
+    assert "casts a shadow in this run" in unmarked.describe()
+
+    # And kept when the run is asked to keep it.
+    kept = build_scene(
+        replace(model, elements=(*model.elements, _a_tree("L | Trees"))),
+        SceneConfig(timezone="Australia/Sydney", include_vegetation=True),
+    )
+    assert kept.occluders.triangle_count == bare.occluders.triangle_count + 12
+    assert "vegetation included" in kept.config.describe()
+
+
+def test_a_massing_study_leaves_the_trees_out_too() -> None:
+    from dataclasses import replace
+
+    from sun_study.ingest.scene import MassingConfig, massing_subject
+
+    model = read_ifc(SAMPLE)
+    config = MassingConfig(timezone="Australia/Sydney")
+    bare = massing_subject(model, config)
+    planted = massing_subject(
+        replace(model, elements=(*model.elements, _a_tree("L | Trees"))), config
+    )
+    assert len(planted.solids) == len(bare.solids)
+    assert planted.vegetation == "vegetation left out: 1 element on 'L | Trees'"
+
+
 # ---------------------------------------------------------------------------
 # Golden results -- fail CI on drift (brief section 7).
 # ---------------------------------------------------------------------------
@@ -630,6 +717,26 @@ def test_a_site_without_a_placement_reports_no_rotation(tmp_path: Path) -> None:
 # room glazing. That does not fail; it returns an optimistically wrong number,
 # which is the failure mode this project exists to avoid.
 # ---------------------------------------------------------------------------
+def _into_a_door(model: Any, victim: Any) -> None:
+    """Replace a window with a door in the same place: what Archicad exports
+    for a balcony slider."""
+    door = model.create_entity(
+        "IfcDoor",
+        GlobalId=victim.GlobalId,
+        OwnerHistory=victim.OwnerHistory,
+        Name=victim.Name,
+        ObjectPlacement=victim.ObjectPlacement,
+        Representation=victim.Representation,
+        OverallHeight=victim.OverallHeight,
+        OverallWidth=victim.OverallWidth,
+    )
+    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
+        relation.RelatedElements = tuple(
+            door if e.id() == victim.id() else e for e in relation.RelatedElements
+        )
+    model.remove(victim)
+
+
 def _mark_openings(source: Path, destination: Path, suffix: str = "_L") -> Path:
     """The fixture, renamed to the ``_L`` convention, with one opening a door.
 
@@ -652,21 +759,7 @@ def _mark_openings(source: Path, destination: Path, suffix: str = "_L") -> Path:
     # in Archicad, and doors were 110 of 252 marked openings in the reference
     # project -- reading windows alone would drop nearly half the glazing.
     victim = next(w for w in windows if (w.Name or "").endswith(suffix))
-    door = model.create_entity(
-        "IfcDoor",
-        GlobalId=victim.GlobalId,
-        OwnerHistory=victim.OwnerHistory,
-        Name=victim.Name,
-        ObjectPlacement=victim.ObjectPlacement,
-        Representation=victim.Representation,
-        OverallHeight=victim.OverallHeight,
-        OverallWidth=victim.OverallWidth,
-    )
-    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
-        relation.RelatedElements = tuple(
-            door if e.id() == victim.id() else e for e in relation.RelatedElements
-        )
-    model.remove(victim)
+    _into_a_door(model, victim)
 
     model.write(str(destination))
     return destination
@@ -711,6 +804,28 @@ def test_an_apartment_nothing_was_measured_for_is_named(tmp_path: Path) -> None:
     plain = _suffix_scene(marked)
     assert plain.provenance["apartments_without_a_measured_opening"] == ()
     assert "WARNING" not in plain.describe()
+
+
+def test_a_named_living_room_with_no_window_is_named_too(tmp_path: Path) -> None:
+    """The same loss by the other route. Rooms matched by name, nothing on a
+    layer: a living room whose only glazing is a slider, exported as a door
+    and so not read, used to leave the count and the run said nothing. Three
+    of four meeting the minimum read as two of two."""
+    model = ifcopenshell.open(str(SAMPLE))
+    victim = min(model.by_type("IfcWindow"), key=lambda w: w.Name)
+    lost = victim.Name
+    _into_a_door(model, victim)
+    path = tmp_path / "slider.ifc"
+    model.write(str(path))
+
+    scene = build_scene(read_ifc(path), SceneConfig(timezone="Australia/Sydney"))
+    whole = build_scene(read_ifc(SAMPLE), SceneConfig(timezone="Australia/Sydney"))
+
+    assert whole.provenance["apartments_without_a_measured_opening"] == ()
+    missing = scene.provenance["apartments_without_a_measured_opening"]
+    assert isinstance(missing, tuple) and len(missing) == 1, (lost, missing)
+    assert "WARNING: 1 apartment zone has no measured living-room opening" in scene.describe()
+    assert missing[0] in scene.describe()
 
 
 def test_a_marked_door_is_glazing_too(tmp_path: Path) -> None:
@@ -1314,3 +1429,77 @@ def test_a_space_finds_its_storey_through_the_aggregate_when_it_has_no_container
     assert ifc_module._storey_name(Space(Building(), Storey())) == "LEVEL 02"
 
     assert ifc_module._storey_name(Space()) is None
+
+
+# ---------------------------------------------------------------------------
+# An L-shaped living room. Its bounding box and its centroid both describe a
+# rectangle it is not, and each was trusted where the room's own outline was
+# wanted.
+# ---------------------------------------------------------------------------
+def _an_l_shaped_room() -> Any:
+    """Two legs meeting at the origin corner: 10 x 4 m along x, 4 x 6 m up y.
+    The notch they leave is x 4..10, y 4..10."""
+    from sun_study.core.geometry import TriangleMesh, box
+
+    mesh = TriangleMesh.concatenate(
+        [box((0.0, 0.0, 0.0), (10.0, 4.0, 2.7)), box((0.0, 4.0, 0.0), (4.0, 10.0, 2.7))]
+    )
+    return _thing("living", "IfcSpace", mesh)
+
+
+def _a_window(x0: float, y0: float, x1: float, y1: float) -> Any:
+    from sun_study.core.geometry import box
+
+    return _thing("window", "IfcWindow", box((x0, y0, 0.9), (x1, y1, 2.1)))
+
+
+def test_a_window_on_the_notch_wall_of_an_l_looks_out_not_in() -> None:
+    """The room's centroid is behind this window's back. Outward was taken as
+    away from the centroid, so the inner face was measured: 0 minutes and DOES
+    NOT COMPLY for a living room in full sun."""
+    from sun_study.ingest.scene import _outward_from
+
+    room = _an_l_shaped_room()
+    # In the 200 mm wall along y = 4, on the long leg, looking north into the notch.
+    window = _a_window(7.0, 4.0, 9.0, 4.2)
+
+    assert (window.centroid - room.centroid)[1] < 0.0, "the fixture must have the trap in it"
+    outward = _outward_from(window, room)
+    assert outward[1] == pytest.approx(1.0) and outward[0] == pytest.approx(0.0)
+
+    grid = planar_face_grid(window.mesh, "living", outward)
+    assert grid is not None
+    assert np.allclose(grid.normals, [0.0, 1.0, 0.0])
+    assert grid.positions[:, 1].min() > 4.2, "sampled on the face that sees the sky"
+
+
+def test_a_window_on_an_ordinary_wall_still_looks_out() -> None:
+    from sun_study.ingest.scene import _outward_from
+
+    room = _an_l_shaped_room()
+    south = _outward_from(_a_window(2.0, -0.2, 4.0, 0.0), room)
+    west = _outward_from(_a_window(-0.2, 6.0, 0.0, 8.0), room)
+    assert south[1] == pytest.approx(-1.0)
+    assert west[0] == pytest.approx(-1.0)
+
+
+def test_a_window_in_the_notch_of_an_l_is_not_the_living_rooms() -> None:
+    """A bedroom fills the notch and has a window on the far wall. By its box
+    the living room contains that window; by its plan it is three metres off.
+    Nearest-box gave the bedroom's glazing to the living room: 180 minutes
+    reported for a room whose own windows had none."""
+    from sun_study.ingest.scene import WINDOW_MAX_DISTANCE_M, _distance_to_space, _nearest_space
+
+    room = _an_l_shaped_room()
+    bedrooms = _a_window(10.0, 6.0, 10.2, 8.0)
+    own = _a_window(7.0, 4.0, 9.0, 4.2)
+
+    lower, upper = room.bounds
+    assert bool(
+        np.all(bedrooms.centroid >= lower - 0.2) and np.all(bedrooms.centroid <= upper + 0.2)
+    )
+    assert _distance_to_space(bedrooms.centroid, room) == pytest.approx(3.0, abs=0.01)
+    assert _nearest_space(bedrooms, (room,), WINDOW_MAX_DISTANCE_M) is None
+
+    assert _distance_to_space(own.centroid, room) == pytest.approx(0.1, abs=0.01)
+    assert _nearest_space(own, (room,), WINDOW_MAX_DISTANCE_M) is room

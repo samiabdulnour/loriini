@@ -352,6 +352,48 @@ def test_mean_and_min_reducers_differ_when_samples_disagree() -> None:
     assert mean.cumulative_minutes[1] == pytest.approx(360.0)
 
 
+def test_a_small_window_does_not_outvote_a_large_one() -> None:
+    """A living room's figure is the share of its glazing in sun, so each
+    sample counts for the area it stands for.
+
+    The windows of one room are gridded each to its own size. A 3.0 x 2.4 m
+    slider lit for 105 minutes beside a 0.1 x 2.4 m slot lit for all 360 was
+    reported at 120.9 minutes, counted one sample one vote, and passed at two
+    hours. Of that glazing 97% had 105 minutes: 113.2, which does not.
+    """
+    slider = SamplePoints(
+        positions=np.array([[x * 0.2, 0.0, 1.0] for x in range(15)], dtype=np.float64),
+        normals=np.tile([0.0, 1.0, 0.0], (15, 1)),
+        areas=np.full(15, 3.0 * 2.4 / 15),
+        parent_ids=("living",) * 15,
+    )
+    slot = SamplePoints(
+        positions=np.array([[4.0, 0.0, 1.0]], dtype=np.float64),
+        normals=np.array([[0.0, 1.0, 0.0]]),
+        areas=np.array([0.1 * 2.4]),
+        parent_ids=("living",),
+    )
+    points = SamplePoints.concatenate([slider, slot])
+    # 37 instants at ten minutes: 360 minutes, trapezoidal. The slider is lit
+    # for the first 105 of them, the slot throughout.
+    sunlit = np.zeros((16, 37), dtype=bool)
+    sunlit[:15, :11] = True
+    sunlit[15, :] = True
+
+    result = summarise_by_parent(points, sunlit, 10.0)
+    slider_minutes = float(summarise_by_parent(slider, sunlit[:15], 10.0).cumulative_minutes[0])
+
+    glazing = 3.0 * 2.4 + 0.1 * 2.4
+    expected = (slider_minutes * 3.0 * 2.4 + 360.0 * 0.1 * 2.4) / glazing
+    assert result.cumulative_minutes[0] == pytest.approx(expected)
+    assert result.cumulative_minutes[0] < slider_minutes + 10.0
+    # And the minutes agree with the per-instant shares they are the sum of.
+    shares = lit_share_per_instant(points, sunlit)[0]
+    assert result.cumulative_minutes[0] == pytest.approx(
+        float(shares @ instant_weights(37, 10.0, Weighting.TRAPEZOIDAL))
+    )
+
+
 def test_unknown_reducer_is_rejected() -> None:
     with pytest.raises(ValueError, match="reducer"):
         summarise_by_parent(build_two_element_samples(), np.ones((3, 5), bool), 10.0, reducer="max")
