@@ -7772,3 +7772,42 @@ layer, by the ids it placed -- are unchanged.
 *What this changes:* nothing where the move works, which is everywhere
 it has been run. Where it does not, a stopped run with the reason in
 place of a floor plan with its annotation gone.
+
+---
+
+### D214 — A run goes into the project it was started for, or stops
+
+**What was there.** The window reads a project at Refresh and sends each
+job the port it read it from. If that Archicad had closed by the time Run
+was pressed, the command found nothing on the port and fell through to
+"the one Archicad that is running" -- a convenience meant for a person at
+a terminal who named no port. With two projects open and one since
+closed, the one still running was the other project: the run switched its
+layers, drew its sheets from the first project's settings, and saved it.
+
+**A port that was named is that Archicad and no other.** Nothing
+answering there stops the run, says the Archicad it was started for is no
+longer there, and lists what is still running without touching it. Only a
+run given no `--port` falls through, as before.
+
+**And a run can be told which project it is for.** `--expect-project`, on
+every command that takes `--port`: the project's path, or its name, or
+`Untitled`. The first thing the run reads is which project is open, and
+it stops if it is another or if that cannot be read. The window sends it
+on every job, from the project the page was filled from; the path where
+Archicad gives one, because an archived copy of a job has the same file
+name. Left out, nothing is checked, so a command typed by hand behaves as
+it did. A project saved under a new name since Refresh stops too, and
+asks for Refresh: the page may be stale and reading it again is cheap.
+
+**What it cannot tell.** Two projects never saved: both are `Untitled`.
+
+**How the command knows.** `_connect` asks the running command whether
+its port came from the command line, rather than each of sixteen commands
+passing that down. Typer carries its own copy of Click and offers no
+public way to ask, so `cli.py` imports from `typer._click`; the tests run
+the real commands through it, and a Typer that moves it fails there.
+
+*What this changes:* a run started from a stale page stops with the
+reason. Checked against stand-in Archicads; what `GetProjectInfo` gives
+for a Teamwork project's path has not been read from a real one.
