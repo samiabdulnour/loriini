@@ -394,9 +394,11 @@ class Scene:
         if isinstance(uncounted, tuple) and uncounted:
             shown = ", ".join(str(name) for name in uncounted[:12])
             more = f" and {len(uncounted) - 12} more" if len(uncounted) > 12 else ""
+            one = len(uncounted) == 1
             lines.append(
-                f"  WARNING: {len(uncounted)} apartment zones have no measured living-room "
-                f"opening and are NOT in the count below: {shown}{more}."
+                f"  WARNING: {len(uncounted)} apartment {'zone has' if one else 'zones have'} "
+                f"no measured living-room opening and {'is' if one else 'are'} NOT in the "
+                f"count below: {shown}{more}."
             )
             lines.append(
                 "    Each needs an opening the run can match to it"
@@ -1285,14 +1287,23 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
         assessed += 1
 
     # An apartment nothing was measured for is not in the result at all, so
-    # the count it is missing from has to say so. Only where the apartments
-    # were named by layer: without that every Zone is a candidate, and a
-    # corridor with no slider is not news.
-    uncounted: tuple[str, ...] = ()
+    # the count it is missing from has to say so, however the apartments were
+    # told apart: named by layer, every Zone on it is one; otherwise it is
+    # the Zones the run itself took for living rooms, by a marked opening or
+    # by name. A slider exported as a door, a curtain wall, a window that
+    # would not grid each took its apartment out of the count without a word
+    # unless the layers had been named: three of four meeting the minimum
+    # read as two of two (D202). Only a run told nothing at all -- no layer,
+    # no mark, no name -- has every Zone as a candidate, and there a corridor
+    # with no window is not news.
+    expected: tuple[IfcElement, ...] = ()
     if config.apartment_zone_layers:
-        uncounted = tuple(
-            sorted(space.name for space in spaces if space.global_id not in measured_rooms)
-        )
+        expected = spaces
+    elif config.livable_opening_suffix or config.living_room_space_names:
+        expected = tuple(space for space in spaces if space.global_id in living_rooms)
+    uncounted = tuple(
+        sorted(space.name for space in expected if space.global_id not in measured_rooms)
+    )
 
     # D7. A Zone is the balcony's actual extent; a slab is whatever happened to
     # be drawn under it, and may run past the balustrade or stop short of it.

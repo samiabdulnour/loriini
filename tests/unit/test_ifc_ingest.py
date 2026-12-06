@@ -630,6 +630,26 @@ def test_a_site_without_a_placement_reports_no_rotation(tmp_path: Path) -> None:
 # room glazing. That does not fail; it returns an optimistically wrong number,
 # which is the failure mode this project exists to avoid.
 # ---------------------------------------------------------------------------
+def _into_a_door(model: Any, victim: Any) -> None:
+    """Replace a window with a door in the same place: what Archicad exports
+    for a balcony slider."""
+    door = model.create_entity(
+        "IfcDoor",
+        GlobalId=victim.GlobalId,
+        OwnerHistory=victim.OwnerHistory,
+        Name=victim.Name,
+        ObjectPlacement=victim.ObjectPlacement,
+        Representation=victim.Representation,
+        OverallHeight=victim.OverallHeight,
+        OverallWidth=victim.OverallWidth,
+    )
+    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
+        relation.RelatedElements = tuple(
+            door if e.id() == victim.id() else e for e in relation.RelatedElements
+        )
+    model.remove(victim)
+
+
 def _mark_openings(source: Path, destination: Path, suffix: str = "_L") -> Path:
     """The fixture, renamed to the ``_L`` convention, with one opening a door.
 
@@ -652,21 +672,7 @@ def _mark_openings(source: Path, destination: Path, suffix: str = "_L") -> Path:
     # in Archicad, and doors were 110 of 252 marked openings in the reference
     # project -- reading windows alone would drop nearly half the glazing.
     victim = next(w for w in windows if (w.Name or "").endswith(suffix))
-    door = model.create_entity(
-        "IfcDoor",
-        GlobalId=victim.GlobalId,
-        OwnerHistory=victim.OwnerHistory,
-        Name=victim.Name,
-        ObjectPlacement=victim.ObjectPlacement,
-        Representation=victim.Representation,
-        OverallHeight=victim.OverallHeight,
-        OverallWidth=victim.OverallWidth,
-    )
-    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
-        relation.RelatedElements = tuple(
-            door if e.id() == victim.id() else e for e in relation.RelatedElements
-        )
-    model.remove(victim)
+    _into_a_door(model, victim)
 
     model.write(str(destination))
     return destination
@@ -711,6 +717,28 @@ def test_an_apartment_nothing_was_measured_for_is_named(tmp_path: Path) -> None:
     plain = _suffix_scene(marked)
     assert plain.provenance["apartments_without_a_measured_opening"] == ()
     assert "WARNING" not in plain.describe()
+
+
+def test_a_named_living_room_with_no_window_is_named_too(tmp_path: Path) -> None:
+    """The same loss by the other route. Rooms matched by name, nothing on a
+    layer: a living room whose only glazing is a slider, exported as a door
+    and so not read, used to leave the count and the run said nothing. Three
+    of four meeting the minimum read as two of two."""
+    model = ifcopenshell.open(str(SAMPLE))
+    victim = min(model.by_type("IfcWindow"), key=lambda w: w.Name)
+    lost = victim.Name
+    _into_a_door(model, victim)
+    path = tmp_path / "slider.ifc"
+    model.write(str(path))
+
+    scene = build_scene(read_ifc(path), SceneConfig(timezone="Australia/Sydney"))
+    whole = build_scene(read_ifc(SAMPLE), SceneConfig(timezone="Australia/Sydney"))
+
+    assert whole.provenance["apartments_without_a_measured_opening"] == ()
+    missing = scene.provenance["apartments_without_a_measured_opening"]
+    assert len(missing) == 1, (lost, missing)
+    assert "WARNING: 1 apartment zone has no measured living-room opening" in scene.describe()
+    assert missing[0] in scene.describe()
 
 
 def test_a_marked_door_is_glazing_too(tmp_path: Path) -> None:
