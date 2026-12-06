@@ -86,6 +86,7 @@ from sun_study import (
     AUTHOR,
     PRODUCT,
     SUPPORT_EMAIL,
+    WEBSITE,
     __version__,
     licence_online,
     licence_public_key,
@@ -125,8 +126,9 @@ __all__ = [
     "standing",
 ]
 
-#: The last day this build runs. Chosen as a term, not a countdown -- see the
-#: module docstring for why a prototype gets one at all.
+#: The day this build stops: it runs up to the day before, and not on this
+#: one. Chosen as a term, not a countdown -- see the module docstring for why
+#: a prototype gets one at all.
 EXPIRES = dt.date(2027, 1, 1)
 
 
@@ -575,7 +577,8 @@ def explain() -> str:
         f"{PRODUCT}'s licence period ended on {EXPIRES:%d %B %Y} and this "
         f"build no longer runs. Nothing is wrong with the model or the "
         f"project -- the build itself has reached the end of its term. "
-        f"Contact {AUTHOR} for a current one."
+        f"The current one is at {WEBSITE}/download; {AUTHOR} ({SUPPORT_EMAIL}) "
+        f"can help."
     )
 
 
