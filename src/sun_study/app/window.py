@@ -5135,12 +5135,13 @@ class Window:
             "Metropolitan Area and in the Newcastle and Wollongong local "
             "government areas, and for 3 hours everywhere else in NSW. It is "
             "the line each apartment passes or falls short of, and the one "
-            "the facade's and the communal space's areas are totalled at: the "
-            "area reaching 2 hours, or 3. The sun is measured the same either "
-            "way, so the bands and the heat maps do not move. A site outside "
-            "those three areas assessed at 2 hours passes apartments that "
-            "should fail. The communal study's threshold plan is drawn for "
-            "its own Minimum hours, not for this. Used by all three studies.",
+            "the facade's area is totalled at: the area reaching 2 hours, or "
+            "3. The sun is measured the same either way, so the bands and the "
+            "heat maps do not move. A site outside those three areas assessed "
+            "at 2 hours passes apartments that should fail. Communal open "
+            "space is not held to it: the ADG asks 2 hours of that everywhere, "
+            "and its threshold plan is drawn for its own Minimum hours. Used "
+            "by the facade and the apartments.",
         )
         self.adg_area.set(self.ADG_AREA)
 
@@ -10026,7 +10027,12 @@ class Window:
                 args += ["--layer-combination", self.combination.get()]
             for name in self._listed(self.hide):
                 args += ["--hide-layer", name]
-            args += self._band_args() + self._glass_args() + self._angle_args() + self._area_args()
+            # No ``--area`` here, though the command takes one. The ADG's
+            # figure for communal open space is 2 hours wherever the site is
+            # (objective 3D-1); the 3 hours outside Sydney, Newcastle and
+            # Wollongong is the apartments' (4A-1), and sent here it would
+            # total the communal area at a line the ADG does not draw for it.
+            args += self._band_args() + self._glass_args() + self._angle_args()
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
             if self.adg_subset.get():

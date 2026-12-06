@@ -593,23 +593,25 @@ def test_the_adg_minimum_is_two_hours_and_says_nothing_until_it_is_three(
     assert not any("--area" in job.args for job in hidden_window.jobs())
 
 
-def test_three_hours_goes_to_every_study_held_against_the_adg_minimum(
+def test_three_hours_goes_to_the_studies_the_adg_holds_to_it(
     hidden_window: Any,
 ) -> None:
-    """The facade, the apartments and the communal space: the apartments pass
-    or fall short against it, and the other two total their areas at it. The
-    shadows are geometry and have no minimum to be held to."""
+    """The facade and the apartments: the apartments pass or fall short
+    against it, and the facade's area is totalled at it. Not the communal
+    open space, of which the ADG asks 2 hours wherever the site is, and not
+    the shadows, which are geometry and have no minimum to be held to."""
     every_study_ticked(hidden_window)
     hidden_window.adg_area.set("other")
 
     jobs = hidden_window.jobs()
-    solar = (window.FACADE_JOB, window.PLANS_JOB, window.COMMUNAL_JOB)
     carrying = [job for job in jobs if flag(job.args, "--area")]
-    assert len(carrying) == 3
-    for name in solar:
+    assert len(carrying) == 2
+    for name in (window.FACADE_JOB, window.PLANS_JOB):
         (job,) = [job for job in carrying if job.label.startswith(name)]
         assert flag(job.args, "--area") == ["other"], name
     assert {job.args[0] for job in carrying} == {"massing", "archicad-run"}
+    (communal,) = [job for job in jobs if job.label.startswith(window.COMMUNAL_JOB)]
+    assert "--area" not in communal.args
     assert {job.args[0] for job in jobs if job not in carrying} >= {"shadow-plans", "shadows"}
 
 
