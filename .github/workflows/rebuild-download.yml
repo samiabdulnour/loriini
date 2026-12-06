@@ -1,0 +1,57 @@
+name: Rebuild the download
+
+# Loriini.exe and Loriini.app are made by the two add-on workflows, and those
+# run when the add-on or the build recipe changes. The program itself is
+# src/sun_study, which neither watches: a change to how a wall's sun is
+# counted (D199) merged on 27 November 2026 and the download on loriini.app
+# was still the build of the 20th, a week later, with nothing to say so.
+#
+# So a push to windows that changes what goes inside the program starts both
+# builds. Here rather than as more paths on the build workflows themselves,
+# because those run for a push to any branch, and compiling five add-ons for
+# every push to every working branch is the cost D118 decided against. Only
+# windows is what the site serves.
+#
+# Started with Run workflow's own event, which is the one a workflow may
+# raise with the repository's token. The Website workflow serves a build
+# started that way from this repository, and deploys when each finishes.
+#
+# What this does not do is tell anybody. The update reminder (D198) speaks
+# only of a higher version number, so a rebuild at the same number reaches
+# whoever downloads next and nobody who already has it. A release that
+# subscribers should hear about raises the version as well: __version__ in
+# src/sun_study/__init__.py, version in pyproject.toml, and uv lock.
+
+on:
+  push:
+    branches: [windows]
+    paths:
+      - "src/sun_study/**"
+      # What the program is built from: its dependencies and their pins.
+      - "pyproject.toml"
+      - "uv.lock"
+      # The licence terms, a copy of which goes into the folder.
+      - "site/terms.html"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  start:
+    name: Start both builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the Windows and macOS builds on windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A push that also changed the add-on has started these already.
+          # Each build cancels an earlier run of itself on the same branch,
+          # so two starts leave one build, of this commit.
+          for workflow in archicad-addon.yml archicad-addon-macos.yml; do
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref windows
+            echo "Started $workflow"
+          done
