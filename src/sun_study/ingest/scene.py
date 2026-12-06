@@ -409,6 +409,8 @@ class Scene:
                 )
                 + ". Until then the percentage is of fewer apartments than the building has."
             )
+        if self.provenance.get("vegetation"):
+            lines.append(f"  {self.provenance['vegetation']}")
         if self.provenance.get("glass"):
             lines.append(f"  {self.provenance['glass']}")
         overhead = self.provenance.get("geometry_above_building")
@@ -1181,6 +1183,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
     orientation = model.orientation(config.timezone)
     model, cut_above = _cut_above(model, config.exclude_above_m, config.exclude_below_m)
     model, glass = _let_glass_through(model, config.see_through_glass_pct)
+    model, vegetation = _leave_vegetation_out(model, include=config.include_vegetation)
 
     all_spaces = model.of_class("IfcSpace")
     open_space_zones = tuple(
@@ -1394,6 +1397,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
         "unresolved": sum(1 for a in assignments if a.method == "unresolved"),
         "occluder_triangles": occluders.triangle_count,
         "vegetation_included": config.include_vegetation,
+        "vegetation": vegetation,
         "glass": glass,
         **_geometry_overhead(model, spaces),
     }
@@ -1445,6 +1449,16 @@ def _let_glass_through(model: IfcModel, from_pct: int | None) -> tuple[IfcModel,
     if from_pct is None:
         return model, ""
     model, report = model.without_glass(from_pct)
+    return model, report.describe()
+
+
+def _leave_vegetation_out(model: IfcModel, *, include: bool = False) -> tuple[IfcModel, str]:
+    """The model without its planting, and the sentence that says what went --
+    or that nothing was recognised, which a header reading "vegetation
+    excluded" otherwise hides. "" when the run was asked to keep it."""
+    if include:
+        return model, ""
+    model, report = model.without_vegetation()
     return model, report.describe()
 
 
@@ -1774,6 +1788,7 @@ class MassingScene:
                 if len(self.zone_samples)
                 else ""
             )
+            + (f"\n  {self.provenance['vegetation']}" if self.provenance.get("vegetation") else "")
             + (f"\n  {self.provenance['glass']}" if self.provenance.get("glass") else "")
         )
 
@@ -1808,6 +1823,8 @@ class MassingSubject:
     context: list[IfcElement]
     glass: str = ""
     """What glass was let through, as ``GlassReport.describe`` says it."""
+    vegetation: str = ""
+    """What planting was left out, as ``VegetationReport.describe`` says it."""
 
 
 def massing_subject(model: IfcModel, config: MassingConfig) -> MassingSubject:
@@ -1824,6 +1841,7 @@ def massing_subject(model: IfcModel, config: MassingConfig) -> MassingSubject:
     """
     model, cut_above = _cut_above(model, config.exclude_above_m, config.exclude_below_m)
     model, glass = _let_glass_through(model, config.see_through_glass_pct)
+    model, vegetation = _leave_vegetation_out(model)
     # IfcSpace is a void, never a solid; it would shade the building from
     # inside. Everything else occludes, subject and context alike.
     solids = model.occluders()
@@ -1831,6 +1849,7 @@ def massing_subject(model: IfcModel, config: MassingConfig) -> MassingSubject:
         model=model,
         elements_above_cut=cut_above,
         glass=glass,
+        vegetation=vegetation,
         solids=solids,
         subject=[element for element in solids if not _is_context(element, config)],
         context=[element for element in solids if _is_context(element, config)],
@@ -1952,6 +1971,7 @@ def build_massing_scene(model: IfcModel, config: MassingConfig) -> MassingScene:
         "zone_area_m2": round(zone_surface.total_area_m2, 3),
         "zone_height_m": config.zone_height_m,
         "vegetation_included": False,
+        "vegetation": reduced.vegetation,
         "glass": reduced.glass,
     }
     return MassingScene(
@@ -2298,6 +2318,7 @@ def build_shadow_scene_from_files(
         elements: list[IfcElement] = []
         for path in paths:
             model, _ = _cut_above(model_for(path), config.exclude_above_m, config.exclude_below_m)
+            model, _ = _leave_vegetation_out(model)
             elements.extend(e for e in model.occluders() if e.mesh.triangle_count)
         return TriangleMesh.concatenate([e.mesh for e in elements]), elements
 

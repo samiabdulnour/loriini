@@ -477,6 +477,93 @@ def test_provenance_records_the_assumptions(scene: Any) -> None:
     assert "context radius unlimited" in scene.config.describe()
 
 
+def _a_tree(layer: str, ifc_class: str = "IfcBuildingElementProxy", kind: str = "") -> Any:
+    """A four-metre block where a tree would stand, as an export sends one."""
+    from sun_study.core.geometry import box
+    from sun_study.ingest.ifc import IfcElement
+
+    return IfcElement(
+        global_id=f"tree-on-{layer}-{ifc_class}",
+        ifc_class=ifc_class,
+        name="Tree 01",
+        long_name="",
+        predefined_type=kind,
+        storey=None,
+        mesh=box((2.0, -3.0, 0.0), (4.0, -1.0, 4.0)),
+        layer=layer,
+    )
+
+
+@pytest.mark.parametrize(
+    ("layer", "ifc_class", "kind", "planted"),
+    [
+        ("L | Trees", "IfcBuildingElementProxy", "", True),
+        ("Landscape-Planting", "IfcFurnishingElement", "", True),
+        ("03 Site.Vegetation.Existing", "IfcBuildingElementProxy", "", True),
+        ("anything", "IfcGeographicElement", "VEGETATION", True),
+        ("L | Trees", "IfcGeographicElement", "USERDEFINED", True),
+        # Whole words: a street is not a tree, and a plant room is not planting.
+        ("Street Furniture", "IfcBuildingElementProxy", "", False),
+        ("M | Plant Room", "IfcBuildingElementProxy", "", False),
+        # A planter is built, and shades: only an object goes on its layer's word.
+        ("Landscape-Planting", "IfcWall", "", False),
+        ("Landscape-Planting", "IfcSlab", "", False),
+        # The ground, which the add-on sends untyped and an IFC as terrain.
+        ("L | Trees", "IfcGeographicElement", "", False),
+        ("L | Trees", "IfcGeographicElement", "TERRAIN", False),
+        ("", "IfcBuildingElementProxy", "", False),
+    ],
+)
+def test_what_is_taken_for_planting(layer: str, ifc_class: str, kind: str, planted: bool) -> None:
+    assert _a_tree(layer, ifc_class, kind).is_vegetation is planted
+
+
+def test_a_tree_casts_no_shadow_and_the_run_says_what_it_left_out() -> None:
+    """D10: solar access is measured "not including trees". Every header said
+    "vegetation excluded" and nothing excluded it -- a tree a metre from a
+    window took it from 360 minutes to 32 under that line."""
+    from dataclasses import replace
+
+    model = read_ifc(SAMPLE)
+    config = SceneConfig(timezone="Australia/Sydney")
+    bare = build_scene(model, config)
+
+    planted = build_scene(replace(model, elements=(*model.elements, _a_tree("L | Trees"))), config)
+    assert planted.occluders.triangle_count == bare.occluders.triangle_count
+    assert planted.provenance["vegetation"] == "vegetation left out: 1 element on 'L | Trees'"
+    assert "vegetation left out: 1 element on 'L | Trees'" in planted.describe()
+
+    # On a layer that says nothing, it is a block like any other and shades;
+    # the run cannot know, and says that it cannot.
+    unmarked = build_scene(replace(model, elements=(*model.elements, _a_tree("Objects"))), config)
+    assert unmarked.occluders.triangle_count == bare.occluders.triangle_count + 12
+    assert "no vegetation recognised" in unmarked.describe()
+    assert "casts a shadow in this run" in unmarked.describe()
+
+    # And kept when the run is asked to keep it.
+    kept = build_scene(
+        replace(model, elements=(*model.elements, _a_tree("L | Trees"))),
+        SceneConfig(timezone="Australia/Sydney", include_vegetation=True),
+    )
+    assert kept.occluders.triangle_count == bare.occluders.triangle_count + 12
+    assert "vegetation included" in kept.config.describe()
+
+
+def test_a_massing_study_leaves_the_trees_out_too() -> None:
+    from dataclasses import replace
+
+    from sun_study.ingest.scene import MassingConfig, massing_subject
+
+    model = read_ifc(SAMPLE)
+    config = MassingConfig(timezone="Australia/Sydney")
+    bare = massing_subject(model, config)
+    planted = massing_subject(
+        replace(model, elements=(*model.elements, _a_tree("L | Trees"))), config
+    )
+    assert len(planted.solids) == len(bare.solids)
+    assert planted.vegetation == "vegetation left out: 1 element on 'L | Trees'"
+
+
 # ---------------------------------------------------------------------------
 # Golden results -- fail CI on drift (brief section 7).
 # ---------------------------------------------------------------------------
@@ -736,7 +823,7 @@ def test_a_named_living_room_with_no_window_is_named_too(tmp_path: Path) -> None
 
     assert whole.provenance["apartments_without_a_measured_opening"] == ()
     missing = scene.provenance["apartments_without_a_measured_opening"]
-    assert len(missing) == 1, (lost, missing)
+    assert isinstance(missing, tuple) and len(missing) == 1, (lost, missing)
     assert "WARNING: 1 apartment zone has no measured living-room opening" in scene.describe()
     assert missing[0] in scene.describe()
 
