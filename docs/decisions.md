@@ -7811,3 +7811,26 @@ the real commands through it, and a Typer that moves it fails there.
 *What this changes:* a run started from a stale page stops with the
 reason. Checked against stand-in Archicads; what `GetProjectInfo` gives
 for a Teamwork project's path has not been read from a real one.
+
+---
+
+### D215 — The build's term ends on 1 January 2028
+
+**What was there.** `EXPIRES` was 1 January 2027, set when the program
+went to one office as a prototype. It binds offline keys and builds that
+take no keys; an online key is exempt, the service standing in for it.
+The date was 26 days off, and an offline key good past it would have
+stopped with the build whatever the key said.
+
+**The rule.** One more year: the build runs through 31 December 2027 and
+not on 1 January 2028. Nothing else about the term changes -- it is still
+the floor for an offline key, still silent until it fires, and the
+message when it does now says where the current build is.
+
+**What it needs.** The date is compiled in, so it moves only for somebody
+who installs a build made after this. A build already installed still
+stops on 1 January 2027; anybody on an offline key or a build without
+keys has to be sent the new one before then.
+
+*What this changes:* nothing a study measures. Offline-key and no-key
+builds made from here on run a year longer.
