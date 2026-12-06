@@ -240,7 +240,7 @@ KEY_FILE = "licence.key"
 #: The commands a start without a usable key still runs: the ones that only
 #: say something, and the one that installs a key. Everything else touches a
 #: project, and is the work a licence is for.
-FREE_COMMANDS = frozenset({"licence", "rulesets", "info"})
+FREE_COMMANDS = frozenset({"licence", "license", "rulesets", "info"})
 
 #: What a start with no key at all says, before how to give it one.
 NO_KEY = "Loriini needs a licence key, and none is installed."
