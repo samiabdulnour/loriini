@@ -48,7 +48,7 @@ from typing import Any
 
 from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError, CommandFailedError
-from sun_study.archicad.layout import NavigatorItem, _walk
+from sun_study.archicad.layout import NavigatorItem, _walk, clone_into_view_folder
 from sun_study.archicad.penetration import MeasuredFill
 from sun_study.archicad.sheets import LEGEND_COLUMN_MM, TITLE_BLOCK_MM
 
@@ -220,10 +220,9 @@ def find_schedule(connection: ArchicadConnection, name: str) -> ScheduleView | N
             return ScheduleView(item.name, item.identifier)
     for item in _schedules(connection, "ProjectMap"):
         if item.name.strip().casefold() == wanted:
-            response = connection.run_tapir(
-                "CloneProjectMapItemToViewMap",
-                {"viewsData": [{"navigatorItemId": {"guid": item.identifier}}]},
-            )
+            # Into the run's own folder, never the root: a clone made there
+            # wraps the View Map in a new project set (D201).
+            response = clone_into_view_folder(connection, [item.identifier])
             made = response.get("navigatorItems") if isinstance(response, dict) else None
             first = made[0] if isinstance(made, list) and made else None
             view = (

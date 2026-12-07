@@ -247,6 +247,20 @@ def test_a_short_sheet_keeps_the_full_sheets_grid() -> None:
     assert len(sheet_cells_for(B1, 3, title_block_mm=100.0)) == 3
 
 
+def test_seven_sun_views_on_an_a1_are_three_by_three_not_seven_strips() -> None:
+    """D200: "it has to be 7 squares". The office's SSDA 403 is three by
+    three with one in the last row; without a shape, the cells are dealt for
+    the largest square drawing, not for the fewest empty cells."""
+    a1 = LayoutSheet(width_mm=841.0, height_mm=594.0)
+    cells = sheet_cells_for(a1, 7, title_block_mm=115.0)
+    columns = sorted({round(c[0] * 1000) for c in cells})
+    rows = sorted({round(c[1] * 1000) for c in cells}, reverse=True)
+    assert len(columns) == 3 and len(rows) == 3
+    assert [round(c[0] * 1000) for c in cells] == [20, 262, 504] * 2 + [20]
+    sizes = {(round((c[2] - c[0]) * 1000), round((c[3] - c[1]) * 1000)) for c in cells}
+    assert sizes == {(202, 158)}, "242 x 198 mm cells less the 20 mm gap"
+
+
 def test_cells_are_the_grid_less_a_gap_for_the_title() -> None:
     cells = sheet_cells_for(B1, 4, title_block_mm=100.0, gap_mm=20.0)
     x0, y0, x1, y1 = (round(v * 1000) for v in cells[0])
