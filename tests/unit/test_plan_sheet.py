@@ -233,18 +233,23 @@ def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
 
 
 def test_the_grid_follows_the_shape_of_what_it_holds() -> None:
-    """Three cells on an A1, a square site: without the shape, three tall
-    strips (no cell wasted); with it, two by two, which holds the site larger."""
+    """Three cells on an A1: a square site is two by two, which holds it
+    larger than three tall strips would, and so is a site of no stated shape
+    (D200); a site three times as wide as it is deep is one column of three."""
     from sun_study.archicad.sun_eyes import sheet_cells_for
 
     a1 = LayoutSheet(841.0, 594.0, 10.0, 10.0, 10.0, 10.0)
-    strips = sheet_cells_for(a1, 3, title_block_mm=195.0)
     square = sheet_cells_for(a1, 3, title_block_mm=195.0, aspect=1.0)
-    assert len({round(x0, 3) for x0, _, _, _ in strips}) == 3, "one row of three"
+    unstated = sheet_cells_for(a1, 3, title_block_mm=195.0)
+    wide = sheet_cells_for(a1, 3, title_block_mm=195.0, aspect=3.0)
     assert len({round(x0, 3) for x0, _, _, _ in square}) == 2, "two columns"
+    assert unstated == square
+    assert len({round(x0, 3) for x0, _, _, _ in wide}) == 1, "one column"
+    assert len({round(y0, 3) for _, y0, _, _ in wide}) == 3, "three rows"
     side = min(square[0][2] - square[0][0], square[0][3] - square[0][1])
-    narrow = min(strips[0][2] - strips[0][0], strips[0][3] - strips[0][1])
-    assert side > narrow * 1.4
+    # A strip a third of the width, less the 20 mm gap on either side.
+    strip = ((a1.usable[2] - 195.0) / 3 - 40.0) / 1000.0
+    assert side > strip * 1.4, "larger than a strip would hold it"
 
 
 def test_the_sheets_fills_and_texts_go_to_the_top_level() -> None:
