@@ -105,7 +105,7 @@ uv run python scripts/licence.py service https://licence.loriini.app
 
 4. **The customer portal.** It is the one place a practice cancels, or
    changes its card or its seats, and it is Stripe's, so it answers whether or
-   not anything of ours does (D200). Link, where a buyer sees the
+   not anything of ours does (D202). Link, where a buyer sees the
    subscription under *Recurring*, has no cancel button for a subscription
    like these: it offers *Manage at Loriini.app* and leaves the rest to the
    merchant. In Settings → Billing → Customer portal:

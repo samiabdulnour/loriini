@@ -7637,7 +7637,7 @@ degrees of it inside the window -- on an east or west face at midwinter,
 the twenty minutes or so before the sun goes behind the wall. Read at 0 the
 figures are the ones before this decision.
 
-### D200 — Cancelling never depends on loriini.app
+### D202 — Cancelling never depends on loriini.app
 
 Asked 5 December 2026, five days before the vendor's own A$75 subscription
 renewed and after trying to cancel it from Link: *"subscribers must be able

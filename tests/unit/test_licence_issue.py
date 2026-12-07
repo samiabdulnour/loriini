@@ -324,7 +324,7 @@ def test_an_online_keys_email_says_there_is_no_new_key_to_come() -> None:
 
 
 def test_the_email_says_where_to_cancel_to_a_subscriber_and_to_nobody_else() -> None:
-    """D200: Stripe's portal, for a subscription; left out for a trial, for a
+    """D202: Stripe's portal, for a subscription; left out for a trial, for a
     licence that never lapses, and when there is no portal to name."""
     portal = "https://billing.stripe.com/p/login/test_abc123"
 

@@ -43,7 +43,7 @@ comment beside it:
    Loriini.app, IČO 19785283, DIČ CZ0154024321, as on the Stripe account.
 3. **The prices** are the placeholders from licence-model.md §8, A$75 a seat
    a month and A$750 a year; change them with the Stripe prices.
-4. ~~Sign in~~ Wired on 5 December 2026 (D200): Sign in on the front, the
+4. ~~Sign in~~ Wired on 5 December 2026 (D202): Sign in on the front, the
    line under the prices and the clause in the terms all go to the Stripe
    customer portal, where a subscriber changes the card and the seats, or
    cancels, and `loriini.app/account` (with `/manage` and `/cancel`) goes on
