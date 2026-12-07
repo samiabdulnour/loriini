@@ -212,12 +212,16 @@ def test_a_schedule_with_no_view_is_cloned_into_the_view_map() -> None:
             "CloneProjectMapItemToViewMap": {
                 "navigatorItems": [{"navigatorItemId": {"guid": "vm-new"}}]
             },
+            "CreateViewMapFolder": {"navigatorItemId": {"guid": "folder"}},
         }
     )
     found = find_schedule(ArchicadConnection(transport), "Areas COS solar")
     assert found == ScheduleView("Areas COS solar", "vm-new")
     cloned = transport.given("CloneProjectMapItemToViewMap")[0]["viewsData"]
-    assert cloned == [{"navigatorItemId": {"guid": "pm-cos"}}]
+    # Into the run's folder, never the View Map root (D201).
+    assert cloned == [
+        {"navigatorItemId": {"guid": "pm-cos"}, "parentNavigatorItemId": {"guid": "folder"}}
+    ]
 
 
 def test_a_schedule_the_project_does_not_have_is_none() -> None:

@@ -55,6 +55,7 @@ from sun_study.archicad.connection import ArchicadConnection, ArchicadError, Com
 from sun_study.archicad.draw import clear_layer, ensure_layer, pen_table
 from sun_study.archicad.layout import (
     LayoutReport,
+    clone_into_view_folder,
     layout_from_views,
     layout_sheet,
     one_title_per_pile,
@@ -1139,7 +1140,12 @@ def draw_flat_worksheet(
 
 
 def _worksheet_view(connection: ArchicadConnection, worksheet_item: str, name: str) -> str:
-    """The View Map's view of the worksheet, made once and found after."""
+    """The View Map's view of the worksheet, made once and found after.
+
+    Made in the flat set's own folder, beside the base document's view: a
+    worksheet cloned to the View Map root wrapped the whole map in a new
+    project set each time (D201).
+    """
     tree = connection.run_official(
         "API.GetNavigatorItemTree", {"navigatorTreeId": {"type": "ViewMap"}}
     )
@@ -1158,9 +1164,8 @@ def _worksheet_view(connection: ArchicadConnection, worksheet_item: str, name: s
     found = find(root)
     if found:
         return found
-    made = connection.run_tapir(
-        "CloneProjectMapItemToViewMap",
-        {"viewsData": [{"navigatorItemId": {"guid": worksheet_item}}]},
+    made = clone_into_view_folder(
+        connection, [worksheet_item], folder=naming.named(f"{SET_WORD} {FLAT_LABEL}")
     )
     items = (made or {}).get("navigatorItems") or []
     guid = str(((items[0] if items else {}).get("navigatorItemId") or {}).get("guid", ""))

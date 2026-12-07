@@ -7637,3 +7637,73 @@ degrees of it inside the window -- on an east or west face at midwinter,
 the twenty minutes or so before the sun goes behind the wall. Read at 0 the
 figures are the ones before this decision.
 
+
+### D200 — Cells are dealt for the largest drawing, whatever the count
+
+Asked 7 December 2026, on the Darlinghurst SSDA sun eye views at every half
+hour, after `--sheets two` put seven drawings on an A1 as seven tall strips
+side by side: *"this layout is never right it has to be 7 squares"*. The
+office's own sheet of the hourly set, SSDA 403, is three by three with the
+last row holding one: frames of about 195 x 154 mm.
+
+**What was there.** `sheet_cells_for`, given no shape for what the cells
+hold, took as many across as wasted the fewest cells and then kept them
+nearest square. Only one row or one column wastes nothing for a prime
+count, so three, five, seven and thirteen drawings always came out as
+strips, however thin. Since D143 a run that knew its drawings' shape (the
+shadow plans' window) was dealt for the largest drawing instead; the sun
+views never say a shape, so they kept the strips.
+
+**The rule now.** One rule: as many across as holds what the cells carry
+largest, fewest wasted cells after that, with an unstated shape taken as
+square. Seven on an A1 less the title block are three by three, two cells
+empty, each 242 x 198 mm before the gap for the title (202 x 158 mm
+frames); four are two by two as before; thirteen are four by four. The
+window's sheet thumbnail follows the same rule, so it shows the block the
+run makes.
+
+**Drawings refused together are placed one at a time.** On the same
+Teamwork project, `CreateDrawings` for several drawings of 3D Documents in
+one request came back with every item refused (`APIERR_BADPARS`, nothing on
+the sheet), four times running, while the same drawings asked for one to a
+request were placed every time, about 25 s each. The cause is not known; the
+payload was the same. A refused item is now asked for once more on its own,
+and only one still refused is the run's error. An item that was placed is
+never asked for again.
+
+*What this changes:* any sheet dealt without a stated shape whose count is
+not a product of near-equal numbers -- the sun views above all -- is now a
+block instead of a row of strips, and its drawings are larger. Counts that
+were already a block on an A1 (two, four, six, nine) are dealt as before.
+
+### D201 — A clone goes into the run's folder, never the View Map root
+
+Asked 7 December 2026, with a screenshot of the Darlinghurst SSDA View Map:
+*"lorriini creates project set inside a project set. that is not right.
+creates a mess, can you fix it?"*. The map was four `DARLINGHURST` sets,
+each inside the last, with the office's own views at the bottom; each set
+above them held one worksheet view -- *SSDA Shadow | Shadow Plans Flat -
+JUNE 21*, *SSDA Shadow 2 | Shadow Plans Flat - JUNE 21*, *Shadow footpath*
+-- and whatever the runs after it had made.
+
+**Why.** `CloneProjectMapItemToViewMap` with no parent clones to the View
+Map root, and a clone brings its source's ancestry with it. For a worksheet
+or a storey the ancestry is the project, so Archicad makes a new set named
+for the project at the top and the whole map goes inside it. The flat
+shadow sheets cloned their day's worksheet that way, the storey sheets
+their storeys, and the communal open space sheet its schedule.
+`CreateViewsInViewMap` met the same thing with storeys long ago and was
+given a folder (`ensure_view_folder`); the clones never were.
+
+**Now.** `layout.clone_into_view_folder` is the one way a clone is made, and
+it always names a parent: the flat set's own folder for a worksheet, beside
+the base document's view, and the run's group folder (`<prefix> Solar
+Analysis`) for storeys and schedules. An add-on whose Tapir refuses
+`parentNavigatorItemId` is asked again without it, the old way, rather than
+not at all; Loriini's own built-in Tapir takes the field.
+
+**What is already in a project stays.** A folder cannot be deleted through
+the API, and moving the office's views out from under three sets is the
+office's call, not a run's. The sets can be emptied and deleted by hand.
+Not every wrapper was Loriini's: *Shadow footpath* is not a name Loriini
+gives, and a person dragging a worksheet to the root does the same.
