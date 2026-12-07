@@ -2787,6 +2787,8 @@ def _layout_responses(**overrides: Any) -> dict[str, Any]:
                 {"navigatorItemId": {"guid": "v9"}},
             ]
         },
+        # The run's own View Map folder the storeys are cloned into (D201).
+        "CreateViewMapFolder": {"navigatorItemId": {"guid": "folder"}},
         "CreateLayout": {"databases": [{"databaseId": {"guid": "lay"}}]},
         "GetLayoutSettings": {
             "layoutSettings": [
@@ -2908,6 +2910,42 @@ def test_an_add_on_that_refuses_the_angle_is_asked_again_without_it() -> None:
     assert all("angle" in d for d in first["drawingsData"])
     assert not any("angle" in d for d in second["drawingsData"])
     assert report.drawings_placed == 2
+
+
+_BADPARS = {"error": {"code": -2130313112, "message": "Failed to create drawing."}}
+
+
+def test_drawings_refused_together_are_placed_one_at_a_time() -> None:
+    """D200: on a Teamwork project, several drawings of 3D Documents in one
+    request came back every one refused, and each was placed when asked for
+    by itself. Only the refused are asked again, each on its own."""
+    connection, transport = connect(
+        _layout_responses(
+            CreateDrawings=Sequential(
+                {"elements": [{"elementId": {"guid": "d8"}}, _BADPARS]},
+                {"elements": [{"elementId": {"guid": "d9"}}]},
+            )
+        )
+    )
+    report = layout_results(connection, [8, 9], layout_name="Solar Analysis", scale=100.0)
+
+    batch, again = transport.all_parameters_for("CreateDrawings")
+    assert len(batch["drawingsData"]) == 2
+    assert again["drawingsData"] == [batch["drawingsData"][1]], "the refused one, alone"
+    assert report.drawings_placed == 2
+
+
+def test_a_drawing_still_refused_on_its_own_is_reported() -> None:
+    """Asked again once, not forever: a drawing Archicad will not place by
+    itself either is the run's error, named as before."""
+    from sun_study.archicad.connection import ArchicadError
+
+    connection, transport = connect(
+        _layout_responses(CreateDrawings=Sequential({"elements": [_BADPARS, _BADPARS]}))
+    )
+    with pytest.raises(ArchicadError, match="Failed to create drawing"):
+        layout_results(connection, [8, 9], layout_name="Solar Analysis", scale=100.0)
+    assert len(transport.all_parameters_for("CreateDrawings")) == 3, "the batch, then each"
 
 
 def test_the_storeys_are_pinned_to_the_scale_the_run_reports() -> None:
@@ -3324,7 +3362,50 @@ def test_only_the_storeys_that_carry_fills_are_cloned() -> None:
     layout_results(connection, [8], layout_name="Solar Analysis")
 
     cloned = transport.parameters_for("CloneProjectMapItemToViewMap")["viewsData"]
-    assert cloned == [{"navigatorItemId": {"guid": "s8"}}]
+    assert [entry["navigatorItemId"] for entry in cloned] == [{"guid": "s8"}]
+
+
+def test_a_clone_goes_into_the_runs_folder_never_the_view_map_root() -> None:
+    """D201: a storey or worksheet cloned to the View Map root brings the
+    project with it, and Archicad wraps the whole map in a new project set --
+    Darlinghurst had four DARLINGHURST sets, each inside the last."""
+    connection, transport = connect(_layout_responses())
+    layout_results(connection, [8, 9], layout_name="Solar Analysis")
+
+    (folder,) = transport.all_parameters_for("CreateViewMapFolder")
+    assert folder["folderName"] == naming.named(naming.GROUP_WORD)
+    cloned = transport.parameters_for("CloneProjectMapItemToViewMap")["viewsData"]
+    assert {entry["parentNavigatorItemId"]["guid"] for entry in cloned} == {"folder"}
+
+
+def test_an_add_on_that_refuses_the_clones_folder_is_asked_again_without_it() -> None:
+    """A Tapir from before the field refuses it outright; the clone is then
+    made the old way rather than not at all."""
+
+    class Refusing(FakeTransport):
+        def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+            parameters = payload.get("parameters") or {}
+            asked = (parameters.get("addOnCommandParameters") or {}).get("viewsData") or []
+            if any("parentNavigatorItemId" in entry for entry in asked):
+                self.sent.append(payload)
+                return {
+                    "succeeded": False,
+                    "error": {
+                        "code": 4002,
+                        "message": "Invalid command parameters (Validation failed on schema "
+                        "rule 'additionalProperties' while trying to validate field on "
+                        "path '#/viewsData/0/parentNavigatorItemId'.)",
+                    },
+                }
+            return super().send(payload)
+
+    transport = Refusing({"GetAddOnVersion": {"version": "1.5.7"}, **_layout_responses()})
+    report = layout_results(ArchicadConnection(transport), [8, 9], layout_name="Solar Analysis")
+
+    first, second = transport.all_parameters_for("CloneProjectMapItemToViewMap")
+    assert all("parentNavigatorItemId" in entry for entry in first["viewsData"])
+    assert not any("parentNavigatorItemId" in entry for entry in second["viewsData"])
+    assert report.drawings_placed == 2
 
 
 def test_no_storeys_makes_no_layout_at_all() -> None:

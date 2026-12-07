@@ -2250,21 +2250,22 @@ def _grid(
     """``count`` cells across ``area``, laid out as the run lays a sheet out.
 
     The same rule as ``sun_eyes.sheet_cells_for``, which is what the run
-    calls: as many across as wastes the fewest cells and then keeps them
-    nearest square, so four drawings are two by two and not three and one.
-    The thumbnail has to agree with the sheet about that, or it shows a row
-    where the run makes a block.
+    calls: as many across as holds a square drawing largest, fewest wasted
+    cells after that, so four drawings are two by two and not three and one,
+    and seven are three by three and not seven strips (D200). The thumbnail
+    has to agree with the sheet about that, or it shows a row where the run
+    makes a block.
     """
     if count <= 0:
         return []
     left, top, right, bottom = area
     width, height = right - left, bottom - top
 
-    def cost(columns: int) -> tuple[int, float]:
+    def fit(columns: int) -> tuple[float, int]:
         rows = -(-count // columns)
-        return (columns * rows - count, abs(math.log((width / columns) / (height / rows))))
+        return (-round(min(width / columns, height / rows), 1), columns * rows - count)
 
-    columns = min(range(1, count + 1), key=cost)
+    columns = min(range(1, count + 1), key=fit)
     rows = -(-count // columns)
     cell_w, cell_h = width / columns, height / rows
     return [

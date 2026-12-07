@@ -88,6 +88,7 @@ __all__ = [
     "NavigatorItem",
     "Tiling",
     "choose_master",
+    "clone_into_view_folder",
     "file_under_subset",
     "layout_from_views",
     "layout_results",
@@ -795,16 +796,56 @@ def sheet_positions(
     return tile_positions(sheet, count, tile_m, gap_m).positions
 
 
+def clone_into_view_folder(
+    connection: ArchicadConnection, sources: Sequence[str], folder: str | None = None
+) -> Any:
+    """``CloneProjectMapItemToViewMap`` of these Project Map items, into a
+    folder of this tool's own in the View Map. The raw answer.
+
+    Never to the View Map root (D201). A clone made there brings its source's
+    ancestry with it, and for a worksheet or a storey that ancestry is the
+    project itself: Archicad makes a new set named for the project at the
+    top of the View Map and the whole map that was there goes inside it, one
+    level down. Darlinghurst, 7 December 2026, had four ``DARLINGHURST`` sets
+    each inside the last, one per worksheet a run had cloned, with the
+    office's own views at the bottom. ``CreateViewsInViewMap`` met the same
+    thing with storeys and was given a folder for it; this is that, for the
+    clones. ``folder`` defaults to the run's group folder,
+    ``<prefix> Solar Analysis``, made if it is not there.
+
+    An add-on whose Tapir predates the field refuses ``parentNavigatorItemId``
+    outright; it is asked again without, which is the old behaviour.
+    """
+    # views imports this module, so it is reached for here, not at the top.
+    from sun_study.archicad.views import ensure_view_folder
+
+    parent = ensure_view_folder(connection, folder or naming.named(naming.GROUP_WORD))
+    try:
+        return connection.run_tapir(
+            "CloneProjectMapItemToViewMap",
+            {
+                "viewsData": [
+                    {"navigatorItemId": {"guid": source}, "parentNavigatorItemId": {"guid": parent}}
+                    for source in sources
+                ]
+            },
+        )
+    except CommandFailedError as error:
+        if "parentNavigatorItemId" not in str(error):
+            raise
+    return connection.run_tapir(
+        "CloneProjectMapItemToViewMap",
+        {"viewsData": [{"navigatorItemId": {"guid": source}} for source in sources]},
+    )
+
+
 def _clone_to_view_map(connection: ArchicadConnection, items: Sequence[NavigatorItem]) -> list[str]:
     """A View Map clone per storey, because a Drawing is placed from a View.
 
     Clones rather than independent views: a clone follows its Project Map
     source, so a storey renamed later stays consistent with the sheet.
     """
-    response = connection.run_tapir(
-        "CloneProjectMapItemToViewMap",
-        {"viewsData": [{"navigatorItemId": {"guid": item.identifier}} for item in items]},
-    )
+    response = clone_into_view_folder(connection, [item.identifier for item in items])
     cloned = _check_each(response, "navigatorItems", "CloneProjectMapItemToViewMap")
     identifiers = [str((entry.get("navigatorItemId") or {}).get("guid", "")) for entry in cloned]
     if len(identifiers) != len(items) or not all(identifiers):
@@ -1059,6 +1100,40 @@ def _layout_named(connection: ArchicadConnection, name: str) -> str | None:
 
 
 def _create_drawings(connection: ArchicadConnection, drawings: list[dict[str, Any]]) -> Any:
+    """``CreateDrawings``, and any drawing it refused asked for again on its own.
+
+    On a Teamwork project (Darlinghurst, Archicad 26, 7 December 2026) a
+    request placing several drawings of 3D Documents came back with every
+    item refused as ``APIERR_BADPARS`` and nothing on the sheet, four times
+    in a row, while the same drawings asked for one to a request were placed
+    every time, about 25 s each. Why the batch is refused is not known; the
+    payload was the same either way. So a refused item is asked for once
+    more by itself, and only what is still refused after that is reported.
+    An item that was placed is never asked for again, so a sheet does not
+    get a drawing twice.
+    """
+    response = _create_drawings_once(connection, drawings)
+    items = response.get("elements") if isinstance(response, dict) else None
+    if len(drawings) < 2 or not isinstance(items, list) or len(items) != len(drawings):
+        return response
+    refused = [index for index, item in enumerate(items) if _refused(item)]
+    if not refused:
+        return response
+    answered = list(items)
+    for index in refused:
+        again = _create_drawings_once(connection, [drawings[index]])
+        alone = again.get("elements") if isinstance(again, dict) else None
+        if isinstance(alone, list) and len(alone) == 1:
+            answered[index] = alone[0]
+    return {**response, "elements": answered}
+
+
+def _refused(item: Any) -> bool:
+    """Whether one slot of a per-item answer is an error."""
+    return isinstance(item, dict) and "error" in item
+
+
+def _create_drawings_once(connection: ArchicadConnection, drawings: list[dict[str, Any]]) -> Any:
     """``CreateDrawings``, every drawing asked for at ``DRAWING_ANGLE``.
 
     An add-on built before 21 October 2026 closes the item to fields it does

@@ -1729,7 +1729,10 @@ def test_the_thumbnail_grid_is_the_runs_grid() -> None:
     assert len({round(cell[0]) for cell in four}) == 2, "two columns"
     assert len({round(cell[1]) for cell in four}) == 2, "two rows"
     three = window._grid(3, area)
-    assert len({round(cell[0]) for cell in three}) == 3, "three across, none wasted"
+    assert len({round(cell[0]) for cell in three}) == 2, "two by two, one empty (D200)"
+    seven = window._grid(7, area)
+    assert len({round(cell[0]) for cell in seven}) == 3, "three columns, not seven strips"
+    assert len({round(cell[1]) for cell in seven}) == 3, "three rows"
     assert window._grid(0, area) == []
 
 
