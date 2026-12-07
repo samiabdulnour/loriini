@@ -246,7 +246,7 @@ def _durations(
     living room's samples come from every window it has and each window is
     gridded to its own size: counted one sample one vote, a 100 mm slot lit
     all day carried as much per sample as the slider beside it and could lift
-    the room over the minimum (D201). Reducing by worst-sample instead is a
+    the room over the minimum (D203). Reducing by worst-sample instead is a
     ruleset question and is available on ``summarise_by_parent``.
     """
     if len(points) == 0:

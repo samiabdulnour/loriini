@@ -7649,7 +7649,7 @@ published figure, or what is written into a project, so each is a decision
 rather than a repair. **All of them still need your confirmation**, and each
 says what to change to reverse it.
 
-### D201 — A room's minutes are weighted by the glazing each sample stands for
+### D203 — A room's minutes are weighted by the glazing each sample stands for
 
 **What was there.** An apartment's minutes were the plain mean over its
 sample points. The windows of one room are each gridded to their own size,
@@ -7669,7 +7669,7 @@ so "meets the minimum" takes a thousandth of a second of tolerance
 different sun. A room with one window, or windows gridded alike, reads as
 before; the fixture's figures did not move.
 
-### D202 — A living room with no measured window is named, however rooms were found
+### D204 — A living room with no measured window is named, however rooms were found
 
 **What was there.** A Zone taken for a living room with no opening measured
 for it is not in the result at all, and the warning that says so printed
@@ -7686,7 +7686,7 @@ the percentage, because the run does not know what it would have measured;
 it now says so. Counting such a room as failing instead is a ruleset
 question and has not been decided here.
 
-### D203 — A balcony is measured on its own outline
+### D205 — A balcony is measured on its own outline
 
 **What was there.** Private open space was gridded over the bounding
 rectangle of the balcony on the project axes, by either route (a balcony
@@ -7704,7 +7704,7 @@ rectangle rather than read as no open space.
 rectangle square to the project axes. `grid(False)` alone in
 `_open_space_grid` is the old behaviour.
 
-### D204 — An L-shaped room is asked for its own outline
+### D206 — An L-shaped room is asked for its own outline
 
 Two places took a room for the rectangle around it.
 
@@ -7726,7 +7726,7 @@ room the run is not assessing.
 are the same thing, and any window resolved by a space boundary. The
 balcony's owner is still found by box; that is a separate question.
 
-### D205 — Vegetation is taken out, where the model says what is vegetation
+### D207 — Vegetation is taken out, where the model says what is vegetation
 
 D10 excludes vegetation and every header has said "vegetation excluded".
 Nothing excluded it: a tree a metre from a window took it from 360 minutes
@@ -7751,7 +7751,7 @@ structure out and reads as more sun than there is, which is why the layers
 are printed on every run. `SceneConfig.include_vegetation` keeps everything;
 it has no command-line switch yet.
 
-### D206 — A Zone that is not in this run does not keep an earlier run's results
+### D208 — A Zone that is not in this run does not keep an earlier run's results
 
 **What was there.** Write-back skipped a value that was now empty and never
 visited a Zone the run no longer matched. A removed balcony kept its hours.
@@ -7774,7 +7774,7 @@ window has no such switch yet. `archicad-selftest` never resets.
 *Not measured against Archicad:* "-1.00" sent as a number property's value.
 If it is refused the old value stays and the Zone is reported.
 
-### D207 — The window asks which ADG minimum, 2 hours or 3
+### D209 — The window asks which ADG minimum, 2 hours or 3
 
 The command line takes `--area` and the window never sent it, so every
 study from the window was held to the Sydney Metropolitan Area's 2
@@ -7792,7 +7792,7 @@ rather than at 2.
 *Left as it is:* the IFC export's field is still named "Solar 2h" on a
 3-hour site, and the colour ramp's first green band still starts at 2.
 
-### D208 — An address keeps its street's name, its suburb's St and its number
+### D210 — An address keeps its street's name, its suburb's St and its number
 
 Three readings of a typed address were wrong, each reproduced.
 

@@ -688,7 +688,7 @@ def _distance_to_space(point: FloatArray, space: IfcElement) -> float:
     Its shape, not its box. An L-shaped living room's bounding box takes in
     the notch the L leaves, and whatever stands in the notch -- a bedroom, its
     window -- is then "inside" the living room by the box and metres from it
-    by the plan (D204). Upright the space is a plain extent, so the box is
+    by the plan (D206). Upright the space is a plain extent, so the box is
     exact there.
     """
     lower, upper = space.bounds
@@ -892,7 +892,7 @@ def _open_space_grid(
     when the balcony is a rectangle drawn square to them: the same building
     turned thirty degrees, north compensated, sampled 46.5 m2 of balcony where
     it has 24.0 and lost a quarter to a third of every balcony's minutes to
-    the samples that stood inside the flat or out over the street (D203). The
+    the samples that stood inside the flat or out over the street (D205). The
     floor patch drawn for the same balcony was always clipped, so the picture
     and the figure disagreed about where the balcony ends.
     """
@@ -1419,7 +1419,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
     # by name. A slider exported as a door, a curtain wall, a window that
     # would not grid each took its apartment out of the count without a word
     # unless the layers had been named: three of four meeting the minimum
-    # read as two of two (D202). Only a run told nothing at all -- no layer,
+    # read as two of two (D204). Only a run told nothing at all -- no layer,
     # no mark, no name -- has every Zone as a candidate, and there a corridor
     # with no window is not news.
     expected: tuple[IfcElement, ...] = ()
