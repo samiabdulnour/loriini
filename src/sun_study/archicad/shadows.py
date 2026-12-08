@@ -67,6 +67,7 @@ from sun_study.archicad.ids import (
 )
 from sun_study.archicad.layers import ensure_combination, read_layers
 from sun_study.archicad.layout import (
+    AT_END,
     Filing,
     choose_master,
     file_under_subset,
@@ -1240,6 +1241,7 @@ def build_shadow_sheets(
     drawing_scale: float = 1000.0,
     master_layout: str | None = None,
     subset: str | None = None,
+    layout_after: str = AT_END,
     sheets: str = DEFAULT_SHEETS,
     zoom: tuple[float, float, float, float] | None = None,
     all_hours: bool = False,
@@ -1371,7 +1373,7 @@ def build_shadow_sheets(
     # The sheets an earlier run made under another mode -- ``(1 of 2)``
     # beside a new ``JUNE 21`` -- would otherwise stand looking as current.
     removed = remove_stale_layouts(connection, naming.named(f"{naming.SHADOW_WORD}s - "), names)
-    filing = file_under_subset(connection, names, subset) if subset else None
+    filing = file_under_subset(connection, names, subset, after=layout_after) if subset else None
     return ShadowSheetReport(
         views=tuple(name for _, name in made),
         sheets=tuple(names),

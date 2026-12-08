@@ -97,6 +97,7 @@ from sun_study.app import (
 from sun_study.app.runner import Run
 from sun_study.archicad import naming
 from sun_study.archicad.design_options import uses_design_options
+from sun_study.archicad.layout import AT_START, subset_matches
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
 from sun_study.cli import DEFAULT_SHADOW_HOURS
@@ -232,6 +233,12 @@ COMMUNAL_HOURLY = "Communal open space by hour"
 #: than a blank, so choosing it is a choice a Refresh keeps -- a blank reads as
 #: "never asked", and the office's schedule would be picked over it again.
 NO_SCHEDULE = "None — the drawn table"
+#: Where in their subset a run's sheets go (D202): the two ends, and a word
+#: before one of the subset's own sheets. At the end is the default and sends
+#: nothing, since it is the command's own.
+PLACE_AT_END = "At the end"
+PLACE_AT_START = "At the start"
+PLACE_AFTER = "After "
 COMMUNAL_AREAS = "Communal areas"
 #: The two outputs of the site study that are not sheets: geometry on its
 #: own layers, drawn in the panel as geometry.
@@ -4194,6 +4201,8 @@ class Window:
             typed.bind("<KeyRelease>", lambda _event: self._sync(), add="+")
         for chosen in (self.subset,):
             chosen.bind("<<ComboboxSelected>>", lambda _event: self._sync(), add="+")
+        for event in ("<<ComboboxSelected>>", "<FocusOut>"):
+            self.subset.bind(event, lambda _event: self._offer_places(), add="+")
         self._sync()
 
     def _project_picker(self) -> None:
@@ -4704,11 +4713,27 @@ class Window:
             row,
             "Layout Book subset",
             "Where every study's sheets are filed. Blank: the root of the Layout Book.",
-            "One subset for all the sheets; one that belongs elsewhere is moved in "
-            "Archicad. The subset has to exist already -- the run does not make one, "
-            "the Layout Book being the office's to organise -- and a missing one is "
-            "reported, with the sheets left at the root.",
+            "Each subset is listed in full, the subsets it is in first -- STATE "
+            "SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS -- because two "
+            "subsets can share a name. A name typed alone is taken when only one "
+            "subset has it. One subset for all the sheets; one that belongs "
+            "elsewhere is moved in Archicad. The subset has to exist already -- the "
+            "run does not make one, the Layout Book being the office's to organise "
+            "-- and a missing one is reported, with the sheets left at the root.",
         )
+        self.subset_place, row = self._combo(
+            frame,
+            row,
+            "Place in the subset",
+            "Where in the subset: at the end, at the start, or after one of its sheets.",
+            "A sheet's number is its place in a numbered subset, so where the "
+            "sheets go decides their numbers and the numbers of every sheet after "
+            "them. At the end, the default, nothing already issued is renumbered. "
+            "A run's sheets go in together and in order, and the run says the "
+            "numbers they took. A sheet already in the subset from an earlier run "
+            "is left where it is.",
+        )
+        self.subset_place.set(PLACE_AT_END)
         #: The three subsets of before -- ADG, time of day, shadow -- are one
         #: now (D186), under the names the run's code reads them by.
         self.adg_subset = self.shadow_subset = self.shadow_study_subset = self.subset
@@ -7932,6 +7957,7 @@ class Window:
             "see_through_glass": self.see_glass,
             "sun_angle": self.sun_angle,
             "layout_subset": self.subset,
+            "layout_place": self.subset_place,
             **{f"shadow_layers_{short.lower()}": box for short, _role, box in self.shadow_rows},
             "shadow_terrain_layers": self.terrain_layers,
             "shadow_terrain_floor": self.terrain_floor,
@@ -8118,6 +8144,10 @@ class Window:
         self._shadows_from_older(saved)
         self._proposals_from_older(saved)
         self._drawn_from_older(saved)
+        # A subset saved by its name alone, as every file before D202 did, is
+        # written out in full when the project has only one so called, and
+        # the places are those of the subset now chosen.
+        self._fill_subset(keep=True)
         opened = saved.get(self.OPEN_SECTION)
         if isinstance(opened, str):
             # A title this version does not have -- a file saved before the
@@ -8607,8 +8637,7 @@ class Window:
         # drawn table rather than a schedule.
         self._fill(self.combination, found.combinations, ())
         self._offer_plan_combination(found.combinations)
-        self._fill(self.shadow_subset, found.subsets, ())
-        self._fill(self.adg_subset, found.subsets, ())
+        self._fill_subset()
         self._fill(self.cos_schedule, (NO_SCHEDULE, *found.schedules), (NO_SCHEDULE,))
         # Blank first, and no preference: a blank keeps each view's own pen
         # set, which is what the command does, and the office's set is a
@@ -8627,7 +8656,6 @@ class Window:
         for box in self.shadow_row_filters.values():
             self._fill(box, ("", *scenarios), ())
         self._scenario_words()
-        self._fill(self.shadow_study_subset, found.subsets, ())
         for box in (self.qa_from_storey, self.qa_to_storey):
             self._fill(box, ("", *found.storey_names), ())
         for box in self.qa_copies.values():
@@ -8745,6 +8773,58 @@ class Window:
         self.plan_combination.config(values=["", *values])
         if self.plan_combination.get() not in values:
             self.plan_combination.set("")
+
+    def _fill_subset(self, *, keep: bool = False) -> None:
+        """Offer the project's subsets, each written out in full, and the
+        places in the one chosen.
+
+        A name chosen alone -- a settings file from before the list was of
+        paths, or typed -- is written out in full when one subset has it, so
+        the box says where the sheets will go. ``keep`` leaves a name that is
+        not the project's where it is, for loading a preset, which is checked
+        against the project as the rest of it is.
+        """
+        paths = self.options.subsets
+        typed = self.subset.get().strip()
+        if typed and typed not in paths:
+            hits = subset_matches(paths, typed)
+            if len(hits) == 1:
+                self.subset.set(paths[hits[0]])
+        if keep:
+            self.subset.config(values=list(paths))
+        else:
+            self._fill(self.subset, paths, ())
+        self._offer_places()
+
+    def _offer_places(self) -> None:
+        """The places in the chosen subset: its two ends, and after each of
+        the sheets already in it, by their IDs. A place that is not in the
+        subset chosen now -- a sheet of the subset before -- goes back to
+        the end."""
+        held = dict(self.options.subset_sheets).get(self.subset.get().strip(), ())
+        places = (PLACE_AT_END, PLACE_AT_START, *(PLACE_AFTER + sheet for sheet in held))
+        self.subset_place.config(values=list(places))
+        chosen = self.subset_place.get().strip()
+        if not chosen or (chosen.startswith(PLACE_AFTER) and chosen not in places):
+            self.subset_place.set(PLACE_AT_END)
+
+    def _subset_args(self) -> list[str]:
+        """``--subset`` and the place, for the studies whose command calls its
+        subset so: the sun views, the site and the yield."""
+        chosen = self.subset.get().strip()
+        return ["--subset", chosen, *self._place_args()] if chosen else []
+
+    def _place_args(self) -> list[str]:
+        """``--layout-after`` for the place chosen, or nothing for the end --
+        and nothing at all without a subset, where there is no place to be."""
+        if not self.subset.get().strip():
+            return []
+        chosen = self.subset_place.get().strip()
+        if not chosen or chosen == PLACE_AT_END:
+            return []
+        if chosen == PLACE_AT_START:
+            return ["--layout-after", AT_START]
+        return ["--layout-after", chosen.removeprefix(PLACE_AFTER).strip()]
 
     def _fill(
         self,
@@ -9997,6 +10077,7 @@ class Window:
                 args += ["--layout-subset", self.shadow_subset.get()]
             if self.adg_subset.get():
                 args += ["--adg-subset", self.adg_subset.get()]
+            args += self._place_args()
             tables = self._tables_folder()
             if tables is not None:
                 args += ["--csv", str(tables / APARTMENTS_TABLE)]
@@ -10042,6 +10123,7 @@ class Window:
                 args += ["--master-layout", self.master.get()]
             if self.adg_subset.get():
                 args += ["--zone-subset", self.adg_subset.get()]
+                args += self._place_args()
             if self.plan_combination.get():
                 args += ["--zone-view-combination", self.plan_combination.get()]
             for name in self._listed(self.context):
@@ -10139,6 +10221,7 @@ class Window:
                     args += [flag, named.get().strip()]
             if self._shadow_times():
                 args += ["--shadow-hour", self._shadow_times()]
+            args += self._place_args()
             args += ["--year", self.YEAR]
             args += self._sheet_args()
             made.append(Job(SHADOW_JOB if self.do_shadows.get() else SHADOW_HOURS_JOB, args))
@@ -10178,6 +10261,7 @@ class Window:
                 args += ["--master-layout", self.master.get()]
             if self.shadow_study_subset.get():
                 args += ["--shadow-subset", self.shadow_study_subset.get()]
+                args += self._place_args()
             args += ["--year", self.YEAR]
             args += self._sheet_args()
             made.append(Job(SHADOW_HOURS_JOB, args))
@@ -10213,6 +10297,9 @@ class Window:
                 args += ["--hour", hours]
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
+            # Filed with every other study's sheets: before D202 the sun
+            # views alone were left at the root of the book.
+            args += self._subset_args()
             args += ["--year", self.YEAR]
             # One run per day lit on the views' own row. Each carries its own
             # date, and a command names everything it makes after the day it
@@ -10270,6 +10357,7 @@ class Window:
         # command, having nobody to ask, stops at the first sheet.
         if self.master.get():
             shared += ["--master-layout", self.master.get()]
+        shared += self._subset_args()
 
         def only(output: str) -> list[str]:
             """The one sheet this run makes, and the others switched off."""
@@ -10618,6 +10706,7 @@ class Window:
             args += ["--view", self.yield_view.get().strip()]
         if self.master.get():
             args += ["--master-layout", self.master.get()]
+        args += self._subset_args()
         if self.yield_xlsx.get():
             wanted = self.yield_workbook.get().strip()
             tables = self._tables_folder()
