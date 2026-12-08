@@ -187,12 +187,12 @@ from sun_study.archicad.shadow_plans import (
 from sun_study.archicad.shadows import (
     BASELINE_RAMP,
     FIRST_SHADOW_PEN,
-    SCENARIO_RAMP,
     build_shadow_sheets,
     designed_source,
     draw_shadow_series,
     legend_colour,
     project_frame,
+    scenario_colour,
 )
 from sun_study.archicad.shadows import (
     DEFAULT_SHEETS as SHADOW_SHEETS,
@@ -377,6 +377,73 @@ LAYOUT_AFTER_HELP = (
 
 #: ``--layout-after``, typed once for every command that takes it.
 LayoutAfter = Annotated[str, typer.Option("--layout-after", help=LAYOUT_AFTER_HELP)]
+
+#: How long a command that needs a floor plan in front waits for one (D222).
+WaitForPlan = Annotated[
+    float,
+    typer.Option(
+        "--wait-for-plan",
+        help=(
+            "Seconds to wait for a floor plan tab in front, when Archicad has a layout, "
+            "the 3D window or a dialog in front as the run starts: it starts as soon as "
+            "one is clicked. 0, the default, stops at once and says so. The window "
+            "waits five minutes."
+        ),
+    ),
+]
+
+#: How often the wait asks Archicad what is in front.
+PLAN_POLL_S = 2.0
+
+
+def _await_floor_plan(connection: ArchicadConnection, wait_s: float, why: str) -> None:
+    """Go on once a floor plan is in front; stop the run if none comes.
+
+    The commands that make 3D Documents or aim the 3D window need a floor
+    plan tab in front and must not move the window themselves: Tapir's
+    ``ChangeWindow`` leaves the plan deaf to the mouse until another tab is
+    clicked, and moving the database alone breaks the projection reads
+    (``ensure_model_database``). So they asked, and stopped -- and on 4
+    November 2026 a person pressed Run four times in twenty seconds with a
+    layout in front, and on 9 December a run was refused the same way. Given
+    ``wait_s`` (D222), the run says what to click and waits for it, asking
+    every ``PLAN_POLL_S``; a dialog open in the meantime, which Archicad
+    answers by refusing the question, is waited out the same way.
+    """
+    deadline = time.monotonic() + max(0.0, wait_s)
+    said = ""
+    while True:
+        try:
+            front = connection.run_tapir("GetCurrentWindowType", {})
+            where = front.get("currentWindowType") if isinstance(front, dict) else None
+        except ArchicadError as error:
+            if time.monotonic() >= deadline:
+                raise
+            where = None
+            if not said:
+                said = f"  Archicad is not answering yet ({error}); waiting for it."
+                typer.echo(said)
+        if where == "FloorPlan":
+            if said:
+                typer.echo("  a floor plan is in front; going on")
+            return
+        if time.monotonic() >= deadline:
+            typer.secho(
+                f"  Archicad has a {where or 'non-plan window'} in front. Click a floor plan "
+                f"tab first: {why}",
+                fg=typer.colors.RED,
+                err=True,
+            )
+            raise typer.Exit(code=2)
+        if where is not None and not said.startswith("  Archicad has"):
+            minutes = max(1, round(wait_s / 60.0))
+            said = (
+                f"  Archicad has a {where} in front. Click a floor plan tab: the run "
+                f"starts as soon as one is in front (waiting up to {minutes} min)."
+            )
+            typer.secho(said, fg=typer.colors.YELLOW)
+        time.sleep(PLAN_POLL_S)
+
 
 #: Every subset option says the same about how a subset is named.
 SUBSET_PATH_HELP = (
@@ -7861,6 +7928,7 @@ def sun_eye_views(
             ),
         ),
     ] = None,
+    wait_for_plan: WaitForPlan = 0.0,
 ) -> None:
     """Aim the 3D window along the sun for every hour of the assessment window.
 
@@ -7884,18 +7952,12 @@ def sun_eye_views(
     # Switching the database ourselves, as the other commands do, gives the
     # first and breaks the second: measured with a 3D Document in front, every
     # projection call then answered APIERR_BADDATABASE.
-    front = connection.run_tapir("GetCurrentWindowType", {})
-    where = front.get("currentWindowType") if isinstance(front, dict) else None
-    if where != "FloorPlan":
-        typer.secho(
-            f"  Archicad has a {where or 'non-plan window'} in front. Click a floor plan "
-            f"tab first: the 3D projection can only be read and written with the "
-            f"window and the current database agreeing, and this command must not "
-            f"move one without the other.",
-            fg=typer.colors.RED,
-            err=True,
-        )
-        raise typer.Exit(code=2)
+    _await_floor_plan(
+        connection,
+        wait_for_plan,
+        "the 3D projection can only be read and written with the window and the "
+        "current database agreeing, and this command must not move one without the other.",
+    )
 
     when_year = year or dt.date.today().year
     when = rules.assessment.date_in(when_year)
@@ -8361,10 +8423,12 @@ def shadow_plan_documents(
             "--live",
             help=(
                 "With --flat: a legend row kept live, by its label -- its 3D Documents "
-                "stacked in the cell under the worksheet or over it, as --stacked lays "
-                "them, where the other rows are fills. Repeatable: the context drawn as "
-                "fills and the proposals live, say (D219). A live row lying between two "
-                "rows drawn as fills is drawn as fills too, and the log says so."
+                "stacked in the cell in its place in the stack, as --stacked lays them, "
+                "where the other rows are fills. Repeatable: the context drawn as fills "
+                "and the proposals live, say (D219). The rows drawn as fills under, "
+                "between and over the live ones are each a worksheet of their own, so "
+                "the options can be fills under a live design and the context fills "
+                "over it (D220)."
             ),
         ),
     ] = None,
@@ -8419,6 +8483,7 @@ def shadow_plan_documents(
             ),
         ),
     ] = None,
+    wait_for_plan: WaitForPlan = 0.0,
 ) -> None:
     """Shadow plans as 3D Documents: Archicad draws each hour's shadows.
 
@@ -8520,17 +8585,12 @@ def shadow_plan_documents(
 
     # A floor plan in front, as for the sun views: documents are made from
     # the 3D window's state, and the database must not be moved under it.
-    front = connection.run_tapir("GetCurrentWindowType", {})
-    where = front.get("currentWindowType") if isinstance(front, dict) else None
-    if where != "FloorPlan":
-        typer.secho(
-            f"  Archicad has a {where or 'non-plan window'} in front. Click a floor plan "
-            f"tab first: a 3D Document is made from the 3D window's state, and this "
-            f"command must not move the database from under it.",
-            fg=typer.colors.RED,
-            err=True,
-        )
-        raise typer.Exit(code=2)
+    _await_floor_plan(
+        connection,
+        wait_for_plan,
+        "a 3D Document is made from the 3D window's state, and this command must "
+        "not move the database from under it.",
+    )
 
     geo = read_geo_location(connection)
     archicad_clock = read_archicad_clock(connection)
@@ -8838,20 +8898,26 @@ def _legend_pens(
     PROPOSED 3 or an older name such as TOD, in its short words or its sheet
     words -- takes the legend's colour, and
     any other row takes the next grey for a source or the next blue for a
-    scenario.
+    scenario -- past the three blues, the last scenario keeps the strongest
+    and the others take the legend's lilac and in-between blue (D220).
     """
     seen = {BASELINE: 0, SCENARIO: 0}
+    scenarios = sum(1 for row in legend if row.role == SCENARIO)
     wanted: list[BandStyle] = []
     for index, row in enumerate(legend):
-        ramp = BASELINE_RAMP if row.role == BASELINE else SCENARIO_RAMP
         position = seen[row.role]
         seen[row.role] += 1
+        by_place = (
+            BASELINE_RAMP[min(position, len(BASELINE_RAMP) - 1)]
+            if row.role == BASELINE
+            else scenario_colour(position, scenarios)
+        )
         wanted.append(
             BandStyle(
                 row.label.upper(),
                 float("inf"),
                 fill_pen=FIRST_SHADOW_PEN + index,
-                rgb=legend_colour(row.label) or ramp[min(position, len(ramp) - 1)],
+                rgb=legend_colour(row.label) or by_place,
             )
         )
     matched, _ = match_pens(wanted, pens)
@@ -9477,26 +9543,25 @@ def _flat_shadow_plans(
     then place under the linework.
 
     The ``live`` rows are not read: their documents go on the sheet as they
-    are, stacked under the worksheet's drawing or over it in the stack's
-    order, printed in ``pen_table_index`` (D219).
+    are, in their place in the stack, printed in ``pen_table_index`` (D219).
+    The rows drawn as fills between two live rows, or under or over them,
+    are a band with a worksheet of its own (D220).
     """
     every = [layer for row in legend for layer in row.layers]
     standing = [layer for row in legend if row.role == BASELINE for layer in row.layers]
     scenarios = [row for row in legend if row.role == SCENARIO]
     only_hours = every_hour is not None and every_hour.only
     designed = scenarios[-1].label if scenarios else ""
-    below, above, moved = shadow_flat.kept_live([label for label, _ in stack.piles], live)
-    on_sheet = {label.casefold() for label in (*below, *above)}
-    for label in moved:
-        typer.secho(
-            f"  {label} is drawn as fills, though it was asked live: it lies between two "
-            f"rows drawn as fills, and the worksheet is one drawing in the cell",
-            fg=typer.colors.YELLOW,
-        )
+    order, bands = shadow_flat.fill_bands([label for label, _ in stack.piles], live)
+    on_sheet = {level.casefold() for level in order if isinstance(level, str)}
     if on_sheet:
         typer.echo(
-            "  kept live, their documents on the sheet: "
-            + ", ".join([*(f"{label} (under the fills)" for label in below), *above])
+            "  a cell, bottom to top: "
+            + ", then ".join(
+                f"{level} live" if isinstance(level, str) else "fills of " + ", ".join(bands[level])
+                for level in order
+            )
+            + ", then the linework"
         )
     filled = [row for row in scenarios if row.label.casefold() not in on_sheet]
     alone: dict[str, tuple[MadePlan, ...]] = {}
@@ -9728,26 +9793,31 @@ def _flat_shadow_plans(
         days: dict[str, list[dt.datetime]] = {}
         for plan in plans:
             days.setdefault(plan.when.strftime("%B %d").upper(), []).append(plan.when)
-        worksheets: dict[str, tuple[str, str]] = {}
+        worksheets: dict[str, list[tuple[str, str]]] = {}
         fills = outlines = 0
         lost = 0.0
         for day, hours in days.items():
-            name = shadow_flat.worksheet_name(day)
-            item, drawn, lines, refused = shadow_flat.draw_flat_worksheet(
-                connection,
-                rows,
-                hours,
-                whole,
-                own,
-                name=name,
-                window=window,
-                say=typer.echo,
-                roofs=roofs,
-            )
-            worksheets[day] = (item, name)
-            fills += drawn
-            outlines += lines
-            lost += refused
+            for index, band in enumerate(bands):
+                # The outlines go in the top band's worksheet, over every
+                # band, as they lay over every fill in the one worksheet.
+                name = shadow_flat.worksheet_name(day) + shadow_flat.band_word(order, index)
+                item, drawn, lines, refused = shadow_flat.draw_flat_worksheet(
+                    connection,
+                    rows,
+                    hours,
+                    whole,
+                    own,
+                    name=name,
+                    window=window,
+                    say=typer.echo,
+                    roofs=roofs,
+                    fill=set(band),
+                    outline=index == len(bands) - 1,
+                )
+                worksheets.setdefault(day, []).append((item, name))
+                fills += drawn
+                outlines += lines
+                lost += refused
         typer.echo(clock.said("drew them as fills"))
         if every_hour is not None:
             _every_hour_from_documents(
@@ -9778,15 +9848,17 @@ def _flat_shadow_plans(
             aspect=aspect,
             legend_outlines=[shadow_flat.outline_colours(rows).get(row.label) for row in legend],
             legend_hatches=[hatch_of.get(row.label) for row in legend],
-            live_below=[(label, made) for label, made in stack.piles if label in below],
-            live_above=[(label, made) for label, made in stack.piles if label in above],
+            live=[(label, made) for label, made in stack.piles if label.casefold() in on_sheet],
+            order=order,
             pen_table_index=pen_table_index,
         )
     except ArchicadError as error:
         typer.secho(f"  the flat diagram stopped: {error}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from error
     report = shadow_flat.FlatReport(
-        worksheet=", ".join(name for _, name in worksheets.values()),
+        worksheet=", ".join(
+            name for bands_of_day in worksheets.values() for _, name in bands_of_day
+        ),
         fills=fills,
         outlines=outlines,
         refused_m2=lost,

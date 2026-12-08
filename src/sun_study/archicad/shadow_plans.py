@@ -410,6 +410,7 @@ def make_shadow_plans(
         combination=settings.layer_combination,
         folder=_folder(set_label),
         drawing_scale=settings.scale,
+        parent_folder=run_folder() if set_label else None,
     )
     _check(
         connection.run_tapir(
@@ -490,6 +491,15 @@ def _reset(
 def _folder(set_label: str) -> str:
     """The View Map folder a set's views go in."""
     return naming.named(f"{SET_WORD} {set_label}".strip() if set_label else SET_WORD)
+
+
+def run_folder() -> str:
+    """The run's one View Map folder, ``<prefix> Shadow Plans``, that every
+    set's folder goes in (D221): a stack of five rows made eleven folders at
+    the root, the documents', the alone ones', the roofs' and the flat one,
+    and a second run eleven more. An unlabelled set's views go in it
+    directly, as they always did."""
+    return _folder("")
 
 
 def _document_item(

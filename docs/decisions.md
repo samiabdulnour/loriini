@@ -7833,3 +7833,86 @@ what might be built is Live unless changed. A preset saved with the one
 Drawn as row is read as that answer for every row. The agent's
 `shadow_diagram` takes `live_rows`; given, the rest are fills.
 
+### D220 — Live rows keep their place: the fills are a worksheet a band
+
+Tried 9 December 2026 on Darlinghurst with D219: EXISTING, LEP + 30%, 12 ST
+and 14 ST as fills and CURRENT PROPOSED live. The stack ran LEP + 30% <
+12 ST < 14 ST < CURRENT PROPOSED < EXISTING -- what stands is over every
+proposal, so a proposal is seen where it adds -- and the design lay between
+rows drawn as fills. D219 had one worksheet a day, one drawing in the cell,
+so it drew the design as fills too: the setup the user asked for, *"existing
+context dead worksheet ... and proposed live"*, with options dead beside it,
+could not be made.
+
+**Now.** `shadow_flat.fill_bands` cuts the rows drawn as fills into bands at
+the live rows, and each band is a worksheet of its own: the cell is the
+levels bottom to top, a band's worksheet or a live row's documents, then the
+linework. The top band's worksheet keeps the one worksheet's name, so a run
+with no live row in the middle names nothing new; a band under a live row is
+named for it, *Shadow Plans Flat - JUNE 21 UNDER CURRENT PROPOSED*, and so
+are its drawings. Each band fills its own rows, cut back by its own rows
+above -- what lies over the band is another drawing, opaque where it has
+shadow. The dashed outlines of every row are drawn once, in the top band's
+worksheet, so they lie over every band as they lay over every fill; under a
+live row at the very top they are under it, as in D219. No row asked live is
+drawn as fills any more.
+
+**The fourth blue.** The same run printed 14 ST and CURRENT PROPOSED in one
+colour: rows the legend does not name take the next blue by place, and the
+ramp has three, so the fourth took the third's (`min(position, 2)`). Up to
+three scenarios nothing changes. Past three, `shadows.scenario_colour` keeps
+the strongest blue for the last named, the one applied for and drawn on
+top, and deals the others the paler blues, then the legend's own lilac
+(Proposed 3's) and its in-between blue (Proposed 5's); five rows are five
+colours. Past five they cycle, and the answer is to name the colour. The
+shadow diagram's `styles_for` deals them the same way.
+
+**Not tried in Archicad.** The user asked for the change to be made for
+later and not run in the model again. The unit tests stand in: the bands,
+their names, a cell with a live design between two worksheets, a band's
+worksheet filling its own rows with the outlines only in the top one, and
+the colours.
+
+### D221 — A run's shadow folders go in one folder
+
+The same Darlinghurst test left eleven folders at the top of the View Map --
+*SSDA Shadow TEST | Shadow Plans* EXISTING, LEP + 30%, 12 ST, 14 ST, CURRENT
+PROPOSED, each of the four again ALONE, ROOFS and Flat -- beside the earlier
+runs' elevens. The user asked whether they could be cleaned after.
+
+Archicad's API cannot delete them: `DeleteNavigatorItems` answers success
+on a view and leaves it (as `views_for_storeys` records), and a folder
+cannot be deleted at all (D201). So the run makes them where one person can
+clear them in one go: `ensure_view_folder` takes a `parent`, and a labelled
+set's folder and the flat set's are made inside the run's one folder,
+`<prefix> Shadow Plans` (`shadow_plans.run_folder`), which an unlabelled set
+always used. A folder already there is found by its name wherever it is and
+stays where it is: an earlier run's folders are not moved, and a rerun into
+an old prefix finds its views as before. A Tapir that refuses
+`parentNavigatorItemId` gets the folder at the root, as before.
+
+Clearing a run is still by hand: its folder in the View Map, its 3D
+Documents in the Project Map, and its layers, layer combinations and pen set
+in the Attribute Manager, all named for its prefix.
+
+### D222 — A run that needs a floor plan in front waits for one
+
+`shadow-plans` and `sun-views` need a floor plan tab in front, and must not
+bring one forward themselves: Tapir's `ChangeWindow` leaves the plan deaf to
+the mouse until another tab is clicked, and moving the database alone breaks
+the projection reads (`ensure_model_database`). So they said so and stopped.
+The window's run logs show what that costs: on 4 November 2026 Run was
+pressed four times in twenty seconds with a layout in front, then once with
+the 3D window. On 9 December an assisted test on Darlinghurst was refused
+the same way, after the person had opened the test's sheet to look at it.
+The user asked for errors met on the way to be fixed in the program too.
+
+**Now.** `--wait-for-plan SECONDS` on both commands. Given, a run that finds
+a layout, the 3D window or anything else in front says what to click --
+*"Click a floor plan tab: the run starts as soon as one is in front"* -- and
+asks again every two seconds, going on once a floor plan is in front. A
+dialog open meanwhile, which Archicad answers by refusing the question, is
+waited out the same way. When the wait runs out it stops as it always did.
+The window sends five minutes; the command line's default is 0, so a script
+or the agent is refused at once as before and is not left waiting on a
+person who is not there. Loriini still moves no window.

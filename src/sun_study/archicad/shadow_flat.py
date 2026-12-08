@@ -81,6 +81,7 @@ from sun_study.archicad.shadow_plans import (
     _dealt,
     _sheet_stem,
     make_shadow_plans,
+    run_folder,
 )
 from sun_study.archicad.sheeting import DEFAULT_SHEET_MODE
 from sun_study.archicad.sheets import LEGEND_COLUMN_MM, TITLE_BLOCK_MM
@@ -102,11 +103,12 @@ __all__ = [
     "EveryHour",
     "FlatReport",
     "FlatRow",
+    "band_word",
     "draw_flat_worksheet",
     "drawable",
     "every_hour_series",
     "fallen_shadow",
-    "kept_live",
+    "fill_bands",
     "make_base_document",
     "make_flat_sheets",
     "make_roofs_document",
@@ -415,28 +417,51 @@ def seen_of_each(bottom_to_top: Sequence[tuple[str, BaseGeometry]]) -> dict[str,
     return seen
 
 
-def kept_live(
+def fill_bands(
     bottom_to_top: Sequence[str], live: Collection[str]
-) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-    """Which rows of the stack keep their documents on the sheet, and where.
+) -> tuple[tuple[int | str, ...], tuple[tuple[str, ...], ...]]:
+    """The cell's levels bottom to top, and the rows drawn as fills by band.
 
     ``bottom_to_top`` is the stack's rows in drawing order, ``live`` the rows
-    asked to stay live; the rest are drawn as fills in the day's worksheet,
-    which is one drawing in the cell (D219). So the rows drawn as fills have
-    to lie together in the stack: a live row between two of them would have
-    to be both under the worksheet and over it. Such a row is drawn as fills
-    too. Returns the live rows under the worksheet and over it, each bottom
-    to top, and the rows asked live that are drawn as fills instead.
+    asked to stay live (D219). The rows drawn as fills are cut into bands at
+    the live rows, each band a worksheet of its own (D220), so a live row
+    keeps its place in the stack wherever it is: the options as fills, the
+    design live over them, the context as fills over that. Returns the
+    levels -- a band's index for its worksheet, a live row's label for its
+    documents -- and each band's rows, bottom to top.
     """
     asked = {label.casefold() for label in live}
-    flat_at = [index for index, label in enumerate(bottom_to_top) if label.casefold() not in asked]
-    if not flat_at:
-        return tuple(bottom_to_top), (), ()
-    low, high = flat_at[0], flat_at[-1]
-    below = tuple(bottom_to_top[:low])
-    above = tuple(bottom_to_top[high + 1 :])
-    moved = tuple(label for label in bottom_to_top[low : high + 1] if label.casefold() in asked)
-    return below, above, moved
+    order: list[int | str] = []
+    bands: list[tuple[str, ...]] = []
+    band: list[str] = []
+    for label in bottom_to_top:
+        if label.casefold() not in asked:
+            band.append(label)
+            continue
+        if band:
+            order.append(len(bands))
+            bands.append(tuple(band))
+            band = []
+        order.append(label)
+    if band:
+        order.append(len(bands))
+        bands.append(tuple(band))
+    return tuple(order), tuple(bands)
+
+
+def band_word(order: Sequence[int | str], band: int) -> str:
+    """What a band's worksheet and drawings carry after the day's name.
+
+    Nothing for the top band, whose worksheet is named as the one worksheet
+    always was; ``UNDER <ROW>`` for a band under a live row, after the live
+    row right above it.
+    """
+    at = order.index(band)
+    above = [level for level in order[at + 1 :] if isinstance(level, str)]
+    later = [level for level in order[at + 1 :] if isinstance(level, int)]
+    if not later:
+        return ""
+    return f" UNDER {above[0].upper()}"
 
 
 def smaller_above(
@@ -679,6 +704,7 @@ def make_base_document(
         combination=settings.layer_combination,
         folder=naming.named(f"{SET_WORD} {FLAT_LABEL}"),
         drawing_scale=settings.scale,
+        parent_folder=run_folder(),
     )
     connection.run_tapir(
         "SetViewSettings",
@@ -1010,6 +1036,8 @@ def draw_flat_worksheet(
     window: PlanWindow,
     say: Callable[[str], None] | None = None,
     roofs: BaseGeometry | None = None,
+    fill: Collection[str] | None = None,
+    outline: bool = True,
 ) -> tuple[str, int, int, float]:
     """One day's hours as fills in one worksheet, an hour beside the next.
 
@@ -1024,6 +1052,12 @@ def draw_flat_worksheet(
     (``fallen_shadow``). The layer is cleared first, so a second run draws
     over nothing. Returns the worksheet's Project Map id, the fills and the
     outlines drawn, and the square metres Archicad would not draw.
+
+    ``fill`` is the labels of one band (D220): only its rows are filled here,
+    each cut back by the band's rows above it -- what lies over the band is
+    another drawing in the cell. ``outline`` off leaves the dashed outlines
+    to the top band's worksheet, so they are drawn over every band. The rows
+    not filled still count for the outlines and for what stands.
     """
     _, navigator_id, _ = ensure_worksheet(connection, name, say=say)
     layer = ensure_layer(connection, naming.named(f"{SET_WORD}.{FLAT_LABEL}"))
@@ -1056,7 +1090,9 @@ def draw_flat_worksheet(
     for position, when in enumerate(hours):
         dx, dy = position * pitch - cx, -cy
         present = [
-            (row.label, whole[(row.label, when)]) for row in rows if (row.label, when) in whole
+            (row.label, whole[(row.label, when)])
+            for row in rows
+            if (row.label, when) in whole and (fill is None or row.label in fill)
         ]
         reaches = {
             row.label: own_shadow(alone[(row.label, when)])
@@ -1074,6 +1110,8 @@ def draw_flat_worksheet(
         for row in rows:
             added = seen.get(row.label, Polygon())
             reach = reaches.get(row.label)
+            if fill is not None and row.label not in fill:
+                added = Polygon()
             if reach is not None and not reach.is_empty:
                 # A row that might be built adds shadow only where its own
                 # shadow reaches. Two documents of one hour do not draw the
@@ -1082,7 +1120,7 @@ def draw_flat_worksheet(
                 added = _overlaid("intersection", added, reach.buffer(REACH_MARGIN_M))
             for part in drawable(added):
                 parts.append((part, row, dx, dy, f"{row.label} {when:%H:%M}"))
-            if reach is None:
+            if reach is None or not outline:
                 continue
             pen = nearest_pen(pens, outline_of[row.label])
             edge = reach
@@ -1191,7 +1229,10 @@ def _worksheet_view(connection: ArchicadConnection, worksheet_item: str, name: s
     if found:
         return found
     made = clone_into_view_folder(
-        connection, [worksheet_item], folder=naming.named(f"{SET_WORD} {FLAT_LABEL}")
+        connection,
+        [worksheet_item],
+        folder=naming.named(f"{SET_WORD} {FLAT_LABEL}"),
+        parent=run_folder(),
     )
     items = (made or {}).get("navigatorItems") or []
     guid = str(((items[0] if items else {}).get("navigatorItemId") or {}).get("guid", ""))
@@ -1203,7 +1244,7 @@ def _worksheet_view(connection: ArchicadConnection, worksheet_item: str, name: s
 def make_flat_sheets(
     connection: ArchicadConnection,
     hours: Sequence[MadePlan],
-    worksheets: Mapping[str, tuple[str, str]],
+    worksheets: Mapping[str, Sequence[tuple[str, str]]],
     base: StoreyView,
     *,
     sheets: str = DEFAULT_SHEET_MODE,
@@ -1217,26 +1258,28 @@ def make_flat_sheets(
     aspect: float | None = None,
     legend_outlines: Sequence[tuple[int, int, int] | None] = (),
     legend_hatches: Sequence[int | None] = (),
-    live_below: Sequence[tuple[str, Sequence[MadePlan]]] = (),
-    live_above: Sequence[tuple[str, Sequence[MadePlan]]] = (),
+    live: Sequence[tuple[str, Sequence[MadePlan]]] = (),
+    order: Sequence[int | str] = (0,),
     pen_table_index: int | None = None,
 ) -> tuple[list[LayoutReport], list[str], list[str]]:
     """The flat worksheets on their sheets: in each cell a drawing of the
     day's worksheet, and the base document over it.
 
-    ``live_below`` and ``live_above`` are the rows kept live (D219), each
-    ``(label, documents)`` bottom to top: their documents of the hour are
-    stacked in the cell under the worksheet's drawing and over it, as the
-    combined sheets stack them, every drawing above the lowest with a clear
-    background, printed in ``pen_table_index`` when there is one, and
-    redrawn once placed. The base document stays on top of them all.
+    ``live`` is the rows kept live (D219), each ``(label, documents)``, and
+    ``order`` the cell's levels bottom to top as ``fill_bands`` gives them:
+    a band's index for that band's worksheet, a live row's label for its
+    documents of the hour (D220). They are stacked as the combined sheets
+    stack them, every drawing above the lowest with a clear background, the
+    documents printed in ``pen_table_index`` when there is one and redrawn
+    once placed. The base document stays on top of them all.
 
     ``hours`` are one row's documents, for the hours and their captions;
-    ``worksheets`` is each day's worksheet as ``(Project Map id, name)``,
-    by the day's words (``JUNE 21``). Dealt as the stacked sheets are, named
-    *Shadow | Shadow Plans Flat - JUNE 21*; the worksheet's drawing is put so
-    that hour's plan is in the cell, the base document's so the window's
-    centre is, its background clear, and only it keeps a title. The legend
+    ``worksheets`` is each day's worksheets, one a band bottom to top, as
+    ``(Project Map id, name)``, by the day's words (``JUNE 21``). Dealt as
+    the stacked sheets are, named *Shadow | Shadow Plans Flat - JUNE 21*; a
+    worksheet's drawing is put so that hour's plan is in the cell, the base
+    document's so the window's centre is, its background clear, and only it
+    keeps a title. The legend
     and the site are drawn as on a combined sheet; ``legend_outlines`` is,
     row for row of the legend, the colour its shadow is outlined in on the
     plans or ``None``, and the swatch is edged in it, dashed;
@@ -1256,15 +1299,16 @@ def make_flat_sheets(
         day = one.plan.when.strftime("%B %d").upper()
         place[one.plan.when] = count.get(day, 0)
         count[day] = count.get(day, 0) + 1
-    views_of: dict[str, str] = {}
-    for day, (item, name) in worksheets.items():
-        views_of[day] = _worksheet_view(connection, item, name)
+    views_of: dict[str, list[str]] = {}
+    for day, bands in worksheets.items():
+        views_of[day] = [_worksheet_view(connection, item, name) for item, name in bands]
     connection.run_tapir(
         "SetViewSettings",
         {
             "navigatorItemIdsWithViewSettings": [
                 {"navigatorItemId": {"guid": view}, "viewSettings": {"drawingScale": int(scale)}}
-                for view in views_of.values()
+                for views in views_of.values()
+                for view in views
             ]
         },
     )
@@ -1282,25 +1326,24 @@ def make_flat_sheets(
     reports: list[LayoutReport] = []
     said: list[str] = []
     # Each live row's document by hour, and the cell's levels bottom to top:
-    # a live row's label, the worksheet (None), the base document ("").
-    by_hour = {
-        label: {made.plan.when: made for made in documents}
-        for label, documents in (*live_below, *live_above)
-    }
-    levels: list[str | None] = [
-        *(label for label, _ in live_below),
-        None,
-        *(label for label, _ in live_above),
-        "",
-    ]
+    # a band's worksheet (its index), a live row (its label), the base
+    # document ("").
+    by_hour = {label: {made.plan.when: made for made in documents} for label, documents in live}
+    levels: list[int | str] = [*order, ""]
 
-    def pile_of(one: MadePlan) -> list[tuple[str, str, str | None]]:
+    def pile_of(one: MadePlan) -> list[tuple[str, str, int | str]]:
         """The cell's drawings bottom to top: view, drawing name, level."""
-        pile: list[tuple[str, str, str | None]] = []
+        pile: list[tuple[str, str, int | str]] = []
         for level in levels:
-            if level is None:
+            if isinstance(level, int):
                 day = one.plan.when.strftime("%B %d").upper()
-                pile.append((views_of[day], f"{one.plan.caption} SHADOWS", None))
+                pile.append(
+                    (
+                        views_of[day][level],
+                        f"{one.plan.caption} SHADOWS{band_word(order, level)}",
+                        level,
+                    )
+                )
             elif level == "":
                 pile.append((base.navigator_id, one.plan.caption, ""))
             elif (found := by_hour[level].get(one.plan.when)) is not None:
@@ -1339,18 +1382,19 @@ def make_flat_sheets(
                 at = next((index for index, entry in enumerate(pile) if entry[2] == level), None)
                 if at is None or pile[at][1] not in placed:
                     continue
+                worksheet = isinstance(level, int)
                 drawing: dict[str, Any] = {
                     "guid": placed[pile[at][1]]["guid"],
-                    # A document's origin is the project's; the worksheet's
+                    # A document's origin is the project's; a worksheet's
                     # is the first hour's window centre.
                     "x": mx - place[one.plan.when] * pitch / scale
-                    if level is None
+                    if worksheet
                     else mx - cx / scale,
-                    "y": my if level is None else my - cy / scale,
+                    "y": my if worksheet else my - cy / scale,
                     "frame": frame,
                     "transparentBackground": at > 0,
                 }
-                if level and pen_table_index is not None:
+                if not worksheet and level and pen_table_index is not None:
                     # A drawing of a 3D Document prints in the model's pen
                     # table whatever its view pins (D143); the fills are drawn
                     # in their own colours.

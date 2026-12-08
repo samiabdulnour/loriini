@@ -238,11 +238,34 @@ sun-study shadow-plans --terrain "Site Context.Terrain" ^
 In each cell the drawings lie in the stack's order: the live proposals at
 the bottom, the worksheet of what stands over them with a clear background,
 so the proposal is seen only where it adds, and the linework on top. A row
-kept live is not read, which saves its share of the reading. The worksheet
-is one drawing in the cell, so the rows drawn as fills lie together in the
-stack; a row asked live that lies between two of them is drawn as fills too,
-and the log says so. Every row live is the stacked mode, `--flat` and no
-`--live` every row as fills.
+kept live is not read, which saves its share of the reading. Every row live
+is the stacked mode, `--flat` and no `--live` every row as fills.
+
+A live row can lie anywhere in the stack ([D220](decisions.md)). The rows
+drawn as fills are cut into bands at the live ones, and each band is a
+worksheet of its own: the options as fills, the design live over them, and
+the context as fills over that is
+
+```
+sun-study shadow-plans --terrain "03 | Site.Mesh" ^
+  --shadow-source "EXISTING=03 | Site Context.3D" ^
+  --shadow-scenario "LEP + 30%=01 | Floor.Structural" ^
+  --shadow-scenario "14 ST=01 | Floor.Structural" ^
+  --shadow-scenario "CURRENT PROPOSED=01 | Wall.External,01 | Floor.Structural" ^
+  --flat --live "CURRENT PROPOSED"
+```
+
+and each cell holds the options' worksheet (*Shadow Plans Flat - JUNE 21
+UNDER CURRENT PROPOSED*), the design's documents, the context's worksheet
+(*Shadow Plans Flat - JUNE 21*, as the one worksheet was always named) and
+the linework. The dashed outlines are all in the top worksheet, so they lie
+over every band as they lay over every fill.
+
+A run's View Map folders -- one a row, one a row alone for its outline, the
+roofs and the flat set -- go in one folder, *Shadow | Shadow Plans*
+([D221](decisions.md)). Archicad's API cannot delete a view or a folder, so
+a run is cleared by hand; that is one folder to delete, with its 3D
+Documents in the Project Map.
 
 ### Two sets side by side
 

@@ -292,23 +292,107 @@ def test_five_proposals_are_each_outlined_in_a_colour_of_their_own() -> None:
 # -- D219: some rows kept live -----------------------------------------------
 
 
-def test_rows_drawn_as_fills_lie_together_and_the_live_rows_go_under_or_over_them() -> None:
-    """The worksheet is one drawing in the cell, so the rows drawn as fills
-    lie together in the stack; the live rows go under it or over it in the
-    stack's order, and a live row asked for between two filled rows is
-    drawn as fills too."""
+def test_the_rows_drawn_as_fills_are_cut_into_bands_at_the_live_rows() -> None:
+    """D220: every live row keeps its place in the stack. The rows drawn as
+    fills under, between and over the live ones are each a band, a worksheet
+    of its own, and the cell's levels run bottom to top."""
     order = ["PROPOSED 2", "PROPOSED", "EXISTING ON SITE", "FUTURE", "EXISTING"]
 
-    assert shadow_flat.kept_live(order, ["proposed", "PROPOSED 2"]) == (
-        ("PROPOSED 2", "PROPOSED"),
-        (),
-        (),
+    assert shadow_flat.fill_bands(order, ["proposed", "PROPOSED 2"]) == (
+        ("PROPOSED 2", "PROPOSED", 0),
+        (("EXISTING ON SITE", "FUTURE", "EXISTING"),),
     ), "the context as fills over the proposals, live"
-    assert shadow_flat.kept_live(order, ["EXISTING"]) == ((), ("EXISTING",), ())
-    assert shadow_flat.kept_live(order, ["PROPOSED", "FUTURE"]) == (
-        (),
-        (),
-        ("PROPOSED", "FUTURE"),
-    ), "both lie between rows drawn as fills"
-    assert shadow_flat.kept_live(order, []) == ((), (), ())
-    assert shadow_flat.kept_live(order, order) == (tuple(order), (), ())
+    assert shadow_flat.fill_bands(order, ["EXISTING"]) == (
+        (0, "EXISTING"),
+        (("PROPOSED 2", "PROPOSED", "EXISTING ON SITE", "FUTURE"),),
+    )
+    assert shadow_flat.fill_bands(order, ["PROPOSED"]) == (
+        (0, "PROPOSED", 1),
+        (("PROPOSED 2",), ("EXISTING ON SITE", "FUTURE", "EXISTING")),
+    ), "the option as fills under the live design, the context as fills over it"
+    assert shadow_flat.fill_bands(order, ["PROPOSED", "FUTURE"]) == (
+        (0, "PROPOSED", 1, "FUTURE", 2),
+        (("PROPOSED 2",), ("EXISTING ON SITE",), ("EXISTING",)),
+    )
+    assert shadow_flat.fill_bands(order, []) == ((0,), (tuple(order),))
+    assert shadow_flat.fill_bands(order, order) == (tuple(order), ())
+
+
+def test_a_band_under_a_live_row_is_named_for_it_and_the_top_band_as_always() -> None:
+    """The top band's worksheet keeps the one worksheet's name, so a run
+    with no live row in the middle names nothing new; a band under a live
+    row carries the row right above it."""
+    levels = (0, "CURRENT PROPOSED", 1, "Future", 2)
+
+    assert shadow_flat.band_word(levels, 2) == ""
+    assert shadow_flat.band_word(levels, 1) == " UNDER FUTURE"
+    assert shadow_flat.band_word(levels, 0) == " UNDER CURRENT PROPOSED"
+    assert shadow_flat.band_word((0, "PROPOSED"), 0) == "", "the only band is the top one"
+
+
+def test_a_band_fills_its_own_rows_and_only_the_top_band_draws_the_outlines(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D220: each band's worksheet fills that band's rows alone; the dashed
+    outlines, of every row with a shadow of its own, are drawn once, in the
+    top band's worksheet, over every band."""
+    import datetime as dt
+    from typing import Any
+
+    when = dt.datetime(2024, 6, 21, 9, 0)
+    drawn: list[list[str]] = []
+    lines: list[int] = []
+
+    class Answering:
+        def run_tapir(self, command: str, body: dict[str, Any]) -> dict[str, Any]:
+            if command == "CreatePolylines":
+                lines.append(len(body["polylinesData"]))
+            return {}
+
+    def draw_all(_c: object, fills: Any) -> list[int]:
+        drawn.append([one.get("elementId", one.get("id", "")) for one in fills])
+        return []
+
+    monkeypatch.setattr(shadow_flat, "ensure_worksheet", lambda *_a, **_k: (0, "WS", None))
+    monkeypatch.setattr(
+        shadow_flat, "ensure_layer", lambda *_a, **_k: type("Layer", (), {"index": 7})()
+    )
+    monkeypatch.setattr(shadow_flat, "attribute_index", lambda *_a, **_k: 1)
+    monkeypatch.setattr(shadow_flat, "pen_table", lambda *_a, **_k: ())
+    monkeypatch.setattr(shadow_flat, "clear_layer", lambda *_a, **_k: None)
+    monkeypatch.setattr(shadow_flat, "_draw_all", draw_all)
+
+    option = shadow_flat.FlatRow("14 ST", (192, 182, 214), 1, (), alone=("x",))  # type: ignore[arg-type]
+    existing = shadow_flat.FlatRow("EXISTING", (235, 235, 235), 2, ())
+    rows = [option, existing]
+    whole = {("14 ST", when): box(0, 0, 40, 40), ("EXISTING", when): box(30, 0, 60, 40)}
+    alone = {("14 ST", when): box(0, 0, 40, 40)}
+    window = PlanWindow(-100.0, -100.0, 100.0, 100.0)
+
+    _, under, under_lines, _ = shadow_flat.draw_flat_worksheet(
+        Answering(),  # type: ignore[arg-type]
+        rows,
+        [when],
+        whole,
+        alone,
+        name="UNDER",
+        window=window,
+        fill={"14 ST"},
+        outline=False,
+    )
+    _, top, top_lines, _ = shadow_flat.draw_flat_worksheet(
+        Answering(),  # type: ignore[arg-type]
+        rows,
+        [when],
+        whole,
+        alone,
+        name="TOP",
+        window=window,
+        fill={"EXISTING"},
+    )
+
+    assert under >= 1 and top >= 1
+    assert all("14 ST" in word for word in drawn[0]), "the band under fills the option alone"
+    assert all("EXISTING" in word for word in drawn[1]), "the top band fills the context alone"
+    assert under_lines == 0 and top_lines >= 1, "the option's outline is in the top band"
+    assert len(lines) == 1, "one batch of outlines, from the top band"

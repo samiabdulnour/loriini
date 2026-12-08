@@ -806,7 +806,10 @@ def sheet_positions(
 
 
 def clone_into_view_folder(
-    connection: ArchicadConnection, sources: Sequence[str], folder: str | None = None
+    connection: ArchicadConnection,
+    sources: Sequence[str],
+    folder: str | None = None,
+    parent: str | None = None,
 ) -> Any:
     """``CloneProjectMapItemToViewMap`` of these Project Map items, into a
     folder of this tool's own in the View Map. The raw answer.
@@ -820,7 +823,8 @@ def clone_into_view_folder(
     office's own views at the bottom. ``CreateViewsInViewMap`` met the same
     thing with storeys and was given a folder for it; this is that, for the
     clones. ``folder`` defaults to the run's group folder,
-    ``<prefix> Solar Analysis``, made if it is not there.
+    ``<prefix> Solar Analysis``, made if it is not there, inside ``parent``
+    when there is one (D221).
 
     An add-on whose Tapir predates the field refuses ``parentNavigatorItemId``
     outright; it is asked again without, which is the old behaviour.
@@ -828,13 +832,13 @@ def clone_into_view_folder(
     # views imports this module, so it is reached for here, not at the top.
     from sun_study.archicad.views import ensure_view_folder
 
-    parent = ensure_view_folder(connection, folder or naming.named(naming.GROUP_WORD))
+    home = ensure_view_folder(connection, folder or naming.named(naming.GROUP_WORD), parent=parent)
     try:
         return connection.run_tapir(
             "CloneProjectMapItemToViewMap",
             {
                 "viewsData": [
-                    {"navigatorItemId": {"guid": source}, "parentNavigatorItemId": {"guid": parent}}
+                    {"navigatorItemId": {"guid": source}, "parentNavigatorItemId": {"guid": home}}
                     for source in sources
                 ]
             },

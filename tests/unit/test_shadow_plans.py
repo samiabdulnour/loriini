@@ -244,6 +244,23 @@ def test_every_document_looks_straight_down_with_its_own_sun_and_shadows_on() ->
     assert all(p["viewSettings"]["layerCombination"] == "04 | Shadow Diagrams" for p in pinned)
 
 
+def test_a_labelled_sets_folder_goes_in_the_runs_one_folder() -> None:
+    """D221: a stack of five rows made eleven folders at the View Map root on
+    Darlinghurst. A labelled set's folder is made inside the run's own
+    ``<prefix> Shadow Plans``, so a run is one folder to look in or delete."""
+    transport = PlanTransport()
+    settings = ShadowPlanSettings("04 | Shadow Diagrams")
+
+    make_shadow_plans(
+        ArchicadConnection(transport), _plans([9]), settings=settings, set_label="EXISTING"
+    )
+
+    assert transport.asked("CreateViewMapFolder") == [
+        {"folderName": f"{SS} Shadow Plans"},
+        {"folderName": f"{SS} Shadow Plans EXISTING", "parentNavigatorItemId": {"guid": "FOLDER"}},
+    ], "the run's folder first, then the set's inside it"
+
+
 def test_a_rerun_re_sets_what_it_finds_and_copies_the_shadow_switch() -> None:
     """A 3D Document cannot be deleted through the API, so a rerun finds the
     last run's. It re-aims them and copies the shadow switch from one it made
@@ -1326,12 +1343,13 @@ def test_a_cell_holds_the_live_rows_under_the_worksheet_and_the_linework_over_al
     reports, _, _ = shadow_flat.make_flat_sheets(
         Answering(),  # type: ignore[arg-type]
         option,
-        {"JUNE 21": ("WORKSHEET", "Shadow | Shadow Plans Flat - JUNE 21")},
+        {"JUNE 21": [("WORKSHEET", "Shadow | Shadow Plans Flat - JUNE 21")]},
         StoreyView(0, "BASE", "BASE-VIEW"),
         sheets="one",
         scale=500.0,
         window=PlanWindow(-50.0, -50.0, 50.0, 50.0),
-        live_below=[("PROPOSED 2", option), ("PROPOSED", proposed)],
+        live=[("PROPOSED 2", option), ("PROPOSED", proposed)],
+        order=("PROPOSED 2", "PROPOSED", 0),
         pen_table_index=42,
     )
 
@@ -1352,3 +1370,97 @@ def test_a_cell_holds_the_live_rows_under_the_worksheet_and_the_linework_over_al
         ("VIEW-WORKSHEET", "JUNE 21 -9AM SHADOWS"),
         ("BASE-VIEW", "JUNE 21 -9AM"),
     ], "each row's own document of the hour is placed"
+
+
+def test_a_live_design_lies_between_the_options_fills_and_the_contexts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D220: the options as fills, the design live over them and the
+    context as fills over that -- two worksheets in the cell, the live
+    design's documents between them, the linework on top. Asked on
+    Darlinghurst, where D219 drew the live design as fills."""
+    from sun_study.archicad import shadow_flat
+    from sun_study.archicad.layout import LayoutReport
+    from sun_study.archicad.plan_sheet import PlanWindow
+
+    june = dt.date(2024, 6, 21)
+    option = _made(june, [9, 12], "14 ST")
+    proposed = _made(june, [9, 12], "CURRENT PROPOSED")
+    placed: list[list[tuple[str, str]]] = []
+    arranged: list[dict[str, Any]] = []
+    scaled: list[str] = []
+
+    def lay_out(_c: object, views: Any, **_k: Any) -> LayoutReport:
+        placed.append(list(views))
+        return LayoutReport(_k["layout_name"], len(views), (), 500.0, (), database_id="SHEET")
+
+    monkeypatch.setattr(shadow_flat, "remove_stale_layouts", lambda *_a, **_k: [])
+    monkeypatch.setattr(shadow_flat, "_worksheet_view", lambda _c, item, _n: f"VIEW-{item}")
+    monkeypatch.setattr(shadow_flat, "layout_from_views", lay_out)
+    monkeypatch.setattr(shadow_flat, "layout_sheet", lambda *_a: (None, None))
+    monkeypatch.setattr(
+        shadow_flat,
+        "sheet_cells_for",
+        lambda *_a, **_k: [(0.0, 0.0, 0.2, 0.2), (0.2, 0.0, 0.4, 0.2)],
+    )
+    monkeypatch.setattr(
+        shadow_flat,
+        "_drawings",
+        lambda *_a: {name: {"guid": name} for pile in placed[-1:] for _, name in pile},
+    )
+    monkeypatch.setattr(
+        shadow_flat, "_arrange", lambda _c, _l, drawings, **_k: arranged.extend(drawings)
+    )
+    monkeypatch.setattr(shadow_flat, "one_title_per_pile", lambda *_a: None)
+    monkeypatch.setattr(shadow_flat, "update_drawings", lambda *_a: None)
+    monkeypatch.setattr(shadow_flat, "ensure_model_database", lambda _c: None)
+
+    class Answering:
+        def run_tapir(self, _command: str, body: dict[str, Any]) -> dict[str, Any]:
+            for one in body.get("navigatorItemIdsWithViewSettings", []):
+                scaled.append(one["navigatorItemId"]["guid"])
+            return {}
+
+    levels, bands = shadow_flat.fill_bands(
+        ["LEP + 30%", "12 ST", "14 ST", "CURRENT PROPOSED", "EXISTING"], ["CURRENT PROPOSED"]
+    )
+    assert bands == (("LEP + 30%", "12 ST", "14 ST"), ("EXISTING",))
+    shadow_flat.make_flat_sheets(
+        Answering(),  # type: ignore[arg-type]
+        option,
+        {
+            "JUNE 21": [
+                ("UNDER", "Shadow | Shadow Plans Flat - JUNE 21 UNDER CURRENT PROPOSED"),
+                ("TOP", "Shadow | Shadow Plans Flat - JUNE 21"),
+            ]
+        },
+        StoreyView(0, "BASE", "BASE-VIEW"),
+        sheets="one",
+        scale=500.0,
+        window=PlanWindow(-50.0, -50.0, 50.0, 50.0),
+        live=[("CURRENT PROPOSED", proposed)],
+        order=levels,
+        pen_table_index=42,
+    )
+
+    nine = [one for one in arranged if one["guid"].startswith("JUNE 21 -9AM")]
+    assert [one["guid"] for one in nine] == [
+        "JUNE 21 -9AM SHADOWS UNDER CURRENT PROPOSED",
+        "JUNE 21 -9AM CURRENT PROPOSED",
+        "JUNE 21 -9AM SHADOWS",
+        "JUNE 21 -9AM",
+    ], "the options' fills, the live design, the context's fills, the linework"
+    assert [one["transparentBackground"] for one in nine] == [False, True, True, True]
+    assert [one.get("penTableIndex") for one in nine] == [None, 42, None, None], (
+        "only the live design's documents print in the stack's pen set"
+    )
+    # Both worksheets are put by the hour's place in them, the document by
+    # the project's origin.
+    assert nine[0]["x"] == nine[2]["x"] and nine[0]["y"] == nine[2]["y"]
+    assert placed[0][:4] == [
+        ("VIEW-UNDER", "JUNE 21 -9AM SHADOWS UNDER CURRENT PROPOSED"),
+        (proposed[0].view.navigator_id, "JUNE 21 -9AM CURRENT PROPOSED"),
+        ("VIEW-TOP", "JUNE 21 -9AM SHADOWS"),
+        ("BASE-VIEW", "JUNE 21 -9AM"),
+    ]
+    assert sorted(scaled) == ["VIEW-TOP", "VIEW-UNDER"], "both worksheets' views get the scale"

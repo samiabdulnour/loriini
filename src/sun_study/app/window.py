@@ -203,6 +203,11 @@ LEVEL_WORDS: dict[str, str] = {
 #: sun for the same instants the run will use, and two spellings of
 #: "Australia/Sydney" is two answers to what noon means.
 TIMEZONE = "Australia/Sydney"
+
+#: How long a study that needs a floor plan in front waits for one to be
+#: clicked, in seconds, as the command line's ``--wait-for-plan`` (D222).
+PLAN_WAIT_S = "300"
+
 #: Where the sheets panel puts the sun before a project says where it is:
 #: Sydney, Archicad's own preset, as latitude and longitude.
 STAND_IN_PLACE = (-33.8688, 151.2093)
@@ -10189,6 +10194,10 @@ class Window:
                 "--timezone",
                 TIMEZONE,
                 *common,
+                # A layout or the 3D window in front waits for a floor plan
+                # tab to be clicked rather than stopping the run (D222).
+                "--wait-for-plan",
+                PLAN_WAIT_S,
                 *self._prefix_flag(self.prefix_shadow),
                 "--shadow-date",
                 ",".join(self._shadow_days()),
@@ -10272,6 +10281,10 @@ class Window:
                 "--timezone",
                 TIMEZONE,
                 *common,
+                # A layout or the 3D window in front waits for a floor plan
+                # tab to be clicked rather than stopping the run (D222).
+                "--wait-for-plan",
+                PLAN_WAIT_S,
                 *self._prefix_flag(self.prefix_sun),
             ]
             # Only what is filled in is sent, so the command's own defaults
