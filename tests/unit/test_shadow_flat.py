@@ -287,3 +287,28 @@ def test_five_proposals_are_each_outlined_in_a_colour_of_their_own() -> None:
     colours = shadow_flat.outline_colours(rows)
     assert len(set(colours.values())) == 5
     assert colours["PROPOSED"] == shadow_flat.outline_colour((156, 172, 191))
+
+
+# -- D219: some rows kept live -----------------------------------------------
+
+
+def test_rows_drawn_as_fills_lie_together_and_the_live_rows_go_under_or_over_them() -> None:
+    """The worksheet is one drawing in the cell, so the rows drawn as fills
+    lie together in the stack; the live rows go under it or over it in the
+    stack's order, and a live row asked for between two filled rows is
+    drawn as fills too."""
+    order = ["PROPOSED 2", "PROPOSED", "EXISTING ON SITE", "FUTURE", "EXISTING"]
+
+    assert shadow_flat.kept_live(order, ["proposed", "PROPOSED 2"]) == (
+        ("PROPOSED 2", "PROPOSED"),
+        (),
+        (),
+    ), "the context as fills over the proposals, live"
+    assert shadow_flat.kept_live(order, ["EXISTING"]) == ((), ("EXISTING",), ())
+    assert shadow_flat.kept_live(order, ["PROPOSED", "FUTURE"]) == (
+        (),
+        (),
+        ("PROPOSED", "FUTURE"),
+    ), "both lie between rows drawn as fills"
+    assert shadow_flat.kept_live(order, []) == ((), (), ())
+    assert shadow_flat.kept_live(order, order) == (tuple(order), (), ())

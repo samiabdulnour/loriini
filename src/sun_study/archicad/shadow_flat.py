@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import colorsys
 import datetime as dt
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any
@@ -60,6 +60,7 @@ from sun_study.archicad.layout import (
     layout_sheet,
     one_title_per_pile,
     remove_stale_layouts,
+    update_drawings,
 )
 from sun_study.archicad.plan_sheet import (
     PlanWindow,
@@ -105,6 +106,7 @@ __all__ = [
     "drawable",
     "every_hour_series",
     "fallen_shadow",
+    "kept_live",
     "make_base_document",
     "make_flat_sheets",
     "make_roofs_document",
@@ -411,6 +413,30 @@ def seen_of_each(bottom_to_top: Sequence[tuple[str, BaseGeometry]]) -> dict[str,
         seen[label] = shadow if above.is_empty else _overlaid("difference", shadow, above)
         above = shadow if above.is_empty else _overlaid("union", above, shadow)
     return seen
+
+
+def kept_live(
+    bottom_to_top: Sequence[str], live: Collection[str]
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    """Which rows of the stack keep their documents on the sheet, and where.
+
+    ``bottom_to_top`` is the stack's rows in drawing order, ``live`` the rows
+    asked to stay live; the rest are drawn as fills in the day's worksheet,
+    which is one drawing in the cell (D219). So the rows drawn as fills have
+    to lie together in the stack: a live row between two of them would have
+    to be both under the worksheet and over it. Such a row is drawn as fills
+    too. Returns the live rows under the worksheet and over it, each bottom
+    to top, and the rows asked live that are drawn as fills instead.
+    """
+    asked = {label.casefold() for label in live}
+    flat_at = [index for index, label in enumerate(bottom_to_top) if label.casefold() not in asked]
+    if not flat_at:
+        return tuple(bottom_to_top), (), ()
+    low, high = flat_at[0], flat_at[-1]
+    below = tuple(bottom_to_top[:low])
+    above = tuple(bottom_to_top[high + 1 :])
+    moved = tuple(label for label in bottom_to_top[low : high + 1] if label.casefold() in asked)
+    return below, above, moved
 
 
 def smaller_above(
@@ -1191,9 +1217,19 @@ def make_flat_sheets(
     aspect: float | None = None,
     legend_outlines: Sequence[tuple[int, int, int] | None] = (),
     legend_hatches: Sequence[int | None] = (),
+    live_below: Sequence[tuple[str, Sequence[MadePlan]]] = (),
+    live_above: Sequence[tuple[str, Sequence[MadePlan]]] = (),
+    pen_table_index: int | None = None,
 ) -> tuple[list[LayoutReport], list[str], list[str]]:
     """The flat worksheets on their sheets: in each cell a drawing of the
     day's worksheet, and the base document over it.
+
+    ``live_below`` and ``live_above`` are the rows kept live (D219), each
+    ``(label, documents)`` bottom to top: their documents of the hour are
+    stacked in the cell under the worksheet's drawing and over it, as the
+    combined sheets stack them, every drawing above the lowest with a clear
+    background, printed in ``pen_table_index`` when there is one, and
+    redrawn once placed. The base document stays on top of them all.
 
     ``hours`` are one row's documents, for the hours and their captions;
     ``worksheets`` is each day's worksheet as ``(Project Map id, name)``,
@@ -1245,14 +1281,35 @@ def make_flat_sheets(
 
     reports: list[LayoutReport] = []
     said: list[str] = []
+    # Each live row's document by hour, and the cell's levels bottom to top:
+    # a live row's label, the worksheet (None), the base document ("").
+    by_hour = {
+        label: {made.plan.when: made for made in documents}
+        for label, documents in (*live_below, *live_above)
+    }
+    levels: list[str | None] = [
+        *(label for label, _ in live_below),
+        None,
+        *(label for label, _ in live_above),
+        "",
+    ]
+
+    def pile_of(one: MadePlan) -> list[tuple[str, str, str | None]]:
+        """The cell's drawings bottom to top: view, drawing name, level."""
+        pile: list[tuple[str, str, str | None]] = []
+        for level in levels:
+            if level is None:
+                day = one.plan.when.strftime("%B %d").upper()
+                pile.append((views_of[day], f"{one.plan.caption} SHADOWS", None))
+            elif level == "":
+                pile.append((base.navigator_id, one.plan.caption, ""))
+            elif (found := by_hour[level].get(one.plan.when)) is not None:
+                pile.append((found.view.navigator_id, f"{one.plan.caption} {level.upper()}", level))
+        return pile
+
     for name, on_sheet in dealt:
-        piles = [
-            [
-                (views_of[one.plan.when.strftime("%B %d").upper()], f"{one.plan.caption} SHADOWS"),
-                (base.navigator_id, one.plan.caption),
-            ]
-            for one in on_sheet
-        ]
+        stacked = [pile_of(one) for one in on_sheet]
+        piles = [[(view, drawing) for view, drawing, _ in pile] for pile in stacked]
         report = layout_from_views(
             connection,
             [view for pile in piles for view in pile],
@@ -1273,30 +1330,41 @@ def make_flat_sheets(
         )[: len(piles)]
         placed = _drawings(connection, report.database_id)
         arranged: list[dict[str, Any]] = []
-        for upper in (False, True):
-            for one, (x0, y0, x1, y1) in zip(on_sheet, grid, strict=True):
+        # Level by level, so the add-on brings each cell's drawings to the
+        # front bottom to top.
+        for level in levels:
+            for one, pile, (x0, y0, x1, y1) in zip(on_sheet, stacked, grid, strict=True):
                 frame = {"xMin": x0, "yMin": y0, "xMax": x1, "yMax": y1}
                 mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-                drawing_name = one.plan.caption if upper else f"{one.plan.caption} SHADOWS"
-                if drawing_name not in placed:
+                at = next((index for index, entry in enumerate(pile) if entry[2] == level), None)
+                if at is None or pile[at][1] not in placed:
                     continue
-                arranged.append(
-                    {
-                        "guid": placed[drawing_name]["guid"],
-                        # The base document's origin is the project's; the
-                        # worksheet's is the first hour's window centre.
-                        "x": mx - cx / scale
-                        if upper
-                        else mx - place[one.plan.when] * pitch / scale,
-                        "y": my - cy / scale if upper else my,
-                        "frame": frame,
-                        "transparentBackground": upper,
-                    }
-                )
+                drawing: dict[str, Any] = {
+                    "guid": placed[pile[at][1]]["guid"],
+                    # A document's origin is the project's; the worksheet's
+                    # is the first hour's window centre.
+                    "x": mx - place[one.plan.when] * pitch / scale
+                    if level is None
+                    else mx - cx / scale,
+                    "y": my if level is None else my - cy / scale,
+                    "frame": frame,
+                    "transparentBackground": at > 0,
+                }
+                if level and pen_table_index is not None:
+                    # A drawing of a 3D Document prints in the model's pen
+                    # table whatever its view pins (D143); the fills are drawn
+                    # in their own colours.
+                    drawing["penTableIndex"] = int(pen_table_index)
+                arranged.append(drawing)
         _arrange(connection, report.database_id, arranged, stack=True)
-        note = one_title_per_pile(connection, report.database_id, piles)
-        if note and note not in said:
-            said.append(note)
+        notes = [one_title_per_pile(connection, report.database_id, piles)]
+        if by_hour:
+            # A drawing of a 3D Document keeps showing what its document was
+            # until it is redrawn, as on the combined sheets.
+            notes.append(update_drawings(connection, report.database_id))
+        for note in notes:
+            if note and note not in said:
+                said.append(note)
         if not legend and not rings:
             continue
         try:

@@ -931,6 +931,7 @@ def test_the_terrain_is_the_base_every_rows_combination_is_made_from(
         ),
         (["--terrain", "T", "--shadow-source", "EXISTING=B,t"], "in a legend row"),
         (["--shadow-scenario", "P=M"], "--terrain"),
+        (["--terrain", "T", "--shadow-scenario", "P=M", "--flat", "--live", "Q"], "no legend row"),
     ],
 )
 def test_the_terrain_is_refused_before_archicad_is_asked_anything(
@@ -1273,3 +1274,81 @@ def test_a_sheet_whose_titles_are_right_is_not_touched_and_a_refusal_is_said() -
     refused = TitleTransport({"9AM TOD": _titled(32), "9AM": _titled(32)}, refuse=True)
     note = one_title_per_pile(ArchicadConnection(refused), "LAYOUT", piles)
     assert note is not None and "title" in note
+
+
+def test_a_cell_holds_the_live_rows_under_the_worksheet_and_the_linework_over_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D219: the rows kept live are their documents of the hour, stacked
+    under the worksheet's drawing in the stack's order; every drawing above
+    the lowest is clear, only the documents print in the stack's pen set,
+    the base document's linework is on top, and the sheet is redrawn."""
+    from sun_study.archicad import shadow_flat
+    from sun_study.archicad.layout import LayoutReport
+    from sun_study.archicad.plan_sheet import PlanWindow
+
+    june = dt.date(2024, 6, 21)
+    option = _made(june, [9, 12], "PROPOSED 2")
+    proposed = _made(june, [9, 12], "PROPOSED")
+    placed: list[list[tuple[str, str]]] = []
+    arranged: list[dict[str, Any]] = []
+    redrawn: list[str] = []
+
+    def lay_out(_c: object, views: Any, **_k: Any) -> LayoutReport:
+        placed.append(list(views))
+        return LayoutReport(_k["layout_name"], len(views), (), 500.0, (), database_id="SHEET")
+
+    monkeypatch.setattr(shadow_flat, "remove_stale_layouts", lambda *_a, **_k: [])
+    monkeypatch.setattr(shadow_flat, "_worksheet_view", lambda _c, item, _n: f"VIEW-{item}")
+    monkeypatch.setattr(shadow_flat, "layout_from_views", lay_out)
+    monkeypatch.setattr(shadow_flat, "layout_sheet", lambda *_a: (None, None))
+    monkeypatch.setattr(
+        shadow_flat,
+        "sheet_cells_for",
+        lambda *_a, **_k: [(0.0, 0.0, 0.2, 0.2), (0.2, 0.0, 0.4, 0.2)],
+    )
+    monkeypatch.setattr(
+        shadow_flat,
+        "_drawings",
+        lambda *_a: {name: {"guid": name} for pile in placed[-1:] for _, name in pile},
+    )
+    monkeypatch.setattr(
+        shadow_flat, "_arrange", lambda _c, _l, drawings, **_k: arranged.extend(drawings)
+    )
+    monkeypatch.setattr(shadow_flat, "one_title_per_pile", lambda *_a: None)
+    monkeypatch.setattr(shadow_flat, "update_drawings", lambda _c, sheet: redrawn.append(sheet))
+    monkeypatch.setattr(shadow_flat, "ensure_model_database", lambda _c: None)
+
+    class Answering:
+        def run_tapir(self, *_a: Any) -> dict[str, Any]:
+            return {}
+
+    reports, _, _ = shadow_flat.make_flat_sheets(
+        Answering(),  # type: ignore[arg-type]
+        option,
+        {"JUNE 21": ("WORKSHEET", "Shadow | Shadow Plans Flat - JUNE 21")},
+        StoreyView(0, "BASE", "BASE-VIEW"),
+        sheets="one",
+        scale=500.0,
+        window=PlanWindow(-50.0, -50.0, 50.0, 50.0),
+        live_below=[("PROPOSED 2", option), ("PROPOSED", proposed)],
+        pen_table_index=42,
+    )
+
+    assert len(reports) == 1
+    nine = [one for one in arranged if one["guid"].startswith("JUNE 21 -9AM")]
+    assert [one["guid"] for one in nine] == [
+        "JUNE 21 -9AM PROPOSED 2",
+        "JUNE 21 -9AM PROPOSED",
+        "JUNE 21 -9AM SHADOWS",
+        "JUNE 21 -9AM",
+    ], "the live rows bottom to top, the worksheet over them, the linework on top"
+    assert [one["transparentBackground"] for one in nine] == [False, True, True, True]
+    assert [one.get("penTableIndex") for one in nine] == [42, 42, None, None]
+    assert redrawn == ["SHEET"], "documents on the sheet are redrawn"
+    assert placed[0][:4] == [
+        (option[0].view.navigator_id, "JUNE 21 -9AM PROPOSED 2"),
+        (proposed[0].view.navigator_id, "JUNE 21 -9AM PROPOSED"),
+        ("VIEW-WORKSHEET", "JUNE 21 -9AM SHADOWS"),
+        ("BASE-VIEW", "JUNE 21 -9AM"),
+    ], "each row's own document of the hour is placed"

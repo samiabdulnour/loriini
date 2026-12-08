@@ -386,6 +386,16 @@ class ShadowPlanArguments(SheetedArguments):
             "out, the pens nearest the legend's blues."
         ),
     )
+    live_rows: list[str] | None = Field(
+        default=None,
+        description=(
+            "The legend rows kept live, by their short names, e.g. ['PROPOSED']: their 3D "
+            "Documents stacked on the sheet as they are, which follow the model, where the "
+            "other rows are read out and drawn as worksheet fills, fast and fixed until run "
+            "again -- the context as fills and the proposals live, say. Left out, every "
+            "row is live; an empty list draws every row as fills."
+        ),
+    )
     pen_set: str | None = Field(default=None, description="The pen set the plans print in.")
     scale: int | None = Field(
         default=None, gt=0, description="The scale the plans are placed at, e.g. 1000."
@@ -678,6 +688,11 @@ def shadow_plans_argv(arguments: ShadowPlanArguments) -> list[str]:
     argv += _option("--existing-pen", a.existing_pen)
     for pen in a.proposed_pens or []:
         argv += ["--proposed-pen", str(pen)]
+    if a.live_rows is not None:
+        # Every row not named is drawn as worksheet fills (D219).
+        argv += ["--flat"]
+        for label in a.live_rows:
+            argv += ["--live", label]
     argv += _option("--pen-set", a.pen_set)
     argv += _option("--scale", a.scale) + _option("--master-layout", a.master_layout)
     argv += _option("--subset", a.subset) + _option("--year", a.year)

@@ -206,8 +206,43 @@ everywhere, and only the ground the tower adds in the proposal's -- to the
 south-west at 9, south at noon, south-east at 3.
 
 From the agent, `shadow_diagram` takes `terrain_layers`, and `sources` and
-`scenarios`, or `existing`, `proposals`, `existing_pen` and `proposed_pens`; its
+`scenarios`, or `existing`, `proposals`, `existing_pen` and `proposed_pens`,
+and `live_rows` for the rows kept live when the rest are worksheet fills; its
 `shadow_every_hour` is the fills' every-hour drawing ([D160](decisions.md)).
+
+### Worksheet fills, live documents, or both
+
+The stack's documents go to the sheet one of two ways, and each legend row
+chooses its own ([D219](decisions.md)):
+
+- **Worksheet** (`--flat`): the row's shadow is read out of its documents
+  and drawn as plain fills in one worksheet per day, which the sheet shows
+  under a document with no shadows for the linework. It opens at once, a row
+  that might be built gets a dashed outline of its whole shadow, and it
+  changes only when the study is run again.
+- **Live** (`--live LABEL`, with `--flat`): the row's documents themselves
+  are stacked in every cell, as the combined sheets stack them, printed in
+  the stack's pen set and redrawn once placed. They follow the model, and
+  seven hours are seven live drawings per row.
+
+The usual split is the context as fills and the proposals live:
+
+```
+sun-study shadow-plans --terrain "Site Context.Terrain" ^
+  --shadow-source "EXISTING=Site Context.Buildings" ^
+  --shadow-source "FUTURE=Site Context.Future" ^
+  --shadow-scenario "PROPOSED=20 | Massing" ^
+  --flat --live PROPOSED
+```
+
+In each cell the drawings lie in the stack's order: the live proposals at
+the bottom, the worksheet of what stands over them with a clear background,
+so the proposal is seen only where it adds, and the linework on top. A row
+kept live is not read, which saves its share of the reading. The worksheet
+is one drawing in the cell, so the rows drawn as fills lie together in the
+stack; a row asked live that lies between two of them is drawn as fills too,
+and the log says so. Every row live is the stacked mode, `--flat` and no
+`--live` every row as fills.
 
 ### Two sets side by side
 
@@ -233,8 +268,10 @@ From the window, the **Shadow diagram** page is four panels:
   shadows land on, a layer picker per legend row -- the Proposed row is the
   design's massing -- the hours, and the sheets' subset;
 - **Shadow diagram**, the documents, under the switch the sidebar and the
-  palette's Shadow button turn on: how the sheets hold them, and what a
-  compared row is called and seen under. The documents show the terrain and
+  palette's Shadow button turn on: each filled row drawn as **Worksheet**
+  fills or kept **Live** -- what stands as worksheet fills and the
+  proposals live unless changed -- and what a compared row is called and
+  seen under. The documents show the terrain and
   the rows and nothing else, so Run asks for the terrain when it is blank
   and for a row when none has layers ([D218](decisions.md)). A floor plan
   tab must be in front in Archicad when it runs;

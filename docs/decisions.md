@@ -7750,3 +7750,42 @@ side, and any script that names one. Archicad cannot make a layer catch
 shadow without casting it, so on a slope the ground still shades itself and
 that shade is drawn with the first row's; the change does not fix that, and
 nothing before it did either.
+
+### D219 — Each legend row is drawn as worksheet fills or kept live
+
+Asked 8 December 2026: *"now we have live and worksheet. but many times we
+want existing context dead worksheet - sometimes also some future context.
+and proposed live - can you make make an smart intersection of these two?
+put there kind of selecter of what you want to keep live and what you want
+to have in worksheet? that would be the best workflow."*
+
+**Why.** The shadow diagram reached the sheet one way for every row: the
+documents stacked live (D142), which follow the model and are slow to open,
+or read out and drawn as worksheet fills (the flat route), which open at
+once and change only when run again. The context does not move while a
+design is worked on; the proposal does. An office wanted the one fixed and
+the other following the model, on one sheet.
+
+**Now.** `shadow-plans --flat --live LABEL`, repeatable, keeps the rows named
+live: their documents are not read, and go on the flat sheet as they are.
+A cell is the stack's order bottom to top -- the live rows under the
+worksheet, the worksheet's drawing, the live rows over it, then the base
+document's linework -- every drawing above the lowest with a clear
+background, the documents printed in the stack's pen set and the sheet
+redrawn once they are placed. The split holds because a document draws the
+whole shadow of everything its row shows and the worksheet's fills are the
+union of its rows' shadows: a live proposal under the context's fills is
+seen exactly where it adds. The worksheet is one drawing, so the rows drawn
+as fills must lie together in the stack (`shadow_flat.kept_live`): a row
+asked live between two of them is drawn as fills too, and the log says so.
+Every row live is the stacked mode; `--flat` with no `--live` is every row as
+fills, as before. A live row is not outlined and has no alone documents,
+except the design when the every-hour drawing is asked, which is read out
+of them. Its legend swatch is the colour its pen prints, not the asked one,
+where Archicad 26 cannot make the stack's pen set.
+
+The window's **Drawn as** row is replaced by a **Worksheet / Live** choice
+per legend row, shown for the rows with layers: what stands is Worksheet and
+what might be built is Live unless changed. A preset saved with the one
+Drawn as row is read as that answer for every row. The agent's
+`shadow_diagram` takes `live_rows`; given, the rest are fills.

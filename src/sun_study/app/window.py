@@ -975,6 +975,24 @@ SHADOW_LEGEND_ROWS: tuple[tuple[str, str, str, str, str], ...] = (
     ),
 )
 
+#: How a legend row reaches the shadow diagram's sheet (D219): read out of its
+#: documents and drawn as fills in the day's worksheet, or kept live, its own
+#: 3D Documents stacked in the cell. The value the field holds, the icon, and
+#: what the tile says on hover.
+DRAWN_CHOICES: tuple[tuple[str, str, str], ...] = (
+    (
+        "Worksheet",
+        "site",
+        "Worksheet: the row's shadow read out of its documents and drawn as fills. "
+        "Fast; run again to update.",
+    ),
+    (
+        "Live",
+        "site",
+        "Live: the row's own documents stacked on the sheet. They follow the model, and are slow.",
+    ),
+)
+
 #: A preset's rows from before the names were universal, and the rows they
 #: are read into, in order: the first two filled take Proposed 2 and 3.
 OLDER_SHADOW_ROWS: tuple[str, ...] = ("TOD", "SEARS", "ADG ENVELOPE")
@@ -5537,26 +5555,47 @@ class Window:
             frame,
             row,
             "Every legend row of an hour as 3D Documents from overhead, stacked in one "
-            "drawing, each in its colour, with Archicad's own shadows.",
+            "drawing, each in its colour, with Archicad's own shadows. Each row is drawn "
+            "as worksheet fills, or kept live.",
         )
         row += 1
-        #: The two routes from the documents to the sheet. Either way the
-        #: 3D Documents cast the shadows; what differs is what the sheet holds.
-        self.shadow_plan_route, row = self._tiles(
-            frame,
-            row,
-            "Drawn as",
-            "Worksheet fills: fast, redrawn by running again. Live documents: slow, "
-            "but they update themselves.",
-            "Both routes make a 3D Document per legend row and hour, and Archicad casts "
-            "every shadow. Worksheet fills reads the shadows out of the documents and "
-            "draws them as plain fills in one worksheet per day, which the sheet shows: "
-            "it opens at once, a row that might be built gets a dashed outline of its "
-            "whole shadow, and it changes only when the study is run again. Live "
-            "documents stacks the documents themselves in every cell of the sheet: they "
-            "follow the model on their own, and seven hours of four rows is twenty-eight "
-            "live drawings on one layout, which a large project may not open.",
-        )
+        #: How each legend row reaches the sheet, by the row's short name
+        #: (D219). Either way its 3D Documents cast its shadow; a worksheet
+        #: row's is read out and drawn as fills, a live row's documents go on
+        #: the sheet themselves. Shown only for a row with layers chosen, as
+        #: the compared rows' fields are (``_shadow_row_fields``).
+        self.shadow_row_drawn: dict[str, Tiles] = {}
+        self.shadow_drawn_groups: dict[str, list[tk.Widget]] = {}
+        for short, role, title, _hint, _detail in SHADOW_LEGEND_ROWS:
+            before = {str(child) for child in frame.winfo_children()}
+            drawn, row = self._tiles(
+                frame,
+                row,
+                title,
+                f"How {title} is drawn: worksheet fills, fast and fixed until run "
+                "again, or its live documents, which follow the model.",
+                "Every row is cast by Archicad in a 3D Document per hour. Worksheet reads "
+                "the row's shadow out of its documents and draws it as fills in one "
+                "worksheet per day: the sheet opens at once, a row that might be built "
+                "gets a dashed outline of its whole shadow, and it changes only when the "
+                "study is run again. Live puts the row's documents themselves in every "
+                "cell, stacked with the worksheet in the legend's order: they follow the "
+                "model, and seven hours are seven live drawings per row, which a large "
+                "project may not open. The usual split: what stands as worksheet fills, "
+                "the proposals live. A live row lying between two worksheet rows in the "
+                "stack is drawn as fills too, and the run says so.",
+            )
+            # What stands is context, fixed until run again; what might be
+            # built is the design, which moves.
+            drawn.set("Worksheet" if role == "baseline" else "Live")
+            self.shadow_row_drawn[short] = drawn
+            self.shadow_drawn_groups[short] = [
+                child
+                for child in frame.winfo_children()
+                if isinstance(child, tk.Widget)
+                and str(child) not in before
+                and child.winfo_manager() == "grid"
+            ]
         #: What a compared row is called and seen under, by the
         #: row's short name: an envelope an office keeps as a renovation
         #: filter (Archicad 26) or a design option (27 on), and wants told
@@ -7902,7 +7941,10 @@ class Window:
             "shadow_hours": self.shadow_hours,
             "shadow_step": self.shadow_step,
             "shadow_storey": self.shadow_storey,
-            "shadow_plan_route": self.shadow_plan_route,
+            **{
+                f"shadow_drawn_{short.lower().replace(' ', '_')}": tiles
+                for short, tiles in self.shadow_row_drawn.items()
+            },
             **{
                 f"shadow_row_name_{short.lower().replace(' ', '_')}": box
                 for short, box in self.shadow_row_names.items()
@@ -8075,6 +8117,7 @@ class Window:
         self._plan_total_from_older(saved)
         self._shadows_from_older(saved)
         self._proposals_from_older(saved)
+        self._drawn_from_older(saved)
         opened = saved.get(self.OPEN_SECTION)
         if isinstance(opened, str):
             # A title this version does not have -- a file saved before the
@@ -8101,6 +8144,23 @@ class Window:
             self.do_shadows.set(True)
         if saved.get("study_shadows") is True and saved.get("shadow_all_hours") is True:
             self.do_shadow_hours.set(True)
+
+    def _drawn_from_older(self, saved: Mapping[str, str | bool]) -> None:
+        """A preset saved while the shadow diagram was drawn one way for every
+        row, read as what it meant (D219).
+
+        Its ``shadow_plan_route`` was the one Drawn as row: live documents
+        for every row, or worksheet fills for every row. A preset that says
+        how any row is drawn is this version's, and is left alone.
+        """
+        if any(name.startswith("shadow_drawn_") for name in saved):
+            return
+        route = saved.get("shadow_plan_route")
+        if not isinstance(route, str) or not route:
+            return
+        drawn = "Live" if route == "Live 3D Documents" else "Worksheet"
+        for tiles in self.shadow_row_drawn.values():
+            tiles.set(drawn)
 
     def _proposals_from_older(self, saved: Mapping[str, str | bool]) -> None:
         """A preset saved while the compared rows were the TOD, SEARs and ADG
@@ -8286,6 +8346,8 @@ class Window:
             return
         chosen = {short for short, _role, picker in self.shadow_rows if self._listed(picker)}
         for short, widgets in groups.items():
+            self._show_rows(self.shadow_documents_panel, widgets, short in chosen)
+        for short, widgets in getattr(self, "shadow_drawn_groups", {}).items():
             self._show_rows(self.shadow_documents_panel, widgets, short in chosen)
 
     def _yield_rows(self) -> None:
@@ -8845,9 +8907,10 @@ class Window:
             "By layer": "By layer",
         },
         "Every": {"1 hour": "1 hour", "30 minutes": "30 min", "15 minutes": "15 min"},
-        "Drawn as": {
-            "Worksheet fills": "Worksheet fills",
-            "Live 3D Documents": "Live documents",
+        # How each legend row reaches the shadow diagram's sheet (D219).
+        **{
+            title: {"Worksheet": "Worksheet", "Live": "Live"}
+            for _short, _role, title, _hint, _detail in SHADOW_LEGEND_ROWS
         },
         "Plans": {
             "Sun at each hour": "Sun at each hour",
@@ -9041,20 +9104,8 @@ class Window:
             ("30 minutes", "site", "Every 30 minutes between the hours lit above."),
             ("15 minutes", "site", "Every 15 minutes between the hours lit above."),
         ),
-        "Drawn as": (
-            (
-                "Worksheet fills",
-                "site",
-                "Worksheet fills: the documents' shadows read out and drawn as fills in a "
-                "worksheet. Fast; run again to update.",
-            ),
-            (
-                "Live 3D Documents",
-                "site",
-                "Live documents: the documents themselves stacked on the sheet. They "
-                "update themselves, and are slow.",
-            ),
-        ),
+        # How each legend row reaches the shadow diagram's sheet (D219).
+        **{title: DRAWN_CHOICES for _short, _role, title, _hint, _detail in SHADOW_LEGEND_ROWS},
         "Site lands at": (
             (
                 "Project location",
@@ -9765,6 +9816,22 @@ class Window:
                 args += [flag, f"{self._row_name(short)}={','.join(layers)}"]
         return args
 
+    def _drawn_args(self) -> list[str]:
+        """How the filled legend rows reach the sheet, as flags (D219).
+
+        Every row live is the command's own stacked mode and sends nothing.
+        Otherwise ``--flat``, which draws the rows as worksheet fills, and a
+        ``--live`` for each row kept live, by the name the run gives the row.
+        """
+        filled = [short for short, _role, box in self.shadow_rows if self._listed(box)]
+        live = [short for short in filled if self.shadow_row_drawn[short].get() == "Live"]
+        if filled and len(live) == len(filled):
+            return []
+        args = ["--flat"]
+        for short in live:
+            args += ["--live", self._row_name(short)]
+        return args
+
     def _row_name(self, short: str) -> str:
         """What a legend row is called in the run: the name typed for a
         compared row, or the row's own. Never one with an ``=`` in it, which
@@ -10050,11 +10117,10 @@ class Window:
             # plain set and are not sent with them.
             legend = self._legend_args()
             args += legend
-            # The worksheet route is the stacked one drawn flat, so it is
-            # asked for only with legend rows; live documents is the
-            # command's own default and sends nothing.
-            if legend and self.shadow_plan_route.get() != "Live 3D Documents":
-                args += ["--flat"]
+            # Each row drawn as worksheet fills or kept live (D219); every
+            # row live is the command's own stacked mode and sends nothing.
+            if legend:
+                args += self._drawn_args()
             args += self._row_extras(legend)
             if hours_from_documents:
                 args += ["--every-hour" if self.do_shadows.get() else "--every-hour-only"]

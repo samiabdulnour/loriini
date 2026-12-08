@@ -8284,6 +8284,19 @@ def shadow_plan_documents(
             ),
         ),
     ] = False,
+    live: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--live",
+            help=(
+                "With --flat: a legend row kept live, by its label -- its 3D Documents "
+                "stacked in the cell under the worksheet or over it, as --stacked lays "
+                "them, where the other rows are fills. Repeatable: the context drawn as "
+                "fills and the proposals live, say (D219). A live row lying between two "
+                "rows drawn as fills is drawn as fills too, and the log says so."
+            ),
+        ),
+    ] = None,
     outline_falls: Annotated[
         bool,
         typer.Option(
@@ -8397,6 +8410,22 @@ def shadow_plan_documents(
             f"out of one.",
             param_hint="--terrain",
         )
+    kept = list(dict.fromkeys(label.strip() for label in live or [] if label.strip()))
+    row_of = {row.label.casefold(): row.label for row in legend}
+    unknown = [label for label in kept if label.casefold() not in row_of]
+    if unknown:
+        raise typer.BadParameter(
+            f"{', '.join(repr(label) for label in unknown)}: no legend row of that label. "
+            f"The rows are {', '.join(repr(row.label) for row in legend) or 'none'}.",
+            param_hint="--live",
+        )
+    kept = [row_of[label.casefold()] for label in kept]
+    if kept and not flat:
+        typer.secho(
+            "  --live is set aside: without --flat every row is live already.",
+            fg=typer.colors.YELLOW,
+        )
+        kept = []
     if legend and set_label:
         typer.secho(
             f"  --label {set_label!r} is set aside: the stacked mode names its sets "
@@ -8561,6 +8590,7 @@ def shadow_plan_documents(
             scale=scale,
             clock=clock,
             flat=flat,
+            live=kept,
             outline_falls=outline_falls,
             filters=_row_filters(scenario_filter or [], legend),
             options=_row_filters(
@@ -8920,8 +8950,12 @@ def _stacked_shadow_plans(
     every_hour: shadow_flat.EveryHour | None = None,
     options: Mapping[str, str] | None = None,
     outline_falls: bool = False,
+    live: Sequence[str] = (),
 ) -> None:
     """The stacked mode of ``shadow-plans``: every legend row in one drawing.
+
+    With ``flat``, the rows are read out and drawn as fills, but for the
+    ``live`` ones, whose documents stay on the sheet (D219).
 
     A layer combination per row is made from the base -- a source shows its
     own layers and every earlier source's, a scenario every source's and its
@@ -8932,6 +8966,10 @@ def _stacked_shadow_plans(
     pen; every one above the lowest draws its surfaces in the transparent
     pen, so what is seen of each row is what it adds (D142).
     """
+    kept_live = {label.casefold() for label in live}
+    if flat and legend and all(row.label.casefold() in kept_live for row in legend):
+        typer.echo("  every row is kept live, so the documents are stacked and nothing is filled")
+        flat = False
     typer.echo("  shadow pens for the legend:")
     source_guid, source_name = _pen_source(connection, settings.pen_set)
     try:
@@ -8954,7 +8992,7 @@ def _stacked_shadow_plans(
     for label, (pen, asked, own) in chosen.items():
         # Drawn flat, a row is a fill in the legend's own colour, whatever
         # the pens are: only the stacked documents print through a pen.
-        exact_colour = pen_index is not None or flat
+        exact_colour = pen_index is not None or (flat and label.casefold() not in kept_live)
         printed = asked if (exact_colour and label not in given_pens) else (own or asked)
         swatches[label] = printed
         how = "given" if label in given_pens else "matched"
@@ -9120,6 +9158,8 @@ def _stacked_shadow_plans(
             every_hour=every_hour,
             options=options,
             outline_falls=outline_falls,
+            live=() if only_hours else live,
+            pen_table_index=pen_index,
         )
         typer.echo(f"  timing: the whole run took {duration_text(clock.total)}")
         return
@@ -9336,6 +9376,8 @@ def _flat_shadow_plans(
     every_hour: shadow_flat.EveryHour | None = None,
     options: Mapping[str, str] | None = None,
     outline_falls: bool = False,
+    live: Sequence[str] = (),
+    pen_table_index: int | None = None,
 ) -> None:
     """The flat mode of the stacked shadow plans (``archicad.shadow_flat``).
 
@@ -9345,12 +9387,30 @@ def _flat_shadow_plans(
     shadows are read out of every document on a working layout, an hour at a
     time; and they are drawn as fills in a worksheet a day, which the sheets
     then place under the linework.
+
+    The ``live`` rows are not read: their documents go on the sheet as they
+    are, stacked under the worksheet's drawing or over it in the stack's
+    order, printed in ``pen_table_index`` (D219).
     """
     every = [layer for row in legend for layer in row.layers]
     standing = [layer for row in legend if row.role == BASELINE for layer in row.layers]
     scenarios = [row for row in legend if row.role == SCENARIO]
     only_hours = every_hour is not None and every_hour.only
     designed = scenarios[-1].label if scenarios else ""
+    below, above, moved = shadow_flat.kept_live([label for label, _ in stack.piles], live)
+    on_sheet = {label.casefold() for label in (*below, *above)}
+    for label in moved:
+        typer.secho(
+            f"  {label} is drawn as fills, though it was asked live: it lies between two "
+            f"rows drawn as fills, and the worksheet is one drawing in the cell",
+            fg=typer.colors.YELLOW,
+        )
+    if on_sheet:
+        typer.echo(
+            "  kept live, their documents on the sheet: "
+            + ", ".join([*(f"{label} (under the fills)" for label in below), *above])
+        )
+    filled = [row for row in scenarios if row.label.casefold() not in on_sheet]
     alone: dict[str, tuple[MadePlan, ...]] = {}
     # Only what a cell of the sheet shows is read and drawn. The window is
     # everything the combinations show, which on a project with half a
@@ -9385,8 +9445,15 @@ def _flat_shadow_plans(
         ),
         None,
     )
+    # A row drawn as fills is outlined by its shadow alone; a live row is
+    # not, but the every-hour drawing is still read out of the design alone.
+    outlined = [
+        row
+        for row in scenarios
+        if row in filled or (every_hour is not None and row.label == designed)
+    ]
     try:
-        for row in scenarios[-1:] if only_hours else scenarios:
+        for row in scenarios[-1:] if only_hours else outlined:
             word = f"{row.label} {shadow_flat.ALONE_WORD}"
             on = [*also_show, *row.layers]
             shown = {layer.casefold() for layer in on}
@@ -9481,7 +9548,7 @@ def _flat_shadow_plans(
             ),
         )
         roofs_document: MadePlan | None = None
-        if outline_falls and scenarios and standing:
+        if outline_falls and filled and standing:
             roofs_document = shadow_flat.make_roofs_document(
                 connection, plans[0], settings=settings, standing=standing, base=base
             )
@@ -9517,6 +9584,8 @@ def _flat_shadow_plans(
         for row in scenarios[:-1]:
             if row.label in hatches or dashed_fill is None or dashed_fill == solid_fill:
                 continue
+            if row not in filled:
+                continue
             hatch_of[row.label] = dashed_fill
             typer.echo(f"  {row.label}: drawn in the project's dashed fill, none being named")
         rows = [
@@ -9529,11 +9598,25 @@ def _flat_shadow_plans(
                 hatch=hatch_of.get(label),
             )
             for label, made in stack.piles
+            if label.casefold() not in on_sheet
         ]
+        # A live design is not read, but the every-hour drawing is read out
+        # of its documents alone.
+        read_too: list[shadow_flat.FlatRow] = []
+        if every_hour is not None and designed.casefold() in on_sheet and designed in alone:
+            read_too.append(
+                shadow_flat.FlatRow(
+                    label=designed,
+                    rgb=swatches[designed],
+                    shadow_pen=pens[designed],
+                    documents=(),
+                    alone=alone[designed],
+                )
+            )
         typer.echo("  reading the shadows out of the documents, an hour at a time:")
         whole, own = shadow_flat.read_shadows(
             connection,
-            rows,
+            [*rows, *read_too],
             scale=scale,
             window=window,
             master_layout=master_layout,
@@ -9548,7 +9631,7 @@ def _flat_shadow_plans(
                 master_layout=master_layout,
                 say=typer.echo,
             )
-            if outline_falls and scenarios
+            if outline_falls and filled
             else None
         )
         typer.echo(clock.said("read the shadows"))
@@ -9605,6 +9688,9 @@ def _flat_shadow_plans(
             aspect=aspect,
             legend_outlines=[shadow_flat.outline_colours(rows).get(row.label) for row in legend],
             legend_hatches=[hatch_of.get(row.label) for row in legend],
+            live_below=[(label, made) for label, made in stack.piles if label in below],
+            live_above=[(label, made) for label, made in stack.piles if label in above],
+            pen_table_index=pen_table_index,
         )
     except ArchicadError as error:
         typer.secho(f"  the flat diagram stopped: {error}", fg=typer.colors.RED, err=True)

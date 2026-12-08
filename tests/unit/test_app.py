@@ -4446,7 +4446,7 @@ def test_a_study_s_rows_are_inside_its_own_box(hidden_window: Any) -> None:
     every_hour_box, _ = hidden_window.study_boxes[window.SHADOW_HOURS_JOB]
     plans_box, _ = hidden_window.study_boxes[window.PLANS_JOB]
     assert inside(hidden_window.terrain_floor, every_hour_box)
-    assert inside(hidden_window.shadow_plan_route, shadow_box)
+    assert inside(hidden_window.shadow_row_drawn["EXISTING"], shadow_box)
     # The terrain, the legend rows and the hours are both drawings', in a
     # panel of their own above the two switches (D160, D218).
     for shared in (
@@ -5570,22 +5570,57 @@ def test_a_preset_saved_before_the_slabs_row_opens_as_what_it_meant(hidden_windo
     assert made._listed(made.yield_options) == ["OPTION 03"], "the one option chosen before"
 
 
-def test_the_shadow_diagram_is_drawn_as_worksheet_fills_unless_live_documents_is_picked(
+def test_each_legend_row_is_drawn_as_worksheet_fills_or_kept_live(
     hidden_window: Any,
 ) -> None:
+    """D219: what stands is worksheet fills and what might be built is live
+    unless somebody says otherwise; a row kept live is a --live by the name
+    the run gives it, and every row live is the stacked mode, which sends
+    neither flag. A row with no layers is not drawn, and is not asked."""
     hidden_window.do_facade.set(False)
     hidden_window.do_shadows.set(True)
-    # No legend rows: the plain set, which has one route.
-    if not hidden_window._legend_args():
-        (job,) = hidden_window.jobs()
-        assert "--flat" not in job.args
-    hidden_window._legend_args = lambda: ["--shadow-scenario", "PROPOSED=Massing"]
-    assert hidden_window.shadow_plan_route.get() == "Worksheet fills"
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    drawn = hidden_window.shadow_row_drawn
+    assert drawn["EXISTING"].get() == "Worksheet" and drawn["FUTURE"].get() == "Worksheet"
+    assert drawn["PROPOSED"].get() == "Live" and drawn["PROPOSED 2"].get() == "Live"
+    rows["EXISTING"].insert(0, "03 | Site Context.Buildings")
+    rows["FUTURE"].insert(0, "03 | Site Context.Future")
+    rows["PROPOSED"].insert(0, "20 | Massing.Envelope")
+    rows["PROPOSED 2"].insert(0, "20 | Massing.Option")
+    hidden_window.shadow_row_names["PROPOSED 2"].insert(0, "LEP + 30%")
+
     (job,) = hidden_window.jobs()
     assert "--flat" in job.args
-    hidden_window.shadow_plan_route.set("Live 3D Documents")
+    assert flag(job.args, "--live") == ["PROPOSED", "LEP + 30%"]
+
+    drawn["FUTURE"].set("Live")
     (job,) = hidden_window.jobs()
-    assert "--flat" not in job.args
+    assert flag(job.args, "--live") == ["FUTURE", "PROPOSED", "LEP + 30%"]
+
+    drawn["EXISTING"].set("Live")
+    (job,) = hidden_window.jobs()
+    assert "--flat" not in job.args and "--live" not in job.args, "every row live: stacked"
+
+    for tiles in drawn.values():
+        tiles.set("Worksheet")
+    (job,) = hidden_window.jobs()
+    assert "--flat" in job.args and "--live" not in job.args, "every row as fills"
+
+    saved = hidden_window.settings()
+    assert saved["shadow_drawn_proposed_2"] == "Worksheet"
+    assert "shadow_plan_route" not in saved
+
+
+def test_a_preset_drawn_one_way_for_every_row_is_read_as_that(hidden_window: Any) -> None:
+    """D219: an older preset's one Drawn as row says how every row is drawn;
+    a preset that says it row by row is taken as it stands."""
+    hidden_window.apply({"shadow_plan_route": "Live 3D Documents"})
+    assert {tiles.get() for tiles in hidden_window.shadow_row_drawn.values()} == {"Live"}
+    hidden_window.apply({"shadow_plan_route": "Worksheet fills"})
+    assert {tiles.get() for tiles in hidden_window.shadow_row_drawn.values()} == {"Worksheet"}
+    hidden_window.apply({"shadow_plan_route": "Worksheet fills", "shadow_drawn_proposed": "Live"})
+    assert hidden_window.shadow_row_drawn["PROPOSED"].get() == "Live"
 
 
 def test_every_hour_is_read_out_of_the_documents_when_the_legend_names_a_design(

@@ -547,6 +547,21 @@ def test_the_shadow_diagram_takes_its_days_and_hours() -> None:
     assert argv[argv.index("--shadow-scenario") + 1] == "PROPOSED=20 | Massing"
     assert "--layer-combination" not in argv, "the ground is named, not a combination"
     assert "--pen-set" not in argv, "left to the command when not given"
+    assert "--flat" not in argv, "every row live unless said"
+
+
+def test_the_shadow_diagram_keeps_the_rows_named_live_and_fills_the_rest() -> None:
+    """D219: the context as worksheet fills and the proposal live."""
+    argv = tools.shadow_plans_argv(
+        tools.ShadowPlanArguments(
+            terrain_layers=["03 | Site Context.Terrain"],
+            sources={"EXISTING": ["03 | Site Context.Buildings"]},
+            scenarios={"PROPOSED": ["20 | Massing"]},
+            live_rows=["PROPOSED"],
+        )
+    )
+    assert "--flat" in argv
+    assert [argv[i + 1] for i, word in enumerate(argv) if word == "--live"] == ["PROPOSED"]
 
 
 def test_the_shadow_diagram_asks_for_its_terrain_and_a_row() -> None:
