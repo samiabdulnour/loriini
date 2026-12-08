@@ -803,7 +803,8 @@ GS::ObjectState RenameAttributesCommand::Execute (const GS::ObjectState& paramet
 				result.Add ("success", false);
 				GS::ObjectState problem;
 				problem.Add ("code", static_cast<Int32> (step));
-				problem.Add ("message", GS::UniString ("Could not rename ") + word + " '" + name + "'.");
+				const GS::UniString message = GS::UniString ("Could not rename ") + word + " '" + name + "'.";
+				problem.Add ("message", message);
 				result.Add ("error", problem);
 			}
 			results.Push (result);
