@@ -81,6 +81,8 @@ from sun_study.archicad.views import (
     ModelSource,
     StoreyView,
     _check,
+    ensure_layer_combination,
+    layer_names,
     three_d_sources,
     views_for_sources,
 )
@@ -90,6 +92,7 @@ from sun_study.core.solar import solar_position
 __all__ = [
     "COMBINED_LABEL",
     "EXISTING_LABEL",
+    "GROUND_WORD",
     "LEGEND_TITLE",
     "OVERHEAD_DEG",
     "PLAN_SCALE",
@@ -104,6 +107,7 @@ __all__ = [
     "ShadowPlan",
     "ShadowPlanSettings",
     "Stack",
+    "ground_combination",
     "legend_combinations",
     "legend_from_existing_and_proposed",
     "make_shadow_plan_sheets",
@@ -120,6 +124,10 @@ __all__ = [
 #: What one document is called, after the prefix, and what the set is.
 PLAN_WORD = "Shadow Plan"
 SET_WORD = "Shadow Plans"
+
+#: What the combination the rows are made from is called, after the set word,
+#: when the run is given the ground rather than a combination (D218).
+GROUND_WORD = "Terrain"
 
 #: What the stacked mode calls its sets: the one that stands, and the
 #: proposals -- ``Proposed`` alone, or ``Proposed 1``, ``Proposed 2`` and on
@@ -700,6 +708,37 @@ def stack_order(rows: Sequence[LegendRow]) -> list[LegendRow]:
     scenarios = [row for row in rows if row.role == SCENARIO]
     baselines = [row for row in rows if row.role == BASELINE]
     return scenarios + baselines[::-1]
+
+
+def ground_combination(connection: ArchicadConnection, ground: Sequence[str]) -> str:
+    """The combination every row's is made from when the run names the ground:
+    the ``ground`` layers on and every other layer of the project off. Returns
+    its name.
+
+    An office's combination shows whatever it was set up to -- trees,
+    temporary and no-print geometry, a site slab nobody asked for -- and in a
+    3D Document everything shown casts a shadow, which no legend row owns
+    and which is drawn in the first row's colour. Named instead, the ground
+    is in every document and the rows are the only casters (D218). A layer
+    the project lacks is refused rather than skipped: a misspelt terrain
+    leaves the shadows nothing to land on.
+    """
+    names = layer_names(connection)
+    known = {name.casefold(): name for name in names}
+    missing = [name for name in ground if name.casefold() not in known]
+    if missing:
+        raise ArchicadError(
+            f"No layer named {', '.join(repr(name) for name in missing)} in this "
+            f"project, so the shadows would have no ground to land on. Check the "
+            f"terrain layers against Archicad's Layer Settings."
+        )
+    shown = {name.casefold() for name in ground}
+    return ensure_layer_combination(
+        connection,
+        naming.named(f"{SET_WORD} {GROUND_WORD}"),
+        show=[known[name.casefold()] for name in ground],
+        hide=[name for name in names if name.casefold() not in shown],
+    )
 
 
 def legend_combinations(

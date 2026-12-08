@@ -7707,3 +7707,46 @@ the API, and moving the office's views out from under three sets is the
 office's call, not a run's. The sets can be emptied and deleted by hand.
 Not every wrapper was Loriini's: *Shadow footpath* is not a name Loriini
 gives, and a person dragging a worksheet to the root does the same.
+
+### D218 — The shadow diagram is given its terrain, not a layer combination
+
+Asked 8 December 2026, after asking where the terrain is chosen for the
+shadow diagram and being shown the Layers row: *"that shouldnt be a layer
+combination. it should be pretty much terain layer only"*.
+
+**Why.** The documents were pinned to a combination the person picked, and
+every legend row's combination was made from it: the rows' layers switched
+on and off, everything else as the combination had it. In a 3D Document
+everything shown casts a shadow, and an office's combination shows whatever
+it was set up for -- trees, temporary and no-print geometry, furniture, a
+site slab. None of that is in a legend row, so its shadow was in every
+document and drawn in the first row's colour, as if the neighbours cast it.
+The ground was the only thing the combination was really being asked for,
+and it was asked for indirectly.
+
+**Now.** `shadow-plans --terrain LAYER`, repeatable, names the ground: the
+terrain mesh, a site slab, the roads. The run makes `Shadow | Shadow Plans
+Terrain`, those layers on and every other layer off, and every row's
+combination is made from it, so each document shows the terrain and the
+rows and nothing else; the site tools' context is not switched on behind
+it. A terrain layer the project lacks stops the run before any document is
+made; a layer in `--terrain` and in a legend row is refused, since the
+ground is in every document and belongs to no row; and `--terrain` needs at
+least one row, since with the ground alone on nothing casts.
+
+The window's **Layers and hours** panel has a **Terrain** picker first,
+above the legend rows, and the Shadow diagram panel's **Layers** row is
+gone. The every-hour drawing's **Ground it lands on** was the same question
+for Loriini's own caster, so it is that picker, moved: one terrain for both
+drawings. Run asks for the terrain when the documents are to be made, and
+for a legend row when the shadow diagram is ticked with none. The agent's
+`shadow_diagram` takes `terrain_layers` in place of `layer_combination`,
+and refuses a call with no row; its `label` and `shadow_pen` were for the
+set with no rows and are gone.
+
+**What stays.** `--layer-combination` remains on the command line, instead
+of `--terrain`: the plain set with no rows (`--label`), two sets side by
+side, and any script that names one. Archicad cannot make a layer catch
+shadow without casting it, so on a slope the ground still shades itself and
+that shade is drawn with the first row's; the change does not fix that, and
+nothing before it did either.

@@ -65,8 +65,9 @@ INSTRUCTIONS = (
     "the reader sees under the colours, usually the office's DA plans; left to default it "
     "is the export combination; and the master the sheets are made from, as the project's "
     "default places them wrong. A shadow diagram is shadow_diagram: 3D Documents with "
-    "Archicad's own shadows, the neighbours included; ask the person its layer combination "
-    "too. shadow_every_hour is only the design's shadow at every hour on one drawing. "
+    "Archicad's own shadows, the neighbours included; ask the person its terrain layers "
+    "too, the ground the shadows land on, and the layers of each legend row. "
+    "shadow_every_hour is only the design's shadow at every hour on one drawing. "
     "Before any study, ask the person to close any open dialog "
     "and put a floor plan in front: Archicad refuses the whole API while a dialog is open, "
     "and refuses the save a study ends with while the 3D window is in front, which leaves "
@@ -322,26 +323,20 @@ class ShadowPlanArguments(SheetedArguments):
         default=None,
         description="Whole hours of the day to draw, e.g. [9, 12, 15]; 9 to 15 otherwise.",
     )
-    layer_combination: str = Field(
+    terrain_layers: list[str] = Field(
         min_length=1,
         description=(
-            "The layer combination the documents show -- what casts the shadows and what "
-            "they fall on, so the ground must be in it. Ask the person which one; never "
-            "choose it yourself. project_options lists them."
-        ),
-    )
-    label: str | None = Field(
-        default=None,
-        description=(
-            "A word in the documents' and sheets' names, e.g. 'Existing' or 'Proposed', so "
-            "two sets under two layer combinations sit side by side. Not with proposals, "
-            "which name their sets themselves."
+            "The ground the shadows land on: the layers of the terrain mesh, and of a site "
+            "slab or the roads if they are on layers of their own. Every document shows "
+            "these and the legend rows' layers and nothing else, so nothing casts a shadow "
+            "that is not in a row. Ask the person which; never choose them yourself. "
+            "project_options lists the layers."
         ),
     )
     sources: dict[str, list[str]] = Field(
         default_factory=dict,
         description=(
-            "The stacked mode: the shadow that already "
+            "The shadow that already "
             "stands, one legend row each, the row's short name to its layers, e.g. "
             "{'EXISTING': ['Site Context.Buildings'], 'FUTURE': ['Site "
             "Context.Future']}. Rows accumulate. Every row of an hour is stacked in one "
@@ -362,8 +357,8 @@ class ShadowPlanArguments(SheetedArguments):
         default=None,
         description=(
             "The short way to a two-row stack: the layers that hold what already stands -- "
-            "the neighbouring buildings, e.g. ['Site Context.Buildings']. The ground "
-            "and the rest come from the layer combination. project_options lists the layers."
+            "the neighbouring buildings, e.g. ['Site Context.Buildings']. The ground is "
+            "terrain_layers. project_options lists the layers."
         ),
     )
     proposals: list[list[str]] | None = Field(
@@ -392,9 +387,6 @@ class ShadowPlanArguments(SheetedArguments):
         ),
     )
     pen_set: str | None = Field(default=None, description="The pen set the plans print in.")
-    shadow_pen: int | None = Field(
-        default=None, ge=0, description="The pen the shadows are filled in, in the plain mode."
-    )
     scale: int | None = Field(
         default=None, gt=0, description="The scale the plans are placed at, e.g. 1000."
     )
@@ -668,7 +660,16 @@ def shadow_plans_argv(arguments: ShadowPlanArguments) -> list[str]:
     argv += ["--shadow-date", ",".join(_mmdd(day) for day in a.dates)]
     if a.hours:
         argv += ["--shadow-hour", ",".join(str(hour) for hour in a.hours)]
-    argv += _option("--layer-combination", a.layer_combination) + _option("--label", a.label)
+    # The ground and the rows, and nothing else in the documents (D218): with
+    # no row there is nothing to cast, so that is refused before anything runs.
+    if not (a.sources or a.scenarios or (a.existing and a.proposals)):
+        raise InvalidArgumentsError(
+            "the shadow diagram needs its legend rows: sources and scenarios, e.g. "
+            "{'EXISTING': ['Site Context.Buildings']} and {'PROPOSED': ['20 | Massing']}, "
+            "or existing and proposals"
+        )
+    for layer in a.terrain_layers:
+        argv += ["--terrain", layer]
     argv += _rows("--shadow-source", a.sources) + _rows("--shadow-scenario", a.scenarios)
     for layer in a.existing or []:
         argv += ["--existing", layer]
@@ -677,7 +678,7 @@ def shadow_plans_argv(arguments: ShadowPlanArguments) -> list[str]:
     argv += _option("--existing-pen", a.existing_pen)
     for pen in a.proposed_pens or []:
         argv += ["--proposed-pen", str(pen)]
-    argv += _option("--pen-set", a.pen_set) + _option("--shadow-pen", a.shadow_pen)
+    argv += _option("--pen-set", a.pen_set)
     argv += _option("--scale", a.scale) + _option("--master-layout", a.master_layout)
     argv += _option("--subset", a.subset) + _option("--year", a.year)
     argv += _option("--sheets", a.sheets)
@@ -929,9 +930,9 @@ TOOLS: tuple[Tool, ...] = (
         "a legend -- sources and scenarios, or existing and proposals -- it makes a document "
         "per row and stacks every row of an hour in one drawing on a combined sheet, each "
         "row's shadow in its legend colour where it adds to the rows above it, all cast by "
-        "Archicad. Without a legend, one set shows the whole shadow of what the layer "
-        "combination shows; run it once per combination with a label each. The layers and "
-        "combinations come from project_options.",
+        "Archicad. The documents show the terrain layers and the rows' layers and nothing "
+        "else, so the rows are the only casters; at least one row is needed. The layers "
+        "come from project_options.",
         ShadowPlanArguments.model_json_schema(),
         shadow_diagram,
         title="Shadow diagram",

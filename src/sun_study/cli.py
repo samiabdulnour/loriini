@@ -167,6 +167,7 @@ from sun_study.archicad.shadow_plans import (
     ShadowPlan,
     ShadowPlanSettings,
     Stack,
+    ground_combination,
     hidden_among,
     legend_combinations,
     legend_from_existing_and_proposed,
@@ -8024,15 +8025,27 @@ def shadow_plan_documents(
         str,
         typer.Option("--shadow-hour", help="Hours, or times such as 9:30, comma separated."),
     ] = DEFAULT_SHADOW_HOURS,
+    terrain: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--terrain",
+            help=(
+                "A layer of the ground the shadows land on: the terrain mesh, a site "
+                "slab, the roads. Repeatable. The documents show these and the legend "
+                "rows' layers and nothing else, so nothing casts a shadow that is not "
+                "in a row. Needs legend rows. Instead of --layer-combination (D218)."
+            ),
+        ),
+    ] = None,
     layer_combination: Annotated[
         str,
         typer.Option(
             "--layer-combination",
             help=(
-                "What the plans show, and so what casts and catches the shadows: "
-                "the ground has to be in it, or the shadows fall on nothing. "
-                "Needed: there is no default, since which combination that is "
-                "is the project's own."
+                "Instead of --terrain: what the plans show, and so what casts and "
+                "catches the shadows -- the ground has to be in it, and everything "
+                "else it shows casts a shadow too. The only way to the plain set, "
+                "with no legend rows."
             ),
         ),
     ] = "",
@@ -8334,26 +8347,56 @@ def shadow_plan_documents(
     --shadow-scenario rows that are compared, or --existing and --proposed --
     a document is made per row and every row of an hour is laid in one
     drawing on a combined sheet, each row's shadow in its legend colour where
-    it adds. Without a legend, one set; run it once per layer combination,
-    with --label, and read the sheets against each other.
+    it adds. The ground under them is --terrain: the documents show it and
+    the rows and nothing else (D218). Without a legend, one set under
+    --layer-combination; run it once per combination, with --label, and read
+    the sheets against each other.
 
     Needs the Loriini add-on, current build: the document's sun shadows are
     switched on as it is made, which older builds cannot do.
     """
     banner()
     naming.set_prefix(layer_prefix, default=naming.SHADOW_PREFIX)
-    if not layer_combination.strip():
-        # No office default to fall back on (D156): the plans are pinned to
-        # this combination, and which one shows the ground under the
-        # buildings is the project's to say.
+    ground = list(dict.fromkeys(name.strip() for name in terrain or [] if name.strip()))
+    if ground and layer_combination.strip():
         raise typer.BadParameter(
-            "Name the layer combination the plans show -- the one with the "
-            "buildings and the ground under them on.",
-            param_hint="--layer-combination",
+            "Give --terrain or --layer-combination, not both: with --terrain the "
+            "documents show the ground and the legend rows and nothing else.",
+            param_hint="--terrain",
+        )
+    if not ground and not layer_combination.strip():
+        # No office default to fall back on (D156): which layers are the
+        # ground under the buildings is the project's to say.
+        raise typer.BadParameter(
+            "Name the ground the shadows land on -- the terrain layers, with "
+            "--terrain -- or the layer combination the plans show, with "
+            "--layer-combination.",
+            param_hint="--terrain",
         )
     clock = Stopwatch()
     proposals = _proposal_layers(proposed or [])
     legend = _legend_rows(shadow_source or [], shadow_scenario or [], existing or [], proposals)
+    if ground and not legend:
+        # With the ground alone on, nothing casts: the casters are the rows.
+        raise typer.BadParameter(
+            "--terrain shows the ground and the legend rows and nothing else, so "
+            "with no row named nothing casts a shadow. Name the rows with "
+            "--shadow-source and --shadow-scenario, or --existing and --proposed.",
+            param_hint="--terrain",
+        )
+    in_rows = {layer.casefold(): row.label for row in legend for layer in row.layers}
+    both = [
+        f"{name!r} ({in_rows[name.casefold()]})" for name in ground if name.casefold() in in_rows
+    ]
+    if both:
+        # A layer in a row casts that row's shadow, and is hidden from the
+        # rows it is not in; the ground is in every document and is no row's.
+        raise typer.BadParameter(
+            f"{', '.join(both)} {'is' if len(both) == 1 else 'are'} in --terrain and in a "
+            f"legend row. The ground is in every document and belongs to no row: take it "
+            f"out of one.",
+            param_hint="--terrain",
+        )
     if legend and set_label:
         typer.secho(
             f"  --label {set_label!r} is set aside: the stacked mode names its sets "
@@ -8445,6 +8488,21 @@ def shadow_plan_documents(
     if shadow_background_pen is not None:
         fill["backgroundPen"] = shadow_background_pen
 
+    if ground:
+        # The base every row's combination is made from: the ground on and
+        # every other layer off, so the documents show the ground and the
+        # rows and nothing an office's combination happens to leave on --
+        # no tree, no temporary or no-print geometry casting a shadow no row
+        # owns (D218).
+        try:
+            layer_combination = ground_combination(connection, ground)
+        except ArchicadError as error:
+            typer.secho(f"  {error}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2) from error
+        typer.echo(
+            f"  the ground: {', '.join(repr(name) for name in ground)}, in every document; "
+            f"nothing else is on but the legend rows ({layer_combination!r})"
+        )
     guid = renovation_filter or planned_renovation_filter(connection)
     settings = ShadowPlanSettings(
         layer_combination=layer_combination,
@@ -8461,7 +8519,9 @@ def shadow_plan_documents(
     # combination of the plans' own, the named one with those on, since a
     # view pins a combination and nothing else.
     wanted = list(require_layer or [])
-    if site_context:
+    # With --terrain the ground is named and nothing else is wanted: the site
+    # tools' neighbours switched on here would cast a shadow no row owns.
+    if site_context and not ground:
         states = combination_states(connection, layer_combination)
         if states is None:
             typer.secho(

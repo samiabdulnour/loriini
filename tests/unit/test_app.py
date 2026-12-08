@@ -4445,11 +4445,15 @@ def test_a_study_s_rows_are_inside_its_own_box(hidden_window: Any) -> None:
     shadow_box, _ = hidden_window.study_boxes[window.SHADOW_JOB]
     every_hour_box, _ = hidden_window.study_boxes[window.SHADOW_HOURS_JOB]
     plans_box, _ = hidden_window.study_boxes[window.PLANS_JOB]
-    assert inside(hidden_window.shadow_plan_combination, shadow_box)
-    assert inside(hidden_window.terrain_layers, every_hour_box)
-    # The legend rows and the hours are both drawings', in a panel of their
-    # own above the two switches (D160).
-    for shared in (hidden_window.shadow_hours, hidden_window.shadow_rows[0][2]):
+    assert inside(hidden_window.terrain_floor, every_hour_box)
+    assert inside(hidden_window.shadow_plan_route, shadow_box)
+    # The terrain, the legend rows and the hours are both drawings', in a
+    # panel of their own above the two switches (D160, D218).
+    for shared in (
+        hidden_window.terrain_layers,
+        hidden_window.shadow_hours,
+        hidden_window.shadow_rows[0][2],
+    ):
         assert not inside(shared, shadow_box) and not inside(shared, every_hour_box)
     assert inside(hidden_window.instants, plans_box)
     assert not inside(hidden_window.instants, shadow_box)
@@ -4816,21 +4820,17 @@ def test_a_run_is_kept_in_a_log_file_and_the_link_opens_it(
 def test_the_shadow_diagram_draws_its_days_and_hours_as_documents(
     hidden_window: Any,
 ) -> None:
-    """The page's own days and hours go with it, what was filled in is sent,
-    and a blank is left to the command."""
+    """The page's own days and hours go with it, the terrain and the rows
+    filled in are sent, and a blank is left to the command. The ground is
+    named, never a layer combination (D218)."""
     for _name, tick, _where in hidden_window._studies():
         tick.set(False)
     hidden_window.do_shadows.set(True)
     for name, lit in hidden_window.shadow_day_ticks.items():
         lit.set(name in ("winter", "summer"))
-    # The project's own list, and none of it picked by a name (D156): the
-    # person says which combination shows the ground under the buildings.
-    assert hidden_window.shadow_plan_combination.get() == ""
-    assert tuple(hidden_window.shadow_plan_combination.cget("values")) == (
-        "01 | Plans - DA",
-        "12 | IFC ARCH. EXPORT",
-    )
-    hidden_window.shadow_plan_combination.set("01 | Plans - DA")
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    rows["PROPOSED"].insert(0, "20 | Massing.Envelope")
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain, 03 | Site Context.Roads")
 
     (job,) = hidden_window.jobs()
 
@@ -4838,7 +4838,8 @@ def test_the_shadow_diagram_draws_its_days_and_hours_as_documents(
     assert job.args[:3] == ["shadow-plans", "--timezone", "Australia/Sydney"]
     assert flag(job.args, "--shadow-date") == ["06-21,12-21"]
     assert flag(job.args, "--shadow-hour") == [hidden_window.shadow_hours.get().strip()]
-    assert flag(job.args, "--layer-combination") == ["01 | Plans - DA"]
+    assert flag(job.args, "--terrain") == ["03 | Site Context.Terrain", "03 | Site Context.Roads"]
+    assert "--layer-combination" not in job.args, "the ground is named, not a combination"
     assert "--label" not in job.args, "no set name is asked"
     assert "--shadow-pen" not in job.args and "--shadow-colour" not in job.args
     assert "--pen-set" not in job.args, "a blank keeps each view's own"
@@ -4846,20 +4847,22 @@ def test_the_shadow_diagram_draws_its_days_and_hours_as_documents(
     sheets = hidden_window.planned()
     assert {sheet.study for sheet in sheets} == {"Shadow diagram"}
     assert {sheet.day for sheet in sheets} == {"21 Jun", "21 Dec"}
-    assert {sheet.scale for sheet in sheets} == {"1:1000"}, "a plain set is at 1:1000"
 
     saved = hidden_window.settings()
     assert saved["study_shadows"] is True
+    assert saved["shadow_terrain_layers"] == "03 | Site Context.Terrain, 03 | Site Context.Roads"
+    assert "shadow_plan_combination" not in saved, "no combination is asked"
     assert "shadow_plan_label" not in saved, "no set name is asked"
 
 
-def test_run_asks_for_the_shadow_diagrams_combination_rather_than_guessing_one(
+def test_run_asks_for_the_shadow_diagrams_rows_and_terrain_rather_than_guessing(
     hidden_window: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """There is no office combination to fall back on (D156), and the
-    documents are pinned to the one given. Blank, Run says so and starts
-    nothing -- in the window, where somebody can pick one, not several steps
-    into the command. Picked, the same press goes ahead."""
+    """The documents show the terrain and the legend rows and nothing else
+    (D218). With no row nothing casts, and the ground is the project's to say
+    (D156). Either missing, Run says so and starts nothing -- in the window,
+    where somebody can choose, not several steps into the command. Both
+    chosen, the same press goes ahead."""
     for _name, tick, _where in hidden_window._studies():
         tick.set(False)
     hidden_window.do_shadows.set(True)
@@ -4871,9 +4874,15 @@ def test_run_asks_for_the_shadow_diagrams_combination_rather_than_guessing_one(
     hidden_window._start()
 
     assert started == [], "nothing was run"
-    assert "The shadow documents need a layer combination" in hidden_window.lines[-1]
+    assert "needs at least one legend row" in hidden_window.lines[-1]
 
-    hidden_window.shadow_plan_combination.set("01 | Plans - DA")
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    rows["EXISTING"].insert(0, "03 | Site Context.Buildings")
+    hidden_window._start()
+    assert started == []
+    assert "need the ground they land on" in hidden_window.lines[-1]
+
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
     hidden_window._start()
     assert started == ["run"]
 
@@ -4963,11 +4972,11 @@ def test_run_asks_for_the_design_before_the_every_hour_drawing(
     assert hidden_window._designed_row() == "PROPOSED 2"
     rows["PROPOSED"].insert(0, "20 | Massing.Envelope")
     assert hidden_window._designed_row() == "PROPOSED"
-    # Its documents are pinned to a layer combination, asked for like the diagram's.
+    # Its documents show the terrain, asked for as the diagram's is (D218).
     hidden_window._start()
     assert started == []
-    assert "need a layer combination" in hidden_window.lines[-1]
-    hidden_window.shadow_plan_combination.set("Shadow Diagrams")
+    assert "need the ground they land on" in hidden_window.lines[-1]
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
     hidden_window._start()
     assert started == ["run"]
 
@@ -5601,7 +5610,7 @@ def test_a_compared_row_is_named_and_filtered_from_the_window(hidden_window: Any
     rows = {short: box for short, _role, box in hidden_window.shadow_rows}
     hidden_window.do_facade.set(False)
     hidden_window.do_shadows.set(True)
-    hidden_window.shadow_plan_combination.set("Shadow Diagrams")
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
     rows["PROPOSED"].insert(0, "01 | Wall.External")
     rows["PROPOSED 2"].insert(0, "01 | Floor.Structural")
     hidden_window.shadow_row_names["PROPOSED 2"].insert(0, "LEP + 30%")
@@ -5696,7 +5705,7 @@ def test_archicad_27_offers_design_options_where_26_offers_renovation_filters(
 
     hidden_window.do_facade.set(False)
     hidden_window.do_shadows.set(True)
-    hidden_window.shadow_plan_combination.set("Shadow Diagrams")
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
     rows["PROPOSED"].insert(0, "01 | Wall.External")
     rows["PROPOSED 2"].insert(0, "01 | Floor.Structural")
     hidden_window.shadow_row_names["PROPOSED 2"].insert(0, "LEP + 30%")
@@ -5841,7 +5850,7 @@ def test_shadows_and_sun_views_may_be_drawn_every_15_or_30_minutes(hidden_window
     for _name, tick, _where in made._studies():
         tick.set(False)
     made.do_shadows.set(True)
-    made.shadow_plan_combination.set("01 | Plans - DA")
+    made.terrain_layers.insert(0, "03 | Site Context.Terrain")
     made.shadow_hours.delete(0, "end")
     made.shadow_hours.insert(0, "9,10")
     made.shadow_step.set("15 minutes")

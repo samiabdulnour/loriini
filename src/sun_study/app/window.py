@@ -5398,10 +5398,11 @@ class Window:
         """The shadow page: what casts the shadows, then the two ways to draw them.
 
         Four panels. The days, as on the other sun pages. *Layers and hours*,
-        set up rather than switched on: one row per line of the office's
-        legend, each naming the layers that hold that row's massing, picked
-        out of the open project, and the hours drawn -- what both drawings
-        under it read, so they are chosen once (D160). Then the two drawings,
+        set up rather than switched on: the terrain the shadows land on, one
+        row per line of the office's legend, each naming the layers that hold
+        that row's massing, picked out of the open project, and the hours
+        drawn -- what both drawings under it read, so they are chosen once
+        (D160, D218). Then the two drawings,
         each under its own switch with only what is its own:
 
         - **Shadow diagram**, the route for every diagram that involves the
@@ -5418,20 +5419,35 @@ class Window:
         whatever is approved, which accumulate, and the rest being compared,
         which overlap. A row left empty is left off the sheet, and the others
         keep their colours -- they are matched by name, not dealt out by
-        position. With no row chosen the documents are one set under the
-        layer combination, which is what the set name and the shadow pen are
-        for.
+        position. The documents show the terrain and the rows and nothing
+        else, so the rows are the only casters and at least one is needed
+        (D218).
         """
         outer = frame
         frame, row = self._panel(outer, 1, title="Layers and hours"), 0
         self._caption(
             frame,
             row,
-            "What casts the shadows, one legend row to a set of layers, and the hours "
-            "drawn. Both drawings below read these; the Proposed row is the design's "
-            "massing.",
+            "The ground the shadows land on, what casts them -- one legend row to a set "
+            "of layers -- and the hours drawn. Both drawings below read these; the "
+            "Proposed row is the design's massing.",
         )
         row += 1
+        #: The ground: in every document of the shadow diagram, with the rows
+        #: and nothing else, and what the every-hour drawing lands on (D218).
+        self.terrain_layers, row = self._picker(
+            frame,
+            row,
+            "Terrain",
+            "The ground the shadows land on: the terrain mesh, a site slab, the roads.",
+            "The shadow diagram's documents show these and the legend rows below "
+            "and nothing else, so nothing casts a shadow that is not in a row -- no "
+            "tree, no temporary or no-print geometry an office's layer combination "
+            "happens to leave on. Archicad lets the ground shade itself on a slope, "
+            "and that shade is drawn with the first row's. The every-hour drawing "
+            "lands on it too; left empty there, its shadows fall on a flat plane at "
+            "the datum.",
+        )
 
         #: The legend, row by row: the name the run is given, whether the row
         #: accumulates or is compared, and its layer picker. Read by ``jobs``,
@@ -5489,10 +5505,10 @@ class Window:
     def _shadow_documents(self, outer: ttk.Frame, at: int) -> None:
         """The shadow diagram: 3D Documents from overhead, Archicad's own shadows.
 
-        The legend rows and the hours are the panel above's; what is this
-        drawing's own is the layer combination the documents show, the pens
-        they print in, and the name and pen of a set drawn without the
-        legend.
+        The terrain, the legend rows and the hours are the panel above's,
+        and the documents show the terrain and the rows and nothing else
+        (D218); what is this drawing's own is how the sheets hold them, and
+        what a compared row is called and seen under.
         """
         self.do_shadows = tk.BooleanVar(value=False)
         frame, row = self._panel(outer, at), 0
@@ -5512,8 +5528,8 @@ class Window:
             "shadows, placed on sheets by day. With layers chosen for the "
             "legend rows, a document is made per row and every row of an hour "
             "is stacked in one drawing on a combined sheet, each row's shadow "
-            "in its legend colour where it adds to the rows above it. With "
-            "none, one set under the layer combination. Needs the current "
+            "in its legend colour where it adds to the rows above it, on the "
+            "terrain and nothing else. Needs the current "
             "add-on, and a floor plan tab in front when it runs.",
         )
         row += 1
@@ -5539,8 +5555,7 @@ class Window:
             "whole shadow, and it changes only when the study is run again. Live "
             "documents stacks the documents themselves in every cell of the sheet: they "
             "follow the model on their own, and seven hours of four rows is twenty-eight "
-            "live drawings on one layout, which a large project may not open. Worksheet "
-            "fills needs legend rows; without them the plain set is drawn either way.",
+            "live drawings on one layout, which a large project may not open.",
         )
         #: What a compared row is called and seen under, by the
         #: row's short name: an envelope an office keeps as a renovation
@@ -5589,17 +5604,6 @@ class Window:
                 and str(child) not in before
                 and child.winfo_manager() == "grid"
             ]
-        self.shadow_plan_combination, row = self._combo(
-            frame,
-            row,
-            "Layers",
-            "The layer combination the documents show: what casts shadow and what catches it.",
-            "Everything showing casts a shadow and catches one, so the ground "
-            "has to be in it -- a plan with no terrain or site slab under the "
-            "buildings has nothing for the shadows to fall on. With legend rows, "
-            "each row's combination is made from this one. Nothing is picked "
-            "for you: Run asks when it is blank.",
-        )
 
     def _shadow_every_hour(self, outer: ttk.Frame, at: int) -> None:
         """The design's shadow at every hour on one drawing: Loriini's fills.
@@ -5610,10 +5614,10 @@ class Window:
         and a sheet per day fitted to the shadows (D149). The massing is the
         Proposed row above, or the last row being compared when Proposed is
         empty, and this panel says which, by name, so nobody has to know the
-        rule; the other rows are what it lands on. Loriini casts it with its
-        own ray caster and imports the fills into the drawing, so the ground
-        it lands on and the storey it is drawn on are asked here and nowhere
-        else on the page. ``D160``.
+        rule; the other rows and the terrain are what it lands on. Loriini
+        casts it with its own ray caster and imports the fills into the
+        drawing, so the storey it is drawn on is asked here and nowhere else
+        on the page. ``D160``.
         """
         self.do_shadow_hours = tk.BooleanVar(value=False)
         frame, row = self._panel(outer, at), 0
@@ -5656,17 +5660,6 @@ class Window:
             title="Massing",
         )
         row += 1
-        self.terrain_layers, row = self._picker(
-            frame,
-            row,
-            "Ground it lands on",
-            "The terrain layers. They receive shadow, never cast it.",
-            "Shadows land on the ground and on whatever is standing, so the "
-            "terrain has to be in the run — but as a receiver. Among the "
-            "occluders it puts every sample below the hill in permanent shade "
-            "and prints a solid grey sheet. Left empty, shadows fall on a "
-            "flat plane at the datum instead.",
-        )
         self.terrain_floor, row = self._entry(
             frame,
             row,
@@ -7909,7 +7902,6 @@ class Window:
             "shadow_hours": self.shadow_hours,
             "shadow_step": self.shadow_step,
             "shadow_storey": self.shadow_storey,
-            "shadow_plan_combination": self.shadow_plan_combination,
             "shadow_plan_route": self.shadow_plan_route,
             **{
                 f"shadow_row_name_{short.lower().replace(' ', '_')}": box
@@ -8566,7 +8558,6 @@ class Window:
         if found.overrides:
             self._fill(self.eye_override, ("", *found.overrides), ())
         self._fill(self.eye_base_combination, ("", *found.combinations), ())
-        self._fill(self.shadow_plan_combination, found.combinations, ())
         # The options as this Archicad keeps them: renovation filters in 26,
         # Design Option Combinations from 27, and the fields called so.
         self.archicad_version = found.archicad_version
@@ -10070,8 +10061,10 @@ class Window:
                 args += ["--every-hour-colour", SHADOW_HOURS_COLOUR]
                 if self._shadow_storey_index():
                     args += ["--every-hour-storey", self._shadow_storey_index()]
+            # The ground, in every document with the rows and nothing else (D218).
+            for name in self._listed(self.terrain_layers):
+                args += ["--terrain", name]
             for flag, named in (
-                ("--layer-combination", self.shadow_plan_combination),
                 ("--pen-set", self.shadow_plan_pen_set),
                 ("--subset", self.shadow_study_subset),
                 ("--master-layout", self.master),
@@ -10591,18 +10584,25 @@ class Window:
             return
         if any(tick.get() for _name, tick, _section in self._studies()) and not self._have_master():
             return
-        # The every-hour drawing of a named design is read out of documents
-        # too, and they are pinned to the same combination.
+        # The documents show the terrain and the legend rows and nothing else
+        # (D218): with no row nothing casts, and with no terrain the shadows
+        # land on nothing. The every-hour drawing of a named design is read
+        # out of documents too, and they show the same.
+        if self.do_shadows.get() and not self._legend_args():
+            self._write(
+                "The shadow diagram needs at least one legend row: choose the layers "
+                "of what casts the shadows in Layers and hours."
+            )
+            return
         documents = self.do_shadows.get() or (
             self.do_shadow_hours.get() and "--shadow-scenario" in self._legend_args()
         )
-        if documents and not self.shadow_plan_combination.get().strip():
-            # No office combination to fall back on (D156): the documents are
-            # pinned to this one, so it is asked for rather than guessed.
+        if documents and not self._listed(self.terrain_layers):
+            # No office default to fall back on (D156): which layers are the
+            # ground is the project's to say, so it is asked, not guessed.
             self._write(
-                "The shadow documents need a layer combination: pick the one with "
-                "the buildings and the ground under them, in the Shadow diagram's "
-                "Layers row."
+                "The shadow documents need the ground they land on: choose the "
+                "terrain layers in Layers and hours."
             )
             return
         if self.do_shadow_hours.get() and not self._designed_row():

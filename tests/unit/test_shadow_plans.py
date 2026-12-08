@@ -30,6 +30,7 @@ from sun_study.archicad.shadow_plans import (
     ShadowPlan,
     ShadowPlanSettings,
     Stack,
+    ground_combination,
     hidden_among,
     legend_combinations,
     legend_from_existing_and_proposed,
@@ -804,8 +805,14 @@ def cli_module() -> Any:
     return cli
 
 
+#: How the stacked runs below are given their ground, unless a test says.
+_UNDER_A_COMBINATION = ("--layer-combination", "04 | Shadow Diagrams", "--no-site-context")
+
+
 def _stacked_command(
-    monkeypatch: pytest.MonkeyPatch, *legend_args: str
+    monkeypatch: pytest.MonkeyPatch,
+    *legend_args: str,
+    ground_args: tuple[str, ...] = _UNDER_A_COMBINATION,
 ) -> tuple[Any, PlanTransport, list[tuple[str, list[str], list[str], str]], list[Any]]:
     """Run shadow-plans over the scripted project with the given legend."""
     from typer.testing import CliRunner
@@ -868,13 +875,113 @@ def _stacked_command(
             "06-21",
             "--shadow-hour",
             "9,12",
-            "--layer-combination",
-            "04 | Shadow Diagrams",
-            "--no-site-context",
+            *ground_args,
             *legend_args,
         ],
     )
     return result, transport, combinations, sheets
+
+
+def test_the_terrain_is_the_base_every_rows_combination_is_made_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D218: named, the ground is a combination of the run's own -- the
+    terrain on, everything else off -- and every row's is made from it, so
+    the documents show the terrain and the rows and nothing else. The site
+    tools' context is not switched on behind it: a neighbour shown that way
+    would cast a shadow no row owns."""
+    grounds: list[list[str]] = []
+
+    def ground(_connection: object, layers: Any) -> str:
+        grounds.append(list(layers))
+        return "Shadow | Shadow Plans Terrain"
+
+    def no_context(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("the site context was looked for under --terrain")
+
+    monkeypatch.setattr(cli_module(), "ground_combination", ground)
+    monkeypatch.setattr(cli_module(), "combination_states", no_context)
+
+    result, _transport, combinations, _sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "PROPOSED=20 | Massing.Envelope",
+        ground_args=("--terrain", "03 | Site Context.Terrain", "--terrain", "03 | Roads"),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert grounds == [["03 | Site Context.Terrain", "03 | Roads"]]
+    assert [row[3] for row in combinations] == ["Shadow | Shadow Plans Terrain"] * 2
+    assert combinations[1][1] == ["03 | Site Context.Buildings", "20 | Massing.Envelope"]
+    assert "the ground: '03 | Site Context.Terrain', '03 | Roads', in every document" in (
+        result.output
+    )
+
+
+@pytest.mark.parametrize(
+    ("args", "said"),
+    [
+        (["--terrain", "T"], "nothing casts a shadow"),
+        (["--terrain", "T", "--existing", "B"], "nothing casts a shadow"),
+        (
+            ["--terrain", "T", "--layer-combination", "C", "--shadow-scenario", "P=M"],
+            "not both",
+        ),
+        (["--terrain", "T", "--shadow-source", "EXISTING=B,t"], "in a legend row"),
+        (["--shadow-scenario", "P=M"], "--terrain"),
+    ],
+)
+def test_the_terrain_is_refused_before_archicad_is_asked_anything(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], said: str
+) -> None:
+    """D218: the terrain with no row casts nothing, beside a combination it
+    is two answers to one question, and in a row it would be a caster; none
+    is run, and none of it needs Archicad to tell."""
+    from typer.testing import CliRunner
+
+    from sun_study import cli
+
+    connected: list[object] = []
+    monkeypatch.setattr(cli, "_connect", lambda *a, **k: connected.append(a))
+    monkeypatch.setattr(naming, "_prefix", naming.prefix())
+
+    result = CliRunner().invoke(cli.app, ["shadow-plans", "--shadow-date", "06-21", *args])
+
+    assert result.exit_code == 2, result.output
+    assert said in " ".join(result.output.split())
+    assert connected == [], "it asked Archicad before saying what was wrong"
+
+
+def test_the_terrains_combination_shows_the_terrain_and_nothing_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D218: every layer of the project is said, the terrain on and the rest
+    off, whatever the plan shows now; a terrain the project lacks is refused,
+    since the shadows would land on nothing."""
+    from sun_study.archicad import shadow_plans as module
+
+    made: list[tuple[str, list[str], list[str], str]] = []
+
+    def pin(_connection: object, name: str, *, show: Any, hide: Any, base: str = "") -> str:
+        made.append((name, list(show), list(hide), base))
+        return name
+
+    monkeypatch.setattr(
+        module, "layer_names", lambda _c: ["03 | Site Context.Terrain", "Trees", "Furniture"]
+    )
+    monkeypatch.setattr(module, "ensure_layer_combination", pin)
+    monkeypatch.setattr(naming, "_prefix", naming.SHADOW_PREFIX)
+
+    name = ground_combination(ArchicadConnection(PlanTransport()), ["03 | site context.terrain"])
+
+    assert made == [
+        (name, ["03 | Site Context.Terrain"], ["Trees", "Furniture"], ""),
+    ], "spelt as the project spells it, and everything else off"
+    assert name.endswith("Shadow Plans Terrain")
+    with pytest.raises(ArchicadError, match="No layer named 'Terain'"):
+        ground_combination(ArchicadConnection(PlanTransport()), ["Terain"])
 
 
 def test_the_stacked_command_takes_the_shadow_diagrams_legend(
