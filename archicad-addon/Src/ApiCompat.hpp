@@ -55,7 +55,7 @@ inline GSErrCode NewDatabase (API_DatabaseInfo* database)
 inline GSErrCode GetDatabaseInfo (API_DatabaseInfo* database)
 {
 #ifdef ServerMainVers_2700
-	return ACAPI_Database_GetDatabaseInfo (database);
+	return ACAPI_Window_GetDatabaseInfo (database);
 #else
 	return ACAPI_Database (APIDb_GetDatabaseInfoID, database);
 #endif
