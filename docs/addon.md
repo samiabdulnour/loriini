@@ -450,6 +450,21 @@ to put a Czech sample project into English for the website's videos.
 Renovation filters and graphic override combinations are not attributes and
 are not renamed here.
 
+### `Loriini.RenameDatabase`
+
+A section, elevation, detail or worksheet keeps its name and reference ID in
+its database, not in its navigator item: Tapir's `RenameNavigatorItem` on the
+Project Map answers success for these and changes nothing (seen 8 December
+2026). This reads the database, changes the name, the ID or both, and writes it
+back with `APIDb_ModifyDatabaseID` (`ACAPI_Database_ModifyDatabase` from 27):
+
+```json
+{"databaseId": {"guid": "..."}, "windowType": "Elevation", "name": "South Elevation", "referenceId": "E01"}
+```
+
+The database's guid comes from `GetDatabaseIdFromNavigatorItemId`. The answer
+is the database as it reads back afterwards.
+
 ## What the office's own sun views are already set to
 
 Read off a live project that has the whole workflow built by hand: nine saved
