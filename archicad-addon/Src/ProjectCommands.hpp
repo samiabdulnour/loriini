@@ -35,6 +35,17 @@
 //                             and `ACAPI_Attribute_Modify` sets them without
 //                             recreating the layer.
 //
+//   RenameAttributes          a name is the one thing about an attribute the
+//                             JSON API cannot change: Tapir's `Create*` with
+//                             `overwriteExisting` finds the attribute *by* its
+//                             name, so a new name makes a new attribute. Asked
+//                             8 December 2026, to put a Czech project into
+//                             English: layers, combinations, fills, lines,
+//                             composites, surfaces, building materials,
+//                             profiles, pen sets and the rest, each renamed
+//                             in place with its definition read and written
+//                             back whole.
+//
 //   GetGraphicOverrideCombinations
 //                             Tapir can pin a view to an override combination
 //                             by name and has no way to list them, so the
@@ -75,6 +86,7 @@ LORIINI_COMMAND (SetCurrentDatabaseCommand)
 LORIINI_COMMAND (CreateWorksheetCommand)
 LORIINI_COMMAND (ActivateLayerCombinationCommand)
 LORIINI_COMMAND (ModifyLayersCommand)
+LORIINI_COMMAND (RenameAttributesCommand)
 LORIINI_COMMAND (GetGraphicOverrideCombinationsCommand)
 LORIINI_COMMAND (GetPlaceCommand)
 LORIINI_COMMAND (GetRenovationFiltersCommand)

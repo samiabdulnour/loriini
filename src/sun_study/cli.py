@@ -83,6 +83,7 @@ from sun_study.archicad.draw import (
 )
 from sun_study.archicad.layers import combination_states, export_state, read_layers
 from sun_study.archicad.layout import (
+    AT_END,
     DEFAULT_LAYOUT_SCALE,
     NavigatorItem,
     _create_layout,
@@ -361,6 +362,25 @@ MIN_SUN_ANGLE_HELP = (
     "Degrees the sun must stand off a wall, in plan, for the wall to count as in "
     "sun: the ruleset's own unless given (5 for nsw_adg). 0 counts the sun until "
     "it is parallel to the wall. The ADG names no angle; 5 is the convention."
+)
+
+#: Where in its subset a command's sheets go, the same on every command that
+#: files them (D202).
+LAYOUT_AFTER_HELP = (
+    "Where in the Layout Book subset the sheets go: 'end', the default, after "
+    "every sheet the subset holds; 'start'; or after one of its sheets, by its "
+    "ID (SSDA 402) or its name. A sheet's number is its place in a numbered "
+    "subset, so the end renumbers nothing already issued. A run's sheets go in "
+    "together and in order, and the run says the numbers they took."
+)
+
+#: ``--layout-after``, typed once for every command that takes it.
+LayoutAfter = Annotated[str, typer.Option("--layout-after", help=LAYOUT_AFTER_HELP)]
+
+#: Every subset option says the same about how a subset is named.
+SUBSET_PATH_HELP = (
+    " Written out in full -- 'STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW "
+    "DIAGRAMS' -- or by its own name when no other subset has it."
 )
 
 #: A sheet label that is a time of day. Those are shadow diagrams; the
@@ -1240,6 +1260,7 @@ def report_zone_bands(
     view_combination: str = "",
     master_layout: str | None = None,
     subset: str = "",
+    layout_after: str = AT_END,
     also_hide: Sequence[str] = (),
     max_residual_m: float = MAX_FIT_RESIDUAL_M,
     sheets_mode: str = "one",
@@ -1597,6 +1618,7 @@ def report_zone_bands(
             "base_combination": view_combination,
             "also_hide": tuple(also_hide),
             "analysis_subset": subset,
+            "layout_after": layout_after,
         }
         if whole_day:
             typer.echo("")
@@ -1638,6 +1660,7 @@ def report_zone_bands(
             samples=samples,
             master_layout=master_layout,
             subset=subset,
+            layout_after=layout_after,
         )
     return problem
 
@@ -1952,6 +1975,7 @@ def _zone_statistics_sheet(
     samples: SamplePoints,
     master_layout: str | None,
     subset: str = "",
+    layout_after: str = AT_END,
 ) -> bool:
     """The areas, typed out on a sheet of their own.
 
@@ -2013,7 +2037,7 @@ def _zone_statistics_sheet(
     typer.echo(f"  areas sheet {name!r}: {written} lines on master {master.name!r}")
     if subset:
         try:
-            typer.echo(file_under_subset(connection, [name], subset).describe())
+            typer.echo(file_under_subset(connection, [name], subset, after=layout_after).describe())
         except ArchicadError as error:
             typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
     return False
@@ -2182,6 +2206,7 @@ def report_area_bands(
     folder: str = "",
     instant_subset: str = "",
     analysis_subset: str = "",
+    layout_after: str = AT_END,
     paper: PaperSink | None = None,
     base_combination: str = "",
 ) -> bool:
@@ -2355,6 +2380,7 @@ def report_area_bands(
             also_hide=also_hide,
             instant_subset=instant_subset,
             analysis_subset=analysis_subset,
+            layout_after=layout_after,
             paper=paper,
             base_combination=base_combination,
         )
@@ -2512,6 +2538,7 @@ def report_penetration(
     also_hide: Sequence[str] = (),
     instant_subset: str = "",
     analysis_subset: str = "",
+    layout_after: str = AT_END,
     sheets_mode: str = "each",
     paper: PaperSink | None = None,
     base_combination: str = "",
@@ -2614,6 +2641,7 @@ def report_penetration(
             folder=folder,
             instant_subset=instant_subset,
             analysis_subset=analysis_subset,
+            layout_after=layout_after,
             sheets=sheets_mode,
             paper=paper,
             base_combination=base_combination,
@@ -2707,6 +2735,7 @@ def _sheet_per_instant(
     also_hide: Sequence[str] = (),
     instant_subset: str = "",
     analysis_subset: str = "",
+    layout_after: str = AT_END,
     per_storey: bool = False,
     every_sheet_table: Sequence[TableRow] | None = None,
     every_sheet_title: str = "",
@@ -3024,14 +3053,17 @@ def _sheet_per_instant(
             continue
         try:
             filed = file_under_subset(
-                connection, [naming.named(f"Sun Study {label}") for label in chosen], subset
+                connection,
+                [naming.named(f"Sun Study {label}") for label in chosen],
+                subset,
+                after=layout_after,
             )
         except ArchicadError as error:
             typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
             continue
         typer.secho(
             filed.describe(),
-            fg=typer.colors.YELLOW if filed.no_such_subset else None,
+            fg=typer.colors.YELLOW if filed.refused else None,
         )
 
     ensure_model_database(connection)
@@ -3114,6 +3146,7 @@ def report_statistics(
     master_layout: str | None,
     sheet_name: str,
     subset: str = "",
+    layout_after: str = AT_END,
 ) -> None:
     """Put the study's numbers on a sheet of their own.
 
@@ -3135,7 +3168,9 @@ def report_statistics(
 
     if subset:
         try:
-            typer.echo(file_under_subset(connection, [sheet_name], subset).describe())
+            typer.echo(
+                file_under_subset(connection, [sheet_name], subset, after=layout_after).describe()
+            )
         except ArchicadError as error:
             typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
     ensure_model_database(connection)
@@ -3894,9 +3929,10 @@ def massing(
         str,
         typer.Option(
             "--zone-subset",
-            help="File the communal layouts under this Layout Book subset.",
+            help="File the communal layouts under this Layout Book subset." + SUBSET_PATH_HELP,
         ),
     ] = "",
+    layout_after: LayoutAfter = AT_END,
     zone_hours: Annotated[
         float | None,
         typer.Option(
@@ -4416,6 +4452,7 @@ def massing(
             view_combination=zone_view_combination or layer_combination or "",
             master_layout=master_layout,
             subset=zone_subset,
+            layout_after=layout_after,
             also_hide=tuple(hide_layer or ()),
             max_residual_m=zone_max_residual,
             fill_name=zone_fill,
@@ -6019,10 +6056,11 @@ def archicad_run(
                 "they sit with the practice's own drawings of that kind rather "
                 "than at the root of the book. Named, never created: the book "
                 "is the office's structure. Empty, the default, leaves them at "
-                "the root."
+                "the root." + SUBSET_PATH_HELP
             ),
         ),
     ] = "",
+    layout_after: LayoutAfter = AT_END,
     plan_combination: Annotated[
         str,
         typer.Option(
@@ -6043,7 +6081,7 @@ def archicad_run(
             help=(
                 "Layout Book subset for the sheets that are not a time of day "
                 "-- the banded plan, the two-hour plan. Empty, the default, "
-                "leaves them at the root."
+                "leaves them at the root." + SUBSET_PATH_HELP
             ),
         ),
     ] = "",
@@ -6581,6 +6619,7 @@ def archicad_run(
                     also_hide=tuple(hide_layer or ()),
                     instant_subset=layout_subset,
                     analysis_subset=adg_subset,
+                    layout_after=layout_after,
                     sheets_mode=sheets,
                     base_combination=plan_combination or layer_combination or "",
                 )
@@ -6628,6 +6667,7 @@ def archicad_run(
                     zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
                     instant_subset=layout_subset,
                     analysis_subset=adg_subset,
+                    layout_after=layout_after,
                     base_combination=plan_combination or layer_combination or "",
                 )
                 or partial
@@ -6657,6 +6697,7 @@ def archicad_run(
                     master_layout=master_layout,
                     sheet_name=naming.named("Sun Study Summary"),
                     subset=adg_subset,
+                    layout_after=layout_after,
                 )
             except ArchicadError as error:
                 typer.secho(f"  statistics sheet: {error}", fg=typer.colors.YELLOW, err=True)
@@ -7108,7 +7149,14 @@ def shadows(
         ),
     ] = None,
     master_layout: Annotated[str | None, typer.Option("--master-layout")] = None,
-    shadow_subset: Annotated[str | None, typer.Option("--shadow-subset")] = None,
+    shadow_subset: Annotated[
+        str | None,
+        typer.Option(
+            "--shadow-subset",
+            help="File the sheets under this Layout Book subset." + SUBSET_PATH_HELP,
+        ),
+    ] = None,
+    layout_after: LayoutAfter = AT_END,
     sheets: Annotated[str, typer.Option("--sheets", help=SHEETS_HELP)] = SHADOW_SHEETS,
     export_route: Annotated[
         str,
@@ -7216,6 +7264,7 @@ def shadows(
             drawing_scale=drawing_scale,
             master_layout=master_layout,
             shadow_subset=shadow_subset,
+            layout_after=layout_after,
             check_georeferencing=False,
             from_views=shadow_from_views,
         )
@@ -7252,6 +7301,7 @@ def shadows(
             drawing_scale=drawing_scale,
             master_layout=master_layout,
             shadow_subset=shadow_subset,
+            layout_after=layout_after,
             check_georeferencing=False,
             from_views=shadow_from_views,
         )
@@ -7340,6 +7390,7 @@ def shadows(
             drawing_scale=drawing_scale,
             master_layout=master_layout,
             shadow_subset=shadow_subset,
+            layout_after=layout_after,
             check_georeferencing=True,
             from_views=shadow_from_views,
             clock=clock,
@@ -7368,6 +7419,7 @@ def _shadow_report(
     drawing_scale: float | None,
     master_layout: str | None,
     shadow_subset: str | None,
+    layout_after: str = AT_END,
     check_georeferencing: bool,
     from_views: Path | None = None,
     sheets: str = SHADOW_SHEETS,
@@ -7634,6 +7686,7 @@ def _shadow_report(
                 drawing_scale=drawing_scale or HOUR_SHEET_SCALE,
                 master_layout=master_layout,
                 subset=shadow_subset,
+                layout_after=layout_after,
                 sheets=sheets,
                 all_hours=outlined is not None,
                 only_all_hours=only_all_hours and outlined is not None,
@@ -7785,6 +7838,11 @@ def sun_eye_views(
     ] = True,
     sheets: Annotated[str, typer.Option("--sheets", help=SHEETS_HELP)] = SUN_VIEW_SHEETS,
     master_layout: Annotated[str | None, typer.Option("--master-layout")] = None,
+    subset: Annotated[
+        str | None,
+        typer.Option("--subset", help="Layout Book subset the sheets go into." + SUBSET_PATH_HELP),
+    ] = None,
+    layout_after: LayoutAfter = AT_END,
     title_block_mm: Annotated[
         float,
         typer.Option(
@@ -8003,6 +8061,19 @@ def sun_eye_views(
         typer.echo(f"  removed the earlier sheet {name!r}")
     for report in placed:
         typer.echo(report.describe())
+    if subset:
+        try:
+            filing = file_under_subset(
+                connection,
+                [report.layout_name for report in placed],
+                subset,
+                flag="--subset",
+                after=layout_after,
+            )
+        except ArchicadError as error:
+            typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
+        else:
+            typer.secho(filing.describe(), fg=typer.colors.YELLOW if filing.refused else None)
     typer.echo(
         "  each drawing's origin is at the centre of its cell and its frame clips to "
         "the cell; the content fills the frame when the layout is next opened."
@@ -8301,8 +8372,10 @@ def shadow_plan_documents(
     sheets: Annotated[str, typer.Option("--sheets", help=SHEETS_HELP)] = SHADOW_SHEETS,
     master_layout: Annotated[str | None, typer.Option("--master-layout")] = None,
     subset: Annotated[
-        str | None, typer.Option("--subset", help="Layout Book subset the sheets go into.")
+        str | None,
+        typer.Option("--subset", help="Layout Book subset the sheets go into." + SUBSET_PATH_HELP),
     ] = None,
+    layout_after: LayoutAfter = AT_END,
     title_block_mm: Annotated[
         float,
         typer.Option(
@@ -8497,6 +8570,7 @@ def shadow_plan_documents(
             sheets=sheets,
             master_layout=master_layout,
             subset=subset,
+            layout_after=layout_after,
             title_block_mm=title_block_mm,
             scale=scale,
             clock=clock,
@@ -8597,7 +8671,11 @@ def shadow_plan_documents(
                 typer.echo(report.describe())
             if subset:
                 filing = file_under_subset(
-                    connection, [r.layout_name for r in placed], subset, flag="--subset"
+                    connection,
+                    [r.layout_name for r in placed],
+                    subset,
+                    flag="--subset",
+                    after=layout_after,
                 )
                 typer.echo(filing.describe())
             typer.echo(clock.said("placed them on sheets"))
@@ -8851,6 +8929,7 @@ def _stacked_shadow_plans(
     sheets: str,
     master_layout: str | None,
     subset: str | None,
+    layout_after: str = AT_END,
     title_block_mm: float,
     scale: float | None,
     clock: Stopwatch,
@@ -9051,6 +9130,7 @@ def _stacked_shadow_plans(
             sheets=sheets,
             master_layout=master_layout,
             subset=subset,
+            layout_after=layout_after,
             title_block_mm=title_block_mm,
             rings=rings,
             outline_pen=outline_pen,
@@ -9081,6 +9161,7 @@ def _stacked_shadow_plans(
             sheets=sheets,
             master_layout=master_layout,
             subset=subset,
+            layout_after=layout_after,
             title_block_mm=title_block_mm,
             rings=rings,
             outline_pen=outline_pen,
@@ -9120,7 +9201,11 @@ def _stacked_shadow_plans(
                 typer.secho(f"  {note}", fg=typer.colors.YELLOW)
             if subset:
                 filing = file_under_subset(
-                    connection, [r.layout_name for r in placed], subset, flag="--subset"
+                    connection,
+                    [r.layout_name for r in placed],
+                    subset,
+                    flag="--subset",
+                    after=layout_after,
                 )
                 typer.echo(filing.describe())
             typer.echo(clock.said("placed them on sheets"))
@@ -9207,6 +9292,7 @@ def _every_hour_from_documents(
     every_hour: shadow_flat.EveryHour,
     master_layout: str | None,
     subset: str | None,
+    layout_after: str = AT_END,
     sheets: str,
     clock: Stopwatch,
 ) -> None:
@@ -9242,6 +9328,7 @@ def _every_hour_from_documents(
         storey_index=every_hour.storey,
         master_layout=master_layout,
         subset=subset,
+        layout_after=layout_after,
         sheets=sheets,
         all_hours=True,
         only_all_hours=True,
@@ -9267,6 +9354,7 @@ def _flat_shadow_plans(
     sheets: str,
     master_layout: str | None,
     subset: str | None,
+    layout_after: str = AT_END,
     title_block_mm: float,
     rings: Sequence[Sequence[tuple[float, float]]],
     outline_pen: int | None,
@@ -9398,6 +9486,7 @@ def _flat_shadow_plans(
                 every_hour=every_hour,
                 master_layout=master_layout,
                 subset=subset,
+                layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
             )
@@ -9526,6 +9615,7 @@ def _flat_shadow_plans(
                 every_hour=every_hour,
                 master_layout=master_layout,
                 subset=subset,
+                layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
             )
@@ -9565,7 +9655,7 @@ def _flat_shadow_plans(
         typer.secho(f"  {note}", fg=typer.colors.YELLOW)
     if subset:
         filing = file_under_subset(
-            connection, [r.layout_name for r in placed], subset, flag="--subset"
+            connection, [r.layout_name for r in placed], subset, flag="--subset", after=layout_after
         )
         typer.echo(filing.describe())
     typer.echo(clock.said("placed them on sheets"))
@@ -9761,6 +9851,11 @@ def site_analysis(
             help="The sheets' master. Without it you are asked which, from the project's masters.",
         ),
     ] = None,
+    subset: Annotated[
+        str | None,
+        typer.Option("--subset", help="Layout Book subset the sheets go into." + SUBSET_PATH_HELP),
+    ] = None,
+    layout_after: LayoutAfter = AT_END,
     title_block_mm: Annotated[
         float,
         typer.Option("--title-block-mm", help="Width of the master's title block, kept clear."),
@@ -10314,6 +10409,8 @@ def site_analysis(
             except ArchicadError as error:
                 typer.secho(f"  the project location was not set: {error}", fg=typer.colors.YELLOW)
 
+    # The sheets made, in the order made, to be filed together at the end.
+    sheets_made: list[str] = []
     try:
         if context_bundle is not None:
             typer.echo(f"drawing the context analysis in {site_theme.theme(theme).label}...")
@@ -10332,6 +10429,8 @@ def site_analysis(
             )
             typer.echo(report.describe())
             unplaced |= any("PlaceFigures" in note for note in report.notes)
+            if subset and report.layout:
+                sheets_made.append(report.layout)
         if site_bundle is not None:
             typer.echo(
                 f"drawing the site analysis in {site_theme.site_theme(site_theme_id).label}..."
@@ -10352,12 +10451,21 @@ def site_analysis(
             )
             typer.echo(report.describe())
             unplaced |= any("PlaceFigures" in note for note in report.notes)
+            if subset and report.layout:
+                sheets_made.append(report.layout)
         if summary_bundle is not None:
             typer.echo("drawing the summary of controls on its layout...")
             summary_report = site_drawing.draw_summary(
                 connection, summary_bundle, master_layout=master_layout, say=say
             )
             typer.echo(summary_report.describe())
+            if subset:
+                sheets_made.append(summary_report.name)
+        if subset and sheets_made:
+            filing = file_under_subset(
+                connection, sheets_made, subset, flag="--subset", after=layout_after
+            )
+            typer.secho(filing.describe(), fg=typer.colors.YELLOW if filing.refused else None)
     except ArchicadError as error:
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from error
@@ -10674,6 +10782,11 @@ def area_yield(
     master_layout: Annotated[
         str | None, typer.Option("--master-layout", help="The master the sheet is made on.")
     ] = None,
+    subset: Annotated[
+        str | None,
+        typer.Option("--subset", help="Layout Book subset the sheets go into." + SUBSET_PATH_HELP),
+    ] = None,
+    layout_after: LayoutAfter = AT_END,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -11069,6 +11182,7 @@ def area_yield(
             typer.echo(f"\nwrote {written}")
 
     if sheet:
+        sheets_made: list[str] = []
         for result, source in results:
             typer.echo(f"\ndrawing the yield analysis sheet for {result.option}...")
             try:
@@ -11084,6 +11198,16 @@ def area_yield(
                 typer.secho(str(error), fg=typer.colors.RED, err=True)
                 raise typer.Exit(code=2) from error
             typer.echo(report.describe())
+            sheets_made.append(report.name)
+        if subset and sheets_made:
+            try:
+                filing = file_under_subset(
+                    connection, sheets_made, subset, flag="--subset", after=layout_after
+                )
+            except ArchicadError as error:
+                typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
+            else:
+                typer.secho(filing.describe(), fg=typer.colors.YELLOW if filing.refused else None)
 
 
 @app.command("ifc-export")

@@ -5866,6 +5866,81 @@ def test_one_layout_book_subset_files_every_study(hidden_window: Any) -> None:
     assert "layout_subset" in made.settings() and "adg_subset" not in made.settings()
 
 
+def test_the_subset_is_chosen_by_its_path_and_the_sheets_by_their_place(
+    hidden_window: Any,
+) -> None:
+    """D202: a subset written out in full, since two can share a name, and a
+    place in it, since a sheet's number is its place. Every study sends both,
+    the sun views included, which before were left at the root of the book."""
+    made = hidden_window
+    made.options = replace(
+        made.options,
+        subsets=("SSDA", "SSDA > SHADOW DIAGRAMS", "SSDA > UNIT TYPES", "MARKETING > UNIT TYPES"),
+        subset_sheets=(
+            ("SSDA > SHADOW DIAGRAMS", ("SSDA 401: SUN EYE VIEW DIAGRAMS", "SSDA 402: SHADOW")),
+        ),
+    )
+    made.do_facade.set(False)
+    made.do_sun_eyes.set(True)
+
+    # A file saved before the paths: the name alone, written out in full.
+    made.apply({"layout_subset": "SHADOW DIAGRAMS"})
+    assert made.subset.get() == "SSDA > SHADOW DIAGRAMS"
+    assert tuple(made.subset_place.cget("values")) == (
+        window.PLACE_AT_END,
+        window.PLACE_AT_START,
+        "After SSDA 401: SUN EYE VIEW DIAGRAMS",
+        "After SSDA 402: SHADOW",
+    )
+    (job,) = made.jobs()
+    assert flag(job.args, "--subset") == ["SSDA > SHADOW DIAGRAMS"]
+    assert "--layout-after" not in job.args, "the end is the command's own"
+
+    made.subset_place.set("After SSDA 401: SUN EYE VIEW DIAGRAMS")
+    (job,) = made.jobs()
+    assert flag(job.args, "--layout-after") == ["SSDA 401: SUN EYE VIEW DIAGRAMS"]
+    assert made.settings()["layout_place"] == "After SSDA 401: SUN EYE VIEW DIAGRAMS"
+
+    made.subset_place.set(window.PLACE_AT_START)
+    (job,) = made.jobs()
+    assert flag(job.args, "--layout-after") == ["start"]
+
+    # Another subset: a sheet of the last is no place in it.
+    made.subset_place.set("After SSDA 401: SUN EYE VIEW DIAGRAMS")
+    made.subset.set("MARKETING > UNIT TYPES")
+    made._offer_places()
+    assert made.subset_place.get() == window.PLACE_AT_END
+
+    # A name two subsets share is left as typed, for the run to refuse.
+    made.apply({"layout_subset": "UNIT TYPES"})
+    assert made.subset.get() == "UNIT TYPES"
+
+    # And no place at all without a subset.
+    made.subset.set("")
+    made.subset_place.set(window.PLACE_AT_START)
+    (job,) = made.jobs()
+    assert "--subset" not in job.args and "--layout-after" not in job.args
+
+
+def test_every_command_that_files_sheets_takes_a_place() -> None:
+    """The one option, the same on every command that files its sheets."""
+    from typer.testing import CliRunner
+
+    import sun_study.cli as cli
+
+    for command in (
+        "archicad-run",
+        "massing",
+        "shadows",
+        "shadow-plans",
+        "sun-views",
+        "site",
+        "yield",
+    ):
+        said = CliRunner().invoke(cli.app, [command, "--help"], terminal_width=200).output
+        assert "--layout-after" in said, command
+
+
 def test_a_time_of_day_is_read_as_an_hour_and_a_minute() -> None:
     import sun_study.cli as cli
 

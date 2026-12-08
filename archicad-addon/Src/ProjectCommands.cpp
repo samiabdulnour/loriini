@@ -652,6 +652,176 @@ GS::ObjectState GetGraphicOverrideCombinationsCommand::Execute (const GS::Object
 	return result;
 }
 
+// -- RenameAttributes -------------------------------------------------------
+//
+// One attribute at a time, each by its type and its present name. Read whole
+// -- the header, then the definition with every handle it owns -- and written
+// back with only the name changed, so a combination keeps its layer states, a
+// composite its skins and a fill its pattern. The extended definition first,
+// which is the one fills and profiles need; the plain one where a type has no
+// extended one. A name that is not there, or one already taken, is reported
+// for that attribute and the rest go on: one stale line in a long list should
+// cost that line. All of it is one undo step.
+
+namespace {
+
+API_AttrTypeID AttributeTypeNamed (const GS::UniString& word)
+{
+	if (word == "Layer")				return API_LayerID;
+	if (word == "Line")					return API_LinetypeID;
+	if (word == "Fill")					return API_FilltypeID;
+	if (word == "Composite")			return API_CompWallID;
+	if (word == "Surface")				return API_MaterialID;
+	if (word == "LayerCombination")		return API_LayerCombID;
+	if (word == "ZoneCategory")			return API_ZoneCatID;
+	if (word == "Profile")				return API_ProfileID;
+	if (word == "PenTable")				return API_PenTableID;
+	if (word == "MEPSystem")			return API_MEPSystemID;
+	if (word == "OperationProfile")		return API_OperationProfileID;
+	if (word == "BuildingMaterial")		return API_BuildingMaterialID;
+	return API_ZombieAttrID;
+}
+
+GSErrCode RenameOne (API_AttrTypeID type, const GS::UniString& name, const GS::UniString& newName)
+{
+	API_Attribute attribute = {};
+	attribute.header.typeID = type;
+	GS::UniString held;
+	CopyAttributeName (name, attribute.header, held);
+
+	GSErrCode err = ACAPI_Attribute_Search (&attribute.header);
+	if (err != NoError) {
+		return err;
+	}
+	err = ACAPI_Attribute_Get (&attribute);
+	if (err != NoError) {
+		return err;
+	}
+
+	GS::UniString renamed;
+	CopyAttributeName (newName, attribute.header, renamed);
+
+	API_AttributeDefExt extended = {};
+	if (ACAPI_Attribute_GetDefExt (type, attribute.header.index, &extended) == NoError) {
+		err = ACAPI_Attribute_ModifyExt (&attribute, &extended);
+		ACAPI_DisposeAttrDefsHdlsExt (&extended);
+	} else {
+		API_AttributeDef plain = {};
+		if (ACAPI_Attribute_GetDef (type, attribute.header.index, &plain) == NoError) {
+			err = ACAPI_Attribute_Modify (&attribute, &plain);
+			ACAPI_DisposeAttrDefsHdls (&plain);
+		} else {
+			err = ACAPI_Attribute_Modify (&attribute, nullptr);
+		}
+	}
+
+	// A surface's texture location is allocated by the read and is the
+	// caller's to free.
+	if (type == API_MaterialID && attribute.material.texture.fileLoc != nullptr) {
+		delete attribute.material.texture.fileLoc;
+		attribute.material.texture.fileLoc = nullptr;
+	}
+	return err;
+}
+
+} // namespace
+
+GS::String RenameAttributesCommand::GetName () const		{ return "RenameAttributes"; }
+
+GS::Optional<GS::UniString> RenameAttributesCommand::GetInputParametersSchema () const
+{
+	return GS::UniString (R"({
+		"type": "object",
+		"properties": {
+			"attributes": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"properties": {
+						"attributeType": {
+							"type": "string",
+							"enum": [ "Layer", "Line", "Fill", "Composite", "Surface", "LayerCombination",
+									  "ZoneCategory", "Profile", "PenTable", "MEPSystem",
+									  "OperationProfile", "BuildingMaterial" ]
+						},
+						"name": { "type": "string", "minLength": 1 },
+						"newName": { "type": "string", "minLength": 1 }
+					},
+					"required": [ "attributeType", "name", "newName" ],
+					"additionalProperties": false
+				},
+				"minItems": 1
+			}
+		},
+		"required": [ "attributes" ],
+		"additionalProperties": false
+	})");
+}
+
+GS::Optional<GS::UniString> RenameAttributesCommand::GetResponseSchema () const
+{
+	return GS::UniString (R"({
+		"type": "object",
+		"properties": {
+			"success": { "type": "boolean" },
+			"renamed": { "type": "integer" },
+			"results": { "type": "array" },
+			"error": { "type": "object" }
+		}
+	})");
+}
+
+GS::ObjectState RenameAttributesCommand::Execute (const GS::ObjectState& parameters,
+												  GS::ProcessControl& /*processControl*/) const
+{
+	GS::Array<GS::ObjectState> wanted;
+	if (!parameters.Get ("attributes", wanted) || wanted.IsEmpty ()) {
+		return Failed ("Nothing to rename: 'attributes' is empty.", APIERR_BADPARS);
+	}
+
+	Int32 renamed = 0;
+	GS::Array<GS::ObjectState> results;
+	const GSErrCode err = ACAPI_CallUndoableCommand ("Rename attributes", [&] () -> GSErrCode {
+		for (const GS::ObjectState& one : wanted) {
+			GS::UniString word, name, newName;
+			one.Get ("attributeType", word);
+			one.Get ("name", name);
+			one.Get ("newName", newName);
+
+			GS::ObjectState result;
+			const API_AttrTypeID type = AttributeTypeNamed (word);
+			GSErrCode step = NoError;
+			if (type == API_ZombieAttrID || name.IsEmpty () || newName.IsEmpty ()) {
+				step = APIERR_BADPARS;
+			} else if (name != newName) {
+				step = RenameOne (type, name, newName);
+			}
+			if (step == NoError) {
+				++renamed;
+				result.Add ("success", true);
+			} else {
+				result.Add ("success", false);
+				GS::ObjectState problem;
+				problem.Add ("code", static_cast<Int32> (step));
+				problem.Add ("message", GS::UniString ("Could not rename ") + word + " '" + name + "'.");
+				result.Add ("error", problem);
+			}
+			results.Push (result);
+		}
+		return NoError;
+	});
+
+	if (err != NoError) {
+		return Failed ("Archicad would not open the undo step to rename attributes.", err);
+	}
+	GS::ObjectState result = Succeeded ();
+	result.Add ("renamed", renamed);
+	result.Add ("results", results);
+	return result;
+}
+
+
+
 // -- GetRenovationFilters ---------------------------------------------------
 
 GS::String GetRenovationFiltersCommand::GetName () const		{ return "GetRenovationFilters"; }

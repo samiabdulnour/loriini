@@ -78,18 +78,24 @@ from sun_study.archicad.connection import (
 )
 
 __all__ = [
+    "AT_END",
+    "AT_START",
     "DEFAULT_LAYOUT_SCALE",
     "DEFAULT_SHEET",
     "LAYOUT_MINIMUM_TAPIR_VERSION",
     "MM_PER_M",
+    "SUBSET_PATH",
+    "BookEntry",
     "Filing",
     "LayoutReport",
     "LayoutSheet",
     "NavigatorItem",
     "Tiling",
+    "book_entries",
     "choose_master",
     "clone_into_view_folder",
     "file_under_subset",
+    "find_subset",
     "layout_from_views",
     "layout_results",
     "layout_sheet",
@@ -97,6 +103,9 @@ __all__ = [
     "project_map",
     "sheet_positions",
     "storey_items",
+    "subset_matches",
+    "subset_paths",
+    "subset_sheets",
     "tile_positions",
     "update_drawings",
     "view_extents",
@@ -883,6 +892,171 @@ def _create_layout(connection: ArchicadConnection, name: str, master: NavigatorI
     return str(identifier)
 
 
+#: How a subset is written in full: the subsets it is in, outermost first,
+#: then its own name -- ``STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW
+#: DIAGRAMS``. A name alone is not an address: one project's book has a
+#: ``UNIT TYPES`` under the DA and another under Marketing (D202).
+SUBSET_PATH = " > "
+
+#: Where in their subset the sheets go when no sheet is named to follow: at
+#: the end, after everything the subset already holds.
+AT_END = "end"
+
+#: Before everything the subset already holds.
+AT_START = "start"
+
+
+@dataclass(frozen=True)
+class BookEntry:
+    """One item of the Layout Book, and where it sits."""
+
+    identifier: str
+    name: str
+    kind: str
+    """``SubSetItem``, ``LayoutItem``, ``BookItem`` and so on."""
+
+    number: str
+    """The ID the Layout Book shows -- ``SSDA 401`` -- which for a sheet in a
+    numbered subset is worked out from where it sits."""
+
+    parent: str
+    """The navigator id of the item it is in."""
+
+    path: tuple[str, ...]
+    """The subsets it is in, outermost first; a subset's own name last."""
+
+    @property
+    def label(self) -> str:
+        """A sheet as it is offered and reported: ``SSDA 401: SUN EYE VIEW DIAGRAMS``."""
+        return f"{self.number.strip()}: {self.name}" if self.number.strip() else self.name
+
+    @property
+    def where(self) -> str:
+        """A subset written out in full."""
+        return SUBSET_PATH.join(self.path)
+
+
+def book_entries(root: dict[str, Any]) -> list[BookEntry]:
+    """Every item of a Layout Book tree, depth first, in the book's own order.
+
+    The root and the book itself are walked through and not counted in a
+    path: every subset is under the one book, and its name is the project's,
+    not a place anybody files a sheet.
+    """
+    found: list[BookEntry] = []
+
+    def walk(node: dict[str, Any], parent: str, path: tuple[str, ...], depth: int) -> None:
+        if depth > 32:
+            return
+        identifier = str((node.get("navigatorItemId") or {}).get("guid") or "")
+        kind = str(node.get("type", ""))
+        name = str(node.get("name", ""))
+        here = (*path, name.strip()) if kind == "SubSetItem" else path
+        if identifier:
+            found.append(
+                BookEntry(
+                    identifier=identifier,
+                    name=name,
+                    kind=kind,
+                    number=str(node.get("uiId") or ""),
+                    parent=parent,
+                    path=here,
+                )
+            )
+        for wrapper in node.get("children") or []:
+            child = wrapper.get("navigatorItem") if isinstance(wrapper, dict) else None
+            if isinstance(child, dict):
+                walk(child, identifier, here, depth + 1)
+
+    walk(root, "", (), 0)
+    return found
+
+
+def subset_paths(entries: Sequence[BookEntry]) -> tuple[str, ...]:
+    """Every subset written out in full, in the book's own order, once each."""
+    return tuple(
+        dict.fromkeys(entry.where for entry in entries if entry.kind == "SubSetItem" and entry.path)
+    )
+
+
+def subset_sheets(entries: Sequence[BookEntry], where: str) -> tuple[str, ...]:
+    """The sheets directly in one subset, in order, as they are offered."""
+    subset, _ = find_subset(entries, where)
+    if subset is None:
+        return ()
+    return tuple(
+        entry.label
+        for entry in entries
+        if entry.parent == subset.identifier and entry.kind == "LayoutItem"
+    )
+
+
+def _plain(text: str) -> str:
+    """A name with its case and spacing left out, for comparing."""
+    return " ".join(text.split()).casefold()
+
+
+def _steps(where: str) -> tuple[str, ...]:
+    return tuple(_plain(step) for step in where.split(SUBSET_PATH.strip()) if step.strip())
+
+
+def subset_matches(paths: Sequence[str], wanted: str) -> list[int]:
+    """Which of these subsets ``wanted`` names, by their places in ``paths``.
+
+    ``wanted`` is a subset written out in full, or the end of one -- down to
+    the subset's own name alone. Written out in full it is the subsets of
+    exactly that path; otherwise every subset whose path ends so. Case and
+    spacing are not read: ``WATERPROOFING PLANS `` has a trailing space in one
+    office's book, and nobody types it.
+    """
+    asked = _steps(wanted)
+    if not asked:
+        return []
+    steps = [_steps(where) for where in paths]
+    whole = [index for index, these in enumerate(steps) if these == asked]
+    return whole or [index for index, these in enumerate(steps) if these[-len(asked) :] == asked]
+
+
+def find_subset(
+    entries: Sequence[BookEntry], wanted: str
+) -> tuple[BookEntry | None, tuple[str, ...]]:
+    """The subset ``wanted`` names, or ``None`` and every subset it might mean.
+
+    Found by :func:`subset_matches`, and only when one subset answers. A name
+    two subsets share answers with both, for the run to say so: filing a
+    sheet into whichever came first is how an issued set gets a stranger in
+    it.
+    """
+    subsets = [entry for entry in entries if entry.kind == "SubSetItem" and entry.path]
+    hits = subset_matches([entry.where for entry in subsets], wanted)
+    if len(hits) == 1:
+        return subsets[hits[0]], ()
+    return None, tuple(subsets[index].where for index in hits)
+
+
+def _anchor(children: Sequence[BookEntry], after: str) -> tuple[str | None, str, bool]:
+    """What the first sheet is moved in after, said in words, and whether
+    ``after`` was found.
+
+    ``None`` is the start of the subset. ``after`` is :data:`AT_END`,
+    :data:`AT_START`, or a sheet of the subset's by its label, its ID or its
+    name -- the name only when one sheet there has it. One that is not there
+    puts the sheets at the end, and the run says so.
+    """
+    asked = _plain(after)
+    last = children[-1].identifier if children else None
+    if asked in ("", AT_END):
+        return last, "at the end", True
+    if asked == AT_START:
+        return None, "at the start", True
+    sheets = [entry for entry in children if entry.kind == "LayoutItem"]
+    for spelling in ("label", "number", "name"):
+        hits = [entry for entry in sheets if _plain(getattr(entry, spelling)) == asked]
+        if len(hits) == 1:
+            return hits[0].identifier, f"after {hits[0].label}", True
+    return last, "at the end", False
+
+
 @dataclass(frozen=True)
 class Filing:
     """What filing the sheets into a subset did."""
@@ -901,7 +1075,34 @@ class Filing:
     """The option the caller took the subset's name from, so the advice
     names the flag that command has: ``shadow-plans`` says ``--subset``."""
 
+    ambiguous: tuple[str, ...] = ()
+    """Every subset the name could mean, when it could mean more than one."""
+
+    place: str = ""
+    """Where in the subset the moved sheets went, in words."""
+
+    numbers: tuple[str, ...] = ()
+    """The IDs the moved sheets have now, read back off the book."""
+
+    after_missing: str = ""
+    """The sheet they were to follow, when the subset has no such sheet."""
+
+    out_of_place: bool = False
+    """Archicad filed them in the subset and somewhere else in it than asked."""
+
+    @property
+    def refused(self) -> bool:
+        """Nothing was filed, because the subset could not be told."""
+        return self.no_such_subset or bool(self.ambiguous)
+
     def describe(self) -> str:
+        if self.ambiguous:
+            return (
+                f"  {len(self.ambiguous)} subsets are called {self.subset!r} -- "
+                + "; ".join(repr(where) for where in self.ambiguous)
+                + f" -- so the sheets were left at the book root. Name the one with "
+                f"{self.flag} and its full path."
+            )
         if self.no_such_subset:
             return (
                 f"  no subset called {self.subset!r} in the Layout Book, so the "
@@ -912,10 +1113,24 @@ class Filing:
         if not done:
             return f"  nothing to file under {self.subset!r}"
         said = f"  filed {done} sheet(s) under {self.subset!r}"
+        if self.moved and self.place:
+            said += f", {self.place}"
+        if self.numbers:
+            said += f" (now {', '.join(self.numbers)})"
         if self.already:
-            said += f" ({len(self.already)} already there)"
+            said += f"; {len(self.already)} already there and left where they are"
         if self.missing:
             said += f"; not in the Layout Book: {', '.join(self.missing)}"
+        if self.after_missing:
+            said += (
+                f". WARNING: no one sheet in the subset is {self.after_missing!r} -- "
+                f"none is, or several are -- so they went at the end; name it by its ID"
+            )
+        if self.out_of_place:
+            said += (
+                ". WARNING: Archicad put them elsewhere in the subset than asked; "
+                "check their order and numbers"
+            )
         return said
 
 
@@ -923,26 +1138,6 @@ def _book(connection: ArchicadConnection) -> dict[str, Any] | None:
     response = connection.run_tapir("GetNavigatorItemTree", {"navigatorMapId": "LayoutBook"})
     root = response.get("navigatorItemTree") if isinstance(response, dict) else None
     return root if isinstance(root, dict) else None
-
-
-def _parents(root: dict[str, Any]) -> dict[str, tuple[str, str]]:
-    """Every item's ``(name, parent name)``, keyed by its navigator id."""
-    found: dict[str, tuple[str, str]] = {}
-
-    def walk(node: dict[str, Any], parent: str, depth: int = 0) -> None:
-        if depth > 32:
-            return
-        identifier = (node.get("navigatorItemId") or {}).get("guid")
-        name = str(node.get("name", ""))
-        if identifier:
-            found[str(identifier)] = (name, parent)
-        for wrapper in node.get("children") or []:
-            child = (wrapper or {}).get("navigatorItem") if isinstance(wrapper, dict) else None
-            if isinstance(child, dict):
-                walk(child, name, depth + 1)
-
-    walk(root, "")
-    return found
 
 
 def remove_stale_layouts(
@@ -981,8 +1176,9 @@ def file_under_subset(
     subset: str,
     *,
     flag: str = "--layout-subset",
+    after: str = AT_END,
 ) -> Filing:
-    """Move these Layouts into a named subset of the Layout Book.
+    """Move these Layouts into a subset of the Layout Book, at a place in it.
 
     Two commands, because the obvious one does not work. ``CreateLayout``
     accepts a ``parentNavigatorItemId`` -- the schema takes it without
@@ -992,13 +1188,24 @@ def file_under_subset(
     ``navigatorItemIdToMove`` and ``parentNavigatorItemId``, so a sheet is made
     first and filed second.
 
+    ``subset`` is found by :func:`find_subset`: written out in full, or by the
+    end of its path as long as only one subset ends so. ``after`` is where in
+    it: :data:`AT_END`, :data:`AT_START`, or after one of its sheets, by its
+    label, ID or name. The sheets go in in the order given, each after the one
+    before, so a run's sheets stand together and in order. The end is the
+    default because in a numbered subset a sheet's number is its place, and
+    ``MoveNavigatorItem`` without a neighbour puts the sheet first: every
+    sheet already issued from the subset would be renumbered by one more
+    (D202). A sheet already in the subset -- a rerun -- is left where it is.
+
     Verified by reading the book back rather than by the ``{"success": true}``
     each move answers with, which is the same reason every other write in this
-    package is read back.
+    package is read back. The read also gives the sheets' new numbers.
 
     A subset that is not there is reported, not created: the Layout Book is the
     practice's own structure, and inventing a subset in it is a bigger decision
-    than a sun study gets to make on its own.
+    than a sun study gets to make on its own. Nor is a name two subsets share
+    guessed between.
     """
     wanted = list(dict.fromkeys(names))
     if not wanted:
@@ -1007,59 +1214,81 @@ def file_under_subset(
     root = _book(connection)
     if root is None:
         raise ArchicadError("The Layout Book would not answer; cannot file the sheets.")
-    before = _parents(root)
+    before = book_entries(root)
 
-    target = next(
-        (guid for guid, (name, _) in before.items() if name == subset),
-        None,
-    )
+    target, could_be = find_subset(before, subset)
     if target is None:
         return Filing(
             subset=subset,
             moved=(),
             already=(),
             missing=tuple(wanted),
-            no_such_subset=True,
+            no_such_subset=not could_be,
+            ambiguous=could_be,
             flag=flag,
         )
 
-    by_name = {name: guid for guid, (name, _) in before.items() if name in set(wanted)}
-    missing = tuple(name for name in wanted if name not in by_name)
-    already = tuple(
-        name for name in wanted if before.get(by_name.get(name, ""), ("", ""))[1] == subset
-    )
-
-    for name in wanted:
-        guid = by_name.get(name)
-        if guid is None or name in already:
+    # A name the book holds twice is the copy already in the subset, a rerun;
+    # failing that the last, as it always was.
+    sheets: dict[str, BookEntry] = {}
+    for entry in before:
+        if entry.kind != "LayoutItem" or entry.name not in wanted:
             continue
-        connection.run_tapir(
-            "MoveNavigatorItem",
-            {
-                "navigatorItemIdToMove": {"guid": guid},
-                "parentNavigatorItemId": {"guid": target},
-            },
-        )
+        held = sheets.get(entry.name)
+        if held is None or held.parent != target.identifier:
+            sheets[entry.name] = entry
+    missing = tuple(name for name in wanted if name not in sheets)
+    already = tuple(
+        name for name in wanted if name in sheets and sheets[name].parent == target.identifier
+    )
+    moving = [sheets[name] for name in wanted if name in sheets and name not in already]
+    leaving = {entry.identifier for entry in moving}
+    children = [
+        entry
+        for entry in before
+        if entry.parent == target.identifier and entry.identifier not in leaving
+    ]
+    first, place, found = _anchor(children, after)
+
+    previous = first
+    for entry in moving:
+        parameters: dict[str, Any] = {
+            "navigatorItemIdToMove": {"guid": entry.identifier},
+            "parentNavigatorItemId": {"guid": target.identifier},
+        }
+        if previous is not None:
+            parameters["previousNavigatorItemId"] = {"guid": previous}
+        connection.run_tapir("MoveNavigatorItem", parameters)
+        previous = entry.identifier
 
     after_root = _book(connection)
-    after = _parents(after_root) if after_root else {}
+    now = {entry.identifier: entry for entry in (book_entries(after_root) if after_root else [])}
     stuck = [
-        name
-        for name in wanted
-        if name in by_name and after.get(by_name[name], ("", ""))[1] != subset
+        entry.name
+        for entry in moving
+        if entry.identifier not in now or now[entry.identifier].parent != target.identifier
     ]
     if stuck:
         raise ArchicadError(
-            f"{len(stuck)} sheet(s) would not move into {subset!r}: {', '.join(stuck)}. "
+            f"{len(stuck)} sheet(s) would not move into {target.where!r}: {', '.join(stuck)}. "
             f"MoveNavigatorItem reported success and the Layout Book still holds "
             f"them elsewhere."
         )
+    order = [key for key, entry in now.items() if entry.parent == target.identifier]
+    start = order.index(first) + 1 if first in order else 0
+    in_order = order[start : start + len(moving)] == [entry.identifier for entry in moving]
     return Filing(
-        subset=subset,
-        moved=tuple(n for n in wanted if n in by_name and n not in already),
+        subset=target.where,
+        moved=tuple(entry.name for entry in moving),
         already=already,
         missing=missing,
         flag=flag,
+        place=place if moving else "",
+        numbers=tuple(
+            now[entry.identifier].number for entry in moving if now[entry.identifier].number.strip()
+        ),
+        after_missing="" if found or not moving else after,
+        out_of_place=bool(moving) and not in_order,
     )
 
 

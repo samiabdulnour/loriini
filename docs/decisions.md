@@ -7707,3 +7707,47 @@ the API, and moving the office's views out from under three sets is the
 office's call, not a run's. The sets can be emptied and deleted by hand.
 Not every wrapper was Loriini's: *Shadow footpath* is not a name Loriini
 gives, and a person dragging a worksheet to the root does the same.
+
+### D202 — Where the sheets go: a subset by its path, and a place in it
+
+Asked 8 December 2026: *"add option to loriini to select exact location of
+produced layouts"*. On the Darlinghurst SSDA book the sun view and shadow
+sheets of the last runs stood at the book root, `N` to `Q`, beside the
+office's own *SSDA 401* to *404* in `STATE SIGNIFICANT DEVELOPMENT
+APPLICATION > SHADOW DIAGRAMS`.
+
+**What was wrong.** Three things. The subset was found by its name, and
+the first of a name won: that book has a `UNIT TYPES` under the DA and
+another under Marketing, and two `TEMPLATE`s under `FUSE TEMPLATE`. The
+window listed the names sorted, so it could not say which. The sun views,
+the site and the yield made sheets and filed none of them, whatever General
+said. And `MoveNavigatorItem` was sent without a neighbour, which puts a
+sheet first in its subset: in a numbered subset a sheet's number is its
+place, so a run would have renumbered every sheet already issued from it,
+and a run's sheets went in in reverse.
+
+**A subset by its path.** Written out in full, outermost first:
+`STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS`. The window
+lists every subset so, in the book's own order. A command takes the path, or
+its end down to the subset's own name when only one subset ends so; case and
+spacing are not read (`WATERPROOFING PLANS ` has a trailing space). A name
+two subsets share is refused, both paths named, and the sheets are left at
+the root -- not guessed. A settings file from before, which saved a name,
+opens with the name written out in full when one subset has it.
+
+**A place in it.** *Place in the subset*, under the subset on General: *At
+the end* (the default), *At the start*, or *After* one of the subset's own
+sheets, listed by ID -- *After SSDA 402: SUN EYE VIEW DIAGRAMS*. Every
+command that files sheets takes `--layout-after end|start|<ID or name>`. The
+first sheet goes after the place, each next one after the one before, so a
+run's sheets stand together and in order; the book is read back and the run
+says the numbers they took, and says so if Archicad put them elsewhere. The
+end is the default because it renumbers nothing already issued. A sheet
+already in the subset from an earlier run is left where it is.
+
+**Every study.** `sun-views`, `site` and `yield` take `--subset` like
+`shadow-plans`, and the window sends it to them with the place.
+
+*Still not made:* a subset that is not there. The Layout Book is the
+office's, as D66 says.
+

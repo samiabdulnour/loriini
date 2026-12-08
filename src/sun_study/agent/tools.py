@@ -158,6 +158,14 @@ class SheetedArguments(StudyArguments):
         le=2200,
         description="The year the sun is computed for; 2024 otherwise.",
     )
+    layout_after: str | None = Field(
+        default=None,
+        description=(
+            "Where in the subset the sheets go: 'end' (the default, which renumbers "
+            "nothing already issued), 'start', or after one of its sheets by its ID, "
+            "e.g. 'SSDA 402'."
+        ),
+    )
 
 
 class SiteArguments(StudyArguments):
@@ -168,6 +176,22 @@ class SiteArguments(StudyArguments):
     context: bool = Field(default=True, description="Draw the Context Analysis sheet.")
     site: bool = Field(default=True, description="Draw the Site Analysis sheet.")
     summary: bool = Field(default=True, description="Draw the Summary of Controls layout.")
+    subset: str | None = Field(
+        default=None,
+        description=(
+            "The Layout Book subset the sheets are filed in, written out in full -- "
+            "'STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS' -- or by its "
+            "own name when no other subset has it."
+        ),
+    )
+    layout_after: str | None = Field(
+        default=None,
+        description=(
+            "Where in the subset the sheets go: 'end' (the default, which renumbers "
+            "nothing already issued), 'start', or after one of its sheets by its ID, "
+            "e.g. 'SSDA 402'."
+        ),
+    )
     model: bool = Field(
         default=False,
         description="Also make the 3D context model: terrain, street blocks, neighbours.",
@@ -306,7 +330,12 @@ class ShadowArguments(SheetedArguments):
         ),
     )
     subset: str | None = Field(
-        default=None, description="The Layout Book subset the sheets are filed in."
+        default=None,
+        description=(
+            "The Layout Book subset the sheets are filed in, written out in full -- "
+            "'STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS' -- or by its "
+            "own name when no other subset has it."
+        ),
     )
 
 
@@ -399,7 +428,12 @@ class ShadowPlanArguments(SheetedArguments):
         default=None, gt=0, description="The scale the plans are placed at, e.g. 1000."
     )
     subset: str | None = Field(
-        default=None, description="The Layout Book subset the sheets are filed in."
+        default=None,
+        description=(
+            "The Layout Book subset the sheets are filed in, written out in full -- "
+            "'STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS' -- or by its "
+            "own name when no other subset has it."
+        ),
     )
 
 
@@ -428,6 +462,14 @@ class SunViewArguments(SheetedArguments):
         default=None,
         gt=0,
         description="The width of the master's title block, kept clear of drawings.",
+    )
+    subset: str | None = Field(
+        default=None,
+        description=(
+            "The Layout Book subset the sheets are filed in, written out in full -- "
+            "'STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS' -- or by its "
+            "own name when no other subset has it."
+        ),
     )
 
 
@@ -516,7 +558,12 @@ class CosArguments(SheetedArguments):
         ),
     )
     subset: str | None = Field(
-        default=None, description="The Layout Book subset the sheets are filed in."
+        default=None,
+        description=(
+            "The Layout Book subset the sheets are filed in, written out in full -- "
+            "'STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS' -- or by its "
+            "own name when no other subset has it."
+        ),
     )
     table: str | None = Field(
         default=None, description="Write the COS schedules, one per Zone, to this .xlsx."
@@ -615,6 +662,8 @@ def site_argv(arguments: SiteArguments) -> list[str]:
         argv += ["--square-to-site"]
     argv += _option("--theme", a.theme) + _option("--site-theme", a.site_theme)
     argv += _option("--out", a.out) + _option("--master-layout", a.master_layout)
+    argv += _option("--subset", a.subset)
+    argv += _option("--layout-after", a.layout_after) if a.subset else []
     return argv
 
 
@@ -652,6 +701,7 @@ def shadow_argv(arguments: ShadowArguments) -> list[str]:
         argv += ["--shadow-hour", ",".join(str(hour) for hour in a.hours)]
     argv += _option("--shadow-storey", a.storey) + _option("--master-layout", a.master_layout)
     argv += _option("--shadow-subset", a.subset) + _option("--year", a.year)
+    argv += _option("--layout-after", a.layout_after) if a.subset else []
     argv += _option("--sheets", a.sheets)
     return argv
 
@@ -680,6 +730,7 @@ def shadow_plans_argv(arguments: ShadowPlanArguments) -> list[str]:
     argv += _option("--pen-set", a.pen_set) + _option("--shadow-pen", a.shadow_pen)
     argv += _option("--scale", a.scale) + _option("--master-layout", a.master_layout)
     argv += _option("--subset", a.subset) + _option("--year", a.year)
+    argv += _option("--layout-after", a.layout_after) if a.subset else []
     argv += _option("--sheets", a.sheets)
     return argv
 
@@ -699,6 +750,8 @@ def sun_views_argv(arguments: SunViewArguments) -> list[str]:
     if a.hours:
         argv += ["--hour", ",".join(str(hour) for hour in a.hours)]
     argv += _option("--master-layout", a.master_layout) + _option("--year", a.year)
+    argv += _option("--subset", a.subset)
+    argv += _option("--layout-after", a.layout_after) if a.subset else []
     argv += _date_args(a.day) + _option("--sheets", a.sheets)
     return argv
 
@@ -728,6 +781,7 @@ def cos_argv(arguments: CosArguments, zone_layers: Sequence[str] = ()) -> list[s
     argv += _option("--exclude-below-storey", a.storey_from)
     argv += _option("--exclude-above-storey", a.storey_to)
     argv += _option("--master-layout", a.master_layout) + _option("--zone-subset", a.subset)
+    argv += _option("--layout-after", a.layout_after) if a.subset else []
     argv += _option("--zone-view-combination", a.view_combination)
     argv += _option("--zone-height", a.zone_height_m) + _option("--zone-grid", a.zone_grid_m)
     argv += _option("--see-through-glass", a.see_through_glass_pct)
