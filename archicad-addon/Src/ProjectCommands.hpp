@@ -46,6 +46,12 @@
 //                             in place with its definition read and written
 //                             back whole.
 //
+//   RenameDatabase            a section's, elevation's, detail's or worksheet's
+//                             name and reference ID. The Project Map's
+//                             RenameNavigatorItem answers success for these
+//                             and changes nothing: the name belongs to the
+//                             database, not the navigator item.
+//
 //   GetGraphicOverrideCombinations
 //                             Tapir can pin a view to an override combination
 //                             by name and has no way to list them, so the
@@ -87,6 +93,7 @@ LORIINI_COMMAND (CreateWorksheetCommand)
 LORIINI_COMMAND (ActivateLayerCombinationCommand)
 LORIINI_COMMAND (ModifyLayersCommand)
 LORIINI_COMMAND (RenameAttributesCommand)
+LORIINI_COMMAND (RenameDatabaseCommand)
 LORIINI_COMMAND (GetGraphicOverrideCombinationsCommand)
 LORIINI_COMMAND (GetPlaceCommand)
 LORIINI_COMMAND (GetRenovationFiltersCommand)

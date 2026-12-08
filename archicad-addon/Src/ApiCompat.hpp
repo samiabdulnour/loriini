@@ -52,6 +52,24 @@ inline GSErrCode NewDatabase (API_DatabaseInfo* database)
 #endif
 }
 
+inline GSErrCode GetDatabaseInfo (API_DatabaseInfo* database)
+{
+#ifdef ServerMainVers_2700
+	return ACAPI_Database_GetDatabaseInfo (database);
+#else
+	return ACAPI_Database (APIDb_GetDatabaseInfoID, database);
+#endif
+}
+
+inline GSErrCode ModifyDatabase (API_DatabaseInfo* database)
+{
+#ifdef ServerMainVers_2700
+	return ACAPI_Database_ModifyDatabase (database);
+#else
+	return ACAPI_Database (APIDb_ModifyDatabaseID, database);
+#endif
+}
+
 inline GSErrCode GetCurrentWindow (API_WindowInfo* window)
 {
 #ifdef ServerMainVers_2700

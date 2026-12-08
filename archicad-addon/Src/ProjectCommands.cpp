@@ -823,6 +823,97 @@ GS::ObjectState RenameAttributesCommand::Execute (const GS::ObjectState& paramet
 
 
 
+// -- RenameDatabase ---------------------------------------------------------
+//
+// A section, elevation, detail or worksheet keeps its name and reference ID
+// in its database. The Project Map's own rename answers success for these and
+// changes nothing, so this goes to the database: read whole, the name and the
+// ID changed where given, written back as one undo step.
+
+GS::String RenameDatabaseCommand::GetName () const		{ return "RenameDatabase"; }
+
+GS::Optional<GS::UniString> RenameDatabaseCommand::GetInputParametersSchema () const
+{
+	return GS::UniString (R"({
+		"type": "object",
+		"properties": {
+			"databaseId": {
+				"type": "object",
+				"properties": { "guid": { "type": "string" } },
+				"required": [ "guid" ]
+			},
+			"windowType": {
+				"type": "string",
+				"enum": [ "Section", "Elevation", "Detail", "Worksheet", "Layout", "DocumentFrom3D" ]
+			},
+			"name": { "type": "string", "minLength": 1 },
+			"referenceId": { "type": "string" }
+		},
+		"required": [ "databaseId", "windowType" ],
+		"additionalProperties": false
+	})");
+}
+
+GS::Optional<GS::UniString> RenameDatabaseCommand::GetResponseSchema () const
+{
+	return GS::UniString (R"({
+		"type": "object",
+		"properties": {
+			"success": { "type": "boolean" },
+			"database": { "type": "object" },
+			"error": { "type": "object" }
+		}
+	})");
+}
+
+GS::ObjectState RenameDatabaseCommand::Execute (const GS::ObjectState& parameters,
+												GS::ProcessControl& /*processControl*/) const
+{
+	GS::ObjectState identifier;
+	GS::UniString guid, windowType;
+	if (!parameters.Get ("databaseId", identifier) || !identifier.Get ("guid", guid)) {
+		return Failed ("databaseId needs a guid.", APIERR_BADPARS);
+	}
+	API_DatabaseInfo database = {};
+	parameters.Get ("windowType", windowType);
+	if (!ReadWindowType (windowType, database.typeID)) {
+		return Failed ("Unknown windowType " + windowType + ".", APIERR_BADPARS);
+	}
+	database.databaseUnId.elemSetId = APIGuidFromString (guid.ToCStr ().Get ());
+
+	GSErrCode err = Api::GetDatabaseInfo (&database);
+	if (err != NoError) {
+		return Failed ("No such database.", err);
+	}
+
+	GS::UniString name, referenceId;
+	const bool hasName = parameters.Get ("name", name) && !name.IsEmpty ();
+	const bool hasReference = parameters.Get ("referenceId", referenceId);
+	if (hasName) {
+		CopyName (name, database.name);
+	}
+	if (hasReference) {
+		CopyName (referenceId, database.ref);
+	}
+
+	err = ACAPI_CallUndoableCommand ("Rename view", [&] () -> GSErrCode {
+		return Api::ModifyDatabase (&database);
+	});
+	if (err != NoError) {
+		return Failed ("Archicad would not rename that database.", err);
+	}
+
+	API_DatabaseInfo after = {};
+	after.typeID = database.typeID;
+	after.databaseUnId = database.databaseUnId;
+	Api::GetDatabaseInfo (&after);
+	GS::ObjectState result = Succeeded ();
+	result.Add ("database", DatabaseState (after));
+	return result;
+}
+
+
+
 // -- GetRenovationFilters ---------------------------------------------------
 
 GS::String GetRenovationFiltersCommand::GetName () const		{ return "GetRenovationFilters"; }
