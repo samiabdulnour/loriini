@@ -7774,3 +7774,61 @@ it is dropped, and a line with fewer than two points left is not sent.
 `SHORTEST_LINE_M` is half a millimetre in the database's own metres, ground
 or paper, clear of the tenth Archicad refuses. Whatever else makes a sliver
 later costs a line nobody would see, not the sheet.
+
+
+### D227 — The generator's new styles: Heron in black and one colour, Kingfisher's dots
+
+9 December 2026. The site-analysis generator (`au-site-analysis`, the
+TypeScript one the themes come from) changed how Heron and Kingfisher look;
+the sheets drawn into Archicad follow it.
+
+**Heron's site sheet** is black, white and one yellow-orange
+(`HERON_ACCENT`, #e8962e). Its palette is `HERON_MONO`, a copy of Heron's
+with greys for colours, which `SiteTheme.palette` hands the site sheet; the
+context sheet keeps the office palette. The photograph is grey all over, the
+site's part too, spared only the veil (`toned(..., keep_grey=True)`, saved as
+`-mono74`). Every zone is an empty fill with a black hatch of its category's
+own (`Category.hatch`: lines, dots or cross, their spacing and lean -- R2
+wide, R4 close, industrial rising, water flat) inside a 0.6 mm black line; no
+tint under it. Contours are dotted at 0.7 mm; footprints, crowns, strands and
+words black; the site, its levels and dimensions in the yellow-orange; the
+lot lines 0.3 mm, black at 60 %.
+
+**Kingfisher's context sheet** marks the site as the generator's `siteMark`
+does: a white contour round the lot and its buildings, the lot in a tenth of
+the terracotta (#c8553a) inside a fine dash-dot line of it, and each
+building on it white, hatched in the terracotta, falling. Its grounds are
+dots (`ground_dots_mm`): each zone on white, a field of dots in its family's
+strong colour, as dense as the tint it replaces is dark
+(`ground_density`, 0.25 to 0.62); water stays flat.
+
+**Kingfisher's site sheet** lays the site's tint with the zones, under the
+buildings; draws the buildings white in a vivid line of their family's
+colour (`vivid`) with a fine rising hatch; and draws the sun's and the winds'
+crescents as the generator's dithered bitmap: thin at their points and
+densest at noon, the sun's dots in five steps from the band's end colour to
+its noon colour.
+
+**Flamingo** is as it was, except that a texture now leans the generator's
+way by default, falling to the right; a building's hatch is asked to rise.
+
+**How Archicad draws what SVG does.**
+
+- *Dots.* A field of dots is rows of the dotted line type, spaced so that the
+  share of paper they cover matches the dither's (`dot_field`). The API has
+  no `GetLineAttributes` (error 2002), so the dotted line's period is taken
+  as 1.2 mm, as `_line_fills` already takes it; a project whose dotted line
+  differs draws its grounds a little lighter or darker, not wrong.
+- *Bitmaps.* A crescent's dots are one small hexagon fill each, kept by a
+  4×4 Bayer dither (`_dither`) -- the only way to vary density along a
+  shape. That is many fills: the sample's Kingfisher site sheet makes about
+  20,000 for the sun and 7,000 for the winds. The colour comes in five steps
+  so the sheet's pens are not spent on a gradient.
+- *A white contour.* Lines always lie over fills, so the contour is a white
+  fill grown round the shape and laid under it, with every line beneath it
+  cut away (`_cut_under`).
+- *Opacity* is the colour blended toward white, as everywhere else (D139).
+
+**A site across two zones** is now cut out of each (`_less`). It was cut
+only out of the zone holding its middle; the sample's site spans two, and
+the other's hatch ran over its photograph.

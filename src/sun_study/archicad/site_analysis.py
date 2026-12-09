@@ -153,6 +153,26 @@ HATCH_MM = 2.5
 #: Spacing of a category's texture lines, on paper: finer than the
 #: heritage hatch, so a textured tint reads as a tone and not as stripes.
 TEXTURE_MM = 2.0
+#: A category's own hatch, and a ground's dots: their pens, mm.
+PATTERN_PEN_MM = 0.22
+GROUND_DOT_MM = 0.5
+#: A zone's outline where every zone is hatched in one ink, and a dotted
+#: contour's pen, as the generator draws them, mm.
+ZONE_EDGE_MM = 0.6
+CONTOUR_DOT_MM = 0.7
+#: A texture's lean as the angle of its lines in the drawing, from +x
+#: anticlockwise: falling to the right (the generator's usual one, the
+#: opposite way to the heritage hatch), rising, flat or upright (D227).
+LEAN_DEG = {"fall": 135.0, "rise": 45.0, "flat": 0.0, "up": 90.0}
+#: The 4x4 ordered (Bayer) dither: each cell's threshold, so a density of k
+#: keeps about k of the cells, evenly spread (the generator's ``dither.ts``).
+BAYER4 = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+#: Round dots cover less of their cell than squares do: the dither keeps
+#: more of them for the same weight.
+DOT_DENSE = 1.15
+#: The dotted line type's period on paper, as ``_line_fills`` draws it: a
+#: field of dots in rows of it is spaced from this.
+DOT_PERIOD_MM = 1.2
 #: The shortest polyline Archicad is sent, in the database's own metres --
 #: ground on a worksheet, paper on a layout. Archicad refuses one about a
 #: tenth of a millimetre long, and one refusal costs the whole sheet (D225).
@@ -680,6 +700,35 @@ def _hatch_segments(
     return segments
 
 
+def _dither(
+    ring: Sequence[Point], cell: float, density: Callable[[float, float], float]
+) -> list[Point]:
+    """The centres of the cells of a grid ``cell`` across, from the origin,
+    that fall inside the ring and that the 4x4 ordered dither keeps at the
+    density ``density`` gives each (0 to 1): row by row, the crossings in
+    pairs being what lies inside."""
+    if len(ring) < 3 or cell <= 0:
+        return []
+    ys = [pt[1] for pt in ring]
+    edges = list(zip(ring, [*ring[1:], ring[0]], strict=True))
+    out: list[Point] = []
+    for gy in range(math.ceil(min(ys) / cell - 0.5), math.floor(max(ys) / cell - 0.5) + 1):
+        cy = (gy + 0.5) * cell
+        xs = sorted(
+            x1 + (cy - y1) * (x2 - x1) / (y2 - y1)
+            for (x1, y1), (x2, y2) in edges
+            if (y1 > cy) != (y2 > cy)
+        )
+        for a, b in zip(xs[0::2], xs[1::2], strict=False):
+            gx = math.ceil(a / cell - 0.5)
+            while (gx + 0.5) * cell < b:
+                cx = (gx + 0.5) * cell
+                if (BAYER4[(gy & 3) * 4 + (gx & 3)] + 0.5) / 16 < density(cx, cy):
+                    out.append((cx, cy))
+                gx += 1
+    return out
+
+
 @dataclass
 class Fill:
     layer: str
@@ -802,7 +851,17 @@ class Drawing:
         dashed: bool = False,
         texture: str | None = None,
         texture_colour: str | None = None,
+        texture_lean: str = "fall",
+        texture_step_mm: float | None = None,
+        texture_weight_mm: float | None = None,
+        pattern: themes.Hatch | None = None,
     ) -> None:
+        """A fill, with what is drawn on it as the drawing's own lines.
+
+        ``hatch`` empties it and hatches it as the heritage items are;
+        ``pattern`` empties it and draws a category's own hatch in the
+        contour's ink (D227); ``texture`` lays a category's texture over it.
+        """
         # An ID on every fill, so a schedule or a Find & Select can pick the
         # railway, the heritage items or the wash out of six thousand fills:
         # the legend meaning where the caller gives one, the layer's part
@@ -829,8 +888,26 @@ class Drawing:
                             part=part,
                         )
                     )
+            if pattern is not None:
+                self._texture(
+                    part,
+                    [outer, *holes],
+                    pattern.kind,
+                    contour or colour,
+                    lean=pattern.lean,
+                    step_mm=pattern.step_mm,
+                    weight_mm=PATTERN_PEN_MM,
+                )
             if texture:
-                self._texture(part, [outer, *holes], texture, texture_colour or contour or colour)
+                self._texture(
+                    part,
+                    [outer, *holes],
+                    texture,
+                    texture_colour or contour or colour,
+                    lean=texture_lean,
+                    step_mm=texture_step_mm,
+                    weight_mm=texture_weight_mm,
+                )
             self.fills.append(
                 Fill(
                     self.layer(part),
@@ -839,7 +916,7 @@ class Drawing:
                     contour,
                     identifier,
                     wash,
-                    hatch,
+                    hatch or pattern is not None,
                     weight_mm,
                     dashed,
                     part,
@@ -852,30 +929,94 @@ class Drawing:
         return max(SHORTEST_LINE_M, self.mm(SHORTEST_STROKE_MM))
 
     def _texture(
-        self, part: str, rings: Sequence[Sequence[Point]], texture: str, colour: str
+        self,
+        part: str,
+        rings: Sequence[Sequence[Point]],
+        texture: str,
+        colour: str,
+        *,
+        lean: str = "fall",
+        step_mm: float | None = None,
+        weight_mm: float | None = None,
     ) -> None:
         """A category's texture as the drawing's own lines over its fill: a
         hatch, a cross-hatch, or rows of dots -- a hatch in the dotted line
         type, which is what Archicad has in place of a dot pattern that keeps
-        its size on paper."""
+        its size on paper.
+
+        A hatch falls to the right, as the generator's does, the opposite way
+        to the heritage hatch, so a heritage item in a textured zone shows two
+        textures crossing (D227); a category's own hatch can lean otherwise
+        and set its own spacing (``LEAN_DEG``)."""
         # Dots are the lightest of the three, so their rows are wider apart
         # and their pen finer: a dotted hatch as close as a lined one reads as
         # a second set of stripes.
         dots = texture == "dots"
-        spacing = self.mm(TEXTURE_MM * (1.6 if dots else 1.0))
-        for angle in (45.0, 135.0) if texture == "cross" else (45.0,):
+        spacing = self.mm(step_mm or TEXTURE_MM * (1.6 if dots else 1.0))
+        if texture == "cross":
+            angles: tuple[float, ...] = (45.0, 135.0)
+        elif dots:
+            angles = (45.0,)
+        else:
+            angles = (LEAN_DEG.get(lean, LEAN_DEG["fall"]),)
+        weight = weight_mm if weight_mm is not None else (0.1 if dots else 0.13)
+        for angle in angles:
             for segment in _hatch_segments(rings, spacing, angle, shortest=self._shortest_stroke()):
                 self.lines.append(
-                    Line(
-                        self.layer(part),
-                        list(segment),
-                        colour,
-                        False,
-                        0.1 if dots else 0.13,
-                        dots,
-                        part,
-                    )
+                    Line(self.layer(part), list(segment), colour, False, weight, dots, part)
                 )
+
+    def dot_field(
+        self,
+        part: str,
+        rings: Sequence[Sequence[Point]],
+        colour: str,
+        density: float,
+        cell_mm: float,
+    ) -> None:
+        """A ground as a field of dots in ``colour``, about ``density`` of a
+        grid of ``cell_mm`` kept, as the generator's dithered grounds are
+        (D227): rows of the dotted line type, spaced so the dots per square
+        millimetre match. A dot per cell would be a fill each, and a context
+        sheet's grounds would run to hundreds of thousands of them."""
+        k = max(0.05, min(1.0, density))
+        spacing = cell_mm * cell_mm / (k * DOT_PERIOD_MM)
+        for segment in _hatch_segments(
+            rings, self.mm(spacing), 0.0, shortest=self._shortest_stroke()
+        ):
+            self.lines.append(
+                Line(self.layer(part), list(segment), colour, False, GROUND_DOT_MM, True, part)
+            )
+
+    def bitmap(
+        self,
+        part: str,
+        ring: Sequence[Point],
+        cell_mm: float,
+        density: Callable[[float, float], float] | float,
+        colour: Callable[[float, float], str] | str,
+        element_id: str,
+    ) -> int:
+        """A shape filled as a bitmap of round dots: the cells of a grid of
+        ``cell_mm`` square to the page whose centres fall in the ring, kept by
+        the ordered dither at the density ``density`` gives each, each a small
+        disc of its colour -- the generator's climate bitmaps (D227). Returns
+        how many dots."""
+        cell = self.mm(cell_mm)
+        radius = cell * 0.4
+        count = 0
+        at = density if callable(density) else (lambda _x, _y, k=density: k)
+        for cx, cy in _dither(ring, cell, at):
+            ink = colour(cx, cy) if callable(colour) else colour
+            disc = [
+                (cx + radius * math.cos(math.pi * k / 3), cy + radius * math.sin(math.pi * k / 3))
+                for k in range(6)
+            ]
+            self.fills.append(
+                Fill(self.layer(part), [disc], ink, ink, element_id, weight_mm=0.1, part=part)
+            )
+            count += 1
+        return count
 
     def figure(
         self,
@@ -1275,7 +1416,10 @@ class Row:
 
     ``kind`` is ``fill``, ``dashed fill``, ``wash``, ``dashed wash``, ``hatch``
     (an empty fill with the hatch lines in the contour's ink), ``line``,
-    ``dashed``, ``dotted``, ``text`` (the label's own lettering, the way
+    ``dashed``, ``dotted``, ``dots`` (a white ground with a field of dots in
+    the colour, as a dotted ground is drawn), ``bitmap`` (the swatch filled
+    with the dither's dots, as a climate band is), ``text`` (the label's own
+    lettering, the way
     ``SB 30.48`` is explained on the site sheet), ``disc`` (a solid disc in the
     colour with ``mark`` knocked out in white) or ``ring`` (a white disc in a
     ring of the colour, ``mark`` in it). ``key`` puts the row in the key under
@@ -1290,6 +1434,14 @@ class Row:
     texture_colour: str | None = None
     mark: str | None = None
     key: bool = False
+    pattern: themes.Hatch | None = None
+    """With ``hatch``: the category's own hatch, in place of the heritage one."""
+    lean: str = "fall"
+    """The texture's lean."""
+    density: float = 0.5
+    """With ``dots`` or ``bitmap``: how many of the cells are kept."""
+    cell_mm: float = 0.7
+    """With ``dots`` or ``bitmap``: the grid's cell."""
 
 
 #: The office's marks a legend row can show, by name.
@@ -1350,10 +1502,35 @@ def _legend(
                 item.colour,
                 contour=item.contour or item.colour,
                 wash="wash" in item.kind,
-                hatch=item.kind == "hatch",
+                hatch=item.kind == "hatch" and item.pattern is None,
+                pattern=item.pattern if item.kind == "hatch" else None,
                 dashed=item.kind.startswith("dashed"),
                 texture=item.texture,
                 texture_colour=item.texture_colour,
+                texture_lean=item.lean,
+            )
+        elif item.kind == "dots":
+            box = [(x, y), (x + swatch_w, y), (x + swatch_w, y + swatch_h), (x, y + swatch_h)]
+            drawing.fill(
+                "Legend",
+                [box],
+                "#ffffff",
+                contour=item.contour or "#999999",
+                weight_mm=0.5 if item.contour else 0.2,
+                texture=item.texture,
+                texture_colour=item.texture_colour,
+                texture_lean=item.lean,
+            )
+            drawing.dot_field("Legend", [box], item.colour, item.density, item.cell_mm)
+        elif item.kind == "bitmap":
+            box = [(x, y), (x + swatch_w, y), (x + swatch_w, y + swatch_h), (x, y + swatch_h)]
+            drawing.bitmap(
+                "Legend",
+                box,
+                item.cell_mm,
+                item.density,
+                item.colour,
+                "SA LEGEND",
             )
         elif item.kind in ("line", "dashed", "dotted"):
             drawing.line(
@@ -1582,6 +1759,7 @@ def _aerial(
     grey: bool = False,
     veil: float = 0.0,
     keep: Sequence[Sequence[Point]] = (),
+    keep_grey: bool = False,
 ) -> bool:
     """The orthophoto tiles as Figures, under everything else. True if any.
 
@@ -1594,6 +1772,8 @@ def _aerial(
     polygons in ``keep`` -- the site, in longitude and latitude -- left in
     their own colours. Archicad can neither tone a Figure nor mask one, and
     a white wash over the whole photo cannot leave the site out of it.
+    With ``keep_grey`` the kept polygons are spared the veil but not the
+    grey: Heron's photograph is grey everywhere, the site's too (D227).
     """
     aerial = bundle.aerial
     if aerial is None or not aerial.tiles:
@@ -1619,7 +1799,7 @@ def _aerial(
                 [((x - x0) / (x1 - x0) * px_w, (y1 - y) / (y1 - y0) * px_h) for x, y in ring]
                 for ring in keep_xy
             ]
-            path = toned(path, grey=grey, veil=veil, keep=pixels)
+            path = toned(path, grey=grey, veil=veil, keep=pixels, keep_grey=keep_grey)
         drawing.figure(
             "Aerial",
             str(path),
@@ -2130,7 +2310,21 @@ def _catchments(
     return rows
 
 
-def _category_row(cat: themes.Category, *, on_paper: bool, wash: bool) -> Row:
+def _category_row(
+    cat: themes.Category, *, on_paper: bool, wash: bool, dots_mm: float | None = None
+) -> Row:
+    if dots_mm and on_paper and cat.id != "water":
+        ink = _dot_ink(cat)
+        return Row(
+            "dots",
+            ink,
+            cat.stroke,
+            cat.label,
+            None if cat.texture == "dots" else cat.texture,
+            cat.hatch_colour if cat.texture and cat.texture != "dots" else None,
+            density=themes.ground_density(cat.fill, ink, cat.opacity),
+            cell_mm=dots_mm,
+        )
     return Row(
         "fill" if on_paper or not wash else "wash",
         cat.on_paper() if on_paper else cat.fill,
@@ -2139,6 +2333,48 @@ def _category_row(cat: themes.Category, *, on_paper: bool, wash: bool) -> Row:
         cat.texture,
         cat.hatch_colour if cat.texture else None,
     )
+
+
+def _dot_ink(cat: themes.Category) -> str:
+    """A dotted ground's dots: the family's strong colour (the generator's
+    ``dotInk``)."""
+    return cat.figure or cat.stroke or cat.texture_colour or cat.fill
+
+
+def _less(rings: Sequence[Sequence[Point]], hole: Sequence[Point]) -> list[list[Point]]:
+    """A feature's rings with ``hole`` taken out of them: as they were where
+    it misses them, a hole in the one it lies inside, and cut along it where
+    it crosses an edge -- a site across two zones takes its part out of each.
+    """
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    cut = Polygon(hole).buffer(0)
+    shapes = [Polygon(outer, holes).buffer(0) for outer, holes in _polygons(rings, 0.0)]
+    whole = unary_union([shape for shape in shapes if not shape.is_empty])
+    if cut.is_empty or not whole.intersects(cut):
+        return [list(ring) for ring in rings]
+    left = whole.difference(cut)
+    out: list[list[Point]] = []
+    for part in getattr(left, "geoms", [left]):
+        if part.is_empty or part.geom_type != "Polygon":
+            continue
+        out.append([(float(x), float(y)) for x, y in part.exterior.coords[:-1]])
+        out.extend([(float(x), float(y)) for x, y in inner.coords[:-1]] for inner in part.interiors)
+    return out
+
+
+def _grown(rings: Sequence[Sequence[Point]], by: float) -> list[list[Point]]:
+    """The rings grown outward by ``by`` with round corners: a white contour
+    round a shape, drawn as a fill under it, since a line over a fill would
+    cover the fill's own edge."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    shapes = [Polygon(ring).buffer(0) for ring in rings if len(ring) >= 3]
+    grown = unary_union([shape for shape in shapes if not shape.is_empty]).buffer(by, 8)
+    parts = getattr(grown, "geoms", [grown])
+    return [[(float(x), float(y)) for x, y in part.exterior.coords[:-1]] for part in parts]
 
 
 # -- the context analysis ------------------------------------------------------
@@ -2315,11 +2551,35 @@ def context_drawing(
 
     field = _fetched_field(bundle, frame)
 
-    def tint(part: str, rings: Sequence[Sequence[Point]], cat: themes.Category, ident: str) -> None:
+    # A theme can lay its grounds as a field of dots in the family's strong
+    # colour (Kingfisher), on paper only: on white, so a ground laid over
+    # another does not let the one under it show through (D227).
+    dots_mm = t.ground_dots_mm if on_paper else None
+
+    def tint(
+        part: str, rings: Sequence[Sequence[Point]], cat: themes.Category, ident: str
+    ) -> list[list[Point]]:
         rings = _clipped(rings, field)
         if not rings:
-            return
+            return []
         present[cat.id] = cat
+        if dots_mm and cat.id != "water":
+            ink = _dot_ink(cat)
+            drawing.fill(
+                part,
+                rings,
+                "#ffffff",
+                contour=cat.stroke or "#ffffff",
+                weight_mm=0.5 if cat.stroke else None,
+                element_id=ident,
+                # a dotted ground is already dots: a dot texture over it would only muddy it
+                texture=None if cat.texture == "dots" else cat.texture,
+                texture_colour=cat.hatch_colour,
+            )
+            drawing.dot_field(
+                part, rings, ink, themes.ground_density(cat.fill, ink, cat.opacity), dots_mm
+            )
+            return rings
         colour = cat.on_paper() if on_paper else cat.fill
         drawing.fill(
             part,
@@ -2331,6 +2591,7 @@ def context_drawing(
             texture=cat.texture,
             texture_colour=cat.hatch_colour,
         )
+        return rings
 
     # Zoning first, so everything else sits over it: the theme's categories,
     # or each zone in its own ePlanning colour, keyed by code.
@@ -2362,24 +2623,35 @@ def context_drawing(
     # hospital's own parcel, and the first run drew it seventy times over. On
     # the statutory colours no institution tint is laid over the zoning.
     drawn: set[tuple[tuple[float, float], ...]] = set()
+    grounds: list[list[list[Point]]] = []
     for institution in bundle.institutions:
         key = tuple((round(x, 6), round(y, 6)) for x, y in institution.rings[0][:8])
         if key in drawn or t.zoning == "lep":
             continue
         drawn.add(key)
         cat = t.category(institution.category)
-        tint(
+        laid = tint(
             "Institutions",
             [frame.ring(r) for r in institution.rings],
             cat,
             f"SA {cat.label}: {institution.name}",
         )
+        if laid:
+            grounds.append(laid)
+    if dots_mm and grounds:
+        # An institution's ground is laid on white over its zone's, and a fill
+        # cannot cover a line: the zone's dots and textures are cut under it.
+        zoning = [line for line in drawing.lines if line.part == "Zoning"]
+        rest = [line for line in drawing.lines if line.part != "Zoning"]
+        drawing.lines[:] = [*_cut_under(zoning, grounds), *rest]
 
     if t.zoning != "lep":
         railway = t.category("railway")
         for feature in bundle.rail_corridors["features"]:
             rings = [frame.ring(r) for r in rings_of(feature.get("geometry"))]
-            if rings:
+            if rings and dots_mm:
+                tint("Railway", rings, railway, "SA RAILWAY TRACKS")
+            elif rings:
                 present["railway"] = railway
                 drawing.fill(
                     "Railway",
@@ -2480,11 +2752,16 @@ def context_drawing(
 
     # The legend's own rows, before the key: the key is cut to what they
     # leave of the column, so they are counted first.
-    rows: list[Row] = [Row("dashed", t.site, None, "SITE")]
+    mark = t.site_mark
+    rows: list[Row] = [
+        Row("dashed fill", themes.blend(mark.ink, "#ffffff", mark.opacity), mark.ink, "SITE")
+        if mark
+        else Row("dashed", t.site, None, "SITE")
+    ]
     for code, label in sorted(lep_seen.items(), key=lambda pair: _lep_order(pair[0])):
         rows.append(Row("wash" if wash else "fill", themes.zone_fill(code), None, label))
     rows += [
-        _category_row(cat, on_paper=on_paper, wash=wash)
+        _category_row(cat, on_paper=on_paper, wash=wash, dots_mm=dots_mm)
         for cat in t.categories
         if cat.id in present and cat.id != "site"
     ]
@@ -2630,7 +2907,9 @@ def context_drawing(
 
     site = t.category("site")
     present["site"] = site
-    for feature in bundle.site_lots["features"]:
+    if mark:
+        _site_mark(drawing, bundle, frame, mark)
+    for feature in [] if mark else bundle.site_lots["features"]:
         for ring in rings_of(feature.get("geometry")):
             points = frame.ring(ring)
             # A wash with a heavy dashed edge, and no word on it: the legend
@@ -2650,7 +2929,118 @@ def context_drawing(
     return drawing
 
 
+def _site_mark(
+    drawing: Drawing, bundle: ContextBundle, frame: Frame, mark: themes.SiteMark
+) -> None:
+    """The site marked as Kingfisher's site sheet marks it (D227): the lot on
+    white inside a white contour that lifts it off the tints round it, in a
+    pale tint of the mark's ink inside a dash-dot line of it; and what stands
+    on the lot in the full ink, or white, hatched in it inside a fine line of
+    it, each in a white edge of its own. Every line drawn under the lot --
+    a zone's dots and textures, the cadastre -- is cut away, as the white
+    under the lot would cover it on paper."""
+    lots = [
+        frame.ring(r) for f in bundle.site_lots["features"] for r in rings_of(f.get("geometry"))
+    ]
+    lots = [ring for ring in lots if len(ring) >= 3]
+    if not lots:
+        return
+    halo = _grown(lots, drawing.mm(mark.contour_mm))
+    drawing.lines[:] = _cut_under(drawing.lines, [[ring] for ring in halo])
+    for ring in halo:
+        drawing.fill("Site", [ring], "#ffffff", contour="#ffffff", element_id="SA SITE CONTOUR")
+    for ring in lots:
+        drawing.fill(
+            "Site",
+            [ring],
+            themes.blend(mark.ink, "#ffffff", mark.opacity),
+            contour=mark.ink,
+            weight_mm=mark.line_mm,
+            dashed=True,
+            element_id="SA SITE",
+        )
+    site_lonlat = [r for f in bundle.site_lots["features"] for r in rings_of(f.get("geometry"))]
+    for building in bundle.buildings:
+        on_site = sum(point_in_ring(building.lon, building.lat, r) for r in site_lonlat) % 2 == 1
+        if not on_site or len(building.ring) < 3:
+            continue
+        rings = [frame.ring(building.ring), *(frame.ring(hole) for hole in building.holes)]
+        for ring in _grown(rings[:1], drawing.mm(0.6)):
+            drawing.fill("Site", [ring], "#ffffff", contour="#ffffff", element_id="SA SITE CONTOUR")
+        if mark.figure == "hatch":
+            drawing.fill(
+                "Site",
+                rings,
+                "#ffffff",
+                contour=mark.ink,
+                weight_mm=0.5,
+                element_id="SA SITE BUILDING",
+                texture="lines",
+                texture_colour=mark.ink,
+                texture_step_mm=1.2,
+                texture_weight_mm=0.25,
+            )
+        else:
+            drawing.fill("Site", rings, mark.ink, contour=mark.ink, element_id="SA SITE BUILDING")
+
+
 # -- the site analysis ----------------------------------------------------------
+
+
+def _zone_pattern(cat: themes.Category) -> themes.Hatch:
+    """A zone's hatch where every zone is drawn in one ink: its category's
+    own, or its texture's kind at the usual spacing (the generator's
+    ``zoneHatch``)."""
+    if cat.hatch is not None:
+        return cat.hatch
+    return themes.Hatch(cat.texture if cat.texture in ("dots", "cross") else "lines")
+
+
+def _crescent_bitmap(
+    drawing: Drawing,
+    part: str,
+    ring: Sequence[Point],
+    centre: Point,
+    radius: float,
+    start: float,
+    span: float,
+    cell_mm: float,
+    weight: tuple[float, float],
+    band: tuple[str, str],
+    element_id: str,
+) -> int:
+    """A crescent filled as the generator's bitmap (D227): the dither's
+    density ``weight[0] + weight[1] * sin(pi u)`` at the share ``u`` of the
+    way along it, so it is thin at its points and densest at its middle, and
+    each dot coloured from ``band[0]`` where the crescent's ends meet to
+    ``band[1]`` at its middle, in five steps, so the sheet's pens are not
+    spent on a gradient."""
+
+    def along(x: float, y: float) -> float:
+        turned = (math.atan2(y - centre[1], x - centre[0]) - start) * (1 if span >= 0 else -1)
+        return min(1.0, (turned % (2 * math.pi)) / (abs(span) or 1.0))
+
+    def density(x: float, y: float) -> float:
+        return DOT_DENSE * (weight[0] + weight[1] * math.sin(math.pi * along(x, y)))
+
+    ends = [
+        (centre[0] + radius * math.cos(a), centre[1] + radius * math.sin(a))
+        for a in (start, start + span)
+    ]
+    mid = ((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2)
+    noon = (
+        centre[0] + radius * math.cos(start + span / 2),
+        centre[1] + radius * math.sin(start + span / 2),
+    )
+    axis = (noon[0] - mid[0], noon[1] - mid[1])
+    reach = axis[0] ** 2 + axis[1] ** 2 or 1.0
+    steps = [themes.blend(band[1], band[0], k / 4) for k in range(5)]
+
+    def colour(x: float, y: float) -> str:
+        t = ((x - mid[0]) * axis[0] + (y - mid[1]) * axis[1]) / reach
+        return steps[round(max(0.0, min(1.0, t)) * 4)]
+
+    return drawing.bitmap(part, ring, cell_mm, density, colour, element_id)
 
 
 def _zigzag(points: Sequence[Point], amplitude: float, step: float) -> list[Point]:
@@ -3077,7 +3467,26 @@ def _suns(
         colour = themes.blend(themes.blend(look.sun_band[0], look.sun_band[1], 0.5), "#ffffff", 0.5)
         for az, radius in ((sol.summer, sol.outer), (sol.winter, sol.inner)):
             start = _angle_of(frame, az)
-            ring = marks.crescent(c, radius, start, start + 2 * math.radians(az), mm(16))
+            span = 2 * math.radians(az)
+            ring = marks.crescent(c, radius, start, start + span, mm(16))
+            if look.bitmap_mm:
+                # As a bitmap: the dither thin at the crescent's points and
+                # densest at noon, each dot in the band's colour from its
+                # ends' to its noon's (D227).
+                _crescent_bitmap(
+                    drawing,
+                    "Sun path",
+                    ring,
+                    c,
+                    radius,
+                    start,
+                    span,
+                    look.bitmap_mm,
+                    (0.3, 0.4),
+                    look.sun_band,
+                    "SA SUN PATH",
+                )
+                continue
             drawing.fill("Sun path", [ring], colour, contour=colour, element_id="SA SUN PATH")
 
     if look.sun_hours:
@@ -3311,8 +3720,23 @@ def _winds(
             ring = marks.crescent(
                 c, wind_outer, from_angle, from_angle + math.radians(48.0), mm(15)
             )
-            colour = themes.blend(look.wind_band, "#ffffff", 0.45)
-            drawing.fill("Winds", [ring], colour, contour=colour, element_id="SA WIND")
+            if look.bitmap_mm:
+                _crescent_bitmap(
+                    drawing,
+                    "Winds",
+                    ring,
+                    c,
+                    wind_outer,
+                    from_angle,
+                    math.radians(48.0),
+                    look.bitmap_mm,
+                    (0.25, 0.35),
+                    (look.wind_band, look.wind_band),
+                    "SA WIND",
+                )
+            else:
+                colour = themes.blend(look.wind_band, "#ffffff", 0.45)
+                drawing.fill("Winds", [ring], colour, contour=colour, element_id="SA WIND")
             for off in (-24.0 * 0.42, 0.0, 24.0 * 0.42):
                 depth = mm(15) * math.sin(math.pi * (0.5 + off / 48.0))
                 spot = _on_arc(frame, c, bearing + off, wind_outer - depth / 2)
@@ -3467,7 +3891,7 @@ def site_drawing(
     """
     st = theme if isinstance(theme, themes.SiteTheme) else themes.site_theme(theme)
     look = st.look
-    base = themes.theme(st.base)
+    base = st.template
     drawing = Drawing(bundle.scale, SITE_WORD, text_scale=look.text_scale)
     placer = Placer()
     mm = drawing.mm
@@ -3483,14 +3907,17 @@ def site_drawing(
     placer.reserve(centroid[0], centroid[1], mm(56), mm(24))
     photo = False
     if not on_paper:
-        # The site keeps its own colours whatever is done to the rest.
+        # The site keeps its own colours whatever is done to the rest, unless
+        # the theme is in black and white and one colour (Heron, D227): then
+        # it keeps only its freedom from the veil.
         photo = _aerial(
             drawing,
             bundle,
             frame,
-            grey=look.aerial == "grey",
+            grey=look.aerial != "colour",
             veil=look.veil,
             keep=[list(ring) for ring in bundle.site_rings],
+            keep_grey=look.aerial == "mono",
         )
 
     zone_rings = [
@@ -3529,9 +3956,12 @@ def site_drawing(
             if not projected:
                 continue
             # The site keeps the photograph's own colours: its lot is cut out
-            # of the zone it lies in, a hole in the wash and the hatch alike.
-            if site and any(point_in_ring(*centroid, ring) for ring in projected):
-                projected.append(list(site))
+            # of every zone it lies in, a hole in the wash and the hatch alike
+            # -- of each, where a site spans two zones (D227).
+            if site:
+                projected = _less(projected, site)
+                if not projected:
+                    continue
             if look.zones == "lep":
                 label = _lep_label(str(code), feature["properties"].get("LAY_CLASS"))
                 lep_seen[str(code)] = label
@@ -3545,7 +3975,19 @@ def site_drawing(
                 continue
             present[cat.id] = cat
             ink = cat.stroke or cat.fill
-            if look.zone_tint > 0:
+            if look.hatch_ink:
+                # Every zone in one ink, told apart by its category's own
+                # pattern, its outline in the ink too (Heron, D227).
+                drawing.fill(
+                    "Zoning",
+                    projected,
+                    look.hatch_ink,
+                    contour=look.hatch_ink,
+                    weight_mm=ZONE_EDGE_MM,
+                    pattern=_zone_pattern(cat),
+                    element_id=f"SA {cat.label} ({code})",
+                )
+            elif look.zone_tint > 0:
                 drawing.fill(
                     "Zoning",
                     projected,
@@ -3571,6 +4013,17 @@ def site_drawing(
         for cat in base.categories:
             if cat.id in present:
                 ink = cat.stroke or cat.fill
+                if look.hatch_ink:
+                    zone_rows.append(
+                        Row(
+                            "hatch",
+                            look.hatch_ink,
+                            look.hatch_ink,
+                            cat.label,
+                            pattern=_zone_pattern(cat),
+                        )
+                    )
+                    continue
                 zone_rows.append(
                     Row("wash", cat.fill, ink, cat.label, "lines", ink)
                     if look.zone_tint > 0
@@ -3648,6 +4101,18 @@ def site_drawing(
                 )
             )
 
+    # On paper the lot takes the look's own tint (Kingfisher's terracotta) or
+    # the theme's site tint, as the context sheet's does: laid with the zones,
+    # so what stands on the site is drawn over it, as the generator lays it.
+    if on_paper:
+        tint = (
+            themes.blend(look.site_tint[0], "#ffffff", look.site_tint[1])
+            if look.site_tint
+            else base.category("site").on_paper()
+        )
+        for ring in site_rings:
+            drawing.fill("Site", [ring], tint, contour=tint, element_id="SA SITE")
+
     for feature in bundle.all_lots["features"]:
         for ring in rings_of(feature.get("geometry")):
             drawing.line(
@@ -3665,7 +4130,13 @@ def site_drawing(
         contours.append((contour.elevation, points))
         if not look.contours:
             continue
-        drawing.line("Contours", points, colour=look.contour_ink, weight_mm=look.contour_weight_mm)
+        drawing.line(
+            "Contours",
+            points,
+            colour=look.contour_ink,
+            weight_mm=CONTOUR_DOT_MM if look.contour_dots else look.contour_weight_mm,
+            dotted=look.contour_dots,
+        )
         if len(points) < 3:
             continue
         at = _midpoint(points)
@@ -3826,12 +4297,46 @@ def site_drawing(
             drawing.fill("Buildings", [ring], BUILDING_GREY, contour=base.road, weight_mm=0.18)
         elif look.buildings == "outline":
             drawing.line(
-                "Buildings", ring, colour="#ffffff", closed=True, weight_mm=look.building_edge_mm
+                "Buildings",
+                ring,
+                colour=look.outline_ink,
+                closed=True,
+                weight_mm=look.building_edge_mm,
             )
         else:
             cat = category_of(zone_code_at(building.lon, building.lat))
             on_site = bool(site) and point_in_ring(*frame.project(building.lon, building.lat), site)
-            figure = quiet if cat is None or on_site or not cat.figure else cat.figure
+            white = look.buildings == "white"
+            if on_site and look.site_figure_style == "hatch":
+                # White, hatched in the site's figure colour inside a line of
+                # it, over the lot's tint (Kingfisher, D227).
+                ink = look.site_figure or look.site
+                figure_pen, figure_step = look.site_figure_hatch
+                drawing.fill(
+                    "Buildings",
+                    [ring],
+                    "#ffffff",
+                    contour=ink,
+                    weight_mm=look.site_figure_contour_mm,
+                    element_id="SA SITE BUILDING",
+                    texture="lines",
+                    texture_colour=ink,
+                    texture_step_mm=figure_step,
+                    texture_weight_mm=figure_pen,
+                )
+                continue
+            if on_site:
+                # What stands on the site in the site's own colour (it was a
+                # quiet grey): the lot's building reads as the site's.
+                figure = (
+                    look.site
+                    if white
+                    else look.site_figure or themes.blend(look.site, "#ffffff", 0.75)
+                )
+            elif cat is None or not cat.figure:
+                figure = base.road if white else quiet
+            else:
+                figure = cat.figure
             if look.buildings == "colour":
                 drawing.fill(
                     "Buildings",
@@ -3842,17 +4347,25 @@ def site_drawing(
                     element_id="SA BUILDINGS",
                 )
             else:
-                # The building on the site itself stands plain in the site's
-                # tint: its hatch would be drawn over the tint, not under it.
+                edge = themes.vivid(figure, 0.5, 0.62) if look.building_edge_vivid else figure
+                step: float | None = None
+                pen: float | None = None
+                hatch = figure
+                if look.building_hatch:
+                    step, pen, strength = look.building_hatch
+                    hatch = themes.blend(edge, "#ffffff", strength)
                 drawing.fill(
                     "Buildings",
                     [ring],
                     "#ffffff",
-                    contour=figure,
+                    contour=edge,
                     weight_mm=look.building_edge_mm,
                     element_id="SA BUILDINGS",
-                    texture=None if on_site else "lines",
-                    texture_colour=figure,
+                    texture="lines",
+                    texture_colour=hatch,
+                    texture_lean="rise",
+                    texture_step_mm=step,
+                    texture_weight_mm=pen,
                 )
     # Trees at the size of their canopy, on the ground. A size somebody
     # recorded -- the council's inventory, or a mapper's measurement -- has a
@@ -4002,14 +4515,8 @@ def site_drawing(
         ink=look.street_ink,
     )
 
-    # The site: boundary, corners, dimensions, levels, fall and area. On
-    # paper the lot takes the theme's site tint, as the context sheet's does.
-    if on_paper:
-        site_cat = base.category("site")
-        for ring in site_rings:
-            drawing.fill(
-                "Site", [ring], site_cat.on_paper(), contour=look.site, element_id="SA SITE"
-            )
+    # The site: boundary, corners, dimensions, levels, fall and area; its
+    # tint on paper went down with the zones, under the buildings.
     for ring in site_rings:
         drawing.line(
             "Site", ring, colour=look.site, dashed=True, weight_mm=look.site_weight_mm, closed=True
@@ -4132,7 +4639,14 @@ def site_drawing(
     if described and look.contours:
         # The interval, and whose: the City of Sydney's 1 m or the state's 2 m.
         interval, who, _ = described
-        rows.append(Row("line", look.contour_ink, None, f"CONTOURS AT {interval:g} m AHD, {who}"))
+        rows.append(
+            Row(
+                "dotted" if look.contour_dots else "line",
+                look.contour_ink,
+                None,
+                f"CONTOURS AT {interval:g} m AHD, {who}",
+            )
+        )
     rows.append(
         Row("text", "12\n2 STOREY\nR3", None, "NEIGHBOUR: NUMBER, STOREYS, ZONE")
         if look.neighbour_zone
@@ -4188,12 +4702,30 @@ def site_drawing(
         if look.buildings == "mass":
             rows.append(Row("fill", BUILDING_GREY, base.road, "BUILDING FOOTPRINTS (OSM)"))
         elif look.buildings == "outline":
-            rows.append(Row("outline", "#ffffff", "#a8a8a8", "BUILDING FOOTPRINTS (OSM)"))
+            # The outline on the grey of the photograph it stands on: a
+            # white one on a mid grey, a black one on the veil's pale grey.
+            light = sum(curate.rgb(look.outline_ink)) > 1.5
+            rows.append(
+                Row(
+                    "outline",
+                    look.outline_ink,
+                    "#a8a8a8" if light else "#e6e6e6",
+                    "BUILDING FOOTPRINTS (OSM)",
+                )
+            )
         elif look.buildings == "colour":
             rows.append(Row("fill", quiet, "#ffffff", "BUILDING, IN ITS ZONE'S COLOUR (OSM)"))
         else:
             rows.append(
-                Row("fill", "#ffffff", quiet, "BUILDING, IN ITS ZONE'S INK (OSM)", "lines", quiet)
+                Row(
+                    "fill",
+                    "#ffffff",
+                    base.road,
+                    "BUILDING, IN ITS ZONE'S INK (OSM)",
+                    "lines",
+                    base.road,
+                    lean="rise",
+                )
             )
     if future:
         rows.append(Row("dashed", FUTURE_MAGENTA, None, "FUTURE CONTEXT: LEP + ADG 3F ENVELOPE"))
@@ -4213,11 +4745,33 @@ def site_drawing(
         rows.append(
             Row("symbol", look.climate_ink, look.climate_ink, "PREVAILING BREEZES", mark="WIND")
         )
+    elif look.bitmap_mm:
+        rows.append(
+            Row(
+                "bitmap",
+                look.wind_band,
+                None,
+                "PREVAILING BREEZES",
+                density=0.5,
+                cell_mm=look.bitmap_mm,
+            )
+        )
     else:
         rows.append(
             Row("fill", themes.blend(look.wind_band, "#ffffff", 0.45), None, "PREVAILING BREEZES")
         )
-    if look.sun == "band":
+    if look.sun == "band" and look.bitmap_mm:
+        rows.append(
+            Row(
+                "bitmap",
+                themes.blend(look.sun_band[1], look.sun_band[0], 0.5),
+                None,
+                "SUN PATH, SUMMER AND WINTER",
+                density=0.6,
+                cell_mm=look.bitmap_mm,
+            )
+        )
+    elif look.sun == "band":
         rows.append(
             Row(
                 "fill",
