@@ -282,6 +282,62 @@ private:
 };
 
 
+// The renovation filter the 3D window shows, for the length of one export,
+// and the one it had put back after (D228).
+//
+// A massing kept under a renovation filter -- demolished, existing, new --
+// is in or out of the model by the filter the 3D window shows, and that is
+// whatever somebody last picked there. A study asked to read the model under
+// the planned state has to set it rather than trust it. Set with the 3D
+// window in front: a renovation filter belongs to a window, and the floor
+// plan's is not the 3D window's.
+//
+// Not tried in Archicad when written (9 December 2026): the call is the
+// kit's own, the one SetRenovationFilter makes on the floor plan.
+class RenovationFilterShown {
+public:
+	RenovationFilterShown (const API_Guid& wanted, GS::UniString& name, GSErrCode& err)
+	{
+		GS::Array<API_Guid> guids;
+		err = Api::GetRenovationFilters (&guids);
+		if (err != NoError) {
+			return;
+		}
+		bool known = false;
+		for (const API_Guid& guid : guids) {
+			if (guid == wanted) {
+				known = true;
+				break;
+			}
+		}
+		if (!known) {
+			err = APIERR_BADPARS;
+			return;
+		}
+		if (Api::GetRenovationFilterName (&wanted, &name) != NoError) {
+			name = APIGuidToString (wanted);
+		}
+		hadOne = Api::GetActualRenovationFilter (&before) == NoError;
+		if (hadOne && before == wanted) {
+			hadOne = false;		// already shown: nothing to put back
+			return;
+		}
+		err = Api::SetActualRenovationFilter (&wanted);
+	}
+
+	~RenovationFilterShown ()
+	{
+		if (hadOne) {
+			Api::SetActualRenovationFilter (&before);
+		}
+	}
+
+private:
+	API_Guid before = APINULLGuid;
+	bool hadOne = false;
+};
+
+
 // A Zone's own name, which is not its element ID and is what a study selects on.
 //
 // Archicad keeps two strings on a Zone and they are easy to mistake for each
@@ -574,6 +630,10 @@ GS::Optional<GS::UniString> ExportModelCommand::GetInputParametersSchema () cons
 			"transparency": {
 				"type": "boolean",
 				"description": "Write each triangle's surface transparency, in percent, as format 4 -- 0 for the glass of windows, doors, skylights and curtain walls. Default false, format 3."
+			},
+			"renovationFilter": {
+				"type": "string",
+				"description": "The guid of the renovation filter to read the model under, shown in the 3D window for the export and put back after. Left out, the 3D window's own."
 			}
 		},
 		"required": [ "path" ],
@@ -594,6 +654,10 @@ GS::Optional<GS::UniString> ExportModelCommand::GetResponseSchema () const
 			"zonesWereShown": {
 				"type": "boolean",
 				"description": "Whether Zones were already on in the 3D filter, or switched on for this export."
+			},
+			"renovationFilter": {
+				"type": "string",
+				"description": "The name of the renovation filter the model was read under. Only with one asked for."
 			},
 			"transparentTriangles": {
 				"type": "integer",
@@ -619,6 +683,8 @@ GS::ObjectState ExportModelCommand::Execute (const GS::ObjectState& parameters,
 	}
 	bool withTransparency = false;
 	parameters.Get ("transparency", withTransparency);
+	GS::UniString filterText;
+	parameters.Get ("renovationFilter", filterText);
 
 	// Whatever window the person had in front, back in front at the end.
 	const WindowPutBack window;
@@ -655,6 +721,23 @@ GS::ObjectState ExportModelCommand::Execute (const GS::ObjectState& parameters,
 	API_WindowInfo intoThe3D = {};
 	intoThe3D.typeID = APIWind_3DModelID;
 	Api::ChangeWindow (&intoThe3D);
+
+	// The renovation filter after the window and before the rebuild: it is
+	// the 3D window's to show, and the rebuild is what takes it in. Put back
+	// before the window is, as the objects unwind in reverse.
+	GS::UniString filterName;
+	GS::Optional<RenovationFilterShown> filter;
+	if (!filterText.IsEmpty ()) {
+		GSErrCode filterErr = NoError;
+		filter.New (APIGuidFromString (filterText.ToCStr ().Get ()), filterName, filterErr);
+		if (filterErr != NoError) {
+			return Failed (
+				"Could not show the renovation filter '" + filterText + "' in the 3D window, "
+				"so the model would be read under whichever one it had. Check the filter "
+				"is in this project's Renovation palette.",
+				filterErr);
+		}
+	}
 
 	// Rebuilt, not trusted. Archicad keeps the 3D model it last built, and
 	// a layer shown through the API since -- which is how every study shows
@@ -815,6 +898,9 @@ GS::ObjectState ExportModelCommand::Execute (const GS::ObjectState& parameters,
 	// Said, because a run that found no Zones needs to know whether they were
 	// switched on for it or were there already.
 	answer.Add ("zonesWereShown", zones.WasAlreadyShown ());
+	if (!filterName.IsEmpty ()) {
+		answer.Add ("renovationFilter", filterName);
+	}
 	if (withTransparency) {
 		answer.Add ("transparentTriangles", transparentTotal);
 	}

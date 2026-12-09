@@ -81,6 +81,8 @@ from sun_study.archicad.views import (
     ModelSource,
     StoreyView,
     _check,
+    ensure_layer_combination,
+    layer_names,
     three_d_sources,
     views_for_sources,
 )
@@ -90,6 +92,7 @@ from sun_study.core.solar import solar_position
 __all__ = [
     "COMBINED_LABEL",
     "EXISTING_LABEL",
+    "GROUND_WORD",
     "LEGEND_TITLE",
     "OVERHEAD_DEG",
     "PLAN_SCALE",
@@ -104,6 +107,7 @@ __all__ = [
     "ShadowPlan",
     "ShadowPlanSettings",
     "Stack",
+    "ground_combination",
     "legend_combinations",
     "legend_from_existing_and_proposed",
     "make_shadow_plan_sheets",
@@ -120,6 +124,10 @@ __all__ = [
 #: What one document is called, after the prefix, and what the set is.
 PLAN_WORD = "Shadow Plan"
 SET_WORD = "Shadow Plans"
+
+#: What the combination the rows are made from is called, after the set word,
+#: when the run is given the ground rather than a combination (D218).
+GROUND_WORD = "Terrain"
 
 #: What the stacked mode calls its sets: the one that stands, and the
 #: proposals -- ``Proposed`` alone, or ``Proposed 1``, ``Proposed 2`` and on
@@ -325,6 +333,11 @@ class MadePlan:
     """The document's effects flags as read back, where the add-on said."""
 
 
+#: How a note says something was left out rather than made (D224): the
+#: command lists these at the end, and the window among the things to look at.
+LEFT_OUT = "left out: "
+
+
 def make_shadow_plans(
     connection: ArchicadConnection,
     plans: Sequence[ShadowPlan],
@@ -339,10 +352,16 @@ def make_shadow_plans(
     Made in order, then the ones already there are re-set in a second pass:
     re-setting copies the shadow switch from a document made in the first,
     and there is only one to copy from once one has been made.
+
+    An hour Archicad refuses is left out and the others are made (D224),
+    with a note starting ``LEFT_OUT``; its cell on the sheet is left empty,
+    as a set lacking an hour always has been. Only when not one hour can be
+    made is the first refusal raised.
     """
     if not plans:
         return [], []
     said: list[str] = []
+    refused: ArchicadError | None = None
     existing = {s.name: s for s in three_d_sources(connection) if s.kind == "DocumentFrom3DItem"}
 
     made: list[tuple[ShadowPlan, str, bool, int | None]] = []
@@ -369,25 +388,33 @@ def make_shadow_plans(
         if settings.uncut_surfaces is not None:
             asked["uncutSurfaces"] = dict(settings.uncut_surfaces)
         try:
-            response = connection.run_loriini("CreateDocumentFrom3D", asked)
-        except CommandFailedError as error:
-            raise ArchicadError(
-                f"Archicad would not make the shadow plan {name!r}: {error}. An add-on "
-                f"built before shadow plans cannot turn a document's sun shadows on; "
-                f"install the current build."
-            ) from error
-        identifier = (
-            str(((response or {}).get("databaseId") or {}).get("guid", ""))
-            if isinstance(response, dict)
-            else ""
-        )
-        if not identifier:
-            raise ArchicadError(f"CreateDocumentFrom3D for {plan.stamp} answered {response!r}")
+            try:
+                response = connection.run_loriini("CreateDocumentFrom3D", asked)
+            except CommandFailedError as error:
+                raise ArchicadError(
+                    f"Archicad would not make the shadow plan {name!r}: {error}. An add-on "
+                    f"built before shadow plans cannot turn a document's sun shadows on; "
+                    f"install the current build."
+                ) from error
+            identifier = (
+                str(((response or {}).get("databaseId") or {}).get("guid", ""))
+                if isinstance(response, dict)
+                else ""
+            )
+            if not identifier:
+                raise ArchicadError(f"CreateDocumentFrom3D for {plan.stamp} answered {response!r}")
+        except ArchicadError as error:
+            refused = refused or error
+            said.append(f"{LEFT_OUT}{name}: {error}")
+            continue
         effects = response.get("effects3D") if isinstance(response, dict) else None
         effects = int(effects) if isinstance(effects, int | float) else None
         if fresh is None and effects is not None:
             fresh = effects
         made.append((plan, name, False, effects))
+
+    if not made and refused is not None:
+        raise refused
 
     reset: list[tuple[ShadowPlan, str, bool, int | None]] = []
     for plan, name, reused, effects in made:
@@ -402,6 +429,7 @@ def make_shadow_plans(
         combination=settings.layer_combination,
         folder=_folder(set_label),
         drawing_scale=settings.scale,
+        parent_folder=run_folder() if set_label else None,
     )
     _check(
         connection.run_tapir(
@@ -482,6 +510,15 @@ def _reset(
 def _folder(set_label: str) -> str:
     """The View Map folder a set's views go in."""
     return naming.named(f"{SET_WORD} {set_label}".strip() if set_label else SET_WORD)
+
+
+def run_folder() -> str:
+    """The run's one View Map folder, ``<prefix> Shadow Plans``, that every
+    set's folder goes in (D221): a stack of five rows made eleven folders at
+    the root, the documents', the alone ones', the roofs' and the flat one,
+    and a second run eleven more. An unlabelled set's views go in it
+    directly, as they always did."""
+    return _folder("")
 
 
 def _document_item(
@@ -702,6 +739,37 @@ def stack_order(rows: Sequence[LegendRow]) -> list[LegendRow]:
     return scenarios + baselines[::-1]
 
 
+def ground_combination(connection: ArchicadConnection, ground: Sequence[str]) -> str:
+    """The combination every row's is made from when the run names the ground:
+    the ``ground`` layers on and every other layer of the project off. Returns
+    its name.
+
+    An office's combination shows whatever it was set up to -- trees,
+    temporary and no-print geometry, a site slab nobody asked for -- and in a
+    3D Document everything shown casts a shadow, which no legend row owns
+    and which is drawn in the first row's colour. Named instead, the ground
+    is in every document and the rows are the only casters (D218). A layer
+    the project lacks is refused rather than skipped: a misspelt terrain
+    leaves the shadows nothing to land on.
+    """
+    names = layer_names(connection)
+    known = {name.casefold(): name for name in names}
+    missing = [name for name in ground if name.casefold() not in known]
+    if missing:
+        raise ArchicadError(
+            f"No layer named {', '.join(repr(name) for name in missing)} in this "
+            f"project, so the shadows would have no ground to land on. Check the "
+            f"terrain layers against Archicad's Layer Settings."
+        )
+    shown = {name.casefold() for name in ground}
+    return ensure_layer_combination(
+        connection,
+        naming.named(f"{SET_WORD} {GROUND_WORD}"),
+        show=[known[name.casefold()] for name in ground],
+        hide=[name for name in names if name.casefold() not in shown],
+    )
+
+
 def legend_combinations(
     rows: Sequence[LegendRow], *, also_show: Sequence[str] = ()
 ) -> list[tuple[str, tuple[str, ...], tuple[str, ...]]]:
@@ -776,9 +844,18 @@ def make_shadow_plan_stack(
             own = replace(own, renovation_filter_guid=member.renovation_filter_guid)
         if member.design_option_guid:
             own = replace(own, design_option_guid=member.design_option_guid)
-        made, notes = make_shadow_plans(
-            connection, plans, settings=own, set_label=member.label, fresh=fresh
-        )
+        try:
+            made, notes = make_shadow_plans(
+                connection, plans, settings=own, set_label=member.label, fresh=fresh
+            )
+        except ArchicadError as error:
+            # One row Archicad will not make -- a filter gone, an option
+            # renamed -- is left out of every cell, and the others still
+            # stack (D224). With no row made at all there is nothing to show.
+            if member is members[-1] and not piles:
+                raise
+            said.append(f"{LEFT_OUT}the row {member.label!r}: {error}")
+            continue
         for note in notes:
             if note not in said:
                 said.append(note)

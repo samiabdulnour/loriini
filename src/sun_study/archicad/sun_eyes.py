@@ -461,12 +461,16 @@ def make_sun_eye_views(
     *,
     settings: SunEyeSettings,
     folder: str | None = None,
+    skipped: list[tuple[str, str]] | None = None,
 ) -> list[tuple[SunEye, StoreyView, bool]]:
     """One view of the 3D window per instant, aimed and pinned.
 
     Aim, then save, one instant at a time: the view takes the projection the
     window has at the moment it is made. Returns each view with whether it was
     already there, because an existing view keeps the aim it was saved with.
+
+    An instant Archicad refuses is left out and the rest are made (D224):
+    given ``skipped``, each one left out is added to it with the reason.
     """
     if not eyes:
         return []
@@ -483,25 +487,33 @@ def make_sun_eye_views(
         name = _view_name(eye, of_document=False)
         reused = name in already
         if not reused:
-            aim(connection, eye)
-            response = connection.run_tapir(
-                "CreateViewsInViewMap",
-                {
-                    "viewsData": [
-                        {
-                            "navigatorItemId": {"guid": live.identifier},
-                            "name": name,
-                            "parentNavigatorItemId": {"guid": parent},
-                        }
-                    ]
-                },
-            )
-            created = _check(response, "CreateViewsInViewMap")
-            identifier = str((created[0].get("navigatorItemId") or {}).get("guid", ""))
-            if not identifier:
-                raise ArchicadError(f"CreateViewsInViewMap returned no id for {name!r}")
+            try:
+                aim(connection, eye)
+                response = connection.run_tapir(
+                    "CreateViewsInViewMap",
+                    {
+                        "viewsData": [
+                            {
+                                "navigatorItemId": {"guid": live.identifier},
+                                "name": name,
+                                "parentNavigatorItemId": {"guid": parent},
+                            }
+                        ]
+                    },
+                )
+                created = _check(response, "CreateViewsInViewMap")
+                identifier = str((created[0].get("navigatorItemId") or {}).get("guid", ""))
+                if not identifier:
+                    raise ArchicadError(f"CreateViewsInViewMap returned no id for {name!r}")
+            except ArchicadError as error:
+                if skipped is None:
+                    raise
+                skipped.append((eye.label, str(error)))
+                continue
             already[name] = identifier
         made.append((eye, StoreyView(0, name, already[name]), reused))
+    if not made:
+        return made
 
     _check(
         connection.run_tapir(
@@ -527,12 +539,16 @@ def make_sun_eye_documents(
     *,
     settings: SunEyeSettings,
     folder: str | None = None,
+    skipped: list[tuple[str, str]] | None = None,
 ) -> list[tuple[SunEye, StoreyView, bool]]:
     """One 3D Document per instant, each with its own projection, and a view of each.
 
     The document is what goes on a sheet: a drawing with its own settings,
     at a scale, rather than the live window. A document that already exists
     under the run's name is kept, since nothing can re-aim or delete it.
+
+    An instant Archicad refuses is left out and the rest are made (D224):
+    given ``skipped``, each one left out is added to it with the reason.
     """
     if not eyes:
         return []
@@ -541,31 +557,43 @@ def make_sun_eye_documents(
 
     sources: list[tuple[ModelSource, str]] = []
     reused: list[bool] = []
+    kept: list[SunEye] = []
     for eye in eyes:
         name = naming.named(f"{WORD} {eye.label}")
         if name in existing:
             sources.append((existing[name], _view_name(eye, of_document=True)))
             reused.append(True)
+            kept.append(eye)
             continue
-        response = connection.run_loriini(
-            "CreateDocumentFrom3D",
-            {
-                "name": name,
-                "referenceId": f"SE{eye.stamp}",
-                "viewAzimuth": eye.project_bearing_deg,
-                "viewAltitude": eye.altitude_deg,
-                "sun": eye.sun_for_archicad(),
-            },
-        )
-        identifier = (
-            str(((response or {}).get("databaseId") or {}).get("guid", ""))
-            if isinstance(response, dict)
-            else ""
-        )
-        if not identifier:
-            raise ArchicadError(f"CreateDocumentFrom3D for {eye.label} answered {response!r}")
+        try:
+            response = connection.run_loriini(
+                "CreateDocumentFrom3D",
+                {
+                    "name": name,
+                    "referenceId": f"SE{eye.stamp}",
+                    "viewAzimuth": eye.project_bearing_deg,
+                    "viewAltitude": eye.altitude_deg,
+                    "sun": eye.sun_for_archicad(),
+                },
+            )
+            identifier = (
+                str(((response or {}).get("databaseId") or {}).get("guid", ""))
+                if isinstance(response, dict)
+                else ""
+            )
+            if not identifier:
+                raise ArchicadError(f"CreateDocumentFrom3D for {eye.label} answered {response!r}")
+            item = _document_item(connection, name)
+        except ArchicadError as error:
+            if skipped is None:
+                raise
+            skipped.append((eye.label, str(error)))
+            continue
         reused.append(False)
-        sources.append((_document_item(connection, name), _view_name(eye, of_document=True)))
+        kept.append(eye)
+        sources.append((item, _view_name(eye, of_document=True)))
+    if not sources:
+        return []
 
     views = views_for_sources(
         connection,
@@ -589,7 +617,7 @@ def make_sun_eye_documents(
         ),
         "SetViewSettings",
     )
-    return list(zip(eyes, views, reused, strict=True))
+    return list(zip(kept, views, reused, strict=True))
 
 
 def sheet_groups(

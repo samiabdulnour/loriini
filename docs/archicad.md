@@ -690,6 +690,9 @@ pens, and finding out which of several tables is active should not pull all of t
 open in Archicad and every command fails with `Invalid program status` (code 4001), which
 reads like a fault in the tool rather than a window that needs closing. Archicad names the
 dialog in the message, so the tool keeps that and adds the fix.
+From the window (D223) a study does not fail on it: a pop-up says to close the dialog —
+Layer Settings is the usual one — and the study goes on by itself once it is closed,
+waiting up to 15 minutes. From the command line it still fails at once, with the fix.
 
 **A zone name is not an identifier.** One project holds 1341 zones, of which the eight
 sampled were all called `RESI` with no number. Collapsing failures by display name then

@@ -20,7 +20,7 @@
 //
 // Collapsing the two resources into one with two items is NOT the fix, and was
 // tried on 17 September 2026: Archicad dispatches the second item as though it
-// were the first, so "Solar Analysis Palette" started the app. Tapir, which
+// were the first, so the palette item started the app. Tapir, which
 // works, registers ten menu resources of exactly one item each, and says so in
 // its own ResourceIds.hpp. Read from the shipped TapirAddOn_AC26_Win.apx, each
 // of its menus compiles to one name line and one item:
@@ -32,14 +32,19 @@
 // working binary rather than guessed. (Tapir's `^32503` is a menu item icon,
 // which this add-on does not use yet -- see ResourceIds.hpp.)
 
+// The two items say what they open, in Loriini's own name (asked 8 December
+// 2026): "Start Loriini..." opens the window, "Loriini Palette" the palette.
+// They were "Solar Analysis..." and "Solar Analysis Palette", which named one
+// study of the several the window runs.
+
 'STR#' ID_ADDON_MENU "Menu Description" {
 /* [   ] */		"Loriini"
-/* [  1] */			"Solar Analysis...^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  1] */			"Start Loriini...^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
 'STR#' ID_PALETTE_MENU "Palette Menu Description" {
 /* [   ] */		"Loriini"
-/* [  1] */			"Solar Analysis Palette^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  1] */			"Loriini Palette^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
 // The palette: eight 28 px buttons in a row, so 224 wide and 28 tall. The

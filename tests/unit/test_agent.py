@@ -180,14 +180,13 @@ def test_the_tools_are_listed_with_what_they_take(client: Client) -> None:
     assert "port" in site["properties"] and "model_radius_m" in site["properties"]
     assert listed["project_options"]["annotations"]["readOnlyHint"] is True
     assert listed["shadow_every_hour"]["annotations"]["readOnlyHint"] is False
-    # The documents are the shadow diagram (D144, D160), and the combination
-    # they show is the person's answer, as cos_solar's is.
+    # The documents are the shadow diagram (D144, D160), and the terrain
+    # they show is the person's answer (D218), as cos_solar's combination is.
     diagram = listed["shadow_diagram"]
     assert diagram["title"] == "Shadow diagram"
-    assert diagram["inputSchema"]["required"] == ["layer_combination"]
-    assert (
-        "Ask the person" in diagram["inputSchema"]["properties"]["layer_combination"]["description"]
-    )
+    assert diagram["inputSchema"]["required"] == ["terrain_layers"]
+    assert "layer_combination" not in diagram["inputSchema"]["properties"]
+    assert "Ask the person" in diagram["inputSchema"]["properties"]["terrain_layers"]["description"]
     assert "only for that drawing" in listed["shadow_every_hour"]["description"].casefold()
 
 
@@ -529,23 +528,60 @@ def test_the_sun_views_name_a_day_only_when_it_is_not_the_rulesets_own() -> None
 
 
 def test_the_shadow_diagram_takes_its_days_and_hours() -> None:
-    """Roadmap R1: the instants as documents, with the set named."""
+    """Roadmap R1: the instants as documents, on the terrain asked (D218)."""
     argv = tools.shadow_plans_argv(
         tools.ShadowPlanArguments(
             dates=["winter", "12-21"],
             hours=[9, 12, 15],
-            layer_combination="04 | Shadow Diagrams",
-            label="Proposed",
-            shadow_pen=3,
+            terrain_layers=["03 | Site Context.Terrain", "03 | Site Context.Roads"],
+            scenarios={"PROPOSED": ["20 | Massing"]},
         )
     )
     assert argv[:3] == ["shadow-plans", "--timezone", "Australia/Sydney"]
     assert argv[argv.index("--shadow-date") + 1] == "06-21,12-21"
     assert argv[argv.index("--shadow-hour") + 1] == "9,12,15"
-    assert argv[argv.index("--layer-combination") + 1] == "04 | Shadow Diagrams"
-    assert argv[argv.index("--label") + 1] == "Proposed"
-    assert argv[argv.index("--shadow-pen") + 1] == "3"
+    assert [argv[i + 1] for i, word in enumerate(argv) if word == "--terrain"] == [
+        "03 | Site Context.Terrain",
+        "03 | Site Context.Roads",
+    ]
+    assert argv[argv.index("--shadow-scenario") + 1] == "PROPOSED=20 | Massing"
+    assert "--layer-combination" not in argv, "the ground is named, not a combination"
     assert "--pen-set" not in argv, "left to the command when not given"
+    assert "--flat" not in argv, "every row live unless said"
+
+
+def test_the_shadow_diagram_keeps_the_rows_named_live_and_fills_the_rest() -> None:
+    """D219: the context as worksheet fills and the proposal live."""
+    argv = tools.shadow_plans_argv(
+        tools.ShadowPlanArguments(
+            terrain_layers=["03 | Site Context.Terrain"],
+            sources={"EXISTING": ["03 | Site Context.Buildings"]},
+            scenarios={"PROPOSED": ["20 | Massing"]},
+            live_rows=["PROPOSED"],
+        )
+    )
+    assert "--flat" in argv
+    assert [argv[i + 1] for i, word in enumerate(argv) if word == "--live"] == ["PROPOSED"]
+
+
+def test_the_shadow_diagram_asks_for_its_terrain_and_a_row() -> None:
+    """D218: the documents show the terrain and the rows and nothing else, so
+    the terrain is needed, and a call with no row has nothing to cast."""
+    with pytest.raises(ValueError):
+        tools.ShadowPlanArguments.model_validate({"scenarios": {"PROPOSED": ["20 | Massing"]}})
+    with pytest.raises(ValueError):
+        tools.ShadowPlanArguments.model_validate({"layer_combination": "04 | Shadow Diagrams"})
+    with pytest.raises(protocol.InvalidArgumentsError, match="legend rows"):
+        tools.shadow_plans_argv(
+            tools.ShadowPlanArguments(terrain_layers=["03 | Site Context.Terrain"])
+        )
+    with pytest.raises(protocol.InvalidArgumentsError, match="legend rows"):
+        tools.shadow_plans_argv(
+            tools.ShadowPlanArguments(
+                terrain_layers=["03 | Site Context.Terrain"],
+                existing=["03 | Site Context.Buildings"],
+            )
+        )
 
 
 def test_the_stacked_shadow_diagram_names_the_layers_of_what_stands_and_each_proposal() -> None:
@@ -553,7 +589,7 @@ def test_the_stacked_shadow_diagram_names_the_layers_of_what_stands_and_each_pro
     comma separated, and the pens in order; nothing of it without proposals."""
     argv = tools.shadow_plans_argv(
         tools.ShadowPlanArguments(
-            layer_combination="04 | Shadow Diagrams",
+            terrain_layers=["03 | Site Context.Terrain"],
             existing=["03 | Site Context.Buildings"],
             proposals=[["20 | Massing.SEARs"], ["20 | Massing.Envelope", "20 | Massing.Podium"]],
             existing_pen=93,
@@ -565,10 +601,13 @@ def test_the_stacked_shadow_diagram_names_the_layers_of_what_stands_and_each_pro
     assert proposed == ["20 | Massing.SEARs", "20 | Massing.Envelope,20 | Massing.Podium"]
     assert argv[argv.index("--existing-pen") + 1] == "93"
     assert [argv[i + 1] for i, word in enumerate(argv) if word == "--proposed-pen"] == ["94", "95"]
-    plain = tools.shadow_plans_argv(
-        tools.ShadowPlanArguments(layer_combination="04 | Shadow Diagrams")
+    rows = tools.shadow_plans_argv(
+        tools.ShadowPlanArguments(
+            terrain_layers=["03 | Site Context.Terrain"],
+            sources={"EXISTING": ["03 | Site Context.Buildings"]},
+        )
     )
-    assert not {"--existing", "--proposed", "--existing-pen", "--proposed-pen"} & set(plain)
+    assert not {"--existing", "--proposed", "--existing-pen", "--proposed-pen"} & set(rows)
 
 
 def test_cos_solar_is_the_windows_communal_job_under_the_combination_asked_for() -> None:
