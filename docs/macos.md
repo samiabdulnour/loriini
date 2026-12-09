@@ -223,7 +223,7 @@ What a Mac with Archicad 26 settles, in order:
 
 1. Archicad lists **Loriini** in the Add-On Manager as loaded, not as
    *missing* or *not an add-on*, and the **Loriini** menu shows its two items.
-2. **Solar Analysis...** starts `Loriini.app`, in front, and the palette shows
+2. **Start Loriini...** starts `Loriini.app`, in front, and the palette shows
    its seven buttons with their drawings.
 3. A palette button starts the window with its study ticked, including while
    a window is already open.

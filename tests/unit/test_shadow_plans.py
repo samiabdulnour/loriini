@@ -30,6 +30,7 @@ from sun_study.archicad.shadow_plans import (
     ShadowPlan,
     ShadowPlanSettings,
     Stack,
+    ground_combination,
     hidden_among,
     legend_combinations,
     legend_from_existing_and_proposed,
@@ -145,6 +146,10 @@ class PlanTransport:
         if command == "GetPlace":
             # A Sydney project keeping AEST (D135): the hours go over unchanged.
             return {"success": True, "timeZoneInMinutes": 600, "summerTime": False}
+        if command == "GetRenovationFilters":
+            # Asked only to name the filter the run pins (D228); a project
+            # whose filters go unnamed is named by guid.
+            return {"renovationFilters": []}
         raise AssertionError(f"unscripted command {command!r}")
 
     def asked(self, command: str) -> list[dict[str, Any]]:
@@ -241,6 +246,23 @@ def test_every_document_looks_straight_down_with_its_own_sun_and_shadows_on() ->
     assert transport.asked("CreateViewMapFolder") == [{"folderName": f"{SS} Shadow Plans"}]
     pinned = transport.asked("SetViewSettings")[-1]["navigatorItemIdsWithViewSettings"]
     assert all(p["viewSettings"]["layerCombination"] == "04 | Shadow Diagrams" for p in pinned)
+
+
+def test_a_labelled_sets_folder_goes_in_the_runs_one_folder() -> None:
+    """D221: a stack of five rows made eleven folders at the View Map root on
+    Darlinghurst. A labelled set's folder is made inside the run's own
+    ``<prefix> Shadow Plans``, so a run is one folder to look in or delete."""
+    transport = PlanTransport()
+    settings = ShadowPlanSettings("04 | Shadow Diagrams")
+
+    make_shadow_plans(
+        ArchicadConnection(transport), _plans([9]), settings=settings, set_label="EXISTING"
+    )
+
+    assert transport.asked("CreateViewMapFolder") == [
+        {"folderName": f"{SS} Shadow Plans"},
+        {"folderName": f"{SS} Shadow Plans EXISTING", "parentNavigatorItemId": {"guid": "FOLDER"}},
+    ], "the run's folder first, then the set's inside it"
 
 
 def test_a_rerun_re_sets_what_it_finds_and_copies_the_shadow_switch() -> None:
@@ -804,8 +826,14 @@ def cli_module() -> Any:
     return cli
 
 
+#: How the stacked runs below are given their ground, unless a test says.
+_UNDER_A_COMBINATION = ("--layer-combination", "04 | Shadow Diagrams", "--no-site-context")
+
+
 def _stacked_command(
-    monkeypatch: pytest.MonkeyPatch, *legend_args: str
+    monkeypatch: pytest.MonkeyPatch,
+    *legend_args: str,
+    ground_args: tuple[str, ...] = _UNDER_A_COMBINATION,
 ) -> tuple[Any, PlanTransport, list[tuple[str, list[str], list[str], str]], list[Any]]:
     """Run shadow-plans over the scripted project with the given legend."""
     from typer.testing import CliRunner
@@ -868,13 +896,117 @@ def _stacked_command(
             "06-21",
             "--shadow-hour",
             "9,12",
-            "--layer-combination",
-            "04 | Shadow Diagrams",
-            "--no-site-context",
+            *ground_args,
             *legend_args,
         ],
     )
     return result, transport, combinations, sheets
+
+
+def test_the_terrain_is_the_base_every_rows_combination_is_made_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D218: named, the ground is a combination of the run's own -- the
+    terrain on, everything else off -- and every row's is made from it, so
+    the documents show the terrain and the rows and nothing else. The site
+    tools' context is not switched on behind it: a neighbour shown that way
+    would cast a shadow no row owns."""
+    grounds: list[list[str]] = []
+
+    def ground(_connection: object, layers: Any) -> str:
+        grounds.append(list(layers))
+        return "Shadow | Shadow Plans Terrain"
+
+    def no_context(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("the site context was looked for under --terrain")
+
+    monkeypatch.setattr(cli_module(), "ground_combination", ground)
+    monkeypatch.setattr(cli_module(), "combination_states", no_context)
+
+    result, _transport, combinations, _sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "PROPOSED=20 | Massing.Envelope",
+        ground_args=("--terrain", "03 | Site Context.Terrain", "--terrain", "03 | Roads"),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert grounds == [["03 | Site Context.Terrain", "03 | Roads"]]
+    assert [row[3] for row in combinations] == ["Shadow | Shadow Plans Terrain"] * 2
+    assert combinations[1][1] == ["03 | Site Context.Buildings", "20 | Massing.Envelope"]
+    assert "the ground: '03 | Site Context.Terrain', '03 | Roads', in every document" in (
+        result.output
+    )
+
+
+@pytest.mark.parametrize(
+    ("args", "said"),
+    [
+        (["--terrain", "T"], "nothing casts a shadow"),
+        (["--terrain", "T", "--existing", "B"], "nothing casts a shadow"),
+        (
+            ["--terrain", "T", "--layer-combination", "C", "--shadow-scenario", "P=M"],
+            "not both",
+        ),
+        (["--terrain", "T", "--shadow-source", "EXISTING=B,t"], "in a legend row"),
+        (["--shadow-scenario", "P=M"], "--terrain"),
+        (["--terrain", "T", "--shadow-scenario", "P=M", "--flat", "--live", "Q"], "no legend row"),
+    ],
+)
+def test_the_terrain_is_refused_before_archicad_is_asked_anything(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], said: str
+) -> None:
+    """D218: the terrain with no row casts nothing, beside a combination it
+    is two answers to one question, and in a row it would be a caster; none
+    is run, and none of it needs Archicad to tell."""
+    from typer.testing import CliRunner
+
+    from sun_study import cli
+
+    connected: list[object] = []
+    monkeypatch.setattr(cli, "_connect", lambda *a, **k: connected.append(a))
+    monkeypatch.setattr(naming, "_prefix", naming.prefix())
+
+    result = CliRunner().invoke(cli.app, ["shadow-plans", "--shadow-date", "06-21", *args])
+
+    assert result.exit_code == 2, result.output
+    # The error comes in a box as wide as the terminal, and on an 80-column
+    # runner the box's border cuts the sentence: read the words, not the box.
+    words = " ".join(result.output.replace("│", " ").split())
+    assert said in words
+    assert connected == [], "it asked Archicad before saying what was wrong"
+
+
+def test_the_terrains_combination_shows_the_terrain_and_nothing_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D218: every layer of the project is said, the terrain on and the rest
+    off, whatever the plan shows now; a terrain the project lacks is refused,
+    since the shadows would land on nothing."""
+    from sun_study.archicad import shadow_plans as module
+
+    made: list[tuple[str, list[str], list[str], str]] = []
+
+    def pin(_connection: object, name: str, *, show: Any, hide: Any, base: str = "") -> str:
+        made.append((name, list(show), list(hide), base))
+        return name
+
+    monkeypatch.setattr(
+        module, "layer_names", lambda _c: ["03 | Site Context.Terrain", "Trees", "Furniture"]
+    )
+    monkeypatch.setattr(module, "ensure_layer_combination", pin)
+    monkeypatch.setattr(naming, "_prefix", naming.SHADOW_PREFIX)
+
+    name = ground_combination(ArchicadConnection(PlanTransport()), ["03 | site context.terrain"])
+
+    assert made == [
+        (name, ["03 | Site Context.Terrain"], ["Trees", "Furniture"], ""),
+    ], "spelt as the project spells it, and everything else off"
+    assert name.endswith("Shadow Plans Terrain")
+    with pytest.raises(ArchicadError, match="No layer named 'Terain'"):
+        ground_combination(ArchicadConnection(PlanTransport()), ["Terain"])
 
 
 def test_the_stacked_command_takes_the_shadow_diagrams_legend(
@@ -1166,3 +1298,176 @@ def test_a_sheet_whose_titles_are_right_is_not_touched_and_a_refusal_is_said() -
     refused = TitleTransport({"9AM TOD": _titled(32), "9AM": _titled(32)}, refuse=True)
     note = one_title_per_pile(ArchicadConnection(refused), "LAYOUT", piles)
     assert note is not None and "title" in note
+
+
+def test_a_cell_holds_the_live_rows_under_the_worksheet_and_the_linework_over_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D219: the rows kept live are their documents of the hour, stacked
+    under the worksheet's drawing in the stack's order; every drawing above
+    the lowest is clear, only the documents print in the stack's pen set,
+    the base document's linework is on top, and the sheet is redrawn."""
+    from sun_study.archicad import shadow_flat
+    from sun_study.archicad.layout import LayoutReport
+    from sun_study.archicad.plan_sheet import PlanWindow
+
+    june = dt.date(2024, 6, 21)
+    option = _made(june, [9, 12], "PROPOSED 2")
+    proposed = _made(june, [9, 12], "PROPOSED")
+    placed: list[list[tuple[str, str]]] = []
+    arranged: list[dict[str, Any]] = []
+    redrawn: list[str] = []
+
+    def lay_out(_c: object, views: Any, **_k: Any) -> LayoutReport:
+        placed.append(list(views))
+        return LayoutReport(_k["layout_name"], len(views), (), 500.0, (), database_id="SHEET")
+
+    monkeypatch.setattr(shadow_flat, "remove_stale_layouts", lambda *_a, **_k: [])
+    monkeypatch.setattr(shadow_flat, "_worksheet_view", lambda _c, item, _n: f"VIEW-{item}")
+    monkeypatch.setattr(shadow_flat, "layout_from_views", lay_out)
+    monkeypatch.setattr(shadow_flat, "layout_sheet", lambda *_a: (None, None))
+    monkeypatch.setattr(
+        shadow_flat,
+        "sheet_cells_for",
+        lambda *_a, **_k: [(0.0, 0.0, 0.2, 0.2), (0.2, 0.0, 0.4, 0.2)],
+    )
+    monkeypatch.setattr(
+        shadow_flat,
+        "_drawings",
+        lambda *_a: {name: {"guid": name} for pile in placed[-1:] for _, name in pile},
+    )
+    monkeypatch.setattr(
+        shadow_flat, "_arrange", lambda _c, _l, drawings, **_k: arranged.extend(drawings)
+    )
+    monkeypatch.setattr(shadow_flat, "one_title_per_pile", lambda *_a: None)
+    monkeypatch.setattr(shadow_flat, "update_drawings", lambda _c, sheet: redrawn.append(sheet))
+    monkeypatch.setattr(shadow_flat, "ensure_model_database", lambda _c: None)
+
+    class Answering:
+        def run_tapir(self, *_a: Any) -> dict[str, Any]:
+            return {}
+
+    reports, _, _ = shadow_flat.make_flat_sheets(
+        Answering(),  # type: ignore[arg-type]
+        option,
+        {"JUNE 21": [("WORKSHEET", "Shadow | Shadow Plans Flat - JUNE 21")]},
+        StoreyView(0, "BASE", "BASE-VIEW"),
+        sheets="one",
+        scale=500.0,
+        window=PlanWindow(-50.0, -50.0, 50.0, 50.0),
+        live=[("PROPOSED 2", option), ("PROPOSED", proposed)],
+        order=("PROPOSED 2", "PROPOSED", 0),
+        pen_table_index=42,
+    )
+
+    assert len(reports) == 1
+    nine = [one for one in arranged if one["guid"].startswith("JUNE 21 -9AM")]
+    assert [one["guid"] for one in nine] == [
+        "JUNE 21 -9AM PROPOSED 2",
+        "JUNE 21 -9AM PROPOSED",
+        "JUNE 21 -9AM SHADOWS",
+        "JUNE 21 -9AM",
+    ], "the live rows bottom to top, the worksheet over them, the linework on top"
+    assert [one["transparentBackground"] for one in nine] == [False, True, True, True]
+    assert [one.get("penTableIndex") for one in nine] == [42, 42, None, None]
+    assert redrawn == ["SHEET"], "documents on the sheet are redrawn"
+    assert placed[0][:4] == [
+        (option[0].view.navigator_id, "JUNE 21 -9AM PROPOSED 2"),
+        (proposed[0].view.navigator_id, "JUNE 21 -9AM PROPOSED"),
+        ("VIEW-WORKSHEET", "JUNE 21 -9AM SHADOWS"),
+        ("BASE-VIEW", "JUNE 21 -9AM"),
+    ], "each row's own document of the hour is placed"
+
+
+def test_a_live_design_lies_between_the_options_fills_and_the_contexts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D220: the options as fills, the design live over them and the
+    context as fills over that -- two worksheets in the cell, the live
+    design's documents between them, the linework on top. Asked on
+    Darlinghurst, where D219 drew the live design as fills."""
+    from sun_study.archicad import shadow_flat
+    from sun_study.archicad.layout import LayoutReport
+    from sun_study.archicad.plan_sheet import PlanWindow
+
+    june = dt.date(2024, 6, 21)
+    option = _made(june, [9, 12], "14 ST")
+    proposed = _made(june, [9, 12], "CURRENT PROPOSED")
+    placed: list[list[tuple[str, str]]] = []
+    arranged: list[dict[str, Any]] = []
+    scaled: list[str] = []
+
+    def lay_out(_c: object, views: Any, **_k: Any) -> LayoutReport:
+        placed.append(list(views))
+        return LayoutReport(_k["layout_name"], len(views), (), 500.0, (), database_id="SHEET")
+
+    monkeypatch.setattr(shadow_flat, "remove_stale_layouts", lambda *_a, **_k: [])
+    monkeypatch.setattr(shadow_flat, "_worksheet_view", lambda _c, item, _n: f"VIEW-{item}")
+    monkeypatch.setattr(shadow_flat, "layout_from_views", lay_out)
+    monkeypatch.setattr(shadow_flat, "layout_sheet", lambda *_a: (None, None))
+    monkeypatch.setattr(
+        shadow_flat,
+        "sheet_cells_for",
+        lambda *_a, **_k: [(0.0, 0.0, 0.2, 0.2), (0.2, 0.0, 0.4, 0.2)],
+    )
+    monkeypatch.setattr(
+        shadow_flat,
+        "_drawings",
+        lambda *_a: {name: {"guid": name} for pile in placed[-1:] for _, name in pile},
+    )
+    monkeypatch.setattr(
+        shadow_flat, "_arrange", lambda _c, _l, drawings, **_k: arranged.extend(drawings)
+    )
+    monkeypatch.setattr(shadow_flat, "one_title_per_pile", lambda *_a: None)
+    monkeypatch.setattr(shadow_flat, "update_drawings", lambda *_a: None)
+    monkeypatch.setattr(shadow_flat, "ensure_model_database", lambda _c: None)
+
+    class Answering:
+        def run_tapir(self, _command: str, body: dict[str, Any]) -> dict[str, Any]:
+            for one in body.get("navigatorItemIdsWithViewSettings", []):
+                scaled.append(one["navigatorItemId"]["guid"])
+            return {}
+
+    levels, bands = shadow_flat.fill_bands(
+        ["LEP + 30%", "12 ST", "14 ST", "CURRENT PROPOSED", "EXISTING"], ["CURRENT PROPOSED"]
+    )
+    assert bands == (("LEP + 30%", "12 ST", "14 ST"), ("EXISTING",))
+    shadow_flat.make_flat_sheets(
+        Answering(),  # type: ignore[arg-type]
+        option,
+        {
+            "JUNE 21": [
+                ("UNDER", "Shadow | Shadow Plans Flat - JUNE 21 UNDER CURRENT PROPOSED"),
+                ("TOP", "Shadow | Shadow Plans Flat - JUNE 21"),
+            ]
+        },
+        StoreyView(0, "BASE", "BASE-VIEW"),
+        sheets="one",
+        scale=500.0,
+        window=PlanWindow(-50.0, -50.0, 50.0, 50.0),
+        live=[("CURRENT PROPOSED", proposed)],
+        order=levels,
+        pen_table_index=42,
+    )
+
+    nine = [one for one in arranged if one["guid"].startswith("JUNE 21 -9AM")]
+    assert [one["guid"] for one in nine] == [
+        "JUNE 21 -9AM SHADOWS UNDER CURRENT PROPOSED",
+        "JUNE 21 -9AM CURRENT PROPOSED",
+        "JUNE 21 -9AM SHADOWS",
+        "JUNE 21 -9AM",
+    ], "the options' fills, the live design, the context's fills, the linework"
+    assert [one["transparentBackground"] for one in nine] == [False, True, True, True]
+    assert [one.get("penTableIndex") for one in nine] == [None, 42, None, None], (
+        "only the live design's documents print in the stack's pen set"
+    )
+    # Both worksheets are put by the hour's place in them, the document by
+    # the project's origin.
+    assert nine[0]["x"] == nine[2]["x"] and nine[0]["y"] == nine[2]["y"]
+    assert placed[0][:4] == [
+        ("VIEW-UNDER", "JUNE 21 -9AM SHADOWS UNDER CURRENT PROPOSED"),
+        (proposed[0].view.navigator_id, "JUNE 21 -9AM CURRENT PROPOSED"),
+        ("VIEW-TOP", "JUNE 21 -9AM SHADOWS"),
+        ("BASE-VIEW", "JUNE 21 -9AM"),
+    ]
+    assert sorted(scaled) == ["VIEW-TOP", "VIEW-UNDER"], "both worksheets' views get the scale"
