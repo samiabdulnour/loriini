@@ -7709,7 +7709,7 @@ Not every wrapper was Loriini's: *Shadow footpath* is not a name Loriini
 gives, and a person dragging a worksheet to the root does the same.
 
 
-### D224 — A run's lines go in its structured result too
+### D226 — A run's lines go in its structured result too
 
 Met 9 December 2026, when an assistant in Claude Code asked the Loriini
 server for `loriini_help archicad-run` to zone the sample project for the
