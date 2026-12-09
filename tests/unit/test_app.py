@@ -3291,6 +3291,67 @@ def test_every_hour_on_one_drawing_is_asked_for_only_when_ticked(hidden_window: 
     assert "shadow_hours_colour" not in hidden_window.settings()
 
 
+def test_the_shadow_diagrams_scale_is_picked_and_fit_the_sheet_sends_none(
+    hidden_window: Any,
+) -> None:
+    """D229: the diagram's drawings fitted to the sheet unless a scale is
+    picked, which is sent as its denominator and shown on the sheets; the
+    fit took in the survey and the neighbours, and made a Darlinghurst
+    diagram 1:1000 where the office reads 1:500."""
+    box = hidden_window.shadow_scale
+    assert tuple(box.cget("values")) == window.SHADOW_SCALES
+    assert window.SHADOW_SCALES[0] == window.FIT_THE_SHEET and "1:500" in window.SHADOW_SCALES
+    assert box.get() == window.FIT_THE_SHEET
+    assert not str(box.cget("state")) == "normal", "no typing"
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.do_shadows.set(True)
+    (job,) = hidden_window.jobs()
+    assert job.args[0] == "shadow-plans" and "--scale" not in job.args
+
+    box.set("1:500")
+    (job,) = hidden_window.jobs()
+    assert flag(job.args, "--scale") == ["500"]
+    assert {sheet.scale for sheet in hidden_window.planned()} == {"1:500"}
+    assert hidden_window.settings()["shadow_scale"] == "1:500"
+
+
+def test_the_every_hour_drawings_scale_reaches_either_route(hidden_window: Any) -> None:
+    """D229: the every-hour drawing's own scale, to the shadows command as
+    its drawing scale and to the documents' run as the every-hour scale --
+    which, with the diagram unticked, sends no scale for a diagram it does
+    not draw."""
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.do_shadow_hours.set(True)
+    hidden_window.shadow_hours_scale.set("1:750")
+    (job,) = hidden_window.jobs()
+    assert job.args[0] == "shadows"
+    assert flag(job.args, "--drawing-scale") == ["750"]
+    assert {sheet.scale for sheet in hidden_window.planned()} == {"1:750"}
+
+    hidden_window._legend_args = lambda: ["--shadow-scenario", "PROPOSED=Massing"]
+    hidden_window.shadow_scale.set("1:500")
+    (job,) = hidden_window.jobs()
+    assert job.args[0] == "shadow-plans" and "--every-hour-only" in job.args
+    assert flag(job.args, "--every-hour-scale") == ["750"]
+    assert "--scale" not in job.args, "no diagram, no diagram scale"
+    hidden_window.do_shadows.set(True)
+    (job,) = hidden_window.jobs()
+    assert flag(job.args, "--scale") == ["500"]
+    assert flag(job.args, "--every-hour-scale") == ["750"]
+
+    hidden_window.shadow_hours_scale.set(window.FIT_THE_SHEET)
+    (job,) = hidden_window.jobs()
+    assert "--every-hour-scale" not in job.args
+
+
+def test_the_shadow_scales_come_back_from_saved_settings(hidden_window: Any) -> None:
+    hidden_window.apply({"shadow_scale": "1:500", "shadow_hours_scale": "1:750"})
+    assert hidden_window.shadow_scale.get() == "1:500"
+    assert hidden_window.shadow_hours_scale.get() == "1:750"
+
+
 def test_proposed_4_and_5_are_asked_once_the_rows_before_them_are_filled(
     hidden_window: Any,
 ) -> None:

@@ -237,7 +237,12 @@ def test_a_run_is_streamed_while_a_ping_is_still_answered(client: Client, fake_c
     result = response["result"]
     assert result["isError"] is False
     text = result["content"][0]["text"]
-    assert result["structuredContent"] == {"exit_code": 0, "lines": 3, "stopped": False, "output": text}
+    assert result["structuredContent"] == {
+        "exit_code": 0,
+        "lines": 3,
+        "stopped": False,
+        "output": text,
+    }
     assert text.startswith("sun-study slow\nexit code 0, 3 lines")
     assert text.endswith("args: slow\none\ntwo")
 
@@ -421,6 +426,22 @@ def test_the_site_tool_can_set_the_origin_on_a_corner_and_square_the_site() -> N
     assert argv[argv.index("--origin-at") + 1] == "bottom-left"
     assert "--square-to-site" in argv
     assert "--square-to-site" not in tools.site_argv(tools.SiteArguments(address="1 Test St"))
+
+
+def test_the_drawings_scales_can_be_asked_for() -> None:
+    """D229: the site sheet's scale and the every-hour drawing's, beside the
+    context sheet's and the shadow plans' that were already asked; left out,
+    each is fitted, and nothing is sent."""
+    site = tools.site_argv(tools.SiteArguments(address="1 Test St", scale=2000, site_scale=500))
+    assert site[site.index("--scale") + 1] == "2000"
+    assert site[site.index("--site-scale") + 1] == "500"
+    assert "--site-scale" not in tools.site_argv(tools.SiteArguments(address="1 Test St"))
+    design = {"PROPOSED": ["20 | Massing"]}
+    hours = tools.shadow_argv(tools.ShadowArguments(scenarios=design, scale=500))
+    assert hours[hours.index("--drawing-scale") + 1] == "500"
+    assert "--drawing-scale" not in tools.shadow_argv(tools.ShadowArguments(scenarios=design))
+    plans = tools.ShadowPlanArguments.model_fields["scale"].description or ""
+    assert "1:500" in plans
 
 
 def test_the_every_hour_drawing_takes_its_rows_days_and_hours() -> None:

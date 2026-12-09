@@ -100,6 +100,7 @@ from sun_study.archicad import naming
 from sun_study.archicad.design_options import uses_design_options
 from sun_study.archicad.existing import other_prefix_problem
 from sun_study.archicad.layout import AT_START, subset_matches
+from sun_study.archicad.plan_sheet import STANDARD_SCALES
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
 from sun_study.cli import DEFAULT_SHADOW_HOURS
@@ -149,6 +150,15 @@ CONTEXT_SCALES = ("1:1000", "1:1500", "1:2000", "1:2500", "1:3000", "1:4000", "1
 #: scales the run fits it from, held whatever the site's size.
 FIT_THE_SITE = "Fit the site"
 SITE_SHEET_SCALES = (FIT_THE_SITE, *(f"1:{scale}" for scale in SITE_SCALES))
+#: The shadow drawings' scales (D229): fitted to the sheet by default, or
+#: one the office reads its shadow sheets at -- the fit takes in everything
+#: the plans show, and a site with its survey or its neighbours modelled
+#: fits at 1:1000 where 1:500 is the sheet wanted.
+FIT_THE_SHEET = "Fit the sheet"
+SHADOW_SCALES = (
+    FIT_THE_SHEET,
+    *(f"1:{scale}" for scale in STANDARD_SCALES if 200 <= scale <= 2500),
+)
 
 #: Whether the site is turned so its long boundary runs level; the first is
 #: the default.
@@ -5647,6 +5657,15 @@ class Window:
             "as worksheet fills, or kept live.",
         )
         row += 1
+        self.shadow_scale, row = self._scale_choice(
+            frame,
+            row,
+            "The scale of every hour's drawing. 'Fit the sheet' by default.",
+            "'Fit the sheet' takes the largest standard scale at which everything the "
+            "plans show fits a cell of the sheet -- the survey and the neighbours too, "
+            "which can make it 1:1000 where 1:500 is the sheet wanted. A scale holds "
+            "the drawings at it, each cut to its cell around the plan's middle.",
+        )
         #: How each legend row reaches the sheet, by the row's short name
         #: (D219). Either way its 3D Documents cast its shadow; a worksheet
         #: row's is read out and drawn as fills, a live row's documents go on
@@ -5853,6 +5872,30 @@ class Window:
             "read as nothing drawn at all. A number typed here is still taken "
             "as the storey's index, which is what older settings files hold.",
         )
+        self.shadow_hours_scale, row = self._scale_choice(
+            frame,
+            row,
+            "The every-hour drawing's scale. 'Fit the sheet' by default.",
+            "'Fit the sheet' takes the largest standard scale at which the day's "
+            "shadows fit the sheet. A scale holds the drawing at it: 1:500 to match "
+            "the shadow diagram's sheets.",
+        )
+
+    def _scale_choice(
+        self, frame: ttk.Frame, row: int, hint: str, detail: str
+    ) -> tuple[ttk.Combobox, int]:
+        """A shadow drawing's Scale row: 'Fit the sheet' or a standard scale (D229)."""
+        box, row = self._combo(frame, row, "Scale", hint, detail)
+        box.configure(values=list(SHADOW_SCALES), state="readonly")
+        box.set(FIT_THE_SHEET)
+        return box, row
+
+    def _scale_args(self, flag: str, box: ttk.Combobox) -> list[str]:
+        """``flag`` and the scale's denominator, or nothing for the fit (D229)."""
+        chosen = box.get().strip()
+        if chosen in ("", FIT_THE_SHEET):
+            return []
+        return [flag, chosen.removeprefix("1:")]
 
     def _paint_design(self) -> None:
         """Say in the every-hour panel which massing it will draw.
@@ -8071,6 +8114,8 @@ class Window:
             },
             "pen_set": self.pen_set,
             "shadow_grid": self.shadow_grid,
+            "shadow_scale": self.shadow_scale,
+            "shadow_hours_scale": self.shadow_hours_scale,
             "eye_override": self.eye_override,
             "eye_base_combination": self.eye_base_combination,
             "eye_scale": self.eye_scale,
@@ -9706,7 +9751,11 @@ class Window:
                 DEFAULT_SHADOW_HOURS.split(","),
                 STEP_MINUTES.get(self.shadow_step.get(), 60),
             )
-            stacked = "to fit" if self._legend_args() else shadow_scale
+            chosen = self.shadow_scale.get()
+            if chosen not in ("", FIT_THE_SHEET):
+                stacked = chosen
+            else:
+                stacked = "to fit" if self._legend_args() else shadow_scale
             for day in self._shadow_days():
                 deal(
                     SHADOW_JOB,
@@ -9732,7 +9781,11 @@ class Window:
                     "Every hour",
                     day,
                     [""],
-                    scale="to fit",
+                    scale=(
+                        "to fit"
+                        if self.shadow_hours_scale.get() in ("", FIT_THE_SHEET)
+                        else self.shadow_hours_scale.get()
+                    ),
                 )
 
         if SUN_EYE_JOB in queued:
@@ -10317,6 +10370,10 @@ class Window:
                 args += ["--every-hour-colour", SHADOW_HOURS_COLOUR]
                 if self._shadow_storey_index():
                     args += ["--every-hour-storey", self._shadow_storey_index()]
+                args += self._scale_args("--every-hour-scale", self.shadow_hours_scale)
+            # Every hour's drawing at the scale asked, or fitted to the sheet (D229).
+            if self.do_shadows.get():
+                args += self._scale_args("--scale", self.shadow_scale)
             # The ground, in every document with the rows and nothing else (D218).
             for name in self._listed(self.terrain_layers):
                 args += ["--terrain", name]
@@ -10354,6 +10411,7 @@ class Window:
             # the hours, prints the areas and draws nothing, which is what
             # the window's fills job had always sent it.
             args += ["--export", "native", "--shadow-all-hours-only", "--draw", "--sheet"]
+            args += self._scale_args("--drawing-scale", self.shadow_hours_scale)
             args += self._model_filter_args()
             if self.shadow_grid.get().strip():
                 args += ["--shadow-grid", self.shadow_grid.get().strip()]

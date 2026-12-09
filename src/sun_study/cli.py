@@ -8707,6 +8707,16 @@ def shadow_plan_documents(
             "--every-hour-storey", help="The storey whose plan the every-hour drawing is on."
         ),
     ] = 0,
+    every_hour_scale: Annotated[
+        float | None,
+        typer.Option(
+            "--every-hour-scale",
+            help=(
+                "The every-hour drawing's scale, e.g. 500 for 1:500. Left out, the largest "
+                "standard scale its shadows fit the sheet at."
+            ),
+        ),
+    ] = None,
     flat: Annotated[
         bool,
         typer.Option(
@@ -9040,7 +9050,10 @@ def shadow_plan_documents(
             ),
             hatches=_row_filters(scenario_fill or [], legend, flag="--scenario-fill", what="FILL"),
             every_hour=shadow_flat.EveryHour(
-                only=every_hour_only, colour=every_hour_colour, storey=every_hour_storey
+                only=every_hour_only,
+                colour=every_hour_colour,
+                storey=every_hour_storey,
+                scale=every_hour_scale,
             )
             if every_hour or every_hour_only
             else None,
@@ -9846,6 +9859,7 @@ def _every_hour_from_documents(
         all_hours=True,
         only_all_hours=True,
         all_hours_extents=dict(drawn.all_hours_extents),
+        all_hours_scale=every_hour.scale,
     )
     typer.echo(built.describe())
     typer.echo(clock.said(f"drew every hour of {designed} on the floor plan"))

@@ -3,6 +3,8 @@ split between the rows and offered to Archicad. Nothing here needs Archicad."""
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import pytest
 from shapely.geometry import Polygon, box
 
@@ -337,7 +339,6 @@ def test_a_band_fills_its_own_rows_and_only_the_top_band_draws_the_outlines(
     outlines, of every row with a shadow of its own, are drawn once, in the
     top band's worksheet, over every band."""
     import datetime as dt
-    from typing import Any
 
     when = dt.datetime(2024, 6, 21, 9, 0)
     drawn: list[list[str]] = []
@@ -396,3 +397,39 @@ def test_a_band_fills_its_own_rows_and_only_the_top_band_draws_the_outlines(
     assert all("EXISTING" in word for word in drawn[1]), "the top band fills the context alone"
     assert under_lines == 0 and top_lines >= 1, "the option's outline is in the top band"
     assert len(lines) == 1, "one batch of outlines, from the top band"
+
+
+def test_the_every_hour_drawings_scale_reaches_its_sheet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D229: a scale asked of the every-hour drawing read out of the
+    documents is the scale its sheet is built at; none leaves it fitted."""
+    from types import SimpleNamespace
+
+    from sun_study import cli
+
+    asked: list[object] = []
+    drawn = SimpleNamespace(describe=lambda: "", all_hours_extents={})
+    monkeypatch.setattr(cli, "ensure_model_database", lambda _connection: None)
+    monkeypatch.setattr(cli, "draw_shadow_series", lambda *_a, **_k: drawn)
+    monkeypatch.setattr(
+        cli.shadow_flat, "every_hour_series", lambda *_a: SimpleNamespace(instants=())
+    )
+
+    def build(*_a: object, **kwargs: object) -> SimpleNamespace:
+        asked.append(kwargs.get("all_hours_scale"))
+        return SimpleNamespace(describe=lambda: "")
+
+    monkeypatch.setattr(cli, "build_shadow_sheets", build)
+    clock = SimpleNamespace(said=lambda words: words)
+    for scale in (500.0, None):
+        cli._every_hour_from_documents(
+            cast(Any, None),
+            [],
+            "PROPOSED",
+            {},
+            every_hour=shadow_flat.EveryHour(only=True, scale=scale),
+            master_layout=None,
+            subset=None,
+            sheets="one",
+            clock=cast(Any, clock),
+        )
+    assert asked == [500.0, None]

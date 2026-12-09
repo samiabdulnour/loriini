@@ -8198,3 +8198,38 @@ unverified: that `SetActualRenovationFilter` with the 3D window in front sets
 that window's filter, and that the rebuild then takes it in. The first run that
 sets a filter should compare the export's element count with that filter shown
 by hand in the 3D window.
+
+
+### D229 — A shadow drawing's scale can be chosen
+
+Asked 9 December 2026: *"loriini kind of tends to pick wrong scale
+sometimes. for example in darlinghurst it picked 1:1000 scale instead much
+better 1:500. maybe add option to select the scale for drawings"*.
+
+The shadow diagram is fitted (D143): the largest standard scale at which
+everything the plans show fits a cell of the sheet. Everything includes the
+survey's terrain and the modelled neighbours, so at Darlinghurst it was
+1:1000 where the office reads its shadow sheets at 1:500. The fit stays the
+default; now it can be overruled wherever the person draws from.
+
+**The window.** The Shadow diagram panel and the Every hour panel each have
+a **Scale** row: *Fit the sheet*, or a standard scale from 1:200 to 1:2500.
+*Fit the sheet* sends nothing. A scale is sent as its denominator: the
+diagram's as `--scale`; the every-hour drawing's as `--drawing-scale` to
+`shadows`, or as `--every-hour-scale` when the drawing is read out of the
+diagram's documents. Both are saved with the settings, and the sheets panel
+shows the chosen scale.
+
+**The command.** `shadow-plans --every-hour-scale` is new; the every-hour
+drawing read out of the documents was always fitted. `--scale` and
+`shadows --drawing-scale` were already there.
+
+**The agent.** `shadow_every_hour` takes `scale`, and `site_analysis` takes
+`site_scale` beside the context sheet's `scale`. The shadow diagram's
+`scale` already existed; its description now says what the fit takes in, so
+the agent asks for a scale when the person has one.
+
+A drawing at a closer scale than the fit is cut to its cell around the
+middle of what the plans show, as the sun views are (D143). What the fit
+measures is unchanged: fitting to the site or to the shadows instead is
+another decision.
