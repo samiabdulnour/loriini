@@ -198,6 +198,7 @@ def test_the_new_worksheet_wait_is_a_pop_up_that_closes_once_it_is_open(
 
 
 def test_the_box_at_the_end_lists_each_study_and_why() -> None:
+    pytest.importorskip("tkinter", reason="this machine has no tkinter")
     from sun_study.app.window import failure_text
 
     text = failure_text(
