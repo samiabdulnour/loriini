@@ -972,7 +972,10 @@ def test_the_terrain_is_refused_before_archicad_is_asked_anything(
     result = CliRunner().invoke(cli.app, ["shadow-plans", "--shadow-date", "06-21", *args])
 
     assert result.exit_code == 2, result.output
-    assert said in " ".join(result.output.split())
+    # The error comes in a box as wide as the terminal, and on an 80-column
+    # runner the box's border cuts the sentence: read the words, not the box.
+    words = " ".join(result.output.replace("│", " ").split())
+    assert said in words
     assert connected == [], "it asked Archicad before saying what was wrong"
 
 

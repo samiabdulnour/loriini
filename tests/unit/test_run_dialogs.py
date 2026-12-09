@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +77,7 @@ def test_a_dialog_left_open_past_the_wait_still_stops_the_run(
 
 
 @pytest.fixture
-def shadow_run(monkeypatch: pytest.MonkeyPatch) -> None:
+def shadow_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(cli, "_settled_prefixes", set())
     monkeypatch.delenv(cli.IF_EXISTS_VAR, raising=False)
     monkeypatch.delenv(asking.ASK_DIR_VAR, raising=False)

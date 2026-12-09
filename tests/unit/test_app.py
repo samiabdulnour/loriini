@@ -6078,7 +6078,7 @@ def test_the_title_blocks_width_is_not_asked_and_is_115_mm(hidden_window: Any) -
 def _with(hidden_window: Any, *ticked: str) -> list[Any]:
     for name in ("do_facade", "do_communal", "do_shadows", "do_shadow_hours", "do_sun_eyes"):
         getattr(hidden_window, name).set(name in ticked)
-    return hidden_window.jobs()
+    return list(hidden_window.jobs())
 
 
 def test_the_model_sections_filter_goes_to_every_study_that_reads_the_model(
