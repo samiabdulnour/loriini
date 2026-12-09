@@ -181,6 +181,7 @@ def test_kingfisher_lays_its_grounds_as_dots_and_keeps_water_flat() -> None:
     assert zone.colour == "#ffffff"
     dots = [line for line in drawing.lines if line.part == "Zoning" and line.dotted]
     assert dots and all(line.colour == r3.figure for line in dots)
+    assert drawing.legend is not None
     swatch = next(row for row in drawing.legend[1] if row.label == r3.label)
     assert swatch.kind == "dots" and swatch.colour == r3.figure
     assert swatch.density == theme.ground_density(r3.fill, r3.figure or "", r3.opacity)
@@ -397,6 +398,7 @@ def test_heron_draws_in_black_white_and_one_yellow_orange() -> None:
     assert neighbour.height_mm == pytest.approx(3.0 * 1.2), "a fifth larger"
     contours = [line for line in drawing.lines if line.part == "Contours"]
     assert contours and all(line.dotted and line.weight_mm == 0.7 for line in contours)
+    assert drawing.legend is not None
     row = next(r for r in drawing.legend[1] if r.label.startswith("R3"))
     assert row.kind == "hatch" and row.pattern == theme.Hatch("lines", 3.0)
 
@@ -444,6 +446,7 @@ def test_kingfisher_fills_the_lots_by_zone_and_dots_the_climate() -> None:
     assert len(arrows) == 27, "three arrows on each of three winds, each of three pieces"
     assert drawing.fills.index(winds[0]) < drawing.fills.index(arrows[0]), "over the dots"
     assert drawing.fills.index(winds[-1]) < drawing.fills.index(arrows[-1])
+    assert drawing.legend is not None
     rows = {r.label: r for r in drawing.legend[1]}
     assert rows["SUN PATH, SUMMER AND WINTER"].kind == "bitmap"
 

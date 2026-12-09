@@ -410,9 +410,7 @@ def test_the_every_hour_drawings_scale_reaches_its_sheet(monkeypatch: pytest.Mon
     drawn = SimpleNamespace(describe=lambda: "", all_hours_extents={})
     monkeypatch.setattr(cli, "ensure_model_database", lambda _connection: None)
     monkeypatch.setattr(cli, "draw_shadow_series", lambda *_a, **_k: drawn)
-    monkeypatch.setattr(
-        cli.shadow_flat, "every_hour_series", lambda *_a: SimpleNamespace(instants=())
-    )
+    monkeypatch.setattr(shadow_flat, "every_hour_series", lambda *_a: SimpleNamespace(instants=()))
 
     def build(*_a: object, **kwargs: object) -> SimpleNamespace:
         asked.append(kwargs.get("all_hours_scale"))
