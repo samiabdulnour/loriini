@@ -1081,3 +1081,24 @@ def test_each_hour_is_written_at_the_tip_of_its_own_shadow() -> None:
     _fills, before = _all_hours_elements(undirected, 7, None, 45, 2.5)
     noon = next(text["coordinate"] for text in before if text["text"] == "12PM")
     assert noon["y"] > at["12PM"]["y"], "the old rule put noon farther north"
+
+
+def test_a_fourth_scenario_is_not_given_the_third_ones_colour() -> None:
+    """D220: on Darlinghurst, LEP + 30%, 12 ST, 14 ST and CURRENT PROPOSED --
+    four rows the legend does not name -- printed 14 ST and the design in
+    one blue. Up to three the ramp is as it was; past it the last named keeps
+    the strongest blue and the others take the legend's lilac and its blue
+    between, so no two of five share a colour."""
+    from sun_study.archicad.shadows import (
+        PROPOSED_3_RGB,
+        PROPOSED_5_RGB,
+        SCENARIO_RAMP,
+        scenario_colour,
+    )
+
+    assert [scenario_colour(n, 3) for n in range(3)] == list(SCENARIO_RAMP)
+    assert [scenario_colour(n, 2) for n in range(2)] == list(SCENARIO_RAMP[:2])
+    four = [scenario_colour(n, 4) for n in range(4)]
+    assert four == [SCENARIO_RAMP[0], SCENARIO_RAMP[1], PROPOSED_3_RGB, SCENARIO_RAMP[2]]
+    five = [scenario_colour(n, 5) for n in range(5)]
+    assert len(set(five)) == 5 and five[-1] == SCENARIO_RAMP[2] and PROPOSED_5_RGB in five

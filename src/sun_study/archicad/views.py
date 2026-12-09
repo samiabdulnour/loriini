@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sun_study.archicad import naming
-from sun_study.archicad.connection import ArchicadConnection, ArchicadError
+from sun_study.archicad.connection import ArchicadConnection, ArchicadError, CommandFailedError
 from sun_study.archicad.layers import combination_states, read_layers
 from sun_study.archicad.layout import NavigatorItem, _walk
 from sun_study.archicad.series import ensure_model_database
@@ -374,8 +374,14 @@ def next_view_folder(connection: ArchicadConnection, stem: str | None = None) ->
     return f"{stem} fix {max(used, default=0) + 1:02d}"
 
 
-def ensure_view_folder(connection: ArchicadConnection, name: str) -> str:
+def ensure_view_folder(connection: ArchicadConnection, name: str, parent: str | None = None) -> str:
     """One folder in the View Map to keep this tool's views in. Returns its id.
+
+    ``parent`` is a folder to make it in, made at the root if it is not there
+    (D221): the shadow plans make a folder a set, a dozen a run, and they go
+    in the run's one folder rather than a dozen at the root. A folder already
+    there is found by its name wherever it is and stays where it is, so an
+    earlier run's folders are not moved.
 
     Not decoration. ``CreateViewsInViewMap`` with no parent puts the view at
     the View Map **root**, and it brings the source's ancestry with it -- so
@@ -388,7 +394,17 @@ def ensure_view_folder(connection: ArchicadConnection, name: str) -> str:
     if name in existing:
         return existing[name]
 
-    response = connection.run_tapir("CreateViewMapFolder", {"folderName": name})
+    body: dict[str, Any] = {"folderName": name}
+    if parent and parent != name:
+        body["parentNavigatorItemId"] = {"guid": ensure_view_folder(connection, parent)}
+    try:
+        response = connection.run_tapir("CreateViewMapFolder", body)
+    except CommandFailedError as error:
+        # A Tapir older than the field refuses it outright; the folder then
+        # goes to the root, as before.
+        if "parentNavigatorItemId" not in body or "parentNavigatorItemId" not in str(error):
+            raise
+        response = connection.run_tapir("CreateViewMapFolder", {"folderName": name})
     identifier = (
         (response.get("navigatorItemId") or {}).get("guid") if isinstance(response, dict) else None
     )
@@ -650,8 +666,11 @@ def views_for_sources(
     combination: str,
     folder: str,
     drawing_scale: float | None = None,
+    parent_folder: str | None = None,
 ) -> list[StoreyView]:
     """One independent View per source, pinned to a layer combination.
+
+    ``folder`` is made inside ``parent_folder`` when there is one (D221).
 
     The same shape as ``views_for_storeys`` and for the same reasons -- reuse
     by name inside this run's folder, because a View cannot be deleted -- but
@@ -669,7 +688,7 @@ def views_for_sources(
     missing = [(source, name) for source, name in sources if name not in already]
 
     if missing:
-        parent = ensure_view_folder(connection, folder)
+        parent = ensure_view_folder(connection, folder, parent=parent_folder)
         response = connection.run_tapir(
             "CreateViewsInViewMap",
             {

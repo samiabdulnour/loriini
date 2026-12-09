@@ -22,6 +22,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from sun_study import STOP_FILE_VAR, WINDOW_CHILD_VAR
+from sun_study.asking import ASK_DIR_VAR
 
 #: Set on the child so a frozen build knows to be the command line rather than
 #: open a second window. A packaged app is one executable: ``sys.executable``
@@ -46,7 +47,7 @@ def command_prefix() -> list[str]:
     return [sys.executable, "-u", "-m", "sun_study.cli"]
 
 
-def child_environment(stop_file: Path | None = None) -> dict[str, str]:
+def child_environment(stop_file: Path | None = None, ask_dir: Path | None = None) -> dict[str, str]:
     """The child's environment: unbuffered, uncoloured, and self-aware.
 
     Unbuffered because a progress line held in a pipe buffer for four minutes
@@ -54,11 +55,14 @@ def child_environment(stop_file: Path | None = None) -> dict[str, str]:
     not ANSI escapes, and Typer colours its warnings by default.
 
     ``stop_file`` is where the run is told to watch for its stop request. See
-    ``Run.stop``.
+    ``Run.stop``. ``ask_dir`` is where the window writes the answers to the
+    run's questions, and tells the run there is a window to ask (D223).
     """
     env = dict(os.environ)
     if stop_file is not None:
         env[STOP_FILE_VAR] = str(stop_file)
+    if ask_dir is not None:
+        env[ASK_DIR_VAR] = str(ask_dir)
     env[CLI_MARKER] = "1"
     env["PYTHONUNBUFFERED"] = "1"
     env["NO_COLOR"] = "1"
@@ -96,6 +100,16 @@ class Run:
     @property
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
+
+    @property
+    def stopped(self) -> bool:
+        """Whether the person stopped this run, rather than it failing."""
+        return self._stopped
+
+    @property
+    def ask_dir(self) -> Path:
+        """Where the answers to this run's questions go (``asking.answer``)."""
+        return self._scratch
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._work, daemon=True)
@@ -155,7 +169,7 @@ class Run:
                 errors="replace",
                 bufsize=1,
                 cwd=str(self._cwd) if self._cwd else None,
-                env=child_environment(self._stop_file),
+                env=child_environment(self._stop_file, self._scratch),
                 creationflags=_NO_WINDOW if getattr(sys, "frozen", False) else 0,
             )
         except OSError as error:

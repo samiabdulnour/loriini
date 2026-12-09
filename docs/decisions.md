@@ -7708,6 +7708,49 @@ office's call, not a run's. The sets can be emptied and deleted by hand.
 Not every wrapper was Loriini's: *Shadow footpath* is not a name Loriini
 gives, and a person dragging a worksheet to the root does the same.
 
+### D202 — Where the sheets go: a subset by its path, and a place in it
+
+Asked 8 December 2026: *"add option to loriini to select exact location of
+produced layouts"*. On the Darlinghurst SSDA book the sun view and shadow
+sheets of the last runs stood at the book root, `N` to `Q`, beside the
+office's own *SSDA 401* to *404* in `STATE SIGNIFICANT DEVELOPMENT
+APPLICATION > SHADOW DIAGRAMS`.
+
+**What was wrong.** Three things. The subset was found by its name, and
+the first of a name won: that book has a `UNIT TYPES` under the DA and
+another under Marketing, and two `TEMPLATE`s under `FUSE TEMPLATE`. The
+window listed the names sorted, so it could not say which. The sun views,
+the site and the yield made sheets and filed none of them, whatever General
+said. And `MoveNavigatorItem` was sent without a neighbour, which puts a
+sheet first in its subset: in a numbered subset a sheet's number is its
+place, so a run would have renumbered every sheet already issued from it,
+and a run's sheets went in in reverse.
+
+**A subset by its path.** Written out in full, outermost first:
+`STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS`. The window
+lists every subset so, in the book's own order. A command takes the path, or
+its end down to the subset's own name when only one subset ends so; case and
+spacing are not read (`WATERPROOFING PLANS ` has a trailing space). A name
+two subsets share is refused, both paths named, and the sheets are left at
+the root -- not guessed. A settings file from before, which saved a name,
+opens with the name written out in full when one subset has it.
+
+**A place in it.** *Place in the subset*, under the subset on General: *At
+the end* (the default), *At the start*, or *After* one of the subset's own
+sheets, listed by ID -- *After SSDA 402: SUN EYE VIEW DIAGRAMS*. Every
+command that files sheets takes `--layout-after end|start|<ID or name>`. The
+first sheet goes after the place, each next one after the one before, so a
+run's sheets stand together and in order; the book is read back and the run
+says the numbers they took, and says so if Archicad put them elsewhere. The
+end is the default because it renumbers nothing already issued. A sheet
+already in the subset from an earlier run is left where it is.
+
+**Every study.** `sun-views`, `site` and `yield` take `--subset` like
+`shadow-plans`, and the window sends it to them with the place.
+
+*Still not made:* a subset that is not there. The Layout Book is the
+office's, as D66 says.
+
 ---
 
 ### D211 — The packaged program is checked by reading a model, not only by starting
@@ -7904,3 +7947,350 @@ keys has to be sent the new one before then.
 
 *What this changes:* nothing a study measures. Offline-key and no-key
 builds made from here on run a year longer.
+
+### D218 — The shadow diagram is given its terrain, not a layer combination
+
+Asked 8 December 2026, after asking where the terrain is chosen for the
+shadow diagram and being shown the Layers row: *"that shouldnt be a layer
+combination. it should be pretty much terain layer only"*.
+
+**Why.** The documents were pinned to a combination the person picked, and
+every legend row's combination was made from it: the rows' layers switched
+on and off, everything else as the combination had it. In a 3D Document
+everything shown casts a shadow, and an office's combination shows whatever
+it was set up for -- trees, temporary and no-print geometry, furniture, a
+site slab. None of that is in a legend row, so its shadow was in every
+document and drawn in the first row's colour, as if the neighbours cast it.
+The ground was the only thing the combination was really being asked for,
+and it was asked for indirectly.
+
+**Now.** `shadow-plans --terrain LAYER`, repeatable, names the ground: the
+terrain mesh, a site slab, the roads. The run makes `Shadow | Shadow Plans
+Terrain`, those layers on and every other layer off, and every row's
+combination is made from it, so each document shows the terrain and the
+rows and nothing else; the site tools' context is not switched on behind
+it. A terrain layer the project lacks stops the run before any document is
+made; a layer in `--terrain` and in a legend row is refused, since the
+ground is in every document and belongs to no row; and `--terrain` needs at
+least one row, since with the ground alone on nothing casts.
+
+The window's **Layers and hours** panel has a **Terrain** picker first,
+above the legend rows, and the Shadow diagram panel's **Layers** row is
+gone. The every-hour drawing's **Ground it lands on** was the same question
+for Loriini's own caster, so it is that picker, moved: one terrain for both
+drawings. Run asks for the terrain when the documents are to be made, and
+for a legend row when the shadow diagram is ticked with none. The agent's
+`shadow_diagram` takes `terrain_layers` in place of `layer_combination`,
+and refuses a call with no row; its `label` and `shadow_pen` were for the
+set with no rows and are gone.
+
+**What stays.** `--layer-combination` remains on the command line, instead
+of `--terrain`: the plain set with no rows (`--label`), two sets side by
+side, and any script that names one. Archicad cannot make a layer catch
+shadow without casting it, so on a slope the ground still shades itself and
+that shade is drawn with the first row's; the change does not fix that, and
+nothing before it did either.
+
+### D219 — Each legend row is drawn as worksheet fills or kept live
+
+Asked 8 December 2026: *"now we have live and worksheet. but many times we
+want existing context dead worksheet - sometimes also some future context.
+and proposed live - can you make make an smart intersection of these two?
+put there kind of selecter of what you want to keep live and what you want
+to have in worksheet? that would be the best workflow."*
+
+**Why.** The shadow diagram reached the sheet one way for every row: the
+documents stacked live (D142), which follow the model and are slow to open,
+or read out and drawn as worksheet fills (the flat route), which open at
+once and change only when run again. The context does not move while a
+design is worked on; the proposal does. An office wanted the one fixed and
+the other following the model, on one sheet.
+
+**Now.** `shadow-plans --flat --live LABEL`, repeatable, keeps the rows named
+live: their documents are not read, and go on the flat sheet as they are.
+A cell is the stack's order bottom to top -- the live rows under the
+worksheet, the worksheet's drawing, the live rows over it, then the base
+document's linework -- every drawing above the lowest with a clear
+background, the documents printed in the stack's pen set and the sheet
+redrawn once they are placed. The split holds because a document draws the
+whole shadow of everything its row shows and the worksheet's fills are the
+union of its rows' shadows: a live proposal under the context's fills is
+seen exactly where it adds. The worksheet is one drawing, so the rows drawn
+as fills must lie together in the stack (`shadow_flat.kept_live`): a row
+asked live between two of them is drawn as fills too, and the log says so.
+Every row live is the stacked mode; `--flat` with no `--live` is every row as
+fills, as before. A live row is not outlined and has no alone documents,
+except the design when the every-hour drawing is asked, which is read out
+of them. Its legend swatch is the colour its pen prints, not the asked one,
+where Archicad 26 cannot make the stack's pen set.
+
+The window's **Drawn as** row is replaced by a **Worksheet / Live** choice
+per legend row, shown for the rows with layers: what stands is Worksheet and
+what might be built is Live unless changed. A preset saved with the one
+Drawn as row is read as that answer for every row. The agent's
+`shadow_diagram` takes `live_rows`; given, the rest are fills.
+
+### D220 — Live rows keep their place: the fills are a worksheet a band
+
+Tried 9 December 2026 on Darlinghurst with D219: EXISTING, LEP + 30%, 12 ST
+and 14 ST as fills and CURRENT PROPOSED live. The stack ran LEP + 30% <
+12 ST < 14 ST < CURRENT PROPOSED < EXISTING -- what stands is over every
+proposal, so a proposal is seen where it adds -- and the design lay between
+rows drawn as fills. D219 had one worksheet a day, one drawing in the cell,
+so it drew the design as fills too: the setup the user asked for, *"existing
+context dead worksheet ... and proposed live"*, with options dead beside it,
+could not be made.
+
+**Now.** `shadow_flat.fill_bands` cuts the rows drawn as fills into bands at
+the live rows, and each band is a worksheet of its own: the cell is the
+levels bottom to top, a band's worksheet or a live row's documents, then the
+linework. The top band's worksheet keeps the one worksheet's name, so a run
+with no live row in the middle names nothing new; a band under a live row is
+named for it, *Shadow Plans Flat - JUNE 21 UNDER CURRENT PROPOSED*, and so
+are its drawings. Each band fills its own rows, cut back by its own rows
+above -- what lies over the band is another drawing, opaque where it has
+shadow. The dashed outlines of every row are drawn once, in the top band's
+worksheet, so they lie over every band as they lay over every fill; under a
+live row at the very top they are under it, as in D219. No row asked live is
+drawn as fills any more.
+
+**The fourth blue.** The same run printed 14 ST and CURRENT PROPOSED in one
+colour: rows the legend does not name take the next blue by place, and the
+ramp has three, so the fourth took the third's (`min(position, 2)`). Up to
+three scenarios nothing changes. Past three, `shadows.scenario_colour` keeps
+the strongest blue for the last named, the one applied for and drawn on
+top, and deals the others the paler blues, then the legend's own lilac
+(Proposed 3's) and its in-between blue (Proposed 5's); five rows are five
+colours. Past five they cycle, and the answer is to name the colour. The
+shadow diagram's `styles_for` deals them the same way.
+
+**Not tried in Archicad.** The user asked for the change to be made for
+later and not run in the model again. The unit tests stand in: the bands,
+their names, a cell with a live design between two worksheets, a band's
+worksheet filling its own rows with the outlines only in the top one, and
+the colours.
+
+### D221 — A run's shadow folders go in one folder
+
+The same Darlinghurst test left eleven folders at the top of the View Map --
+*SSDA Shadow TEST | Shadow Plans* EXISTING, LEP + 30%, 12 ST, 14 ST, CURRENT
+PROPOSED, each of the four again ALONE, ROOFS and Flat -- beside the earlier
+runs' elevens. The user asked whether they could be cleaned after.
+
+Archicad's API cannot delete them: `DeleteNavigatorItems` answers success
+on a view and leaves it (as `views_for_storeys` records), and a folder
+cannot be deleted at all (D201). So the run makes them where one person can
+clear them in one go: `ensure_view_folder` takes a `parent`, and a labelled
+set's folder and the flat set's are made inside the run's one folder,
+`<prefix> Shadow Plans` (`shadow_plans.run_folder`), which an unlabelled set
+always used. A folder already there is found by its name wherever it is and
+stays where it is: an earlier run's folders are not moved, and a rerun into
+an old prefix finds its views as before. A Tapir that refuses
+`parentNavigatorItemId` gets the folder at the root, as before.
+
+Clearing a run is still by hand: its folder in the View Map, its 3D
+Documents in the Project Map, and its layers, layer combinations and pen set
+in the Attribute Manager, all named for its prefix.
+
+### D222 — A run that needs a floor plan in front waits for one
+
+`shadow-plans` and `sun-views` need a floor plan tab in front, and must not
+bring one forward themselves: Tapir's `ChangeWindow` leaves the plan deaf to
+the mouse until another tab is clicked, and moving the database alone breaks
+the projection reads (`ensure_model_database`). So they said so and stopped.
+The window's run logs show what that costs: on 4 November 2026 Run was
+pressed four times in twenty seconds with a layout in front, then once with
+the 3D window. On 9 December an assisted test on Darlinghurst was refused
+the same way, after the person had opened the test's sheet to look at it.
+The user asked for errors met on the way to be fixed in the program too.
+
+**Now.** `--wait-for-plan SECONDS` on both commands. Given, a run that finds
+a layout, the 3D window or anything else in front says what to click --
+*"Click a floor plan tab: the run starts as soon as one is in front"* -- and
+asks again every two seconds, going on once a floor plan is in front. A
+dialog open meanwhile, which Archicad answers by refusing the question, is
+waited out the same way. When the wait runs out it stops as it always did.
+The window sends five minutes; the command line's default is 0, so a script
+or the agent is refused at once as before and is not left waiting on a
+person who is not there. Loriini still moves no window.
+
+### D223 — A study asks in a pop-up: dialogs, the floor plan, and output of the same name
+
+A study run from the window could only print, and everything it needed from
+the person went into the one-line note at the foot of the window -- which
+nobody reads while working in Archicad. Three things kept stopping runs:
+
+- **A dialog left open in Archicad.** Layer Settings, mostly. Archicad
+  refuses the whole API while one is open, and the run failed on the spot
+  with "Invalid program status". It was the user's own example: "close layer
+  panel pop up, because it blocks loriini".
+- **A layout or the 3D window in front** (D222), said only in the note.
+- **Earlier output of the same name.** Everything a run makes starts with
+  its prefix, and a rerun found last time's layouts, views, documents and
+  layers by name and built over them. That was right for a rerun and wrong
+  for a set someone had signed off. The user asked to be offered three
+  choices: build over it, rename the old one, or give the new one a new
+  name.
+
+**Now.** A study can put up a pop-up in the window (`asking`). A line
+starting `@@loriini ` carries the message out as JSON. The window writes
+the answer back as a file in the folder `SUN_STUDY_ASK_DIR` names, the same
+way the stop request travels. A run with no window -- the command line, the
+agent -- has no folder named, asks nothing, and behaves as before.
+
+- **Notices** stay on top near the head of the screen, clear of Archicad's
+  own dialogs, and close by themselves once the thing is done. Each offers
+  Stop.
+  - *Close the dialog in Archicad*: with a window listening, a refusal for an
+    open dialog is retried every second for up to 15 minutes
+    (`DIALOG_WAIT_S`) instead of failing at once.
+  - *Click a floor plan tab in Archicad*: D222's wait, shown in the window.
+- **The question about earlier output** is asked once a process as a study
+  connects (`cli._settle_existing`). It is asked only if the project has
+  something under the prefix, and it says what, counted by kind, with a
+  few names. Three choices:
+  - *Build over them*: what every run did before.
+  - *Keep them, renamed to `Shadow old |`*: renamed with the add-on's
+    `RenameAttributes` (layers, combinations, pen sets, surfaces, building
+    materials), `RenameDatabase` (layouts, 3D documents, worksheets) and
+    Tapir's `RenameNavigatorItem` (the View Map's views and folders). A fill
+    stays on its layer when the layer is renamed, so the old set keeps its
+    geometry. Whatever cannot be renamed (in Teamwork, whatever is not
+    reserved) is listed, and the run builds over it.
+  - *Leave them, and name this run's output `Shadow 2 |`*: the run's prefix
+    is changed before anything is named.
+
+  Both names are proposed free of anything in the project and can be
+  changed. A name that starts with the prefix is refused, because a run under
+  the prefix would still find it. Cancel stops the study before it has made
+  anything (exit code 5, which the window reports as cancelled, not failed).
+  The window answers a later study in the same run on the same prefix as
+  the first was answered (`repeat_answer`). The shadow diagram and its
+  every-hour drawing share `Shadow |`, and asking twice would rename the
+  first one's fresh sheets as "old".
+- **A study that fails** says why in a box: its last few lines, with the
+  log a click away. A study stopped with Stop, or cancelled, does not.
+
+From the command line, `SUN_STUDY_IF_EXISTS=rename-old` or `rename-new`
+takes the same choice without asking. Unset, it builds over, as before.
+
+Two commands, `massing` and `archicad-run`, built a default name from the
+prefix before connecting. They now build it after connecting, so a new
+prefix chosen at the connection reaches it.
+
+Not tried in Archicad. The user asked for fixes in code without runs in the
+live model. On the sample project on 9 December 2026, `RenameAttributes`
+renamed 776 of 777 attributes and `RenameDatabase` renamed sections and
+worksheets. Layouts and 3D documents through `RenameDatabase`, and the View
+Map through `RenameNavigatorItem`, have not been tried. The Project Map
+answered success to `RenameNavigatorItem` and changed nothing. So the
+renames are counted by reading the project back (`rename_aside`), and
+whatever still carries the prefix is reported by name.
+
+### D224 — A study makes what it can, and every known stop has a pop-up
+
+Asked on 9 December 2026: "please cover all problems. also its better to
+generate something with missing element then missing thing." Before this,
+any refusal partway through a study stopped it. Everything after that point
+was lost, and so were the studies queued behind it in the window. The run
+logs held two more stops a person could have cleared, each said only in the
+note at the foot of the window.
+
+**The two pop-ups D223 did not have.**
+- *Archicad would not save.* The communal open space run of 21 October 2026
+  ended with `SaveProject` refused (`0x8106038A`, the 3D window in front),
+  and its sheets were left without their tables. Every save now goes
+  through `saving.save_project`. If the save is refused, it says what to
+  click and tries again every two seconds for up to five minutes. A save
+  that never goes through is raised as before, and each caller carries on
+  past it.
+- *Open the new worksheet in Archicad.* Four site runs in the logs waited
+  on this. Archicad will not let the API enter a worksheet it has just made.
+  The pop-up says to save and double-click it, and closes once the
+  worksheet is open.
+
+**Something rather than nothing.**
+- *The window.* A study that fails no longer cancels the ones after it.
+  They run, and one box at the end lists each study that stopped or
+  finished with parts missing, with its last lines and the log a click
+  away. Stop and Cancel still end the whole run.
+- *The site study.* The context sheet, the site sheet, the summary, the
+  filing, the 3D model and the future context each stand alone. A worksheet
+  nobody opened in time leaves its own sheet out, not the run.
+- *The solar analysis (`massing`).* The colours on the model, the zone
+  plans and sheets, and the model views each stand alone (`_step_failed`).
+- *`archicad-run`.* Properties that cannot be written no longer stop the
+  plans and sheets, which need none. Fills that cannot be drawn no longer
+  stop the plans after them.
+- *Sun views.* An hour Archicad refuses is left out of the views or the
+  documents, and the other hours are made. The last run's views not being
+  cleared is a warning. A combination that cannot be copied with the zone
+  layers hidden falls back to the one asked for, if one was named.
+- *Shadow plans.* An hour Archicad refuses is left out, and its cell is left
+  empty, as a set lacking an hour always has been. A row refused in full is
+  left out of the stack, and the other rows still stack. Rows are matched to
+  their colours by name, so the colours do not shift. Only when not one hour
+  of a set can be made is the refusal raised.
+- *The yield study.* Each option's sheet stands alone.
+
+A study that finished with parts missing lists them under *finished, with N
+parts missing* and exits with code 3 (`asking.PARTIAL_EXIT`). That is the code
+`archicad-run` has always ended a partial write with, and the window reports
+it as "finished, with parts missing", not as a failure.
+
+**Still stopping, on purpose.** These still stop a study, because nothing
+right can be made without them: the IFC export, the georeferencing and its
+cross-check, the ruleset, matching zones to apartments, and no Archicad
+answering. A wrong result that looks right is worse than a missing one.
+
+Not tried in Archicad: the user asked for fixes in code without runs in the
+live model.
+
+### D228 — The renovation filter is chosen in the Model section, and Proposed can have its own
+
+Asked on 9 December 2026, looking at the Shadow diagram panel: "what if proposed
+live in different renovation filter? where do i select the planned status
+anyway in loriini?" And then: "there should be option for renovation filter for
+proposed (or variation for newer archicads) and overall renovation filter used
+in MODEL section overall."
+
+The planned state could not be chosen anywhere in the window. The shadow
+diagrams and sun views pinned their documents to the filter most of the
+project's views carry, and the run did not say which filter that was. The
+solar studies read the model under whatever filter the 3D window last showed.
+Only Proposed 2-4 had a filter box. Proposed itself, the design, could not be
+given one, so a proposal kept under a filter of its own was drawn under the
+planned one.
+
+**The Model section** has a *Renovation filter* box under the layer
+combination, listing the project's filters. It is blank by default. Each study
+that reads or pins the model gets it as `--renovation-filter NAME`:
+- *Shadow diagrams and sun views* pin their documents to it. Left blank, they
+  pin them to the filter most views carry, as before. The run now names that
+  filter and says where to choose another. Both commands take the filter by
+  its name as well as its GUID.
+- *The solar studies* (facade, apartments, communal open space) and the
+  every-hour drawing read the model under it. `ExportModel` in the add-on takes
+  a `renovationFilter` guid, shows that filter in the 3D window once it is in
+  front, rebuilds the model and puts the old filter back after the read. A
+  renovation filter belongs to a window, and the floor plan's filter is not
+  the 3D window's. Left blank, the model is read under the 3D window's own
+  filter, as before. An add-on too old to take the field stops the run with
+  that said. It does not read the model under the wrong filter.
+- *The IFC route* is written by the translator's own rules, and the run says
+  the filter does not reach it.
+
+**The Proposed row** has a *Proposed filter* box. From Archicad 27 it is
+*Proposed design option*, as the other rows' boxes are. It is sent as
+`--scenario-filter PROPOSED=NAME` (or `--scenario-option`). Left blank, the
+row takes the Model section's filter. It has no name box, because "Proposed"
+is the legend's own word for the design.
+
+The yield keeps its own option list (`--renovation-filter-name`, one sheet per
+option). The Model section's filter is not sent to it.
+
+Not tried in Archicad. The add-on change needs a new build. Two things are
+unverified: that `SetActualRenovationFilter` with the 3D window in front sets
+that window's filter, and that the rebuild then takes it in. The first run that
+sets a filter should compare the export's element count with that filter shown
+by hand in the 3D window.

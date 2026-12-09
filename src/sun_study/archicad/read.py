@@ -506,7 +506,12 @@ def _refuse_from_a_sheet(connection: ArchicadConnection) -> None:
         )
 
 
-def export_model(connection: ArchicadConnection, destination: str | Path) -> Path | None:
+def export_model(
+    connection: ArchicadConnection,
+    destination: str | Path,
+    *,
+    renovation_filter: str | None = None,
+) -> Path | None:
     """Write the 3D model through the add-on, or ``None`` if it has no command.
 
     The preferred route, and the reason it exists is size rather than speed.
@@ -518,6 +523,12 @@ def export_model(connection: ArchicadConnection, destination: str | Path) -> Pat
     route cannot be made small without somebody configuring each machine by
     hand. This one writes triangles, a guid, a layer and a storey, and stops.
 
+    ``renovation_filter``, a guid, is shown in the 3D window for the read and
+    put back after (D228); left out, the model is what the 3D window's own
+    filter shows. An add-on that cannot is an error rather than a quiet read
+    under the wrong one, since what is demolished and what is new decides
+    what casts shadow.
+
     ``None`` rather than an error when the add-on is older, because the IFC
     route still works and a run that falls back to it is a slower run rather
     than a failed one. Every other failure is raised: a command that exists
@@ -525,8 +536,9 @@ def export_model(connection: ArchicadConnection, destination: str | Path) -> Pat
     """
     path = Path(destination).expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
+    extra = {"renovationFilter": renovation_filter} if renovation_filter else {}
     try:
-        answer = _export_with_transparency(connection, path)
+        answer = _export_with_transparency(connection, path, extra)
     except ArchicadError as error:
         if "not have the registered" in str(error):
             return None
@@ -541,6 +553,12 @@ def export_model(connection: ArchicadConnection, destination: str | Path) -> Pat
                 f"its name that an older Loriini add-on cannot open. Install the add-on "
                 f"that came with this Loriini ({ADDON_FILE}) and restart Archicad."
             ) from error
+        if extra and "renovationFilter" in str(error):
+            raise ArchicadError(
+                "The installed Loriini add-on cannot read the model under a chosen "
+                "renovation filter. Install the current build, or leave the Model "
+                "section's renovation filter blank to read it under the 3D window's own."
+            ) from error
         raise
     if not (isinstance(answer, dict) and answer.get("success")):
         raise ArchicadError(f"ExportModel did not write a model: {answer!r}")
@@ -552,7 +570,9 @@ def export_model(connection: ArchicadConnection, destination: str | Path) -> Pat
     return path
 
 
-def _export_with_transparency(connection: ArchicadConnection, path: Path) -> Any:
+def _export_with_transparency(
+    connection: ArchicadConnection, path: Path, extra: dict[str, Any] | None = None
+) -> Any:
     """``ExportModel`` with each surface's transparency, where the add-on can.
 
     Always asked for rather than only when glass is to let sun through: it is
@@ -561,12 +581,13 @@ def _export_with_transparency(connection: ArchicadConnection, path: Path) -> Any
     writing anything, so it is asked again without, and the run's model then
     says nothing about glass -- which ``GlassReport`` reports when it matters.
     """
+    asked = {"path": str(path), **(extra or {})}
     try:
-        return connection.run_loriini("ExportModel", {"path": str(path), "transparency": True})
+        return connection.run_loriini("ExportModel", {**asked, "transparency": True})
     except CommandFailedError as error:
         if "transparency" not in str(error):
             raise
-    return connection.run_loriini("ExportModel", {"path": str(path)})
+    return connection.run_loriini("ExportModel", asked)
 
 
 def export_ifc(connection: ArchicadConnection, destination: str | Path) -> Path:
