@@ -283,7 +283,7 @@ private:
 
 
 // The renovation filter the 3D window shows, for the length of one export,
-// and the one it had put back after (D225).
+// and the one it had put back after (D228).
 //
 // A massing kept under a renovation filter -- demolished, existing, new --
 // is in or out of the model by the filter the 3D window shows, and that is

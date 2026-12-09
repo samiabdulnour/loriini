@@ -8049,7 +8049,7 @@ answering. A wrong result that looks right is worse than a missing one.
 Not tried in Archicad: the user asked for fixes in code without runs in the
 live model.
 
-### D225 — The renovation filter is chosen in the Model section, and Proposed can have its own
+### D228 — The renovation filter is chosen in the Model section, and Proposed can have its own
 
 Asked on 9 December 2026, looking at the Shadow diagram panel: "what if proposed
 live in different renovation filter? where do i select the planned status

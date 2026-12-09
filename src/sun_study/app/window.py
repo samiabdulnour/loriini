@@ -4940,7 +4940,7 @@ class Window:
             "every layer back afterwards — so the answer does not depend on "
             "what happened to be on screen.",
         )
-        # The planned state, chosen and seen rather than guessed unseen (D225).
+        # The planned state, chosen and seen rather than guessed unseen (D228).
         self.model_filter, row = self._combo(
             frame,
             row,
@@ -5702,7 +5702,7 @@ class Window:
                 # Its own filter, and not its own name: Proposed is what the
                 # legend calls the design. A proposal modelled under a filter
                 # or design option of its own was drawn under the project's
-                # planned filter, with no way to say otherwise (D225).
+                # planned filter, with no way to say otherwise (D228).
                 at = row
                 self.shadow_row_filters[short], row = self._combo(
                     frame,
@@ -10018,7 +10018,7 @@ class Window:
 
     def _model_filter_args(self) -> list[str]:
         """The Model section's renovation filter, by its name, for a command
-        that reads or pins the model; nothing when it is blank (D225)."""
+        that reads or pins the model; nothing when it is blank (D228)."""
         box = getattr(self, "model_filter", None)
         chosen = box.get().strip() if box is not None else ""
         return ["--renovation-filter", chosen] if chosen else []

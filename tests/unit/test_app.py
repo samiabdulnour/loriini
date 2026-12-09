@@ -5673,7 +5673,7 @@ def test_a_compared_rows_fields_show_only_once_it_has_layers(hidden_window: Any)
     assert all(len(widgets) == 4 for short, widgets in fields.items() if short != "PROPOSED"), (
         "a label and a box, twice"
     )
-    # Proposed has a filter and no name: "Proposed" is the legend's word (D225).
+    # Proposed has a filter and no name: "Proposed" is the legend's word (D228).
     assert len(fields["PROPOSED"]) == 2
 
     def shown(short: str) -> bool:
@@ -5728,7 +5728,7 @@ def test_archicad_27_offers_design_options_where_26_offers_renovation_filters(
         "Renovation filters",
     ]
     assert hidden_window._scenarios() == ["OPTION 02", "LEP + 30% Bonus"]
-    # The Model section's planned state is offered the project's filters (D225).
+    # The Model section's planned state is offered the project's filters (D228).
     planned = ("", "OPTION 02", "LEP + 30% Bonus")
     assert tuple(hidden_window.model_filter.cget("values")) == planned
 
