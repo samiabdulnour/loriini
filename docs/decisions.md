@@ -8073,6 +8073,25 @@ or paper, clear of the tenth Archicad refuses. Whatever else makes a sliver
 later costs a line nobody would see, not the sheet.
 
 
+### D226 — A run's lines go in its structured result too
+
+Met 9 December 2026, when an assistant in Claude Code asked the Loriini
+server for `loriini_help archicad-run` to zone the sample project for the
+apartment solar run. It got back `{"exit_code":0,"lines":141,"stopped":false}`
+and no help, and had to run `sun-study archicad-run --help` itself.
+
+**Why.** Every command tool answers with two things: the text (the command,
+its exit code and its last lines) and a structured result. The structured
+result held only the exit code, the line count and whether it was stopped.
+A client that is given structured content may show only that, and Claude
+Code does. So an agent there never saw the help it asked for, nor the last
+lines of a study, which is where a run says what it made or why it stopped.
+
+**Now.** The structured result carries `output`, the same text the text
+block carries. Nothing that read `exit_code`, `lines` or `stopped` changes.
+\n
+
+
 ### D227 — The generator's new styles: Heron in black and one colour, Kingfisher's dots
 
 9 December 2026. The site-analysis generator (`au-site-analysis`, the

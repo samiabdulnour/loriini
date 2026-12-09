@@ -841,9 +841,14 @@ def run_command(argv: Sequence[str], call: Call) -> ToolResult:
         head.append(
             f"(the first {len(lines) - len(shown)} lines were streamed and are not repeated)"
         )
+    text = "\n".join([*head, "", *shown])
+    # D226: the text goes in the structured result too. A client that is
+    # given structured content may show only that, and Claude Code does:
+    # without it the agent saw an exit code and a line count, never the
+    # help it asked for nor the last lines of a run.
     return ToolResult(
-        text="\n".join([*head, "", *shown]),
-        structured={"exit_code": code, "lines": len(lines), "stopped": call.stopped},
+        text=text,
+        structured={"exit_code": code, "lines": len(lines), "stopped": call.stopped, "output": text},
         is_error=code != 0,
     )
 
