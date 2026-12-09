@@ -145,6 +145,7 @@ from sun_study.archicad.rooms import (
     room_labels,
     unknown_codes,
 )
+from sun_study.archicad.saving import save_project
 from sun_study.archicad.series import (
     FLOOR_STYLE,
     SUNLIT_STYLE,
@@ -158,6 +159,7 @@ from sun_study.archicad.series import (
 from sun_study.archicad.shadow_plans import (
     COMBINED_LABEL,
     EXISTING_LABEL,
+    LEFT_OUT,
     PLAN_SCALE,
     SET_WORD,
     STACK_SHADOW_FILLS,
@@ -809,7 +811,7 @@ def report_layout(
     # the Drawing tool's default -- the project's own north -- and its size is
     # only knowable once it exists; saving is what makes the layout readable.
     try:
-        connection.run_tapir("SaveProject", {})
+        save_project(connection)
         sheet, _ = layout_sheet(connection, placed.database_id)
         typer.echo("  " + straighten_and_tile(connection, placed.database_id, sheet).describe())
     except ArchicadError as error:
@@ -1149,7 +1151,7 @@ def report_model_views(
     # project's own north, 279.9 degrees -- and its size is only knowable
     # once it exists. Saving is what makes the new layout readable at all.
     try:
-        connection.run_tapir("SaveProject", {})
+        save_project(connection)
         sheet, _ = layout_sheet(connection, placed.database_id)
         typer.echo("    " + straighten_and_tile(connection, placed.database_id, sheet).describe())
     except ArchicadError as error:
@@ -2107,7 +2109,7 @@ def _zone_statistics_sheet(
         database = _layout_named(connection, name)
         if database is None:
             database = _create_layout(connection, name, master)
-            connection.run_tapir("SaveProject", {})
+            save_project(connection)
         written = draw_statistics(
             connection, database, title="Communal open space -- areas", rows=rows
         )
@@ -3050,7 +3052,7 @@ def _sheet_per_instant(
         # whatever was written to disk before this. So this says what is missing
         # and returns, rather than throwing the run away at its last step.
         try:
-            connection.run_tapir("SaveProject", {})
+            save_project(connection)
         except ArchicadError as error:
             typer.secho(
                 "  the layouts are made and the fills are drawn, but Archicad "
@@ -3155,7 +3157,7 @@ def _sheet_per_instant(
     # with it at its last statement, losing the steps that came after this
     # one. It is worth saying loudly and worth continuing past.
     try:
-        connection.run_tapir("SaveProject", {})
+        save_project(connection)
     except ArchicadError as error:
         typer.secho(
             f"  the sheets are finished, but Archicad would not save: {error}",
@@ -3240,7 +3242,7 @@ def report_statistics(
     if database is None:
         database = _create_layout(connection, sheet_name, master)
         # A layout is only readable, and only drawable, once it has been saved.
-        connection.run_tapir("SaveProject", {})
+        save_project(connection)
 
     rows = statistics_rows(result)
     written = draw_statistics(connection, database, title="Solar access -- summary", rows=rows)
@@ -3257,7 +3259,7 @@ def report_statistics(
     # As in ``_sheet_per_instant``: the sheet is written by now, so a refused
     # save is worth reporting and not worth raising over.
     try:
-        connection.run_tapir("SaveProject", {})
+        save_project(connection)
     except ArchicadError as error:
         typer.secho(
             f"  the statistics sheet is written, but Archicad would not save: {error}",
@@ -4490,20 +4492,26 @@ def massing(
         written = _write_zone_table(zone_table, result, hours=zone_hours)
         typer.echo(f"  wrote {written} COS schedule(s) to {zone_table}")
 
+    # Each drawing step stands on its own: one that fails is said and
+    # listed, and the steps after it still run (D224). The facade colours
+    # failing used to take the plans and the sheets down with them.
+    missing: list[str] = []
     if model_bands:
         typer.echo("")
         connection = _connect(port, timeout)
-        if report_model_bands(
-            connection,
-            result,
-            config=config,
-            spacing_m=model_grid,
-            layer_name=model_layer or naming.layer("Facade"),
-            pens=pen,
-            flat_faces=model_flat,
-            favorite=model_favorite,
+        if _step_failed(
+            lambda: report_model_bands(
+                connection,
+                result,
+                config=config,
+                spacing_m=model_grid,
+                layer_name=model_layer or naming.layer("Facade"),
+                pens=pen,
+                flat_faces=model_flat,
+                favorite=model_favorite,
+            )
         ):
-            raise typer.Exit(code=1)
+            missing.append("the colours on the model (see above)")
 
     if zone_draw or zone_sheet or zone_stats or zone_csv is not None:
         typer.echo("")
@@ -4516,46 +4524,50 @@ def massing(
             )
             raise typer.Exit(code=2)
         connection = _connect(port, timeout)
-        if report_zone_bands(
-            connection,
-            result,
-            layer_prefix=naming.group(),
-            spacing_m=zone_grid or ground_grid,
-            hours=zone_hours,
-            hourly=zone_hourly,
-            bands=zone_bands,
-            sheet=zone_sheet,
-            stats=zone_stats,
-            csv_out=_day_tagged(zone_csv) if zone_csv is not None else None,
-            sheets_mode=sheets,
-            # The plan the diagrams sit on. Without it each run snapshots
-            # whatever the last one left applied, and the sheets lose the
-            # building a storey at a time.
-            view_combination=zone_view_combination or layer_combination or "",
-            master_layout=master_layout,
-            subset=zone_subset,
-            layout_after=layout_after,
-            also_hide=tuple(hide_layer or ()),
-            max_residual_m=zone_max_residual,
-            fill_name=zone_fill,
-            outline=zone_outline,
-            schedule_name=zone_schedule,
+        if _step_failed(
+            lambda: report_zone_bands(
+                connection,
+                result,
+                layer_prefix=naming.group(),
+                spacing_m=zone_grid or ground_grid,
+                hours=zone_hours,
+                hourly=zone_hourly,
+                bands=zone_bands,
+                sheet=zone_sheet,
+                stats=zone_stats,
+                csv_out=_day_tagged(zone_csv) if zone_csv is not None else None,
+                sheets_mode=sheets,
+                # The plan the diagrams sit on. Without it each run snapshots
+                # whatever the last one left applied, and the sheets lose the
+                # building a storey at a time.
+                view_combination=zone_view_combination or layer_combination or "",
+                master_layout=master_layout,
+                subset=zone_subset,
+                layout_after=layout_after,
+                also_hide=tuple(hide_layer or ()),
+                max_residual_m=zone_max_residual,
+                fill_name=zone_fill,
+                outline=zone_outline,
+                schedule_name=zone_schedule,
+            )
         ):
-            raise typer.Exit(code=1)
+            missing.append("part of the plans and sheets of the zones (see above)")
 
     if model_views:
         typer.echo("")
         connection = _connect(port, timeout)
-        if report_model_views(
-            connection,
-            layer_prefix=naming.group(),
-            skin_layer=model_layer or naming.layer("Facade"),
-            document_name=model_document,
-            scale=model_scale,
-            also_hide=tuple(hide_layer or ()),
-            master_layout=master_layout,
+        if _step_failed(
+            lambda: report_model_views(
+                connection,
+                layer_prefix=naming.group(),
+                skin_layer=model_layer or naming.layer("Facade"),
+                document_name=model_document,
+                scale=model_scale,
+                also_hide=tuple(hide_layer or ()),
+                master_layout=master_layout,
+            )
         ):
-            raise typer.Exit(code=1)
+            missing.append("the views of the model (see above)")
 
     if csv_out or json_out:
         header = build_massing_header(
@@ -4576,6 +4588,7 @@ def massing(
 
     typer.echo("")
     typer.secho(DISCLAIMER, fg=typer.colors.YELLOW)
+    _finish_partial(missing)
 
 
 # -- talking to a live Archicad -------------------------------------------
@@ -4584,6 +4597,51 @@ def massing(
 # Archicad to run against. ``docs/archicad.md`` has the checklist for a human
 # at a workstation, and ``tests/unit/test_archicad_adapter.py`` machine-checks
 # everything short of Archicad actually answering.
+
+
+#: What a shadow-plans run left out -- an hour, a row -- gathered from the
+#: notes its documents were made with, to be listed at its end (D224).
+_left_out: list[str] = []
+
+
+def _note_made(said: Sequence[str]) -> None:
+    """Print a set's notes, keeping those that say something was left out."""
+    for line in said:
+        typer.secho(f"  {line}", fg=typer.colors.YELLOW)
+        if line.startswith(LEFT_OUT):
+            _left_out.append(line[len(LEFT_OUT) :])
+
+
+def _step_failed(step: Callable[[], object]) -> bool:
+    """Run one drawing step of a study; whether it failed.
+
+    The step's own truthy answer is its failure, as the ``report_*`` steps
+    have always said it, having printed why; an Archicad error that escapes
+    one is a failure too, said here, rather than the end of the study (D224).
+    """
+    try:
+        return bool(step())
+    except ArchicadError as error:
+        typer.secho(f"  {error}", fg=typer.colors.RED, err=True)
+        return True
+
+
+def _finish_partial(missing: Sequence[str]) -> None:
+    """End a study that made what it could, saying what it could not (D224).
+
+    Exit code ``asking.PARTIAL_EXIT``, not 0: the window lists the study at
+    the end of the run among those to look at, with these lines, rather than
+    reporting it done.
+    """
+    if not missing:
+        return
+    typer.secho(
+        f"  finished, with {len(missing)} part{'s' if len(missing) != 1 else ''} missing:",
+        fg=typer.colors.YELLOW,
+    )
+    for one in missing:
+        typer.secho(f"    - {one}", fg=typer.colors.YELLOW)
+    raise typer.Exit(code=asking.PARTIAL_EXIT)
 
 
 #: What a run does about output already under its prefix (D223), when there
@@ -6699,10 +6757,20 @@ def archicad_run(
                 # had init-properties produced neither the values nor the
                 # picture, and the picture was the part that needed nothing.
                 typer.secho(str(error), fg=typer.colors.RED, err=True)
-                if not draw:
+                drawings = (
+                    draw
+                    or plan_instant
+                    or plan_bands
+                    or plan_hours
+                    or plan_ground is not None
+                    or series_worksheet
+                    or stats
+                )
+                if not drawings:
                     raise typer.Exit(code=2) from error
+                # The plans and sheets need no properties either (D224).
                 typer.secho(
-                    "  Continuing to the drawing, which needs no properties.",
+                    "  Continuing to the drawings, which need no properties.",
                     fg=typer.colors.YELLOW,
                 )
                 partial = True
@@ -6777,29 +6845,30 @@ def archicad_run(
                     open_space_by_zone=balconies,
                 )
             except ArchicadError as error:
-                typer.secho(str(error), fg=typer.colors.RED, err=True)
-                raise typer.Exit(code=2) from error
-
-            partial = partial or not drawn.complete
-            typer.secho(
-                drawn.describe(),
-                fg=typer.colors.GREEN if drawn.complete else typer.colors.RED,
-                bold=True,
-            )
-            typer.echo("  band to pen: " + ", ".join(f"{b.label}={b.fill_pen}" for b in styles))
-            typer.secho(
-                "  Check the colours against the project's pen table. A wrong pen "
-                "index draws a plausible diagram in the wrong colours.",
-                fg=typer.colors.YELLOW,
-            )
-            if sheet:
-                report_layout(
-                    connection,
-                    drawn.storeys,
-                    name=sheet_name,
-                    master=master_layout,
-                    zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
+                # The plans and sheets after it are still made (D224).
+                typer.secho(f"  the per-flat fills were not drawn: {error}", fg=typer.colors.RED)
+                partial = True
+            else:
+                partial = partial or not drawn.complete
+                typer.secho(
+                    drawn.describe(),
+                    fg=typer.colors.GREEN if drawn.complete else typer.colors.RED,
+                    bold=True,
                 )
+                typer.echo("  band to pen: " + ", ".join(f"{b.label}={b.fill_pen}" for b in styles))
+                typer.secho(
+                    "  Check the colours against the project's pen table. A wrong pen "
+                    "index draws a plausible diagram in the wrong colours.",
+                    fg=typer.colors.YELLOW,
+                )
+                if sheet:
+                    report_layout(
+                        connection,
+                        drawn.storeys,
+                        name=sheet_name,
+                        master=master_layout,
+                        zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
+                    )
 
         # Only with sheets: on the sheet is the only place that route draws,
         # and a run that asked for no sheets still wants its diagram somewhere.
@@ -6909,7 +6978,7 @@ def archicad_run(
     typer.secho(DISCLAIMER, fg=typer.colors.YELLOW)
     if partial:
         # A non-zero exit so a partial write cannot pass unnoticed in a script.
-        raise typer.Exit(code=3)
+        raise typer.Exit(code=asking.PARTIAL_EXIT)
 
 
 #: How often a run looks to see whether it has been asked to stop. Idle cost
@@ -8136,11 +8205,17 @@ def sun_eye_views(
     # does and why: a view a placed Drawing still points at cannot be
     # deleted, and Archicad reports success either way. Scoped to this tool's
     # own number, so it reaches the sun views and nothing else (D93).
+    # What cannot be made is said, listed, and gone past: better the set
+    # with an hour or a sheet missing than no set (D224).
+    missing: list[str] = []
     try:
         gone, left = remove_previous(connection)
     except ArchicadError as error:
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from error
+        typer.secho(
+            f"  the last run's views were not cleared ({error}); the new ones go beside them",
+            fg=typer.colors.YELLOW,
+        )
+        gone, left = 0, 0
     if gone:
         typer.echo(f"  removed {gone} views and layouts, so the new ones take the window as it is")
     if left:
@@ -8174,8 +8249,18 @@ def sun_eye_views(
     try:
         combination, hidden = sun_eye_layer_combination(connection, base=base_combination)
     except ArchicadError as error:
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from error
+        if not base_combination:
+            typer.secho(str(error), fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2) from error
+        # The combination asked for is in the project; only the copy with the
+        # zone layers hidden could not be made. The views are pinned to it.
+        typer.secho(
+            f"  the sun views' own layer combination was not made ({error}); "
+            f"pinning {base_combination!r} as it is, zone layers and all",
+            fg=typer.colors.YELLOW,
+        )
+        missing.append(f"the layer combination with the zone layers hidden: {error}")
+        combination, hidden = base_combination, []
     started = repr(base_combination) if base_combination else "the plan as it stands"
     typer.echo(
         f"  layer combination {combination!r}: {started} with {len(hidden)} zone layers hidden"
@@ -8197,23 +8282,32 @@ def sun_eye_views(
         document_scale=scale,
     )
 
+    left_out: list[tuple[str, str]] = []
     try:
-        views = make_sun_eye_views(connection, eyes, settings=settings)
+        views = make_sun_eye_views(connection, eyes, settings=settings, skipped=left_out)
     except ArchicadError as error:
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from error
-    typer.echo(f"  views of the 3D window, in {naming.named('Sun Views')!r}:")
+        typer.secho(f"  the views of the 3D window were not made: {error}", fg=typer.colors.RED)
+        missing.append(f"the views of the 3D window: {error}")
+        views = []
+    if views:
+        typer.echo(f"  views of the 3D window, in {naming.named('Sun Views')!r}:")
     for _eye, view, reused in views:
         typer.echo(f"    {view.name}" + ("  (already there, left as aimed)" if reused else ""))
+    missing += [f"the view at {label}: {why}" for label, why in left_out]
 
     if not documents:
+        _finish_partial(missing)
         return
 
+    left_out = []
     try:
-        made = make_sun_eye_documents(connection, eyes, settings=settings)
+        made = make_sun_eye_documents(connection, eyes, settings=settings, skipped=left_out)
     except ArchicadError as error:
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from error
+        typer.secho(f"  the 3D Documents were not made: {error}", fg=typer.colors.RED)
+        missing.append(f"the 3D Documents: {error}")
+        _finish_partial(missing)
+        return
+    missing += [f"the 3D Document at {label}: {why}" for label, why in left_out]
     # Again, and this time over the documents this run has just made. The mend
     # above ran before any existed, and a document carries its own copy of the
     # storey filter from the moment it is created (D98): whatever
@@ -8236,7 +8330,8 @@ def sun_eye_views(
     for _eye, view, reused in made:
         typer.echo(f"    {view.name}" + ("  (document already there, kept)" if reused else ""))
 
-    if not layout:
+    if not layout or not made:
+        _finish_partial(missing)
         return
     try:
         placed, removed = make_sun_eye_sheets(
@@ -8253,6 +8348,8 @@ def sun_eye_views(
             fg=typer.colors.YELLOW,
             err=True,
         )
+        missing.append(f"the sheets: {error}")
+        _finish_partial(missing)
         return
     for name in removed:
         typer.echo(f"  removed the earlier sheet {name!r}")
@@ -8269,12 +8366,14 @@ def sun_eye_views(
             )
         except ArchicadError as error:
             typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
+            missing.append(f"filing the sheets under {subset!r}: {error}")
         else:
             typer.secho(filing.describe(), fg=typer.colors.YELLOW if filing.refused else None)
     typer.echo(
         "  each drawing's origin is at the centre of its cell and its frame clips to "
         "the cell; the content fills the frame when the layout is next opened."
     )
+    _finish_partial(missing)
 
 
 @app.command("shadow-plans")
@@ -8641,6 +8740,7 @@ def shadow_plan_documents(
     switched on as it is made, which older builds cannot do.
     """
     banner()
+    _left_out.clear()
     naming.set_prefix(layer_prefix, default=naming.SHADOW_PREFIX)
     ground = list(dict.fromkeys(name.strip() for name in terrain or [] if name.strip()))
     if ground and layer_combination.strip():
@@ -8871,6 +8971,7 @@ def shadow_plan_documents(
             if every_hour or every_hour_only
             else None,
         )
+        _finish_partial(_left_out)
         return
     if every_hour or every_hour_only:
         typer.secho(
@@ -8913,8 +9014,7 @@ def shadow_plan_documents(
     except ArchicadError as error:
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from error
-    for line in said:
-        typer.secho(f"  {line}", fg=typer.colors.YELLOW)
+    _note_made(said)
     # Over the documents just made as well: each keeps its own copy of the
     # storey filter from the moment it exists (D98).
     mended, looked, note = mend_document_filters(connection)
@@ -8968,6 +9068,7 @@ def shadow_plan_documents(
         "open one to check the shadows are on and fall where the fills say."
     )
     typer.echo(f"  timing: the whole run took {duration_text(clock.total)}")
+    _finish_partial(_left_out)
 
 
 def _proposal_layers(given: Sequence[str]) -> list[list[str]]:
@@ -9362,8 +9463,7 @@ def _stacked_shadow_plans(
     except ArchicadError as error:
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from error
-    for line in said:
-        typer.secho(f"  {line}", fg=typer.colors.YELLOW)
+    _note_made(said)
     mended, looked, note = mend_document_filters(connection)
     if mended:
         typer.echo(f"  took the storey filter off {mended} of {looked} documents")
@@ -9774,8 +9874,7 @@ def _flat_shadow_plans(
             fresh = next(
                 (one.effects for one in made if not one.reused and one.effects is not None), fresh
             )
-            for note in notes:
-                typer.secho(f"  {note}", fg=typer.colors.YELLOW)
+            _note_made(notes)
             alone[row.label] = tuple(made)
             typer.echo(
                 f"  {row.label}: {len(made)} documents of it alone, on {combination!r}, for "
@@ -10762,10 +10861,14 @@ def site_analysis(
                 typer.secho(f"  the project location was not set: {error}", fg=typer.colors.YELLOW)
 
     # The sheets made, in the order made, to be filed together at the end.
+    # Each sheet stands on its own: one that fails -- a worksheet nobody
+    # opened, a refusal halfway -- is said and listed, and the others are
+    # still drawn (D224). Better the run with a sheet missing than no run.
     sheets_made: list[str] = []
-    try:
-        if context_bundle is not None:
-            typer.echo(f"drawing the context analysis in {site_theme.theme(theme).label}...")
+    missing: list[str] = []
+    if context_bundle is not None:
+        typer.echo(f"drawing the context analysis in {site_theme.theme(theme).label}...")
+        try:
             report = site_drawing.draw_context(
                 connection,
                 context_bundle,
@@ -10783,10 +10886,12 @@ def site_analysis(
             unplaced |= any("PlaceFigures" in note for note in report.notes)
             if subset and report.layout:
                 sheets_made.append(report.layout)
-        if site_bundle is not None:
-            typer.echo(
-                f"drawing the site analysis in {site_theme.site_theme(site_theme_id).label}..."
-            )
+        except ArchicadError as error:
+            typer.secho(f"  the context analysis was not drawn: {error}", fg=typer.colors.RED)
+            missing.append(f"the context analysis sheet: {error}")
+    if site_bundle is not None:
+        typer.echo(f"drawing the site analysis in {site_theme.site_theme(site_theme_id).label}...")
+        try:
             report = site_drawing.draw_site(
                 connection,
                 site_bundle,
@@ -10805,22 +10910,32 @@ def site_analysis(
             unplaced |= any("PlaceFigures" in note for note in report.notes)
             if subset and report.layout:
                 sheets_made.append(report.layout)
-        if summary_bundle is not None:
-            typer.echo("drawing the summary of controls on its layout...")
+        except ArchicadError as error:
+            typer.secho(f"  the site analysis was not drawn: {error}", fg=typer.colors.RED)
+            missing.append(f"the site analysis sheet: {error}")
+    if summary_bundle is not None:
+        typer.echo("drawing the summary of controls on its layout...")
+        try:
             summary_report = site_drawing.draw_summary(
                 connection, summary_bundle, master_layout=master_layout, say=say
             )
             typer.echo(summary_report.describe())
             if subset:
                 sheets_made.append(summary_report.name)
-        if subset and sheets_made:
+        except ArchicadError as error:
+            typer.secho(f"  the summary of controls was not drawn: {error}", fg=typer.colors.RED)
+            missing.append(f"the summary of controls: {error}")
+    if subset and sheets_made:
+        try:
             filing = file_under_subset(
                 connection, sheets_made, subset, flag="--subset", after=layout_after
             )
             typer.secho(filing.describe(), fg=typer.colors.YELLOW if filing.refused else None)
-    except ArchicadError as error:
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from error
+        except ArchicadError as error:
+            typer.secho(
+                f"  the sheets were not filed under {subset!r}: {error}", fg=typer.colors.RED
+            )
+            missing.append(f"filing the sheets under {subset!r}: {error}")
 
     if model:
         if model_bundle is None:
@@ -10839,6 +10954,7 @@ def site_analysis(
                 typer.echo(built.describe())
             except ArchicadError as error:
                 typer.secho(f"  the model was not made: {error}", fg=typer.colors.RED, err=True)
+                missing.append(f"the 3D model of the terrain and neighbours: {error}")
 
     if future and future_slabs and future_report is not None and model_bundle is not None:
         typer.echo("standing the future context in the model...")
@@ -10856,6 +10972,7 @@ def site_analysis(
             typer.secho(
                 f"  the future context was not made: {error}", fg=typer.colors.RED, err=True
             )
+            missing.append(f"the future context: {error}")
 
     if context or site or summary:
         typer.echo(
@@ -10870,6 +10987,7 @@ def site_analysis(
                     f"  aerial tiles with world files in {bundle.aerial.folder}; place them with "
                     f"File > External Content > Place External Drawing."
                 )
+    _finish_partial(missing)
 
 
 def _slabs(count: int) -> str:
@@ -11535,6 +11653,7 @@ def area_yield(
 
     if sheet:
         sheets_made: list[str] = []
+        yield_missing: list[str] = []
         for result, source in results:
             typer.echo(f"\ndrawing the yield analysis sheet for {result.option}...")
             try:
@@ -11547,8 +11666,11 @@ def area_yield(
                     say=say,
                 )
             except ArchicadError as error:
-                typer.secho(str(error), fg=typer.colors.RED, err=True)
-                raise typer.Exit(code=2) from error
+                # One option's sheet refused; the other options still get
+                # theirs (D224).
+                typer.secho(f"  {error}", fg=typer.colors.RED, err=True)
+                yield_missing.append(f"the sheet for {result.option}: {error}")
+                continue
             typer.echo(report.describe())
             sheets_made.append(report.name)
         if subset and sheets_made:
@@ -11558,8 +11680,10 @@ def area_yield(
                 )
             except ArchicadError as error:
                 typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
+                yield_missing.append(f"filing the sheets under {subset!r}: {error}")
             else:
                 typer.secho(filing.describe(), fg=typer.colors.YELLOW if filing.refused else None)
+        _finish_partial(yield_missing)
 
 
 @app.command("ifc-export")

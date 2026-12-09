@@ -56,6 +56,11 @@ ASK_WAIT_S = 3600.0
 #: failure, so the window says it was cancelled rather than what went wrong.
 CANCELLED_EXIT = 5
 
+#: The exit code of a study that finished with parts missing (D224): it made
+#: what it could, and said what it could not. 3 because ``archicad-run`` has
+#: always ended a partial write with it, and docs/archicad.md says so.
+PARTIAL_EXIT = 3
+
 #: Replaced by the tests.
 _sleep = time.sleep
 _clock = time.monotonic

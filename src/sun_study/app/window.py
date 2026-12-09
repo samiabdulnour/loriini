@@ -3847,6 +3847,15 @@ def last_words(lines: Sequence[str], most: int = LAST_WORDS) -> list[str]:
     return worded[-most:]
 
 
+def failure_text(failures: Sequence[tuple[str, Sequence[str]]]) -> str:
+    """What the box at the end says: each study that stopped, and why."""
+    parts = []
+    for label, said in failures:
+        why = "\n".join(f"  {line}" for line in said) or "  (it stopped without saying why)"
+        parts.append(f"{label}:\n{why}")
+    return "\n\n".join(parts)
+
+
 class MasterChooser(tk.Toplevel):
     """Which master layout the sheets go on: one, from the project's own.
 
@@ -3940,6 +3949,12 @@ class Window:
         #: answered since Run was pressed (D223).
         self.notices: dict[str, popups.Notice | popups.Question] = {}
         self.answers: dict[str, asking.Answer] = {}
+        #: The study running now, and those that stopped on an error since
+        #: Run was pressed, with their last words: one failure no longer
+        #: cancels the studies after it, and they are told at the end (D224).
+        self.current = ""
+        self.current_from = 0
+        self.failures: list[tuple[str, list[str]]] = []
         #: Whether a run is under way, and whether the open Archicad lacks the
         #: add-on. The two things besides an empty queue that switch Run off;
         #: ``_paint_run`` weighs all three in one place.
@@ -10817,6 +10832,7 @@ class Window:
         self._start_log([job.label for job in queued])
         self.queued = queued
         self.answers.clear()
+        self.failures.clear()
         self._running = True
         self._paint_run()
         self.cancel.config(state="normal")
@@ -10829,10 +10845,21 @@ class Window:
     def _next(self) -> None:
         if not self.queued:
             self._write("")
-            self._write("Done.")
+            failures = list(self.failures)
+            if failures:
+                names = ", ".join(label for label, _said in failures)
+                self._write(f"Done, but {len(failures)} to look at: {names}.")
+                if self.log is not None:
+                    self._write(f"The whole run is in {self.log.path}")
+            else:
+                self._write("Done.")
             self._finished()
+            if failures:
+                self.root.after_idle(self._tell_failure, failures)
             return
         job = self.queued.pop(0)
+        self.current = job.label
+        self.current_from = len(self.lines)
         self._write(f"── {job.label} ──")
         self._write("sun-study " + " ".join(job.args))
         self._write("")
@@ -10899,9 +10926,7 @@ class Window:
                     self._write("Cancelled: the study stopped before making anything.")
                     self.queued.clear()
                     self._finished()
-                else:
-                    stopped = self.run is not None and self.run.stopped
-                    said = last_words(self.lines)
+                elif self.run is not None and self.run.stopped:
                     self._write(f"[the study stopped, exit code {code}]")
                     if self.log is not None:
                         # Said on screen as well as filed: the one line left
@@ -10909,8 +10934,20 @@ class Window:
                         self._write(f"The whole run is in {self.log.path}")
                     self.queued.clear()
                     self._finished()
-                    if not stopped:
-                        self.root.after_idle(self._tell_failure, said)
+                else:
+                    # A study that failed does not take the ones after it
+                    # down with it: they run, and what stopped is told at
+                    # the end, in one box (D224).
+                    said = last_words(self.lines[self.current_from :])
+                    if code == asking.PARTIAL_EXIT:
+                        # It made what it could and listed what it could not.
+                        label = f"{self.current} (finished, with parts missing)"
+                        self._write(f"[{self.current} finished, with parts missing]")
+                    else:
+                        label = self.current
+                        self._write(f"[{self.current} stopped on an error, exit code {code}]")
+                    self.failures.append((label, said))
+                    self._next()
         except queue.Empty:
             pass
         self.root.after(80, self._drain)
@@ -10967,17 +11004,20 @@ class Window:
         except tk.TclError:
             pass
 
-    def _tell_failure(self, said: Sequence[str]) -> None:
-        """A study that stopped on an error says so in a box, not only in
-        the note at the foot, with the log a click away."""
+    def _tell_failure(self, failures: Sequence[tuple[str, Sequence[str]]]) -> None:
+        """The studies that stopped on an error, in a box rather than only in
+        the note at the foot: each with its last words, the log a click away."""
         from tkinter import messagebox
 
-        text = "\n".join(said) or "The study stopped without saying why."
-        if self.log is None and (self.last_log is None or not self.last_log.is_file()):
-            messagebox.showerror("The study stopped", text, parent=self.root)
+        text = failure_text(failures)
+        title = (
+            "A study to look at" if len(failures) == 1 else f"{len(failures)} studies to look at"
+        )
+        if self.last_log is None or not self.last_log.is_file():
+            messagebox.showerror(title, text, parent=self.root)
             return
         if messagebox.askyesno(
-            "The study stopped", text + "\n\nOpen the whole log?", icon="error", parent=self.root
+            title, text + "\n\nOpen the whole log?", icon="error", parent=self.root
         ):
             self._open_log()
 

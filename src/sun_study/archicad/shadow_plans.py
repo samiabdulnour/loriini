@@ -333,6 +333,11 @@ class MadePlan:
     """The document's effects flags as read back, where the add-on said."""
 
 
+#: How a note says something was left out rather than made (D224): the
+#: command lists these at the end, and the window among the things to look at.
+LEFT_OUT = "left out: "
+
+
 def make_shadow_plans(
     connection: ArchicadConnection,
     plans: Sequence[ShadowPlan],
@@ -347,10 +352,16 @@ def make_shadow_plans(
     Made in order, then the ones already there are re-set in a second pass:
     re-setting copies the shadow switch from a document made in the first,
     and there is only one to copy from once one has been made.
+
+    An hour Archicad refuses is left out and the others are made (D224),
+    with a note starting ``LEFT_OUT``; its cell on the sheet is left empty,
+    as a set lacking an hour always has been. Only when not one hour can be
+    made is the first refusal raised.
     """
     if not plans:
         return [], []
     said: list[str] = []
+    refused: ArchicadError | None = None
     existing = {s.name: s for s in three_d_sources(connection) if s.kind == "DocumentFrom3DItem"}
 
     made: list[tuple[ShadowPlan, str, bool, int | None]] = []
@@ -377,25 +388,33 @@ def make_shadow_plans(
         if settings.uncut_surfaces is not None:
             asked["uncutSurfaces"] = dict(settings.uncut_surfaces)
         try:
-            response = connection.run_loriini("CreateDocumentFrom3D", asked)
-        except CommandFailedError as error:
-            raise ArchicadError(
-                f"Archicad would not make the shadow plan {name!r}: {error}. An add-on "
-                f"built before shadow plans cannot turn a document's sun shadows on; "
-                f"install the current build."
-            ) from error
-        identifier = (
-            str(((response or {}).get("databaseId") or {}).get("guid", ""))
-            if isinstance(response, dict)
-            else ""
-        )
-        if not identifier:
-            raise ArchicadError(f"CreateDocumentFrom3D for {plan.stamp} answered {response!r}")
+            try:
+                response = connection.run_loriini("CreateDocumentFrom3D", asked)
+            except CommandFailedError as error:
+                raise ArchicadError(
+                    f"Archicad would not make the shadow plan {name!r}: {error}. An add-on "
+                    f"built before shadow plans cannot turn a document's sun shadows on; "
+                    f"install the current build."
+                ) from error
+            identifier = (
+                str(((response or {}).get("databaseId") or {}).get("guid", ""))
+                if isinstance(response, dict)
+                else ""
+            )
+            if not identifier:
+                raise ArchicadError(f"CreateDocumentFrom3D for {plan.stamp} answered {response!r}")
+        except ArchicadError as error:
+            refused = refused or error
+            said.append(f"{LEFT_OUT}{name}: {error}")
+            continue
         effects = response.get("effects3D") if isinstance(response, dict) else None
         effects = int(effects) if isinstance(effects, int | float) else None
         if fresh is None and effects is not None:
             fresh = effects
         made.append((plan, name, False, effects))
+
+    if not made and refused is not None:
+        raise refused
 
     reset: list[tuple[ShadowPlan, str, bool, int | None]] = []
     for plan, name, reused, effects in made:
@@ -825,9 +844,18 @@ def make_shadow_plan_stack(
             own = replace(own, renovation_filter_guid=member.renovation_filter_guid)
         if member.design_option_guid:
             own = replace(own, design_option_guid=member.design_option_guid)
-        made, notes = make_shadow_plans(
-            connection, plans, settings=own, set_label=member.label, fresh=fresh
-        )
+        try:
+            made, notes = make_shadow_plans(
+                connection, plans, settings=own, set_label=member.label, fresh=fresh
+            )
+        except ArchicadError as error:
+            # One row Archicad will not make -- a filter gone, an option
+            # renamed -- is left out of every cell, and the others still
+            # stack (D224). With no row made at all there is nothing to show.
+            if member is members[-1] and not piles:
+                raise
+            said.append(f"{LEFT_OUT}the row {member.label!r}: {error}")
+            continue
         for note in notes:
             if note not in said:
                 said.append(note)

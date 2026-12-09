@@ -7989,3 +7989,62 @@ Map through `RenameNavigatorItem`, have not been tried. The Project Map
 answered success to `RenameNavigatorItem` and changed nothing. So the
 renames are counted by reading the project back (`rename_aside`), and
 whatever still carries the prefix is reported by name.
+
+### D224 — A study makes what it can, and every known stop has a pop-up
+
+Asked on 9 December 2026: "please cover all problems. also its better to
+generate something with missing element then missing thing." Before this,
+any refusal partway through a study stopped it. Everything after that point
+was lost, and so were the studies queued behind it in the window. The run
+logs held two more stops a person could have cleared, each said only in the
+note at the foot of the window.
+
+**The two pop-ups D223 did not have.**
+- *Archicad would not save.* The communal open space run of 21 October 2026
+  ended with `SaveProject` refused (`0x8106038A`, the 3D window in front),
+  and its sheets were left without their tables. Every save now goes
+  through `saving.save_project`. If the save is refused, it says what to
+  click and tries again every two seconds for up to five minutes. A save
+  that never goes through is raised as before, and each caller carries on
+  past it.
+- *Open the new worksheet in Archicad.* Four site runs in the logs waited
+  on this. Archicad will not let the API enter a worksheet it has just made.
+  The pop-up says to save and double-click it, and closes once the
+  worksheet is open.
+
+**Something rather than nothing.**
+- *The window.* A study that fails no longer cancels the ones after it.
+  They run, and one box at the end lists each study that stopped or
+  finished with parts missing, with its last lines and the log a click
+  away. Stop and Cancel still end the whole run.
+- *The site study.* The context sheet, the site sheet, the summary, the
+  filing, the 3D model and the future context each stand alone. A worksheet
+  nobody opened in time leaves its own sheet out, not the run.
+- *The solar analysis (`massing`).* The colours on the model, the zone
+  plans and sheets, and the model views each stand alone (`_step_failed`).
+- *`archicad-run`.* Properties that cannot be written no longer stop the
+  plans and sheets, which need none. Fills that cannot be drawn no longer
+  stop the plans after them.
+- *Sun views.* An hour Archicad refuses is left out of the views or the
+  documents, and the other hours are made. The last run's views not being
+  cleared is a warning. A combination that cannot be copied with the zone
+  layers hidden falls back to the one asked for, if one was named.
+- *Shadow plans.* An hour Archicad refuses is left out, and its cell is left
+  empty, as a set lacking an hour always has been. A row refused in full is
+  left out of the stack, and the other rows still stack. Rows are matched to
+  their colours by name, so the colours do not shift. Only when not one hour
+  of a set can be made is the refusal raised.
+- *The yield study.* Each option's sheet stands alone.
+
+A study that finished with parts missing lists them under *finished, with N
+parts missing* and exits with code 3 (`asking.PARTIAL_EXIT`). That is the code
+`archicad-run` has always ended a partial write with, and the window reports
+it as "finished, with parts missing", not as a failure.
+
+**Still stopping, on purpose.** These still stop a study, because nothing
+right can be made without them: the IFC export, the georeferencing and its
+cross-check, the ruleset, matching zones to apartments, and no Archicad
+answering. A wrong result that looks right is worse than a missing one.
+
+Not tried in Archicad: the user asked for fixes in code without runs in the
+live model.
