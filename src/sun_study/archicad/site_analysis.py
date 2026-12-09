@@ -46,6 +46,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from sun_study import asking
 from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
 from sun_study.archicad.draw import (
@@ -4734,23 +4735,38 @@ def _wait_until_in_front(
     asks, and waits: two seconds between looks, ``wait_s`` in all.
     """
     deadline = time.monotonic() + wait_s
+    shown: str | None = None
     if say and wait_s > 0:
         say(
             f"  waiting for {name!r} to become current -- save the project (Ctrl+S), "
             f"and double-click the worksheet under Worksheets in the Project Map -- "
             f"within {wait_s / 60:.0f} minutes..."
         )
-    while True:
-        here_id, here_kind, _ = _standing_in(connection)
-        if here_id == database_id and here_kind == "Worksheet":
-            return
-        # A save may be what makes the database enterable (D39 found that
-        # for a layout), so the move is retried on every look as well.
-        if _enter(connection, database_id):
-            return
-        if time.monotonic() >= deadline:
-            break
-        time.sleep(2.0)
+    if wait_s > 0:
+        # And in the window, where it is seen (D224): four site runs in the
+        # logs sat waiting on this with only the note at the foot to say so.
+        shown = asking.notice(
+            "Open the new worksheet in Archicad",
+            f"Archicad will not let Loriini open the worksheet {name!r} it has just made. "
+            "Save the project (Ctrl+S), then double-click the worksheet under Worksheets "
+            "in the Project Map: the study goes on by itself once it is open. "
+            f"It waits up to {wait_s / 60:.0f} min; after that this sheet is left out "
+            "and the others are still drawn.",
+        )
+    try:
+        while True:
+            here_id, here_kind, _ = _standing_in(connection)
+            if here_id == database_id and here_kind == "Worksheet":
+                return
+            # A save may be what makes the database enterable (D39 found that
+            # for a layout), so the move is retried on every look as well.
+            if _enter(connection, database_id):
+                return
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(2.0)
+    finally:
+        asking.settled(shown)
     raise WorksheetNotEnteredError(
         f"The worksheet {name!r} is in the project but Archicad refused to make it "
         f"current, and it was not opened while the run waited. Open it -- double-click "

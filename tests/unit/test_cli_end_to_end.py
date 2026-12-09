@@ -944,10 +944,13 @@ def test_a_write_failure_does_not_cancel_the_drawing() -> None:
     draw_at = source.index("draw_assessment(")
     between = source[write_at:draw_at]
 
-    assert "if not draw:" in between, (
+    # Since D224 the fills are one of several drawings that need no property:
+    # the plans and the sheets carry on past a refused write as well.
+    assert "if not drawings:" in between, (
         "the write's error path must check whether a drawing was also asked for"
     )
-    assert "Continuing to the drawing" in between
+    assert "draw\n" in between and "or plan_instant" in between
+    assert "Continuing to the drawings" in between
 
 
 # -- the statistics sheet -------------------------------------------------

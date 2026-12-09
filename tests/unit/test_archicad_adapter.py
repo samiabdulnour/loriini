@@ -4184,6 +4184,212 @@ def test_a_sheet_the_book_does_not_hold_is_named_rather_than_counted() -> None:
     assert report.moved == ()
 
 
+# -- where in the book: a subset by its path, a place in it (D202) ---------
+# A subset's name is not an address -- one office's book has a UNIT TYPES
+# under the DA and another under Marketing -- and a sheet's number in a
+# numbered subset is its place, so where it goes in decides every number
+# after it.
+
+
+def _held(
+    guid: str, name: str, kind: str, *children: dict[str, Any], number: str = ""
+) -> dict[str, Any]:
+    return {**_node(name, kind, *children), "navigatorItemId": {"guid": guid}, "uiId": number}
+
+
+def _shadow_set(*sheets: dict[str, Any]) -> dict[str, Any]:
+    """The DA's subset holding a numbered SHADOW DIAGRAMS of these sheets."""
+    return _held("da", "SSDA", "SubSetItem", _held("sd", "SHADOW DIAGRAMS", "SubSetItem", *sheets))
+
+
+ISSUED = (
+    _held("a", "SUN EYE VIEW DIAGRAMS", "LayoutItem", number="SSDA 401"),
+    _held("b", "SHADOW DIAGRAMS", "LayoutItem", number="SSDA 402"),
+)
+NEW = ("Sun View | 09:00", "Sun View | 10:00")
+
+
+def _loose() -> dict[str, Any]:
+    return _book(
+        _shadow_set(*ISSUED),
+        _held("n1", NEW[0], "LayoutItem", number="N"),
+        _held("n2", NEW[1], "LayoutItem", number="O"),
+    )
+
+
+def _moves(transport: Any) -> list[tuple[str, str | None]]:
+    return [
+        (
+            move["navigatorItemIdToMove"]["guid"],
+            (move.get("previousNavigatorItemId") or {}).get("guid"),
+        )
+        for move in transport.all_parameters_for("MoveNavigatorItem")
+    ]
+
+
+def test_a_subset_is_written_out_in_full_and_found_by_its_end() -> None:
+    from sun_study.archicad.layout import book_entries, find_subset, subset_paths, subset_sheets
+
+    tree = _book(
+        _shadow_set(*ISSUED),
+        _held("ut1", "UNIT TYPES", "SubSetItem"),
+        _held("mk", "MARKETING", "SubSetItem", _held("ut2", "UNIT TYPES ", "SubSetItem")),
+    )["navigatorItemTree"]
+    entries = book_entries(tree)
+
+    assert subset_paths(entries) == (
+        "SSDA",
+        "SSDA > SHADOW DIAGRAMS",
+        "UNIT TYPES",
+        "MARKETING",
+        "MARKETING > UNIT TYPES",
+    ), "in the book's own order, the trailing space gone"
+    assert subset_sheets(entries, "SHADOW DIAGRAMS") == (
+        "SSDA 401: SUN EYE VIEW DIAGRAMS",
+        "SSDA 402: SHADOW DIAGRAMS",
+    )
+    found, _ = find_subset(entries, "shadow  diagrams")
+    assert found is not None and found.identifier == "sd", "by its own name, any case"
+    found, _ = find_subset(entries, "MARKETING > UNIT TYPES")
+    assert found is not None and found.identifier == "ut2"
+    found, could_be = find_subset(entries, "UNIT TYPES")
+    assert found is not None and found.identifier == "ut1", "written out in full, a top subset"
+    found, could_be = find_subset(entries, "TYPES")
+    assert found is None and could_be == ()
+
+
+def test_a_name_two_subsets_share_is_not_guessed_between() -> None:
+    """Filing into whichever came first is how an issued set gets a stranger in it."""
+    from sun_study.archicad.layout import file_under_subset
+
+    book = _book(
+        _held("da", "SSDA", "SubSetItem", _held("ut1", "UNIT TYPES", "SubSetItem")),
+        _held("mk", "MARKETING", "SubSetItem", _held("ut2", "UNIT TYPES", "SubSetItem")),
+        _held("n1", NEW[0], "LayoutItem"),
+    )
+    connection, transport = connect({"GetNavigatorItemTree": book})
+    report = file_under_subset(connection, [NEW[0]], "UNIT TYPES")
+
+    assert "MoveNavigatorItem" not in transport.commands()
+    assert report.refused and report.ambiguous == ("SSDA > UNIT TYPES", "MARKETING > UNIT TYPES")
+    assert "'MARKETING > UNIT TYPES'" in report.describe()
+
+
+def test_sheets_go_in_at_the_end_together_and_say_their_numbers() -> None:
+    """MoveNavigatorItem without a neighbour puts a sheet first, which would
+    renumber every sheet already issued from the subset. So the end, after
+    the last, and each new sheet after the one before."""
+    from sun_study.archicad.layout import file_under_subset
+
+    filed = _book(
+        _shadow_set(
+            *ISSUED,
+            _held("n1", NEW[0], "LayoutItem", number="SSDA 403"),
+            _held("n2", NEW[1], "LayoutItem", number="SSDA 404"),
+        )
+    )
+    connection, transport = connect(
+        {
+            "GetNavigatorItemTree": Sequential(_loose(), filed),
+            "MoveNavigatorItem": {"success": True},
+        }
+    )
+    report = file_under_subset(connection, list(NEW), "SHADOW DIAGRAMS")
+
+    assert _moves(transport) == [("n1", "b"), ("n2", "n1")]
+    assert transport.all_parameters_for("MoveNavigatorItem")[0]["parentNavigatorItemId"] == {
+        "guid": "sd"
+    }
+    assert report.subset == "SSDA > SHADOW DIAGRAMS", "said where, in full"
+    assert report.numbers == ("SSDA 403", "SSDA 404")
+    assert not report.out_of_place
+    said = report.describe()
+    assert "under 'SSDA > SHADOW DIAGRAMS', at the end (now SSDA 403, SSDA 404)" in said
+
+
+def test_sheets_go_in_after_the_sheet_named_by_its_id() -> None:
+    from sun_study.archicad.layout import file_under_subset
+
+    filed = _book(
+        _shadow_set(
+            ISSUED[0],
+            _held("n1", NEW[0], "LayoutItem", number="SSDA 402"),
+            _held("n2", NEW[1], "LayoutItem", number="SSDA 403"),
+            ISSUED[1],
+        )
+    )
+    connection, transport = connect(
+        {
+            "GetNavigatorItemTree": Sequential(_loose(), filed),
+            "MoveNavigatorItem": {"success": True},
+        }
+    )
+    report = file_under_subset(connection, list(NEW), "SHADOW DIAGRAMS", after="ssda 401")
+
+    assert _moves(transport) == [("n1", "a"), ("n2", "n1")]
+    assert "after SSDA 401: SUN EYE VIEW DIAGRAMS (now SSDA 402, SSDA 403)" in report.describe()
+
+
+def test_at_the_start_the_first_sheet_has_no_neighbour() -> None:
+    from sun_study.archicad.layout import AT_START, file_under_subset
+
+    filed = _book(
+        _shadow_set(
+            _held("n1", NEW[0], "LayoutItem", number="SSDA 401"),
+            _held("n2", NEW[1], "LayoutItem", number="SSDA 402"),
+            *ISSUED,
+        )
+    )
+    connection, transport = connect(
+        {
+            "GetNavigatorItemTree": Sequential(_loose(), filed),
+            "MoveNavigatorItem": {"success": True},
+        }
+    )
+    report = file_under_subset(connection, list(NEW), "SHADOW DIAGRAMS", after=AT_START)
+
+    assert _moves(transport) == [("n1", None), ("n2", "n1")]
+    assert not report.out_of_place
+
+
+def test_a_sheet_to_follow_that_is_not_there_puts_them_at_the_end_and_says_so() -> None:
+    from sun_study.archicad.layout import file_under_subset
+
+    filed = _book(
+        _shadow_set(*ISSUED, _held("n1", NEW[0], "LayoutItem"), _held("n2", NEW[1], "LayoutItem"))
+    )
+    connection, transport = connect(
+        {
+            "GetNavigatorItemTree": Sequential(_loose(), filed),
+            "MoveNavigatorItem": {"success": True},
+        }
+    )
+    report = file_under_subset(connection, list(NEW), "SHADOW DIAGRAMS", after="SSDA 999")
+
+    assert _moves(transport)[0] == ("n1", "b")
+    assert "no one sheet in the subset is 'SSDA 999'" in report.describe()
+
+
+def test_archicad_putting_them_elsewhere_in_the_subset_is_said() -> None:
+    """Read back, as every write is: in the subset and out of order is a
+    number nobody asked for, and the run says so rather than the sheet."""
+    from sun_study.archicad.layout import file_under_subset
+
+    filed = _book(
+        _shadow_set(_held("n1", NEW[0], "LayoutItem"), _held("n2", NEW[1], "LayoutItem"), *ISSUED)
+    )
+    connection, _ = connect(
+        {
+            "GetNavigatorItemTree": Sequential(_loose(), filed),
+            "MoveNavigatorItem": {"success": True},
+        }
+    )
+    report = file_under_subset(connection, list(NEW), "SHADOW DIAGRAMS")
+
+    assert report.out_of_place
+    assert "elsewhere in the subset than asked" in report.describe()
+
+
 # -- the views every drawing is made from ---------------------------------
 
 

@@ -67,6 +67,7 @@ from sun_study.archicad.ids import (
 )
 from sun_study.archicad.layers import ensure_combination, read_layers
 from sun_study.archicad.layout import (
+    AT_END,
     Filing,
     choose_master,
     file_under_subset,
@@ -110,6 +111,7 @@ __all__ = [
     "legend_colour",
     "project_frame",
     "require_hatch_favourite",
+    "scenario_colour",
     "sheet_name",
     "styles_for",
 ]
@@ -187,6 +189,29 @@ OLDER_LEGEND: tuple[tuple[str, str, str, tuple[int, int, int]], ...] = (
 )
 
 
+#: The colours a compared row takes past the ramp, in order (D220): the
+#: legend's own lilac and its blue between the lightest and the middle one,
+#: so four or five rows named for no row of the legend are told apart.
+SCENARIO_EXTRA: tuple[tuple[int, int, int], ...] = (PROPOSED_3_RGB, PROPOSED_5_RGB)
+
+
+def scenario_colour(position: int, count: int) -> tuple[int, int, int]:
+    """The colour of the scenario at ``position`` of ``count``, by position.
+
+    Up to the ramp's three, the ramp in order, as always. Past it, the last
+    named -- the one applied for, drawn on top -- keeps the strongest blue,
+    and the ones before it take the paler blues, then the legend's lilac and
+    its in-between blue (D220); a fourth row no longer repeats the third's
+    colour. Past five they cycle, and the answer is to name the colour.
+    """
+    if count <= len(SCENARIO_RAMP):
+        return SCENARIO_RAMP[min(position, len(SCENARIO_RAMP) - 1)]
+    if position == count - 1:
+        return SCENARIO_RAMP[-1]
+    compared = (*SCENARIO_RAMP[:-1], *SCENARIO_EXTRA)
+    return compared[position % len(compared)]
+
+
 def legend_colour(label: str) -> tuple[int, int, int] | None:
     """The legend's colour for a row named either way, or ``None``."""
     wanted = " ".join(label.split()).casefold()
@@ -213,15 +238,22 @@ def styles_for(sources: Sequence[SourceSpec]) -> dict[str, BandStyle]:
     """
     styles: dict[str, BandStyle] = {}
     seen = {BASELINE: 0, SCENARIO: 0}
+    scenarios = sum(1 for source in sources if source.role == SCENARIO)
     for index, source in enumerate(sources):
-        ramp = BASELINE_RAMP if source.role == BASELINE else SCENARIO_RAMP
         position = seen[source.role]
         seen[source.role] += 1
+        by_place = (
+            BASELINE_RAMP[position % len(BASELINE_RAMP)]
+            if source.role == BASELINE
+            else scenario_colour(position, scenarios)
+            if scenarios > len(SCENARIO_RAMP)
+            else SCENARIO_RAMP[position % len(SCENARIO_RAMP)]
+        )
         styles[source.key] = BandStyle(
             source.label.upper(),
             float("inf"),
             fill_pen=FIRST_SHADOW_PEN + index,
-            rgb=legend_colour(source.label) or ramp[position % len(ramp)],
+            rgb=legend_colour(source.label) or by_place,
         )
     return styles
 
@@ -1240,6 +1272,7 @@ def build_shadow_sheets(
     drawing_scale: float = 1000.0,
     master_layout: str | None = None,
     subset: str | None = None,
+    layout_after: str = AT_END,
     sheets: str = DEFAULT_SHEETS,
     zoom: tuple[float, float, float, float] | None = None,
     all_hours: bool = False,
@@ -1371,7 +1404,7 @@ def build_shadow_sheets(
     # The sheets an earlier run made under another mode -- ``(1 of 2)``
     # beside a new ``JUNE 21`` -- would otherwise stand looking as current.
     removed = remove_stale_layouts(connection, naming.named(f"{naming.SHADOW_WORD}s - "), names)
-    filing = file_under_subset(connection, names, subset) if subset else None
+    filing = file_under_subset(connection, names, subset, after=layout_after) if subset else None
     return ShadowSheetReport(
         views=tuple(name for _, name in made),
         sheets=tuple(names),

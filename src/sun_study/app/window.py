@@ -82,13 +82,14 @@ from tkinter import filedialog, ttk
 from tkinter import font as tkfont
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from sun_study import ADDON_FILE, PRODUCT, WEBSITE, __version__, licence, updates
+from sun_study import ADDON_FILE, PRODUCT, WEBSITE, __version__, asking, licence, updates
 from sun_study.app import (
     claude_mcp,
     icons,
     licence_box,
     motion,
     overlay,
+    popups,
     preferences,
     probe,
     run_log,
@@ -97,6 +98,8 @@ from sun_study.app import (
 from sun_study.app.runner import Run
 from sun_study.archicad import naming
 from sun_study.archicad.design_options import uses_design_options
+from sun_study.archicad.existing import other_prefix_problem
+from sun_study.archicad.layout import AT_START, subset_matches
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
 from sun_study.cli import DEFAULT_SHADOW_HOURS
@@ -202,6 +205,11 @@ LEVEL_WORDS: dict[str, str] = {
 #: sun for the same instants the run will use, and two spellings of
 #: "Australia/Sydney" is two answers to what noon means.
 TIMEZONE = "Australia/Sydney"
+
+#: How long a study that needs a floor plan in front waits for one to be
+#: clicked, in seconds, as the command line's ``--wait-for-plan`` (D222).
+PLAN_WAIT_S = "300"
+
 #: Where the sheets panel puts the sun before a project says where it is:
 #: Sydney, Archicad's own preset, as latitude and longitude.
 STAND_IN_PLACE = (-33.8688, 151.2093)
@@ -232,6 +240,12 @@ COMMUNAL_HOURLY = "Communal open space by hour"
 #: than a blank, so choosing it is a choice a Refresh keeps -- a blank reads as
 #: "never asked", and the office's schedule would be picked over it again.
 NO_SCHEDULE = "None — the drawn table"
+#: Where in their subset a run's sheets go (D202): the two ends, and a word
+#: before one of the subset's own sheets. At the end is the default and sends
+#: nothing, since it is the command's own.
+PLACE_AT_END = "At the end"
+PLACE_AT_START = "At the start"
+PLACE_AFTER = "After "
 COMMUNAL_AREAS = "Communal areas"
 #: The two outputs of the site study that are not sheets: geometry on its
 #: own layers, drawn in the panel as geometry.
@@ -972,6 +986,24 @@ SHADOW_LEGEND_ROWS: tuple[tuple[str, str, str, str, str], ...] = (
         "A fifth envelope to compare, if there is one.",
         "A pale blue. Compared as the others are, and told from them by its "
         "hatch and its dashed outline. Left empty, the row is left off the sheet.",
+    ),
+)
+
+#: How a legend row reaches the shadow diagram's sheet (D219): read out of its
+#: documents and drawn as fills in the day's worksheet, or kept live, its own
+#: 3D Documents stacked in the cell. The value the field holds, the icon, and
+#: what the tile says on hover.
+DRAWN_CHOICES: tuple[tuple[str, str, str], ...] = (
+    (
+        "Worksheet",
+        "site",
+        "Worksheet: the row's shadow read out of its documents and drawn as fills. "
+        "Fast; run again to update.",
+    ),
+    (
+        "Live",
+        "site",
+        "Live: the row's own documents stacked on the sheet. They follow the model, and are slow.",
     ),
 )
 
@@ -3796,6 +3828,34 @@ class Job:
     args: list[str] = field(default_factory=list)
 
 
+#: How many of a failed run's last lines its pop-up shows.
+LAST_WORDS = 6
+
+
+def last_words(lines: Sequence[str], most: int = LAST_WORDS) -> list[str]:
+    """The lines that say why a run stopped: its last few with words in them.
+
+    The banner, the rules and the blank lines are spacing; the study's
+    heading and the command line the window echoes are not news. What is
+    left at the end of a failed run is the error and what to do about it.
+    """
+    worded = [
+        line.strip()
+        for line in lines
+        if line.strip(" ─") and not line.startswith(("sun-study ", "──")) and not asking.parse(line)
+    ]
+    return worded[-most:]
+
+
+def failure_text(failures: Sequence[tuple[str, Sequence[str]]]) -> str:
+    """What the box at the end says: each study that stopped, and why."""
+    parts = []
+    for label, said in failures:
+        why = "\n".join(f"  {line}" for line in said) or "  (it stopped without saying why)"
+        parts.append(f"{label}:\n{why}")
+    return "\n\n".join(parts)
+
+
 class MasterChooser(tk.Toplevel):
     """Which master layout the sheets go on: one, from the project's own.
 
@@ -3884,6 +3944,17 @@ class Window:
         self.ports: list[int] = []
         self.run: Run | None = None
         self.queued: list[Job] = []
+        #: The pop-ups a running study has up, by id -- closed with it, when
+        #: it ends or is stopped -- and how each question about a prefix was
+        #: answered since Run was pressed (D223).
+        self.notices: dict[str, popups.Notice | popups.Question] = {}
+        self.answers: dict[str, asking.Answer] = {}
+        #: The study running now, and those that stopped on an error since
+        #: Run was pressed, with their last words: one failure no longer
+        #: cancels the studies after it, and they are told at the end (D224).
+        self.current = ""
+        self.current_from = 0
+        self.failures: list[tuple[str, list[str]]] = []
         #: Whether a run is under way, and whether the open Archicad lacks the
         #: add-on. The two things besides an empty queue that switch Run off;
         #: ``_paint_run`` weighs all three in one place.
@@ -4176,6 +4247,8 @@ class Window:
             typed.bind("<KeyRelease>", lambda _event: self._sync(), add="+")
         for chosen in (self.subset,):
             chosen.bind("<<ComboboxSelected>>", lambda _event: self._sync(), add="+")
+        for event in ("<<ComboboxSelected>>", "<FocusOut>"):
+            self.subset.bind(event, lambda _event: self._offer_places(), add="+")
         self._sync()
 
     def _project_picker(self) -> None:
@@ -4686,11 +4759,27 @@ class Window:
             row,
             "Layout Book subset",
             "Where every study's sheets are filed. Blank: the root of the Layout Book.",
-            "One subset for all the sheets; one that belongs elsewhere is moved in "
-            "Archicad. The subset has to exist already -- the run does not make one, "
-            "the Layout Book being the office's to organise -- and a missing one is "
-            "reported, with the sheets left at the root.",
+            "Each subset is listed in full, the subsets it is in first -- STATE "
+            "SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS -- because two "
+            "subsets can share a name. A name typed alone is taken when only one "
+            "subset has it. One subset for all the sheets; one that belongs "
+            "elsewhere is moved in Archicad. The subset has to exist already -- the "
+            "run does not make one, the Layout Book being the office's to organise "
+            "-- and a missing one is reported, with the sheets left at the root.",
         )
+        self.subset_place, row = self._combo(
+            frame,
+            row,
+            "Place in the subset",
+            "Where in the subset: at the end, at the start, or after one of its sheets.",
+            "A sheet's number is its place in a numbered subset, so where the "
+            "sheets go decides their numbers and the numbers of every sheet after "
+            "them. At the end, the default, nothing already issued is renumbered. "
+            "A run's sheets go in together and in order, and the run says the "
+            "numbers they took. A sheet already in the subset from an earlier run "
+            "is left where it is.",
+        )
+        self.subset_place.set(PLACE_AT_END)
         #: The three subsets of before -- ADG, time of day, shadow -- are one
         #: now (D186), under the names the run's code reads them by.
         self.adg_subset = self.shadow_subset = self.shadow_study_subset = self.subset
@@ -4850,6 +4939,23 @@ class Window:
             "combination, forces on what the study needs over the top, and puts "
             "every layer back afterwards — so the answer does not depend on "
             "what happened to be on screen.",
+        )
+        # The planned state, chosen and seen rather than guessed unseen (D228).
+        self.model_filter, row = self._combo(
+            frame,
+            row,
+            "Renovation filter",
+            "The renovation filter every study reads the model under: the planned "
+            "state. Blank: the one most of the project's views carry.",
+            "What is existing, demolished and new is in or out of the model by the "
+            "renovation filter, so it decides what casts shadow and what is "
+            "measured. The solar studies read the model under this one, shown in "
+            "the 3D window for the read and put back after; the shadow diagrams "
+            "and sun views pin their documents to it. Left blank, the shadow "
+            "diagrams and sun views take the filter most of the project's views "
+            "carry, and the solar studies the 3D window's own. A shadow row kept "
+            "under a filter of its own -- Proposed, Proposed 2 -- is given it in "
+            "the Shadow diagram panel.",
         )
         self.require, row = self._picker(
             frame,
@@ -5418,10 +5524,11 @@ class Window:
         """The shadow page: what casts the shadows, then the two ways to draw them.
 
         Four panels. The days, as on the other sun pages. *Layers and hours*,
-        set up rather than switched on: one row per line of the office's
-        legend, each naming the layers that hold that row's massing, picked
-        out of the open project, and the hours drawn -- what both drawings
-        under it read, so they are chosen once (D160). Then the two drawings,
+        set up rather than switched on: the terrain the shadows land on, one
+        row per line of the office's legend, each naming the layers that hold
+        that row's massing, picked out of the open project, and the hours
+        drawn -- what both drawings under it read, so they are chosen once
+        (D160, D218). Then the two drawings,
         each under its own switch with only what is its own:
 
         - **Shadow diagram**, the route for every diagram that involves the
@@ -5438,20 +5545,35 @@ class Window:
         whatever is approved, which accumulate, and the rest being compared,
         which overlap. A row left empty is left off the sheet, and the others
         keep their colours -- they are matched by name, not dealt out by
-        position. With no row chosen the documents are one set under the
-        layer combination, which is what the set name and the shadow pen are
-        for.
+        position. The documents show the terrain and the rows and nothing
+        else, so the rows are the only casters and at least one is needed
+        (D218).
         """
         outer = frame
         frame, row = self._panel(outer, 1, title="Layers and hours"), 0
         self._caption(
             frame,
             row,
-            "What casts the shadows, one legend row to a set of layers, and the hours "
-            "drawn. Both drawings below read these; the Proposed row is the design's "
-            "massing.",
+            "The ground the shadows land on, what casts them -- one legend row to a set "
+            "of layers -- and the hours drawn. Both drawings below read these; the "
+            "Proposed row is the design's massing.",
         )
         row += 1
+        #: The ground: in every document of the shadow diagram, with the rows
+        #: and nothing else, and what the every-hour drawing lands on (D218).
+        self.terrain_layers, row = self._picker(
+            frame,
+            row,
+            "Terrain",
+            "The ground the shadows land on: the terrain mesh, a site slab, the roads.",
+            "The shadow diagram's documents show these and the legend rows below "
+            "and nothing else, so nothing casts a shadow that is not in a row -- no "
+            "tree, no temporary or no-print geometry an office's layer combination "
+            "happens to leave on. Archicad lets the ground shade itself on a slope, "
+            "and that shade is drawn with the first row's. The every-hour drawing "
+            "lands on it too; left empty there, its shadows fall on a flat plane at "
+            "the datum.",
+        )
 
         #: The legend, row by row: the name the run is given, whether the row
         #: accumulates or is compared, and its layer picker. Read by ``jobs``,
@@ -5509,10 +5631,10 @@ class Window:
     def _shadow_documents(self, outer: ttk.Frame, at: int) -> None:
         """The shadow diagram: 3D Documents from overhead, Archicad's own shadows.
 
-        The legend rows and the hours are the panel above's; what is this
-        drawing's own is the layer combination the documents show, the pens
-        they print in, and the name and pen of a set drawn without the
-        legend.
+        The terrain, the legend rows and the hours are the panel above's,
+        and the documents show the terrain and the rows and nothing else
+        (D218); what is this drawing's own is how the sheets hold them, and
+        what a compared row is called and seen under.
         """
         self.do_shadows = tk.BooleanVar(value=False)
         frame, row = self._panel(outer, at), 0
@@ -5532,8 +5654,8 @@ class Window:
             "shadows, placed on sheets by day. With layers chosen for the "
             "legend rows, a document is made per row and every row of an hour "
             "is stacked in one drawing on a combined sheet, each row's shadow "
-            "in its legend colour where it adds to the rows above it. With "
-            "none, one set under the layer combination. Needs the current "
+            "in its legend colour where it adds to the rows above it, on the "
+            "terrain and nothing else. Needs the current "
             "add-on, and a floor plan tab in front when it runs.",
         )
         row += 1
@@ -5541,27 +5663,47 @@ class Window:
             frame,
             row,
             "Every legend row of an hour as 3D Documents from overhead, stacked in one "
-            "drawing, each in its colour, with Archicad's own shadows.",
+            "drawing, each in its colour, with Archicad's own shadows. Each row is drawn "
+            "as worksheet fills, or kept live.",
         )
         row += 1
-        #: The two routes from the documents to the sheet. Either way the
-        #: 3D Documents cast the shadows; what differs is what the sheet holds.
-        self.shadow_plan_route, row = self._tiles(
-            frame,
-            row,
-            "Drawn as",
-            "Worksheet fills: fast, redrawn by running again. Live documents: slow, "
-            "but they update themselves.",
-            "Both routes make a 3D Document per legend row and hour, and Archicad casts "
-            "every shadow. Worksheet fills reads the shadows out of the documents and "
-            "draws them as plain fills in one worksheet per day, which the sheet shows: "
-            "it opens at once, a row that might be built gets a dashed outline of its "
-            "whole shadow, and it changes only when the study is run again. Live "
-            "documents stacks the documents themselves in every cell of the sheet: they "
-            "follow the model on their own, and seven hours of four rows is twenty-eight "
-            "live drawings on one layout, which a large project may not open. Worksheet "
-            "fills needs legend rows; without them the plain set is drawn either way.",
-        )
+        #: How each legend row reaches the sheet, by the row's short name
+        #: (D219). Either way its 3D Documents cast its shadow; a worksheet
+        #: row's is read out and drawn as fills, a live row's documents go on
+        #: the sheet themselves. Shown only for a row with layers chosen, as
+        #: the compared rows' fields are (``_shadow_row_fields``).
+        self.shadow_row_drawn: dict[str, Tiles] = {}
+        self.shadow_drawn_groups: dict[str, list[tk.Widget]] = {}
+        for short, role, title, _hint, _detail in SHADOW_LEGEND_ROWS:
+            before = {str(child) for child in frame.winfo_children()}
+            drawn, row = self._tiles(
+                frame,
+                row,
+                title,
+                f"How {title} is drawn: worksheet fills, fast and fixed until run "
+                "again, or its live documents, which follow the model.",
+                "Every row is cast by Archicad in a 3D Document per hour. Worksheet reads "
+                "the row's shadow out of its documents and draws it as fills in one "
+                "worksheet per day: the sheet opens at once, a row that might be built "
+                "gets a dashed outline of its whole shadow, and it changes only when the "
+                "study is run again. Live puts the row's documents themselves in every "
+                "cell, stacked with the worksheet in the legend's order: they follow the "
+                "model, and seven hours are seven live drawings per row, which a large "
+                "project may not open. The usual split: what stands as worksheet fills, "
+                "the proposals live. A live row lying between two worksheet rows in the "
+                "stack is drawn as fills too, and the run says so.",
+            )
+            # What stands is context, fixed until run again; what might be
+            # built is the design, which moves.
+            drawn.set("Worksheet" if role == "baseline" else "Live")
+            self.shadow_row_drawn[short] = drawn
+            self.shadow_drawn_groups[short] = [
+                child
+                for child in frame.winfo_children()
+                if isinstance(child, tk.Widget)
+                and str(child) not in before
+                and child.winfo_manager() == "grid"
+            ]
         #: What a compared row is called and seen under, by the
         #: row's short name: an envelope an office keeps as a renovation
         #: filter (Archicad 26) or a design option (27 on), and wants told
@@ -5573,9 +5715,38 @@ class Window:
         self.shadow_row_groups: dict[str, list[tk.Widget]] = {}
         self.shadow_documents_panel = frame
         for short, role, title, _hint, _detail in SHADOW_LEGEND_ROWS:
-            if role == "baseline" or short == "PROPOSED":
+            if role == "baseline":
                 continue
             before = {str(child) for child in frame.winfo_children()}
+            if short == "PROPOSED":
+                # Its own filter, and not its own name: Proposed is what the
+                # legend calls the design. A proposal modelled under a filter
+                # or design option of its own was drawn under the project's
+                # planned filter, with no way to say otherwise (D228).
+                at = row
+                self.shadow_row_filters[short], row = self._combo(
+                    frame,
+                    row,
+                    f"{title} filter",
+                    f"The option {title} is: its renovation filter in Archicad 26, "
+                    "its design option in 27 on. Blank: the Model section's.",
+                    "For a proposal kept under a renovation filter or a design option "
+                    "of its own. Its documents are pinned to the one chosen; blank, "
+                    "they take the Model section's renovation filter, as every other "
+                    "row does.",
+                )
+                self.scenario_labels[self._label_at(frame, at)] = (
+                    f"{title} filter",
+                    f"{title} design option",
+                )
+                self.shadow_row_groups[short] = [
+                    child
+                    for child in frame.winfo_children()
+                    if isinstance(child, tk.Widget)
+                    and str(child) not in before
+                    and child.winfo_manager() == "grid"
+                ]
+                continue
             self.shadow_row_names[short], row = self._entry(
                 frame,
                 row,
@@ -5609,17 +5780,6 @@ class Window:
                 and str(child) not in before
                 and child.winfo_manager() == "grid"
             ]
-        self.shadow_plan_combination, row = self._combo(
-            frame,
-            row,
-            "Layers",
-            "The layer combination the documents show: what casts shadow and what catches it.",
-            "Everything showing casts a shadow and catches one, so the ground "
-            "has to be in it -- a plan with no terrain or site slab under the "
-            "buildings has nothing for the shadows to fall on. With legend rows, "
-            "each row's combination is made from this one. Nothing is picked "
-            "for you: Run asks when it is blank.",
-        )
 
     def _shadow_every_hour(self, outer: ttk.Frame, at: int) -> None:
         """The design's shadow at every hour on one drawing: Loriini's fills.
@@ -5630,10 +5790,10 @@ class Window:
         and a sheet per day fitted to the shadows (D149). The massing is the
         Proposed row above, or the last row being compared when Proposed is
         empty, and this panel says which, by name, so nobody has to know the
-        rule; the other rows are what it lands on. Loriini casts it with its
-        own ray caster and imports the fills into the drawing, so the ground
-        it lands on and the storey it is drawn on are asked here and nowhere
-        else on the page. ``D160``.
+        rule; the other rows and the terrain are what it lands on. Loriini
+        casts it with its own ray caster and imports the fills into the
+        drawing, so the storey it is drawn on is asked here and nowhere else
+        on the page. ``D160``.
         """
         self.do_shadow_hours = tk.BooleanVar(value=False)
         frame, row = self._panel(outer, at), 0
@@ -5676,17 +5836,6 @@ class Window:
             title="Massing",
         )
         row += 1
-        self.terrain_layers, row = self._picker(
-            frame,
-            row,
-            "Ground it lands on",
-            "The terrain layers. They receive shadow, never cast it.",
-            "Shadows land on the ground and on whatever is standing, so the "
-            "terrain has to be in the run — but as a receiver. Among the "
-            "occluders it puts every sample below the hill in permanent shade "
-            "and prints a solid grey sheet. Left empty, shadows fall on a "
-            "flat plane at the datum instead.",
-        )
         self.terrain_floor, row = self._entry(
             frame,
             row,
@@ -7908,6 +8057,7 @@ class Window:
             "storey_from": self.storey_from,
             "storey_to": self.storey_to,
             "layer_combination": self.combination,
+            "model_renovation_filter": self.model_filter,
             "plan_combination": self.plan_combination,
             "subject_layers": self.subject,
             "require_layers": self.require,
@@ -7921,6 +8071,7 @@ class Window:
             "sun_angle": self.sun_angle,
             "adg_area": self.adg_area,
             "layout_subset": self.subset,
+            "layout_place": self.subset_place,
             **{f"shadow_layers_{short.lower()}": box for short, _role, box in self.shadow_rows},
             "shadow_terrain_layers": self.terrain_layers,
             "shadow_terrain_floor": self.terrain_floor,
@@ -7930,8 +8081,10 @@ class Window:
             "shadow_hours": self.shadow_hours,
             "shadow_step": self.shadow_step,
             "shadow_storey": self.shadow_storey,
-            "shadow_plan_combination": self.shadow_plan_combination,
-            "shadow_plan_route": self.shadow_plan_route,
+            **{
+                f"shadow_drawn_{short.lower().replace(' ', '_')}": tiles
+                for short, tiles in self.shadow_row_drawn.items()
+            },
             **{
                 f"shadow_row_name_{short.lower().replace(' ', '_')}": box
                 for short, box in self.shadow_row_names.items()
@@ -8110,6 +8263,11 @@ class Window:
         self._plan_total_from_older(saved)
         self._shadows_from_older(saved)
         self._proposals_from_older(saved)
+        self._drawn_from_older(saved)
+        # A subset saved by its name alone, as every file before D202 did, is
+        # written out in full when the project has only one so called, and
+        # the places are those of the subset now chosen.
+        self._fill_subset(keep=True)
         opened = saved.get(self.OPEN_SECTION)
         if isinstance(opened, str):
             # A title this version does not have -- a file saved before the
@@ -8136,6 +8294,23 @@ class Window:
             self.do_shadows.set(True)
         if saved.get("study_shadows") is True and saved.get("shadow_all_hours") is True:
             self.do_shadow_hours.set(True)
+
+    def _drawn_from_older(self, saved: Mapping[str, str | bool]) -> None:
+        """A preset saved while the shadow diagram was drawn one way for every
+        row, read as what it meant (D219).
+
+        Its ``shadow_plan_route`` was the one Drawn as row: live documents
+        for every row, or worksheet fills for every row. A preset that says
+        how any row is drawn is this version's, and is left alone.
+        """
+        if any(name.startswith("shadow_drawn_") for name in saved):
+            return
+        route = saved.get("shadow_plan_route")
+        if not isinstance(route, str) or not route:
+            return
+        drawn = "Live" if route == "Live 3D Documents" else "Worksheet"
+        for tiles in self.shadow_row_drawn.values():
+            tiles.set(drawn)
 
     def _proposals_from_older(self, saved: Mapping[str, str | bool]) -> None:
         """A preset saved while the compared rows were the TOD, SEARs and ADG
@@ -8321,6 +8496,8 @@ class Window:
             return
         chosen = {short for short, _role, picker in self.shadow_rows if self._listed(picker)}
         for short, widgets in groups.items():
+            self._show_rows(self.shadow_documents_panel, widgets, short in chosen)
+        for short, widgets in getattr(self, "shadow_drawn_groups", {}).items():
             self._show_rows(self.shadow_documents_panel, widgets, short in chosen)
 
     def _yield_rows(self) -> None:
@@ -8579,9 +8756,11 @@ class Window:
         # treat a blank as "none" -- the sheets at the root of the book, the
         # drawn table rather than a schedule.
         self._fill(self.combination, found.combinations, ())
+        # Blank first: a blank keeps each study's own default, and the
+        # planned state is the person's to name, not the first in the list.
+        self._fill(self.model_filter, ("", *found.renovation_filters), ())
         self._offer_plan_combination(found.combinations)
-        self._fill(self.shadow_subset, found.subsets, ())
-        self._fill(self.adg_subset, found.subsets, ())
+        self._fill_subset()
         self._fill(self.cos_schedule, (NO_SCHEDULE, *found.schedules), (NO_SCHEDULE,))
         # Blank first, and no preference: a blank keeps each view's own pen
         # set, which is what the command does, and the office's set is a
@@ -8593,7 +8772,6 @@ class Window:
         if found.overrides:
             self._fill(self.eye_override, ("", *found.overrides), ())
         self._fill(self.eye_base_combination, ("", *found.combinations), ())
-        self._fill(self.shadow_plan_combination, found.combinations, ())
         # The options as this Archicad keeps them: renovation filters in 26,
         # Design Option Combinations from 27, and the fields called so.
         self.archicad_version = found.archicad_version
@@ -8601,7 +8779,6 @@ class Window:
         for box in self.shadow_row_filters.values():
             self._fill(box, ("", *scenarios), ())
         self._scenario_words()
-        self._fill(self.shadow_study_subset, found.subsets, ())
         for box in (self.qa_from_storey, self.qa_to_storey):
             self._fill(box, ("", *found.storey_names), ())
         for box in self.qa_copies.values():
@@ -8719,6 +8896,58 @@ class Window:
         self.plan_combination.config(values=["", *values])
         if self.plan_combination.get() not in values:
             self.plan_combination.set("")
+
+    def _fill_subset(self, *, keep: bool = False) -> None:
+        """Offer the project's subsets, each written out in full, and the
+        places in the one chosen.
+
+        A name chosen alone -- a settings file from before the list was of
+        paths, or typed -- is written out in full when one subset has it, so
+        the box says where the sheets will go. ``keep`` leaves a name that is
+        not the project's where it is, for loading a preset, which is checked
+        against the project as the rest of it is.
+        """
+        paths = self.options.subsets
+        typed = self.subset.get().strip()
+        if typed and typed not in paths:
+            hits = subset_matches(paths, typed)
+            if len(hits) == 1:
+                self.subset.set(paths[hits[0]])
+        if keep:
+            self.subset.config(values=list(paths))
+        else:
+            self._fill(self.subset, paths, ())
+        self._offer_places()
+
+    def _offer_places(self) -> None:
+        """The places in the chosen subset: its two ends, and after each of
+        the sheets already in it, by their IDs. A place that is not in the
+        subset chosen now -- a sheet of the subset before -- goes back to
+        the end."""
+        held = dict(self.options.subset_sheets).get(self.subset.get().strip(), ())
+        places = (PLACE_AT_END, PLACE_AT_START, *(PLACE_AFTER + sheet for sheet in held))
+        self.subset_place.config(values=list(places))
+        chosen = self.subset_place.get().strip()
+        if not chosen or (chosen.startswith(PLACE_AFTER) and chosen not in places):
+            self.subset_place.set(PLACE_AT_END)
+
+    def _subset_args(self) -> list[str]:
+        """``--subset`` and the place, for the studies whose command calls its
+        subset so: the sun views, the site and the yield."""
+        chosen = self.subset.get().strip()
+        return ["--subset", chosen, *self._place_args()] if chosen else []
+
+    def _place_args(self) -> list[str]:
+        """``--layout-after`` for the place chosen, or nothing for the end --
+        and nothing at all without a subset, where there is no place to be."""
+        if not self.subset.get().strip():
+            return []
+        chosen = self.subset_place.get().strip()
+        if not chosen or chosen == PLACE_AT_END:
+            return []
+        if chosen == PLACE_AT_START:
+            return ["--layout-after", AT_START]
+        return ["--layout-after", chosen.removeprefix(PLACE_AFTER).strip()]
 
     def _fill(
         self,
@@ -8881,9 +9110,10 @@ class Window:
             "By layer": "By layer",
         },
         "Every": {"1 hour": "1 hour", "30 minutes": "30 min", "15 minutes": "15 min"},
-        "Drawn as": {
-            "Worksheet fills": "Worksheet fills",
-            "Live 3D Documents": "Live documents",
+        # How each legend row reaches the shadow diagram's sheet (D219).
+        **{
+            title: {"Worksheet": "Worksheet", "Live": "Live"}
+            for _short, _role, title, _hint, _detail in SHADOW_LEGEND_ROWS
         },
         "Plans": {
             "Sun at each hour": "Sun at each hour",
@@ -9088,20 +9318,8 @@ class Window:
             ("30 minutes", "site", "Every 30 minutes between the hours lit above."),
             ("15 minutes", "site", "Every 15 minutes between the hours lit above."),
         ),
-        "Drawn as": (
-            (
-                "Worksheet fills",
-                "site",
-                "Worksheet fills: the documents' shadows read out and drawn as fills in a "
-                "worksheet. Fast; run again to update.",
-            ),
-            (
-                "Live 3D Documents",
-                "site",
-                "Live documents: the documents themselves stacked on the sheet. They "
-                "update themselves, and are slow.",
-            ),
-        ),
+        # How each legend row reaches the shadow diagram's sheet (D219).
+        **{title: DRAWN_CHOICES for _short, _role, title, _hint, _detail in SHADOW_LEGEND_ROWS},
         "Site lands at": (
             (
                 "Project location",
@@ -9823,6 +10041,22 @@ class Window:
                 args += [flag, f"{self._row_name(short)}={','.join(layers)}"]
         return args
 
+    def _drawn_args(self) -> list[str]:
+        """How the filled legend rows reach the sheet, as flags (D219).
+
+        Every row live is the command's own stacked mode and sends nothing.
+        Otherwise ``--flat``, which draws the rows as worksheet fills, and a
+        ``--live`` for each row kept live, by the name the run gives the row.
+        """
+        filled = [short for short, _role, box in self.shadow_rows if self._listed(box)]
+        live = [short for short in filled if self.shadow_row_drawn[short].get() == "Live"]
+        if filled and len(live) == len(filled):
+            return []
+        args = ["--flat"]
+        for short in live:
+            args += ["--live", self._row_name(short)]
+        return args
+
     def _row_name(self, short: str) -> str:
         """What a legend row is called in the run: the name typed for a
         compared row, or the row's own. Never one with an ``=`` in it, which
@@ -9830,6 +10064,13 @@ class Window:
         box = getattr(self, "shadow_row_names", {}).get(short)
         typed = " ".join(box.get().replace("=", " ").split()) if box is not None else ""
         return typed or short
+
+    def _model_filter_args(self) -> list[str]:
+        """The Model section's renovation filter, by its name, for a command
+        that reads or pins the model; nothing when it is blank (D228)."""
+        box = getattr(self, "model_filter", None)
+        chosen = box.get().strip() if box is not None else ""
+        return ["--renovation-filter", chosen] if chosen else []
 
     def _row_extras(self, legend: Sequence[str]) -> list[str]:
         """The compared rows' renovation filters or design options, as the
@@ -9888,6 +10129,7 @@ class Window:
                 args += ["--hide-layer", name]
             if self.combination.get():
                 args += ["--layer-combination", self.combination.get()]
+            args += self._model_filter_args()
             # The neighbours into the model, so they shade the facade. Not as
             # --context-layer: the facade is measured on its own layers, so
             # they add nothing to its area, and naming both sides would narrow
@@ -9965,6 +10207,7 @@ class Window:
                 args += ["--livable-suffix", self.livable.get().strip()]
             if self.combination.get():
                 args += ["--layer-combination", self.combination.get()]
+            args += self._model_filter_args()
             for name in self._listed(self.hide):
                 args += ["--hide-layer", name]
             # What the Model tab says every solar study sees. This study was
@@ -9988,6 +10231,7 @@ class Window:
                 args += ["--layout-subset", self.shadow_subset.get()]
             if self.adg_subset.get():
                 args += ["--adg-subset", self.adg_subset.get()]
+            args += self._place_args()
             tables = self._tables_folder()
             if tables is not None:
                 args += ["--csv", str(tables / APARTMENTS_TABLE)]
@@ -10026,6 +10270,7 @@ class Window:
                 args += ["--require-layer", name]
             if self.combination.get():
                 args += ["--layer-combination", self.combination.get()]
+            args += self._model_filter_args()
             for name in self._listed(self.hide):
                 args += ["--hide-layer", name]
             # No ``--area`` here, though the command takes one. The ADG's
@@ -10038,6 +10283,7 @@ class Window:
                 args += ["--master-layout", self.master.get()]
             if self.adg_subset.get():
                 args += ["--zone-subset", self.adg_subset.get()]
+                args += self._place_args()
             if self.plan_combination.get():
                 args += ["--zone-view-combination", self.plan_combination.get()]
             for name in self._listed(self.context):
@@ -10103,6 +10349,10 @@ class Window:
                 "--timezone",
                 TIMEZONE,
                 *common,
+                # A layout or the 3D window in front waits for a floor plan
+                # tab to be clicked rather than stopping the run (D222).
+                "--wait-for-plan",
+                PLAN_WAIT_S,
                 *self._prefix_flag(self.prefix_shadow),
                 "--shadow-date",
                 ",".join(self._shadow_days()),
@@ -10113,19 +10363,21 @@ class Window:
             # plain set and are not sent with them.
             legend = self._legend_args()
             args += legend
-            # The worksheet route is the stacked one drawn flat, so it is
-            # asked for only with legend rows; live documents is the
-            # command's own default and sends nothing.
-            if legend and self.shadow_plan_route.get() != "Live 3D Documents":
-                args += ["--flat"]
+            # Each row drawn as worksheet fills or kept live (D219); every
+            # row live is the command's own stacked mode and sends nothing.
+            if legend:
+                args += self._drawn_args()
             args += self._row_extras(legend)
+            args += self._model_filter_args()
             if hours_from_documents:
                 args += ["--every-hour" if self.do_shadows.get() else "--every-hour-only"]
                 args += ["--every-hour-colour", SHADOW_HOURS_COLOUR]
                 if self._shadow_storey_index():
                     args += ["--every-hour-storey", self._shadow_storey_index()]
+            # The ground, in every document with the rows and nothing else (D218).
+            for name in self._listed(self.terrain_layers):
+                args += ["--terrain", name]
             for flag, named in (
-                ("--layer-combination", self.shadow_plan_combination),
                 ("--pen-set", self.shadow_plan_pen_set),
                 ("--subset", self.shadow_study_subset),
                 ("--master-layout", self.master),
@@ -10134,6 +10386,7 @@ class Window:
                     args += [flag, named.get().strip()]
             if self._shadow_times():
                 args += ["--shadow-hour", self._shadow_times()]
+            args += self._place_args()
             args += ["--year", self.YEAR]
             args += self._sheet_args()
             made.append(Job(SHADOW_JOB if self.do_shadows.get() else SHADOW_HOURS_JOB, args))
@@ -10158,6 +10411,7 @@ class Window:
             # the hours, prints the areas and draws nothing, which is what
             # the window's fills job had always sent it.
             args += ["--export", "native", "--shadow-all-hours-only", "--draw", "--sheet"]
+            args += self._model_filter_args()
             if self.shadow_grid.get().strip():
                 args += ["--shadow-grid", self.shadow_grid.get().strip()]
             args += ["--shadow-all-hours-colour", SHADOW_HOURS_COLOUR]
@@ -10173,6 +10427,7 @@ class Window:
                 args += ["--master-layout", self.master.get()]
             if self.shadow_study_subset.get():
                 args += ["--shadow-subset", self.shadow_study_subset.get()]
+                args += self._place_args()
             args += ["--year", self.YEAR]
             args += self._sheet_args()
             made.append(Job(SHADOW_HOURS_JOB, args))
@@ -10183,6 +10438,10 @@ class Window:
                 "--timezone",
                 TIMEZONE,
                 *common,
+                # A layout or the 3D window in front waits for a floor plan
+                # tab to be clicked rather than stopping the run (D222).
+                "--wait-for-plan",
+                PLAN_WAIT_S,
                 *self._prefix_flag(self.prefix_sun),
             ]
             # Only what is filled in is sent, so the command's own defaults
@@ -10197,6 +10456,7 @@ class Window:
             ):
                 if field.get().strip():
                     args += [flag, field.get().strip()]
+            args += self._model_filter_args()
             # The hours open lit at the ruleset's window, so the row shows
             # what will be drawn. Lit exactly so, nothing is sent: the
             # ruleset's own window stands, and follows it if it ever moves.
@@ -10208,6 +10468,9 @@ class Window:
                 args += ["--hour", hours]
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
+            # Filed with every other study's sheets: before D202 the sun
+            # views alone were left at the root of the book.
+            args += self._subset_args()
             args += ["--year", self.YEAR]
             # One run per day lit on the views' own row. Each carries its own
             # date, and a command names everything it makes after the day it
@@ -10265,6 +10528,7 @@ class Window:
         # command, having nobody to ask, stops at the first sheet.
         if self.master.get():
             shared += ["--master-layout", self.master.get()]
+        shared += self._subset_args()
 
         def only(output: str) -> list[str]:
             """The one sheet this run makes, and the others switched off."""
@@ -10615,6 +10879,7 @@ class Window:
             args += ["--view", self.yield_view.get().strip()]
         if self.master.get():
             args += ["--master-layout", self.master.get()]
+        args += self._subset_args()
         if self.yield_xlsx.get():
             wanted = self.yield_workbook.get().strip()
             tables = self._tables_folder()
@@ -10647,18 +10912,25 @@ class Window:
             return
         if any(tick.get() for _name, tick, _section in self._studies()) and not self._have_master():
             return
-        # The every-hour drawing of a named design is read out of documents
-        # too, and they are pinned to the same combination.
+        # The documents show the terrain and the legend rows and nothing else
+        # (D218): with no row nothing casts, and with no terrain the shadows
+        # land on nothing. The every-hour drawing of a named design is read
+        # out of documents too, and they show the same.
+        if self.do_shadows.get() and not self._legend_args():
+            self._write(
+                "The shadow diagram needs at least one legend row: choose the layers "
+                "of what casts the shadows in Layers and hours."
+            )
+            return
         documents = self.do_shadows.get() or (
             self.do_shadow_hours.get() and "--shadow-scenario" in self._legend_args()
         )
-        if documents and not self.shadow_plan_combination.get().strip():
-            # No office combination to fall back on (D156): the documents are
-            # pinned to this one, so it is asked for rather than guessed.
+        if documents and not self._listed(self.terrain_layers):
+            # No office default to fall back on (D156): which layers are the
+            # ground is the project's to say, so it is asked, not guessed.
             self._write(
-                "The shadow documents need a layer combination: pick the one with "
-                "the buildings and the ground under them, in the Shadow diagram's "
-                "Layers row."
+                "The shadow documents need the ground they land on: choose the "
+                "terrain layers in Layers and hours."
             )
             return
         if self.do_shadow_hours.get() and not self._designed_row():
@@ -10678,6 +10950,8 @@ class Window:
         self.lines.clear()
         self._start_log([job.label for job in queued])
         self.queued = queued
+        self.answers.clear()
+        self.failures.clear()
         self._running = True
         self._paint_run()
         self.cancel.config(state="normal")
@@ -10690,10 +10964,21 @@ class Window:
     def _next(self) -> None:
         if not self.queued:
             self._write("")
-            self._write("Done.")
+            failures = list(self.failures)
+            if failures:
+                names = ", ".join(label for label, _said in failures)
+                self._write(f"Done, but {len(failures)} to look at: {names}.")
+                if self.log is not None:
+                    self._write(f"The whole run is in {self.log.path}")
+            else:
+                self._write("Done.")
             self._finished()
+            if failures:
+                self.root.after_idle(self._tell_failure, failures)
             return
         job = self.queued.pop(0)
+        self.current = job.label
+        self.current_from = len(self.lines)
         self._write(f"── {job.label} ──")
         self._write("sun-study " + " ".join(job.args))
         self._write("")
@@ -10710,6 +10995,8 @@ class Window:
             self.run.stop()
 
     def _finished(self) -> None:
+        for ident in list(self.notices):
+            self._close_notice(ident)
         self.progress.stop()
         self.progress.config(mode="determinate", value=0)
         self.progress_row.grid_remove()
@@ -10745,12 +11032,20 @@ class Window:
             while True:
                 kind, payload = self.incoming.get_nowait()
                 if kind == "line":
-                    self._write(str(payload))
+                    message = asking.parse(str(payload))
+                    if message is not None:
+                        self._on_message(message)
+                    else:
+                        self._write(str(payload))
                     continue
                 code = int(payload)  # type: ignore[call-overload]
                 if code == 0:
                     self._next()
-                else:
+                elif code == asking.CANCELLED_EXIT:
+                    self._write("Cancelled: the study stopped before making anything.")
+                    self.queued.clear()
+                    self._finished()
+                elif self.run is not None and self.run.stopped:
                     self._write(f"[the study stopped, exit code {code}]")
                     if self.log is not None:
                         # Said on screen as well as filed: the one line left
@@ -10758,9 +11053,92 @@ class Window:
                         self._write(f"The whole run is in {self.log.path}")
                     self.queued.clear()
                     self._finished()
+                else:
+                    # A study that failed does not take the ones after it
+                    # down with it: they run, and what stopped is told at
+                    # the end, in one box (D224).
+                    said = last_words(self.lines[self.current_from :])
+                    if code == asking.PARTIAL_EXIT:
+                        # It made what it could and listed what it could not.
+                        label = f"{self.current} (finished, with parts missing)"
+                        self._write(f"[{self.current} finished, with parts missing]")
+                    else:
+                        label = self.current
+                        self._write(f"[{self.current} stopped on an error, exit code {code}]")
+                    self.failures.append((label, said))
+                    self._next()
         except queue.Empty:
             pass
         self.root.after(80, self._drain)
+
+    # -- what a running study asks (D223) ------------------------------------
+
+    def _on_message(self, message: asking.Message) -> None:
+        """A pop-up a study put up, or took down."""
+        if message.kind == "settled":
+            self._close_notice(message.ident)
+            return
+        self._write(message.readable())
+        if message.kind == "notice":
+            self._close_notice(message.ident)
+            self.notices[message.ident] = popups.Notice(self.root, message, on_stop=self._stop)
+            return
+        known = self.answers.get(message.topic) if message.topic else None
+        if known is not None:
+            # A later study on a prefix already decided for this run.
+            self._answer(message, asking.repeat_answer(known), remember=False)
+            return
+        topic = message.topic
+        self.notices[message.ident] = popups.Question(
+            self.root,
+            message,
+            on_answer=lambda chosen: self._answer(message, chosen),
+            check=(lambda typed: other_prefix_problem(topic, typed)) if topic else None,
+        )
+
+    def _answer(
+        self, message: asking.Message, chosen: asking.Answer, *, remember: bool = True
+    ) -> None:
+        """Send the study its answer, and keep it for the next on the topic."""
+        self.notices.pop(message.ident, None)
+        if remember and message.topic and chosen.key != "cancel":
+            self.answers[message.topic] = chosen
+        labels = {one.key: one.label for one in message.choices}
+        said = labels.get(chosen.key, "Cancel")
+        self._write(f"  -> {said}" + (f" {chosen.field}" if chosen.field else ""))
+        run = self.run
+        if run is None or not run.running:
+            return
+        try:
+            asking.answer(run.ask_dir, message.ident, chosen)
+        except OSError as error:
+            self._write(f"could not answer the study: {error}")
+
+    def _close_notice(self, ident: str) -> None:
+        notice = self.notices.pop(ident, None)
+        if notice is None:
+            return
+        try:
+            notice.destroy()
+        except tk.TclError:
+            pass
+
+    def _tell_failure(self, failures: Sequence[tuple[str, Sequence[str]]]) -> None:
+        """The studies that stopped on an error, in a box rather than only in
+        the note at the foot: each with its last words, the log a click away."""
+        from tkinter import messagebox
+
+        text = failure_text(failures)
+        title = (
+            "A study to look at" if len(failures) == 1 else f"{len(failures)} studies to look at"
+        )
+        if self.last_log is None or not self.last_log.is_file():
+            messagebox.showerror(title, text, parent=self.root)
+            return
+        if messagebox.askyesno(
+            title, text + "\n\nOpen the whole log?", icon="error", parent=self.root
+        ):
+            self._open_log()
 
     def _write(self, line: str) -> None:
         """Keep the line, and show it if it says anything.
