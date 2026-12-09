@@ -6131,3 +6131,70 @@ def test_the_title_blocks_width_is_not_asked_and_is_115_mm(hidden_window: Any) -
         tick.set(True)
     assert not any("--title-block-mm" in job.args for job in hidden_window.jobs())
     hidden_window.apply({"eye_title_block": "100"})
+
+
+# -- the renovation filter (D228) -----------------------------------------------------------------
+
+
+def _with(hidden_window: Any, *ticked: str) -> list[Any]:
+    for name in ("do_facade", "do_communal", "do_shadows", "do_shadow_hours", "do_sun_eyes"):
+        getattr(hidden_window, name).set(name in ticked)
+    return list(hidden_window.jobs())
+
+
+def test_the_model_sections_filter_goes_to_every_study_that_reads_the_model(
+    hidden_window: Any,
+) -> None:
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    rows["PROPOSED"].insert(0, "01 | Wall.External")
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
+    hidden_window.model_filter.set("04 Planned")
+
+    for ticked, command in (
+        ("do_facade", "massing"),
+        ("do_shadows", "shadow-plans"),
+        ("do_sun_eyes", "sun-views"),
+    ):
+        (job,) = _with(hidden_window, ticked)
+        assert job.args[0] == command
+        assert flag(job.args, "--renovation-filter") == ["04 Planned"], command
+
+
+def test_a_blank_filter_sends_nothing_and_the_commands_default_holds(
+    hidden_window: Any,
+) -> None:
+    (job,) = _with(hidden_window, "do_facade")
+    assert "--renovation-filter" not in job.args
+
+
+def test_the_proposed_row_has_a_filter_of_its_own_and_no_name(
+    hidden_window: Any,
+) -> None:
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    rows["PROPOSED"].insert(0, "01 | Wall.External")
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
+    assert "PROPOSED" in hidden_window.shadow_row_filters
+    assert "PROPOSED" not in hidden_window.shadow_row_names, "Proposed is the legend's word"
+    hidden_window.shadow_row_filters["PROPOSED"].set("Proposed only")
+    hidden_window.model_filter.set("04 Planned")
+
+    (job,) = _with(hidden_window, "do_shadows")
+
+    assert flag(job.args, "--scenario-filter") == ["PROPOSED=Proposed only"]
+    # The rest of the rows are still pinned to the Model section's.
+    assert flag(job.args, "--renovation-filter") == ["04 Planned"]
+
+
+def test_from_archicad_27_the_proposed_row_takes_a_design_option(
+    hidden_window: Any,
+) -> None:
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    rows["PROPOSED"].insert(0, "01 | Wall.External")
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
+    hidden_window.archicad_version = 27
+    hidden_window.shadow_row_filters["PROPOSED"].set("Option B")
+
+    (job,) = _with(hidden_window, "do_shadows")
+
+    assert flag(job.args, "--scenario-option") == ["PROPOSED=Option B"]
+    assert "--scenario-filter" not in job.args

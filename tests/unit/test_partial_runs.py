@@ -7,6 +7,7 @@ pop-up saying how.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -187,7 +188,7 @@ def test_the_new_worksheet_wait_is_a_pop_up_that_closes_once_it_is_open(
     looks = iter([("", "FloorPlan", ""), ("", "FloorPlan", ""), ("WS", "Worksheet", "")])
     monkeypatch.setattr(site, "_standing_in", lambda _c: next(looks))
     monkeypatch.setattr(site, "_enter", lambda _c, _d: False)
-    monkeypatch.setattr(site.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(time, "sleep", lambda _s: None)
     site._wait_until_in_front(object(), "WS", "Site | Context", wait_s=600, say=None)  # type: ignore[arg-type]
     shown = _shown(capsys.readouterr().out)
     assert [one.kind for one in shown] == ["notice", "settled"]
@@ -198,6 +199,7 @@ def test_the_new_worksheet_wait_is_a_pop_up_that_closes_once_it_is_open(
 
 
 def test_the_box_at_the_end_lists_each_study_and_why() -> None:
+    pytest.importorskip("tkinter", reason="this machine has no tkinter")
     from sun_study.app.window import failure_text
 
     text = failure_text(

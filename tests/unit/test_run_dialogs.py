@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import gc
-import tkinter as tk
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -77,7 +77,7 @@ def test_a_dialog_left_open_past_the_wait_still_stops_the_run(
 
 
 @pytest.fixture
-def shadow_run(monkeypatch: pytest.MonkeyPatch) -> None:
+def shadow_run(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(cli, "_settled_prefixes", set())
     monkeypatch.delenv(cli.IF_EXISTS_VAR, raising=False)
     monkeypatch.delenv(asking.ASK_DIR_VAR, raising=False)
@@ -185,6 +185,8 @@ def test_the_command_line_can_say_the_same_without_being_asked(
 
 
 def test_a_failed_runs_pop_up_shows_its_last_worded_lines() -> None:
+    # The window imports tkinter, which the Linux runners do not have.
+    pytest.importorskip("tkinter", reason="this machine has no tkinter")
     from sun_study.app.window import last_words
 
     lines = [
@@ -204,6 +206,7 @@ def test_a_failed_runs_pop_up_shows_its_last_worded_lines() -> None:
 
 @pytest.fixture
 def root() -> Any:
+    tk = pytest.importorskip("tkinter", reason="this machine has no tkinter")
     try:
         window = tk.Tk()
     except tk.TclError:  # pragma: no cover - a machine with no display
