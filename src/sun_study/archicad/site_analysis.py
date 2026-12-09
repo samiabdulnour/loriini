@@ -153,6 +153,13 @@ HATCH_MM = 2.5
 #: Spacing of a category's texture lines, on paper: finer than the
 #: heritage hatch, so a textured tint reads as a tone and not as stripes.
 TEXTURE_MM = 2.0
+#: The shortest polyline Archicad is sent, in the database's own metres --
+#: ground on a worksheet, paper on a layout. Archicad refuses one about a
+#: tenth of a millimetre long, and one refusal costs the whole sheet (D225).
+SHORTEST_LINE_M = 0.0005
+#: The shortest hatch or texture stroke kept, on paper: a line that only
+#: grazes a corner of an area is cut to a sliver nobody would see (D225).
+SHORTEST_STROKE_MM = 0.2
 #: The road reserve a street is drawn as on paper, by the register's function
 #: hierarchy (1 a motorway, 6 a local street, 7 and beyond a lane), in metres.
 RESERVE_M = {1: 30.0, 2: 24.0, 3: 20.0, 4: 16.0, 5: 12.0, 6: 10.0}
@@ -625,7 +632,10 @@ LAYER_GROUPS: dict[str, dict[str, str]] = {
 
 
 def _hatch_segments(
-    rings: Sequence[Sequence[Point]], spacing_m: float, angle_deg: float = 45.0
+    rings: Sequence[Sequence[Point]],
+    spacing_m: float,
+    angle_deg: float = 45.0,
+    shortest: float = SHORTEST_LINE_M,
 ) -> list[tuple[Point, Point]]:
     """Parallel lines across a polygon with holes, clipped to it.
 
@@ -633,6 +643,10 @@ def _hatch_segments(
     the polygon's edges at an even number of points, and the crossings in
     pairs are what lies inside -- the even-odd rule, which handles a hole
     and a concave outline alike.
+
+    A piece shorter than ``shortest`` is left out: a line that only grazes
+    a corner of the area is cut to a sliver, and Archicad refuses one about
+    a tenth of a millimetre long (D225).
     """
     a = math.radians(angle_deg)
     c, sn = math.cos(a), math.sin(a)
@@ -660,7 +674,7 @@ def _hatch_segments(
                 crossings.append(x1 + (y - y1) * (x2 - x1) / (y2 - y1))
         crossings.sort()
         for left, right in zip(crossings[0::2], crossings[1::2], strict=False):
-            if right - left > 1e-6:
+            if right - left >= shortest:
                 segments.append((back((left, y)), back((right, y))))
         y += spacing_m
     return segments
@@ -802,7 +816,9 @@ class Drawing:
                 # The lines of the hatch are the drawing's own, so their
                 # spacing is the sheet's and not a fill attribute's: a fill
                 # pattern scaled for 1:100 reads solid at 1:3000.
-                for segment in _hatch_segments([outer, *holes], self.mm(HATCH_MM)):
+                for segment in _hatch_segments(
+                    [outer, *holes], self.mm(HATCH_MM), shortest=self._shortest_stroke()
+                ):
                     self.lines.append(
                         Line(
                             self.layer(part),
@@ -830,6 +846,11 @@ class Drawing:
                 )
             )
 
+    def _shortest_stroke(self) -> float:
+        """The shortest hatch stroke kept, in the drawing's metres: a fifth
+        of a millimetre on paper, and never under what Archicad takes."""
+        return max(SHORTEST_LINE_M, self.mm(SHORTEST_STROKE_MM))
+
     def _texture(
         self, part: str, rings: Sequence[Sequence[Point]], texture: str, colour: str
     ) -> None:
@@ -843,7 +864,7 @@ class Drawing:
         dots = texture == "dots"
         spacing = self.mm(TEXTURE_MM * (1.6 if dots else 1.0))
         for angle in (45.0, 135.0) if texture == "cross" else (45.0,):
-            for segment in _hatch_segments(rings, spacing, angle):
+            for segment in _hatch_segments(rings, spacing, angle, shortest=self._shortest_stroke()):
                 self.lines.append(
                     Line(
                         self.layer(part),
@@ -4840,6 +4861,17 @@ def _batched(items: Sequence[dict[str, Any]], size: int) -> Iterable[list[dict[s
         yield list(items[start : start + size])
 
 
+def _polyline(points: Sequence[Point]) -> list[Point]:
+    """``points`` less any that all but repeats the one before it, or nothing
+    when fewer than two are left: Archicad refuses such a polyline, and one
+    refusal fails its whole batch and stops the sheet (D225)."""
+    kept: list[Point] = []
+    for pt in points:
+        if not kept or math.hypot(pt[0] - kept[-1][0], pt[1] - kept[-1][1]) >= SHORTEST_LINE_M:
+            kept.append(pt)
+    return kept if len(kept) >= 2 else []
+
+
 def _created(response: Any, command: str) -> list[dict[str, Any]]:
     elements = response.get("elements") if isinstance(response, dict) else None
     if not isinstance(elements, list):
@@ -4988,8 +5020,11 @@ def _flush(
 
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
+        points = _polyline(line.points)
+        if not points:
+            continue
         data = {
-            "coordinates": [{"x": x, "y": y} for x, y in line.points],
+            "coordinates": [{"x": x, "y": y} for x, y in points],
             "layerIndex": indices[line.layer],
         }
         pen = attributes.pen(line.colour)
@@ -5621,7 +5656,10 @@ def _flush_on_paper(
             continue
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
-        one_line: dict[str, Any] = {"coordinates": [{"x": x, "y": y} for x, y in line.points]}
+        points = _polyline(line.points)
+        if not points:
+            continue
+        one_line: dict[str, Any] = {"coordinates": [{"x": x, "y": y} for x, y in points]}
         pen = attributes.pen(line.colour)
         if pen is not None:
             one_line["linePenIndex"] = pen

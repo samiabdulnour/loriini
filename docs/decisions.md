@@ -7751,3 +7751,26 @@ already in the subset from an earlier run is left where it is.
 *Still not made:* a subset that is not there. The Layout Book is the
 office's, as D66 says.
 
+
+### D225 — A hatch line that grazes a corner is left out
+
+Met 9 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the sample project: the context sheet was drawn, and the site sheet stopped
+at `CreatePolylines failed for some elements: Failed to create new
+PolyLine`. The zoning hatch on that sheet had 31 lines of two points about a
+tenth of a millimetre apart: hatch lines that only grazed a corner of a zone,
+clipped to slivers. The clip kept any piece over a micrometre, Archicad
+refuses one that short, and one refusal fails its batch of 500 and the run
+with it.
+
+**The hatch.** `_hatch_segments` leaves out a piece shorter than `shortest`.
+The drawing passes a fifth of a millimetre on paper (`SHORTEST_STROKE_MM`),
+in its own metres -- 0.12 m on the ground at 1:600 -- and never less than
+`SHORTEST_LINE_M`. A stroke that short shows as nothing at any scale.
+
+**The writer.** Both writers, the worksheet's and the layout's, send each
+line through `_polyline` first: a point that all but repeats the one before
+it is dropped, and a line with fewer than two points left is not sent.
+`SHORTEST_LINE_M` is half a millimetre in the database's own metres, ground
+or paper, clear of the tenth Archicad refuses. Whatever else makes a sliver
+later costs a line nobody would see, not the sheet.
