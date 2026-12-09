@@ -1,4 +1,4 @@
-"""The site sends a subscriber to Stripe's customer portal (D202).
+"""The site sends a subscriber to Stripe's customer portal (D229).
 
 Cancelling a subscription, or changing its card or seats, happens in Stripe's
 hosted portal and nowhere else. These hold the site to pointing there: *Sign

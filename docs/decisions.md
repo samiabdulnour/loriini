@@ -7708,7 +7708,7 @@ office's call, not a run's. The sets can be emptied and deleted by hand.
 Not every wrapper was Loriini's: *Shadow footpath* is not a name Loriini
 gives, and a person dragging a worksheet to the root does the same.
 
-### D202 — Cancelling never depends on loriini.app
+### D229 — Cancelling never depends on loriini.app
 
 Asked 5 December 2026, five days before the vendor's own A$75 subscription
 renewed and after trying to cancel it from Link: *"subscribers must be able

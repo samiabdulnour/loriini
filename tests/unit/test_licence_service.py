@@ -667,7 +667,7 @@ def test_a_checkout_makes_a_licence_and_emails_its_key(tmp_path: Path) -> None:
 
 
 def test_a_subscribers_key_email_says_where_to_cancel(tmp_path: Path) -> None:
-    """D202: the portal is Stripe's own address, said to whoever Stripe bills."""
+    """D229: the portal is Stripe's own address, said to whoever Stripe bills."""
     portal = "https://billing.stripe.com/p/login/test_abc123"
     asked = Asked(tmp_path, mail=True)
 
