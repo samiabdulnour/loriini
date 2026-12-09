@@ -22,7 +22,12 @@ from sun_study.archicad.cos_schedule import schedule_names
 from sun_study.archicad.design_options import combinations as option_combinations
 from sun_study.archicad.design_options import uses_design_options
 from sun_study.archicad.layers import read_layers
-from sun_study.archicad.layout import _walk, master_layouts
+from sun_study.archicad.layout import (
+    book_entries,
+    master_layouts,
+    subset_paths,
+    subset_sheets,
+)
 from sun_study.archicad.read import read_geo_location
 from sun_study.archicad.series import ensure_model_database
 from sun_study.archicad.sun_eyes import overrides_in_views
@@ -101,7 +106,13 @@ class ProjectOptions:
     combinations: tuple[str, ...] = ()
     masters: tuple[str, ...] = ()
     subsets: tuple[str, ...] = ()
-    """Layout Book subsets, where the sheets can be filed."""
+    """Layout Book subsets, where the sheets can be filed, each written out in
+    full -- ``STATE SIGNIFICANT DEVELOPMENT APPLICATION > SHADOW DIAGRAMS`` --
+    in the book's own order (D202)."""
+
+    subset_sheets: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    """The sheets already in each subset, in order and by their IDs, for the
+    run's sheets to be placed after one of them."""
 
     schedules: tuple[str, ...] = ()
     """The Project Map's element schedules, for the communal sheets to carry."""
@@ -393,6 +404,9 @@ def options(port: int) -> ProjectOptions:
     where = attempt("project location", lambda: read_geo_location(connection))
     schedules = attempt("schedules", lambda: schedule_names(connection)) or ()
 
+    tree = (book or {}).get("navigatorItemTree")
+    entries = book_entries(tree) if isinstance(tree, dict) else []
+    paths = subset_paths(entries)
     return ProjectOptions(
         project=project,
         tapir=version,
@@ -440,15 +454,8 @@ def options(port: int) -> ProjectOptions:
                 if isinstance(entry, dict) and str(entry.get("name", "")).strip()
             )
         ),
-        subsets=tuple(
-            sorted(
-                {
-                    item.name
-                    for item in _walk((book or {}).get("navigatorItemTree") or {})
-                    if item.kind == "SubSetItem" and item.name.strip()
-                }
-            )
-        ),
+        subsets=paths,
+        subset_sheets=tuple((where, subset_sheets(entries, where)) for where in paths),
         schedules=tuple(schedules),
         storeys=tuple(
             sorted(

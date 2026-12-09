@@ -378,7 +378,7 @@ BY_LABEL: dict[str, str] = {
     "Proposed 3": "being_tested",
     "Proposed 4": "being_tested",
     "Proposed 5": "being_tested",
-    "Ground it lands on": "ground_plane",
+    "Terrain": "ground_plane",
     "Ignore ground below (m)": "ground_cut",
     "Hours": "plan_times",
     "Draw on storey": "storey_draw",

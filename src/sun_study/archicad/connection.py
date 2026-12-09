@@ -48,7 +48,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from sun_study import ADDON_FILE
+from sun_study import ADDON_FILE, asking
 
 __all__ = [
     "DEFAULT_TIMEOUT_SECONDS",
@@ -329,6 +329,14 @@ INPUT_BUSY_WORDS = "ongoing user input"
 INPUT_WAIT_S = 30.0
 INPUT_PAUSE_S = 1.0
 
+#: With a window to say so in (D223), a dialog left open in Archicad -- Layer
+#: Settings is the one people meet -- is waited out too: the window puts up
+#: what to close, and the run goes on by itself once it is closed, asking
+#: again every ``DIALOG_PAUSE_S`` for up to ``DIALOG_WAIT_S``. Without a
+#: window it fails at once, as it always did: nobody is there to close it.
+DIALOG_WAIT_S = 900.0
+DIALOG_PAUSE_S = 1.0
+
 #: Replaced by the tests, so that a wait of thirty seconds costs them nothing.
 _sleep = time.sleep
 _clock = time.monotonic
@@ -485,19 +493,37 @@ class ArchicadConnection:
         """
         payload = {"command": command, "parameters": parameters or {}}
         give_up_at: float | None = None
-        while True:
-            response = self._transport.send(payload)
-            if response.get("succeeded", False):
-                return response.get("result")
-            error = response.get("error") or {}
-            if _busy_with_input(error):
+        dialog_until: float | None = None
+        shown: str | None = None
+        try:
+            while True:
+                response = self._transport.send(payload)
+                if response.get("succeeded", False):
+                    return response.get("result")
+                error = response.get("error") or {}
                 now = _clock()
-                if give_up_at is None:
-                    give_up_at = now + INPUT_WAIT_S
-                if now < give_up_at:
-                    _sleep(INPUT_PAUSE_S)
-                    continue
-            raise CommandFailedError(_explain(command, error), error.get("code"))
+                if _busy_with_input(error):
+                    if give_up_at is None:
+                        give_up_at = now + INPUT_WAIT_S
+                    if now < give_up_at:
+                        _sleep(INPUT_PAUSE_S)
+                        continue
+                if error.get("code") == BUSY_STATUS_CODE and asking.window_listening():
+                    if dialog_until is None:
+                        dialog_until = now + DIALOG_WAIT_S
+                        shown = asking.notice(
+                            "Close the dialog in Archicad",
+                            "Archicad has a dialog open -- Layer Settings, Object Settings, "
+                            "a warning -- or is in the middle of an edit, and refuses "
+                            "Loriini until it is closed. Close it with OK or Cancel: the "
+                            "study goes on by itself.",
+                        )
+                    if now < dialog_until:
+                        _sleep(DIALOG_PAUSE_S)
+                        continue
+                raise CommandFailedError(_explain(command, error), error.get("code"))
+        finally:
+            asking.settled(shown)
 
     def run_tapir(self, command: str, parameters: dict[str, Any] | None = None) -> Any:
         """Run one of Tapir's commands, as built into the Loriini add-on.

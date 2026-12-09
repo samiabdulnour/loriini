@@ -461,12 +461,16 @@ def make_sun_eye_views(
     *,
     settings: SunEyeSettings,
     folder: str | None = None,
+    skipped: list[tuple[str, str]] | None = None,
 ) -> list[tuple[SunEye, StoreyView, bool]]:
     """One view of the 3D window per instant, aimed and pinned.
 
     Aim, then save, one instant at a time: the view takes the projection the
     window has at the moment it is made. Returns each view with whether it was
     already there, because an existing view keeps the aim it was saved with.
+
+    An instant Archicad refuses is left out and the rest are made (D224):
+    given ``skipped``, each one left out is added to it with the reason.
     """
     if not eyes:
         return []
@@ -483,25 +487,33 @@ def make_sun_eye_views(
         name = _view_name(eye, of_document=False)
         reused = name in already
         if not reused:
-            aim(connection, eye)
-            response = connection.run_tapir(
-                "CreateViewsInViewMap",
-                {
-                    "viewsData": [
-                        {
-                            "navigatorItemId": {"guid": live.identifier},
-                            "name": name,
-                            "parentNavigatorItemId": {"guid": parent},
-                        }
-                    ]
-                },
-            )
-            created = _check(response, "CreateViewsInViewMap")
-            identifier = str((created[0].get("navigatorItemId") or {}).get("guid", ""))
-            if not identifier:
-                raise ArchicadError(f"CreateViewsInViewMap returned no id for {name!r}")
+            try:
+                aim(connection, eye)
+                response = connection.run_tapir(
+                    "CreateViewsInViewMap",
+                    {
+                        "viewsData": [
+                            {
+                                "navigatorItemId": {"guid": live.identifier},
+                                "name": name,
+                                "parentNavigatorItemId": {"guid": parent},
+                            }
+                        ]
+                    },
+                )
+                created = _check(response, "CreateViewsInViewMap")
+                identifier = str((created[0].get("navigatorItemId") or {}).get("guid", ""))
+                if not identifier:
+                    raise ArchicadError(f"CreateViewsInViewMap returned no id for {name!r}")
+            except ArchicadError as error:
+                if skipped is None:
+                    raise
+                skipped.append((eye.label, str(error)))
+                continue
             already[name] = identifier
         made.append((eye, StoreyView(0, name, already[name]), reused))
+    if not made:
+        return made
 
     _check(
         connection.run_tapir(
@@ -527,12 +539,16 @@ def make_sun_eye_documents(
     *,
     settings: SunEyeSettings,
     folder: str | None = None,
+    skipped: list[tuple[str, str]] | None = None,
 ) -> list[tuple[SunEye, StoreyView, bool]]:
     """One 3D Document per instant, each with its own projection, and a view of each.
 
     The document is what goes on a sheet: a drawing with its own settings,
     at a scale, rather than the live window. A document that already exists
     under the run's name is kept, since nothing can re-aim or delete it.
+
+    An instant Archicad refuses is left out and the rest are made (D224):
+    given ``skipped``, each one left out is added to it with the reason.
     """
     if not eyes:
         return []
@@ -541,31 +557,43 @@ def make_sun_eye_documents(
 
     sources: list[tuple[ModelSource, str]] = []
     reused: list[bool] = []
+    kept: list[SunEye] = []
     for eye in eyes:
         name = naming.named(f"{WORD} {eye.label}")
         if name in existing:
             sources.append((existing[name], _view_name(eye, of_document=True)))
             reused.append(True)
+            kept.append(eye)
             continue
-        response = connection.run_loriini(
-            "CreateDocumentFrom3D",
-            {
-                "name": name,
-                "referenceId": f"SE{eye.stamp}",
-                "viewAzimuth": eye.project_bearing_deg,
-                "viewAltitude": eye.altitude_deg,
-                "sun": eye.sun_for_archicad(),
-            },
-        )
-        identifier = (
-            str(((response or {}).get("databaseId") or {}).get("guid", ""))
-            if isinstance(response, dict)
-            else ""
-        )
-        if not identifier:
-            raise ArchicadError(f"CreateDocumentFrom3D for {eye.label} answered {response!r}")
+        try:
+            response = connection.run_loriini(
+                "CreateDocumentFrom3D",
+                {
+                    "name": name,
+                    "referenceId": f"SE{eye.stamp}",
+                    "viewAzimuth": eye.project_bearing_deg,
+                    "viewAltitude": eye.altitude_deg,
+                    "sun": eye.sun_for_archicad(),
+                },
+            )
+            identifier = (
+                str(((response or {}).get("databaseId") or {}).get("guid", ""))
+                if isinstance(response, dict)
+                else ""
+            )
+            if not identifier:
+                raise ArchicadError(f"CreateDocumentFrom3D for {eye.label} answered {response!r}")
+            item = _document_item(connection, name)
+        except ArchicadError as error:
+            if skipped is None:
+                raise
+            skipped.append((eye.label, str(error)))
+            continue
         reused.append(False)
-        sources.append((_document_item(connection, name), _view_name(eye, of_document=True)))
+        kept.append(eye)
+        sources.append((item, _view_name(eye, of_document=True)))
+    if not sources:
+        return []
 
     views = views_for_sources(
         connection,
@@ -589,7 +617,7 @@ def make_sun_eye_documents(
         ),
         "SetViewSettings",
     )
-    return list(zip(eyes, views, reused, strict=True))
+    return list(zip(kept, views, reused, strict=True))
 
 
 def sheet_groups(
@@ -628,33 +656,32 @@ def sheet_cells_for(
     """Equal cells on the page, as ``(xMin, yMin, xMax, yMax)`` in metres.
 
     The page less the title block strip is cut into equal cells, as many
-    across as wastes the fewest cells and then keeps them nearest square:
-    four drawings are two by two, not three and one. Given the ``aspect`` --
-    width over height -- of what the cells will hold, as many across as lets
-    it be drawn largest instead, fewest wasted cells after that: three plans
-    of a square site are two by two with one cell empty, not three tall
-    strips that hold it at half the size (D143). Layout coordinates run
-    upward from the bottom-left corner, so the first cell is put at the top
-    by counting down from the page height rather than up from zero. Each cell
-    is shrunk by ``gap_mm`` on every side, which is where the drawing's title
-    goes.
+    across as lets what they hold be drawn largest, fewest wasted cells after
+    that. ``aspect`` is the width over the height of what the cells will
+    hold; without it, it is taken as square. Four drawings are two by two,
+    not three and one; three plans of a square site are two by two with one
+    cell empty, not three tall strips that hold it at half the size (D143);
+    and seven sun eye views on an A1 are three by three, seven in two cells
+    empty, not seven strips across (D200). Wasted cells first -- the rule
+    before D200 when no shape was given -- made every prime count a row of
+    strips, since only one row or one column wastes nothing. Layout
+    coordinates run upward from the bottom-left corner, so the first cell is
+    put at the top by counting down from the page height rather than up from
+    zero. Each cell is shrunk by ``gap_mm`` on every side, which is where the
+    drawing's title goes.
     """
     if count <= 0:
         return []
     left, top, width, height = sheet.usable
     width = max(width - title_block_mm, 1.0)
-
-    def cost(columns: int) -> tuple[int, float]:
-        rows = -(-count // columns)
-        return (columns * rows - count, abs(math.log((width / columns) / (height / rows))))
+    shape = aspect or 1.0
 
     def fit(columns: int) -> tuple[float, int]:
         rows = -(-count // columns)
-        held = min((width / columns) / (aspect or 1.0), height / rows)
+        held = min((width / columns) / shape, height / rows)
         return (-round(held, 1), columns * rows - count)
 
-    choose = fit if aspect else cost
-    columns = min(range(1, count + 1), key=choose)
+    columns = min(range(1, count + 1), key=fit)
     rows = -(-count // columns)
     cell_w, cell_h = width / columns, height / rows
     cells: list[tuple[float, float, float, float]] = []

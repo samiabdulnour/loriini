@@ -19,7 +19,7 @@ drawing** panel). The table below is the two routes side by side.
 | | Shadow diagram (3D Documents) | Every hour on one drawing (fills) |
 |---|---|---|
 | Who casts the shadow | Archicad | Loriini's ray caster |
-| What a drawing shows | every legend row of an hour stacked, each in its colour where it adds to the rows above; or, with no rows, the whole shadow of what the layer combination shows | the design's shadow at every hour, a fill each, labelled by hour |
+| What a drawing shows | every legend row of an hour stacked, each in its colour where it adds to the rows above, on the terrain and nothing else | the design's shadow at every hour, a fill each, labelled by hour |
 | The areas | none | measured, in the log |
 | A larger model | whatever Archicad can display | limited by the caster's time and memory ([`larger-models.md`](larger-models.md)) |
 | Where it goes | documents, views and a combined sheet per day | fills on one plan, a view and a sheet per day |
@@ -50,7 +50,22 @@ An hour with the sun below the horizon is said and skipped. The storey
 filter is taken off the 3D window before any document is made and off every
 document after, since a document keeps the filter it was made under (D98).
 
-**The ground must be in the layer combination.** Everything the plan shows
+**The ground is named, and nothing but the ground and the rows is shown**
+([D218](decisions.md)). `--terrain` names the layers of the ground the
+shadows land on -- the terrain mesh, a site slab, the roads -- and the run
+makes `Shadow | Shadow Plans Terrain`, a combination with those layers on and
+every other layer off, which every row's combination is made from. In a 3D
+Document everything shown casts a shadow, and an office's combination shows
+whatever it was set up for: trees, temporary and no-print geometry,
+furniture. None of that is in a legend row, so its shadow was drawn in the
+first row's colour. Named, the ground is in every document and the rows are
+the only casters. Archicad lets the ground shade itself on a slope, and that
+shade is still drawn with the first row's. A terrain layer the project lacks
+stops the run, a layer in `--terrain` and in a legend row is refused, and
+`--terrain` needs at least one row: with the ground alone on, nothing casts.
+
+`--layer-combination` remains, instead of `--terrain`, for the plain set with
+no rows (below) and for a command line that names one. Everything it shows
 casts a shadow and catches one; with no terrain mesh or site slab under the
 buildings, the shadows have nothing to fall on and the plan shows roofs on a
 blank page. The first live run (Redfern, 8 October 2026) showed exactly that:
@@ -78,7 +93,7 @@ the same words -- and every row of an hour laid in one cell of one sheet.
 Archicad casts every shadow; nothing is measured or traced.
 
 ```
-sun-study shadow-plans --layer-combination "Shadow Diagrams" ^
+sun-study shadow-plans --terrain "Site Context.Terrain" ^
   --shadow-source "EXISTING=Site Context.Buildings" ^
   --shadow-source "FUTURE=Site Context.Future" ^
   --shadow-scenario "TOD=20 | Massing.TOD" ^
@@ -102,18 +117,21 @@ repeated per proposal (**Existing**, **Proposed 1**, **Proposed 2**), with
 `--existing-pen` and `--proposed-pen`. The two ways do not mix. Any `--label`
 is set aside.
 
-From the window, the rows are the **Layers and hours** panel's legend
-rows: choose layers for them and the documents are stacked. The **Every hour
+From the window, the terrain and the rows are the **Layers and hours**
+panel's: choose the terrain layers and the layers of each row, and the
+documents are stacked. The **Every hour
 on one drawing** panel takes its design from the same rows, so one
 project's documents and fills are drawn from one legend.
 
-A run then makes, from the base combination:
+A run then makes, from the terrain's combination:
 
 - **a layer combination per row**, `Shadow | Shadow Plans EXISTING`: a source
   shows its own layers and every earlier source's, a scenario every source's
-  and its own, and each hides the other rows' layers. The ground and the rest
-  keep the state the base gives them, and the site context the plain mode
-  switches on is switched on here the same way;
+  and its own, and each hides the other rows' layers. Everything else keeps
+  the state the base gives it: the terrain on and the rest off. Under
+  `--layer-combination` instead, the ground and the rest are as that
+  combination has them, and the site context the plain mode switches on is
+  switched on here the same way;
 - **a document per row and hour**, `Shadow | Shadow Plan EXISTING 21 Jun 09:00`,
   its shadows solid in the row's pen (`Solid Fill` when the project has it,
   `--shadow-fill` otherwise), and its **uncut surfaces filled in the
@@ -187,14 +205,73 @@ and the sheet in 18 s, a rerun in 12 s; the neighbours' shadow in its pen
 everywhere, and only the ground the tower adds in the proposal's -- to the
 south-west at 9, south at noon, south-east at 3.
 
-From the agent, `shadow_diagram` takes `sources` and `scenarios`, or
-`existing`, `proposals`, `existing_pen` and `proposed_pens`; its
+From the agent, `shadow_diagram` takes `terrain_layers`, and `sources` and
+`scenarios`, or `existing`, `proposals`, `existing_pen` and `proposed_pens`,
+and `live_rows` for the rows kept live when the rest are worksheet fills; its
 `shadow_every_hour` is the fills' every-hour drawing ([D160](decisions.md)).
+
+### Worksheet fills, live documents, or both
+
+The stack's documents go to the sheet one of two ways, and each legend row
+chooses its own ([D219](decisions.md)):
+
+- **Worksheet** (`--flat`): the row's shadow is read out of its documents
+  and drawn as plain fills in one worksheet per day, which the sheet shows
+  under a document with no shadows for the linework. It opens at once, a row
+  that might be built gets a dashed outline of its whole shadow, and it
+  changes only when the study is run again.
+- **Live** (`--live LABEL`, with `--flat`): the row's documents themselves
+  are stacked in every cell, as the combined sheets stack them, printed in
+  the stack's pen set and redrawn once placed. They follow the model, and
+  seven hours are seven live drawings per row.
+
+The usual split is the context as fills and the proposals live:
+
+```
+sun-study shadow-plans --terrain "Site Context.Terrain" ^
+  --shadow-source "EXISTING=Site Context.Buildings" ^
+  --shadow-source "FUTURE=Site Context.Future" ^
+  --shadow-scenario "PROPOSED=20 | Massing" ^
+  --flat --live PROPOSED
+```
+
+In each cell the drawings lie in the stack's order: the live proposals at
+the bottom, the worksheet of what stands over them with a clear background,
+so the proposal is seen only where it adds, and the linework on top. A row
+kept live is not read, which saves its share of the reading. Every row live
+is the stacked mode, `--flat` and no `--live` every row as fills.
+
+A live row can lie anywhere in the stack ([D220](decisions.md)). The rows
+drawn as fills are cut into bands at the live ones, and each band is a
+worksheet of its own: the options as fills, the design live over them, and
+the context as fills over that is
+
+```
+sun-study shadow-plans --terrain "03 | Site.Mesh" ^
+  --shadow-source "EXISTING=03 | Site Context.3D" ^
+  --shadow-scenario "LEP + 30%=01 | Floor.Structural" ^
+  --shadow-scenario "14 ST=01 | Floor.Structural" ^
+  --shadow-scenario "CURRENT PROPOSED=01 | Wall.External,01 | Floor.Structural" ^
+  --flat --live "CURRENT PROPOSED"
+```
+
+and each cell holds the options' worksheet (*Shadow Plans Flat - JUNE 21
+UNDER CURRENT PROPOSED*), the design's documents, the context's worksheet
+(*Shadow Plans Flat - JUNE 21*, as the one worksheet was always named) and
+the linework. The dashed outlines are all in the top worksheet, so they lie
+over every band as they lay over every fill.
+
+A run's View Map folders -- one a row, one a row alone for its outline, the
+roofs and the flat set -- go in one folder, *Shadow | Shadow Plans*
+([D221](decisions.md)). Archicad's API cannot delete a view or a folder, so
+a run is cleared by hand; that is one folder to delete, with its 3D
+Documents in the Project Map.
 
 ### Two sets side by side
 
-The older comparison remains: run the set twice, under two layer
-combinations, with a **set name** for each --
+The older comparison remains on the command line, where `--layer-combination`
+does: run the set twice, under two layer combinations, with a **set name**
+for each --
 
 ```
 sun-study shadow-plans --layer-combination "Shadow - Existing" --label Existing
@@ -210,20 +287,22 @@ against each other.
 From the window, the **Shadow diagram** page is four panels:
 
 - **Days studied**;
-- **Layers and hours**, which both drawings read: a layer picker per legend
-  row -- the Proposed row is the design's massing -- the hours, and the
-  sheets' subset;
+- **Layers and hours**, which both drawings read: the **Terrain** the
+  shadows land on, a layer picker per legend row -- the Proposed row is the
+  design's massing -- the hours, and the sheets' subset;
 - **Shadow diagram**, the documents, under the switch the sidebar and the
-  palette's Shadow button turn on: the layer combination, a pen set, and a
-  set name and shadow pen for a set without legend rows. Run asks for the
-  combination when it is blank. With legend rows it makes the stack and the
-  combined sheets; with none, one set. A floor plan tab must be in front in
-  Archicad when it runs;
+  palette's Shadow button turn on: each filled row drawn as **Worksheet**
+  fills or kept **Live** -- what stands as worksheet fills and the
+  proposals live unless changed -- and what a compared row is called and
+  seen under. The documents show the terrain and
+  the rows and nothing else, so Run asks for the terrain when it is blank
+  and for a row when none has layers ([D218](decisions.md)). A floor plan
+  tab must be in front in Archicad when it runs;
 - **Every hour on one drawing**, the fills, under a switch of its own: the
   design's massing -- the Proposed row, or the last row being compared,
   which the panel names -- at every hour, imported as fills into one drawing
-  with a sheet per day fitted to its shadows. The ground it lands on, the
-  storey it is drawn on and its colour, red or blue, are asked there and
+  with a sheet per day fitted to its shadows. It lands on the Terrain above;
+  the storey it is drawn on and its colour, red or blue, are asked there and
   nowhere else. Run asks for the massing when no row being compared has
   layers.
 
@@ -231,7 +310,8 @@ From a command line:
 
 ```
 sun-study shadow-plans --shadow-date 06-21 --shadow-hour 9,10,11,12,13,14,15 ^
-  --layer-combination "Shadow Diagrams" --shadow-pen 3 --subset "SHADOW DIAGRAMS"
+  --terrain "Site Context.Terrain" --shadow-source "EXISTING=Site Context.Buildings" ^
+  --shadow-scenario "PROPOSED=20 | Massing" --subset "SHADOW DIAGRAMS"
 ```
 
 `--shadow-fill "Solid Fill"`, `--shadow-background-pen` and
