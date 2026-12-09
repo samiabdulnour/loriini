@@ -3533,7 +3533,9 @@ def report_assessment(
             typer.echo(f"  wrote {write_json(json_out, result.assessment, header)}")
 
 
-def _export_by_route(connection: ArchicadConnection, out: Path, route: str) -> Path:
+def _export_by_route(
+    connection: ArchicadConnection, out: Path, route: str, renovation: str | None = None
+) -> Path:
     """Write the geometry by the route asked for, and return the file.
 
     Shared by the two commands that export, so they cannot drift on which
@@ -3546,11 +3548,26 @@ def _export_by_route(connection: ArchicadConnection, out: Path, route: str) -> P
     always exports an IFC, which is what a deliverable on the proven path
     should use; ``native`` refuses rather than fall back, which is what a
     comparison between the two needs.
+
+    ``renovation``, a renovation filter's name or guid, is what the native
+    export reads the model under (D225). An IFC is written by the translator's
+    own rules, so it is said not to apply there.
     """
+    guid = _model_filter(connection, renovation)
+    if guid is not None:
+        typer.echo(
+            f"  reading the model under the renovation filter {_filter_name(connection, guid)!r}"
+        )
+    not_in_ifc = (
+        "  the IFC is written by the translator's own rules: the renovation filter "
+        "asked for is not applied to it"
+    )
     if route == "ifc":
+        if guid is not None:
+            typer.secho(not_in_ifc, fg=typer.colors.YELLOW)
         return export_ifc(connection, out)
 
-    made = export_model(connection, out.with_suffix(".loriini"))
+    made = export_model(connection, out.with_suffix(".loriini"), renovation_filter=guid)
     if made is not None:
         return made
     if route == "native":
@@ -3563,6 +3580,8 @@ def _export_by_route(connection: ArchicadConnection, out: Path, route: str) -> P
         "IFC export; install the current build to skip it.",
         fg=typer.colors.YELLOW,
     )
+    if guid is not None:
+        typer.secho(not_in_ifc, fg=typer.colors.YELLOW)
     return export_ifc(connection, out)
 
 
@@ -3606,6 +3625,7 @@ def _export_for_massing(
     hide: Sequence[str],
     only: Sequence[str] = (),
     route: str = "auto",
+    renovation: str | None = None,
 ) -> Path:
     """Export the open project, and return where it landed.
 
@@ -3676,7 +3696,13 @@ def _export_for_massing(
         hide=tuple(hide),
     ) as plan:
         typer.echo(plan.describe())
-        written = _export_by_route(connection, out, route)
+        try:
+            written = _export_by_route(connection, out, route, renovation)
+        except ArchicadError as error:
+            # A filter the project lacks, or an add-on that cannot show one:
+            # said plainly, not as a traceback.
+            typer.secho(str(error), fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2) from error
         try:
             _refuse_stale_export(written, plan.hidden)
         except ArchicadError as error:
@@ -4310,6 +4336,17 @@ def massing(
             ),
         ),
     ] = None,
+    renovation_filter: Annotated[
+        str | None,
+        typer.Option(
+            "--renovation-filter",
+            help=(
+                "The renovation filter the model is read under, by its name in the "
+                "Renovation palette or its GUID: shown in the 3D window for the export "
+                "and put back after. Left out, the 3D window's own. The native export only."
+            ),
+        ),
+    ] = None,
     require_layer: Annotated[
         list[str] | None,
         typer.Option(
@@ -4379,6 +4416,7 @@ def massing(
             port=port,
             timeout=timeout,
             combination=layer_combination,
+            renovation=renovation_filter,
             # The zone layer with them: neither of a project's IFC
             # combinations shows Zone layers, so a study of a Zone would
             # export a model that does not contain the thing being measured.
@@ -6465,6 +6503,17 @@ def archicad_run(
             ),
         ),
     ] = None,
+    renovation_filter: Annotated[
+        str | None,
+        typer.Option(
+            "--renovation-filter",
+            help=(
+                "The renovation filter the model is read under, by its name in the "
+                "Renovation palette or its GUID: shown in the 3D window for the export "
+                "and put back after. Left out, the 3D window's own. The native export only."
+            ),
+        ),
+    ] = None,
     require_layer: Annotated[
         list[str] | None,
         typer.Option(
@@ -6679,7 +6728,9 @@ def archicad_run(
                 _warn_if_zone_layers_hidden(
                     connection, require_layer or [], role="layers named by --require-layer"
                 )
-                exported = _export_by_route(connection, destination, export_route)
+                exported = _export_by_route(
+                    connection, destination, export_route, renovation_filter
+                )
                 _refuse_stale_export(exported, plan.hidden)
         except ArchicadError as error:
             typer.secho(str(error), fg=typer.colors.RED, err=True)
@@ -7310,6 +7361,17 @@ def shadows(
     require_layer: Annotated[list[str] | None, typer.Option("--require-layer")] = None,
     hide_layer: Annotated[list[str] | None, typer.Option("--hide-layer")] = None,
     layer_combination: Annotated[str | None, typer.Option("--layer-combination")] = None,
+    renovation_filter: Annotated[
+        str | None,
+        typer.Option(
+            "--renovation-filter",
+            help=(
+                "The renovation filter the model is read under, by its name in the "
+                "Renovation palette or its GUID: shown in the 3D window for the export "
+                "and put back after. Left out, the 3D window's own. The native export only."
+            ),
+        ),
+    ] = None,
     exclude_above: Annotated[
         float | None,
         typer.Option(
@@ -7629,7 +7691,9 @@ def shadows(
                 hide=tuple(hide_layer or ()),
             ) as plan:
                 typer.echo(plan.describe())
-                exported = _export_by_route(connection, destination, export_route)
+                exported = _export_by_route(
+                    connection, destination, export_route, renovation_filter
+                )
             typer.echo(f"  model written to {exported} ({size_text(exported.stat().st_size)})")
             typer.echo(clock.said("exported the model"))
             note = oversized_export_note(exported) if exported.suffix.lower() == ".ifc" else ""
@@ -8083,8 +8147,9 @@ def sun_eye_views(
         typer.Option(
             "--renovation-filter",
             help=(
-                "GUID of the renovation filter to pin. By default the one most of the "
-                "project's views carry, which is its planned state."
+                "The renovation filter to pin, by its name in the Renovation palette "
+                "or its GUID. By default the one most of the project's views carry, "
+                "which is taken to be its planned state; the run says which."
             ),
         ),
     ] = None,
@@ -8266,7 +8331,11 @@ def sun_eye_views(
         f"  layer combination {combination!r}: {started} with {len(hidden)} zone layers hidden"
     )
 
-    guid = renovation_filter or planned_renovation_filter(connection)
+    try:
+        guid = _views_filter(connection, renovation_filter)
+    except ArchicadError as error:
+        typer.secho(f"  {error}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
     if guid is None:
         typer.secho(
             "  no view in the project carries a renovation filter; none pinned.",
@@ -8522,8 +8591,9 @@ def shadow_plan_documents(
         typer.Option(
             "--renovation-filter",
             help=(
-                "GUID of the renovation filter to pin. By default the one most of the "
-                "project's views carry, which is its planned state."
+                "The renovation filter to pin, by its name in the Renovation palette "
+                "or its GUID. By default the one most of the project's views carry, "
+                "which is taken to be its planned state; the run says which."
             ),
         ),
     ] = None,
@@ -8899,7 +8969,11 @@ def shadow_plan_documents(
             f"  the ground: {', '.join(repr(name) for name in ground)}, in every document; "
             f"nothing else is on but the legend rows ({layer_combination!r})"
         )
-    guid = renovation_filter or planned_renovation_filter(connection)
+    try:
+        guid = _views_filter(connection, renovation_filter)
+    except ArchicadError as error:
+        typer.secho(f"  {error}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
     settings = ShadowPlanSettings(
         layer_combination=layer_combination,
         renovation_filter_guid=guid,
@@ -9618,6 +9692,45 @@ def _stacked_shadow_plans(
 
 
 _GUID = re.compile(r"^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$")
+
+
+def _filter_name(connection: ArchicadConnection, guid: str) -> str:
+    """A renovation filter's name in the Renovation palette, or its guid when
+    the add-on will not say."""
+    try:
+        answer = connection.run_loriini("GetRenovationFilters", {})
+    except ArchicadError:
+        return guid
+    for one in (answer or {}).get("renovationFilters") or []:
+        if isinstance(one, dict) and str(one.get("guid", "")).casefold() == guid.casefold():
+            return str(one.get("name") or guid)
+    return guid
+
+
+def _model_filter(connection: ArchicadConnection, given: str | None) -> str | None:
+    """The renovation filter asked for, by its name or its guid, as its guid;
+    ``None`` when none was. A name the project lacks is an ``ArchicadError``."""
+    if not (given and given.strip()):
+        return None
+    return _filter_guids(connection, {"The model": given.strip()})["The model"]
+
+
+def _views_filter(connection: ArchicadConnection, given: str | None) -> str | None:
+    """The renovation filter a study's views are pinned to (D225): the one
+    asked for, else the one most of the project's views carry, which is taken
+    to be its planned state. Said either way, so the guess is never unseen."""
+    guid = _model_filter(connection, given)
+    if guid is not None:
+        typer.echo(f"  renovation filter: {_filter_name(connection, guid)!r}, as asked")
+        return guid
+    guid = planned_renovation_filter(connection)
+    if guid is not None:
+        typer.echo(
+            f"  renovation filter: {_filter_name(connection, guid)!r}, the one most of the "
+            "project's views carry; choose another in the Model section, or with "
+            "--renovation-filter"
+        )
+    return guid
 
 
 def _filter_guids(connection: ArchicadConnection, filters: Mapping[str, str]) -> dict[str, str]:

@@ -4799,7 +4799,10 @@ def test_a_run_is_kept_in_a_log_file_and_the_link_opens_it(
     hidden_window._drain()
     assert hidden_window.log is None, "closed with the run"
     text = path.read_text(encoding="utf-8")
-    assert "[the study stopped, exit code 1]" in text
+    # Since D224 a failed study is told and the queue goes on; with nothing
+    # after it, the run ends with what to look at and where the rest is.
+    assert "stopped on an error, exit code 1]" in text
+    assert "Done, but 1 to look at" in text
     assert f"The whole run is in {path}" in text
     assert hidden_window.note.cget("text") == f"The whole run is in {path}"
 
@@ -5666,8 +5669,12 @@ def test_a_compared_row_is_named_and_filtered_from_the_window(hidden_window: Any
 def test_a_compared_rows_fields_show_only_once_it_has_layers(hidden_window: Any) -> None:
     rows = {short: box for short, _role, box in hidden_window.shadow_rows}
     fields = hidden_window.shadow_row_groups
-    assert set(fields) == {"PROPOSED 2", "PROPOSED 3", "PROPOSED 4", "PROPOSED 5"}
-    assert all(len(widgets) == 4 for widgets in fields.values()), "a label and a box, twice"
+    assert set(fields) == {"PROPOSED", "PROPOSED 2", "PROPOSED 3", "PROPOSED 4", "PROPOSED 5"}
+    assert all(len(widgets) == 4 for short, widgets in fields.items() if short != "PROPOSED"), (
+        "a label and a box, twice"
+    )
+    # Proposed has a filter and no name: "Proposed" is the legend's word (D225).
+    assert len(fields["PROPOSED"]) == 2
 
     def shown(short: str) -> bool:
         return all(widget.winfo_manager() == "grid" for widget in fields[short])
@@ -5717,9 +5724,13 @@ def test_archicad_27_offers_design_options_where_26_offers_renovation_filters(
         "Proposed 3 filter",
         "Proposed 4 filter",
         "Proposed 5 filter",
+        "Proposed filter",
         "Renovation filters",
     ]
     assert hidden_window._scenarios() == ["OPTION 02", "LEP + 30% Bonus"]
+    # The Model section's planned state is offered the project's filters (D225).
+    planned = ("", "OPTION 02", "LEP + 30% Bonus")
+    assert tuple(hidden_window.model_filter.cget("values")) == planned
 
     hidden_window.options = replace(
         hidden_window.options,
@@ -5733,8 +5744,11 @@ def test_archicad_27_offers_design_options_where_26_offers_renovation_filters(
         "Proposed 3 design option",
         "Proposed 4 design option",
         "Proposed 5 design option",
+        "Proposed design option",
     ]
     assert hidden_window._scenarios() == ["Main + LEP", "Main + 12 storeys"]
+    # Every version has renovation filters: the planned state stays one.
+    assert tuple(hidden_window.model_filter.cget("values")) == planned
     box = hidden_window.shadow_row_filters["PROPOSED 2"]
     assert tuple(box.cget("values")) == ("", "Main + LEP", "Main + 12 storeys")
 

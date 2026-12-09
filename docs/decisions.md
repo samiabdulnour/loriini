@@ -8048,3 +8048,52 @@ answering. A wrong result that looks right is worse than a missing one.
 
 Not tried in Archicad: the user asked for fixes in code without runs in the
 live model.
+
+### D225 — The renovation filter is chosen in the Model section, and Proposed can have its own
+
+Asked on 9 December 2026, looking at the Shadow diagram panel: "what if proposed
+live in different renovation filter? where do i select the planned status
+anyway in loriini?" And then: "there should be option for renovation filter for
+proposed (or variation for newer archicads) and overall renovation filter used
+in MODEL section overall."
+
+The planned state could not be chosen anywhere in the window. The shadow
+diagrams and sun views pinned their documents to the filter most of the
+project's views carry, and the run did not say which filter that was. The
+solar studies read the model under whatever filter the 3D window last showed.
+Only Proposed 2-4 had a filter box. Proposed itself, the design, could not be
+given one, so a proposal kept under a filter of its own was drawn under the
+planned one.
+
+**The Model section** has a *Renovation filter* box under the layer
+combination, listing the project's filters. It is blank by default. Each study
+that reads or pins the model gets it as `--renovation-filter NAME`:
+- *Shadow diagrams and sun views* pin their documents to it. Left blank, they
+  pin them to the filter most views carry, as before. The run now names that
+  filter and says where to choose another. Both commands take the filter by
+  its name as well as its GUID.
+- *The solar studies* (facade, apartments, communal open space) and the
+  every-hour drawing read the model under it. `ExportModel` in the add-on takes
+  a `renovationFilter` guid, shows that filter in the 3D window once it is in
+  front, rebuilds the model and puts the old filter back after the read. A
+  renovation filter belongs to a window, and the floor plan's filter is not
+  the 3D window's. Left blank, the model is read under the 3D window's own
+  filter, as before. An add-on too old to take the field stops the run with
+  that said. It does not read the model under the wrong filter.
+- *The IFC route* is written by the translator's own rules, and the run says
+  the filter does not reach it.
+
+**The Proposed row** has a *Proposed filter* box. From Archicad 27 it is
+*Proposed design option*, as the other rows' boxes are. It is sent as
+`--scenario-filter PROPOSED=NAME` (or `--scenario-option`). Left blank, the
+row takes the Model section's filter. It has no name box, because "Proposed"
+is the legend's own word for the design.
+
+The yield keeps its own option list (`--renovation-filter-name`, one sheet per
+option). The Model section's filter is not sent to it.
+
+Not tried in Archicad. The add-on change needs a new build. Two things are
+unverified: that `SetActualRenovationFilter` with the 3D window in front sets
+that window's filter, and that the rebuild then takes it in. The first run that
+sets a filter should compare the export's element count with that filter shown
+by hand in the 3D window.

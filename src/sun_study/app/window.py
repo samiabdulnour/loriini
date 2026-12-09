@@ -4940,6 +4940,23 @@ class Window:
             "every layer back afterwards — so the answer does not depend on "
             "what happened to be on screen.",
         )
+        # The planned state, chosen and seen rather than guessed unseen (D225).
+        self.model_filter, row = self._combo(
+            frame,
+            row,
+            "Renovation filter",
+            "The renovation filter every study reads the model under: the planned "
+            "state. Blank: the one most of the project's views carry.",
+            "What is existing, demolished and new is in or out of the model by the "
+            "renovation filter, so it decides what casts shadow and what is "
+            "measured. The solar studies read the model under this one, shown in "
+            "the 3D window for the read and put back after; the shadow diagrams "
+            "and sun views pin their documents to it. Left blank, the shadow "
+            "diagrams and sun views take the filter most of the project's views "
+            "carry, and the solar studies the 3D window's own. A shadow row kept "
+            "under a filter of its own -- Proposed, Proposed 2 -- is given it in "
+            "the Shadow diagram panel.",
+        )
         self.require, row = self._picker(
             frame,
             row,
@@ -5678,9 +5695,38 @@ class Window:
         self.shadow_row_groups: dict[str, list[tk.Widget]] = {}
         self.shadow_documents_panel = frame
         for short, role, title, _hint, _detail in SHADOW_LEGEND_ROWS:
-            if role == "baseline" or short == "PROPOSED":
+            if role == "baseline":
                 continue
             before = {str(child) for child in frame.winfo_children()}
+            if short == "PROPOSED":
+                # Its own filter, and not its own name: Proposed is what the
+                # legend calls the design. A proposal modelled under a filter
+                # or design option of its own was drawn under the project's
+                # planned filter, with no way to say otherwise (D225).
+                at = row
+                self.shadow_row_filters[short], row = self._combo(
+                    frame,
+                    row,
+                    f"{title} filter",
+                    f"The option {title} is: its renovation filter in Archicad 26, "
+                    "its design option in 27 on. Blank: the Model section's.",
+                    "For a proposal kept under a renovation filter or a design option "
+                    "of its own. Its documents are pinned to the one chosen; blank, "
+                    "they take the Model section's renovation filter, as every other "
+                    "row does.",
+                )
+                self.scenario_labels[self._label_at(frame, at)] = (
+                    f"{title} filter",
+                    f"{title} design option",
+                )
+                self.shadow_row_groups[short] = [
+                    child
+                    for child in frame.winfo_children()
+                    if isinstance(child, tk.Widget)
+                    and str(child) not in before
+                    and child.winfo_manager() == "grid"
+                ]
+                continue
             self.shadow_row_names[short], row = self._entry(
                 frame,
                 row,
@@ -7991,6 +8037,7 @@ class Window:
             "storey_from": self.storey_from,
             "storey_to": self.storey_to,
             "layer_combination": self.combination,
+            "model_renovation_filter": self.model_filter,
             "plan_combination": self.plan_combination,
             "subject_layers": self.subject,
             "require_layers": self.require,
@@ -8682,6 +8729,9 @@ class Window:
         # treat a blank as "none" -- the sheets at the root of the book, the
         # drawn table rather than a schedule.
         self._fill(self.combination, found.combinations, ())
+        # Blank first: a blank keeps each study's own default, and the
+        # planned state is the person's to name, not the first in the list.
+        self._fill(self.model_filter, ("", *found.renovation_filters), ())
         self._offer_plan_combination(found.combinations)
         self._fill_subset()
         self._fill(self.cos_schedule, (NO_SCHEDULE, *found.schedules), (NO_SCHEDULE,))
@@ -9966,6 +10016,13 @@ class Window:
         typed = " ".join(box.get().replace("=", " ").split()) if box is not None else ""
         return typed or short
 
+    def _model_filter_args(self) -> list[str]:
+        """The Model section's renovation filter, by its name, for a command
+        that reads or pins the model; nothing when it is blank (D225)."""
+        box = getattr(self, "model_filter", None)
+        chosen = box.get().strip() if box is not None else ""
+        return ["--renovation-filter", chosen] if chosen else []
+
     def _row_extras(self, legend: Sequence[str]) -> list[str]:
         """The compared rows' renovation filters or design options, as the
         documents' command takes them, for the rows that are in ``legend``.
@@ -10023,6 +10080,7 @@ class Window:
                 args += ["--hide-layer", name]
             if self.combination.get():
                 args += ["--layer-combination", self.combination.get()]
+            args += self._model_filter_args()
             # The neighbours into the model, so they shade the facade. Not as
             # --context-layer: the facade is measured on its own layers, so
             # they add nothing to its area, and naming both sides would narrow
@@ -10100,6 +10158,7 @@ class Window:
                 args += ["--livable-suffix", self.livable.get().strip()]
             if self.combination.get():
                 args += ["--layer-combination", self.combination.get()]
+            args += self._model_filter_args()
             for name in self._listed(self.hide):
                 args += ["--hide-layer", name]
             # What the Model tab says every solar study sees. This study was
@@ -10162,6 +10221,7 @@ class Window:
                 args += ["--require-layer", name]
             if self.combination.get():
                 args += ["--layer-combination", self.combination.get()]
+            args += self._model_filter_args()
             for name in self._listed(self.hide):
                 args += ["--hide-layer", name]
             args += self._band_args() + self._glass_args() + self._angle_args()
@@ -10254,6 +10314,7 @@ class Window:
             if legend:
                 args += self._drawn_args()
             args += self._row_extras(legend)
+            args += self._model_filter_args()
             if hours_from_documents:
                 args += ["--every-hour" if self.do_shadows.get() else "--every-hour-only"]
                 args += ["--every-hour-colour", SHADOW_HOURS_COLOUR]
@@ -10296,6 +10357,7 @@ class Window:
             # the hours, prints the areas and draws nothing, which is what
             # the window's fills job had always sent it.
             args += ["--export", "native", "--shadow-all-hours-only", "--draw", "--sheet"]
+            args += self._model_filter_args()
             if self.shadow_grid.get().strip():
                 args += ["--shadow-grid", self.shadow_grid.get().strip()]
             args += ["--shadow-all-hours-colour", SHADOW_HOURS_COLOUR]
@@ -10340,6 +10402,7 @@ class Window:
             ):
                 if field.get().strip():
                     args += [flag, field.get().strip()]
+            args += self._model_filter_args()
             # The hours open lit at the ruleset's window, so the row shows
             # what will be drawn. Lit exactly so, nothing is sent: the
             # ruleset's own window stands, and follows it if it ever moves.

@@ -146,6 +146,10 @@ class PlanTransport:
         if command == "GetPlace":
             # A Sydney project keeping AEST (D135): the hours go over unchanged.
             return {"success": True, "timeZoneInMinutes": 600, "summerTime": False}
+        if command == "GetRenovationFilters":
+            # Asked only to name the filter the run pins (D225); a project
+            # whose filters go unnamed is named by guid.
+            return {"renovationFilters": []}
         raise AssertionError(f"unscripted command {command!r}")
 
     def asked(self, command: str) -> list[dict[str, Any]]:
