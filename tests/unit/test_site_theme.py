@@ -9,6 +9,7 @@ tests use, so the content is known to be the same and only the hand differs.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 from typing import cast
@@ -38,7 +39,9 @@ from tests.unit.test_site_analysis import (
     KOGARAH,
     LAT,
     LON,
+    collection,
     context_bundle,
+    polygon,
     site_bundle,
     square,
 )
@@ -139,14 +142,52 @@ def test_flamingo_sits_on_paper_with_white_streets_and_textured_tints() -> None:
     )
 
 
-def test_kingfisher_draws_the_cadastre_white_and_the_site_magenta() -> None:
-    drawing = context_drawing(context_bundle(), frame(), theme="kingfisher")
+def test_kingfisher_draws_the_cadastre_white_and_marks_the_site_in_terracotta() -> None:
+    """D227: the lot on white in a white contour, in a tenth of the
+    terracotta inside a fine dash-dot line of it; the building on it white,
+    hatched in the terracotta inside a line of it."""
+    bundle = context_bundle()
+    bundle.buildings = (osm.Building(LON, LAT, tuple(square(LON, LAT, 8.0))),)
+    drawing = context_drawing(bundle, frame(), theme="kingfisher")
     lots = [
         line for line in drawing.lines if line.layer.endswith(".Lines") and line.weight_mm == 0.45
     ]
     assert lots and all(line.colour == "#ffffff" for line in lots)
     site = next(f for f in drawing.fills if f.element_id == "SA SITE")
-    assert site.contour == "#c2367c" and not site.wash
+    assert site.contour == "#c8553a" and not site.wash and site.dashed
+    assert site.colour == theme.blend("#c8553a", "#ffffff", 0.1) and site.weight_mm == 0.6
+    halo = [f for f in drawing.fills if f.element_id == "SA SITE CONTOUR"]
+    assert halo and drawing.fills.index(halo[0]) < drawing.fills.index(site), "under the lot"
+    assert abs(ring_area(halo[0].rings[0])) > abs(ring_area(site.rings[0])), "and round it"
+    building = next(f for f in drawing.fills if f.element_id == "SA SITE BUILDING")
+    assert building.colour == "#ffffff" and building.contour == "#c8553a"
+    hatch = [line for line in drawing.lines if line.colour == "#c8553a" and line.weight_mm == 0.25]
+    assert hatch, "hatched in the terracotta"
+    (a, b) = hatch[0].points[:2]
+    assert (b[0] - a[0]) * (b[1] - a[1]) < 0, "falling to the right"
+    under = [line for line in drawing.lines if line.part in ("Zoning", "Cadastre")]
+    for line in under:
+        for x, y in line.points:
+            assert not point_in_ring(x, y, site.rings[0]), "nothing under the lot shows on it"
+
+
+def test_kingfisher_lays_its_grounds_as_dots_and_keeps_water_flat() -> None:
+    """D227: each ground on white, a field of dots in the family's strong
+    colour about as dark as the tint it replaces; the legend's swatch the
+    same."""
+    drawing = context_drawing(context_bundle(), frame(), theme="kingfisher")
+    r3 = theme.theme("kingfisher").category("r3")
+    zone = next(f for f in drawing.fills if f.element_id.endswith("(R3)"))
+    assert zone.colour == "#ffffff"
+    dots = [line for line in drawing.lines if line.part == "Zoning" and line.dotted]
+    assert dots and all(line.colour == r3.figure for line in dots)
+    swatch = next(row for row in drawing.legend[1] if row.label == r3.label)
+    assert swatch.kind == "dots" and swatch.colour == r3.figure
+    assert swatch.density == theme.ground_density(r3.fill, r3.figure or "", r3.opacity)
+    flamingo = context_drawing(context_bundle(), frame(), theme="flamingo")
+    assert not any(line.part == "Zoning" and line.dotted for line in flamingo.lines), (
+        "Flamingo keeps its tints"
+    )
 
 
 def _off(x: float, y: float, a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -319,29 +360,62 @@ def test_a_street_strip_is_the_road_widened_with_round_ends() -> None:
 # -- the site sheet -------------------------------------------------------------
 
 
-def test_heron_draws_crown_suns_strand_winds_and_white_outlines() -> None:
+def test_heron_draws_in_black_white_and_one_yellow_orange() -> None:
+    """D227: the crowns, the strands, the outlines and the words in black;
+    the site's levels in the yellow-orange; every zone a black hatch of its
+    category's own, no tint under it; the contours dotted."""
     drawing = site_drawing(site_bundle(), frame(), theme="heron")
+    black = "#1a1a1a"
     suns = [f for f in drawing.fills if f.element_id == "SA SUN"]
     assert len(suns) == 8, "four crowns, each with its inner circle"
-    assert all(f.contour == "#6f7377" for f in suns)
+    assert all(f.contour == black for f in suns)
     winds = [f for f in drawing.fills if f.element_id == "SA WIND"]
     assert len(winds) == 9, "three strands for each of three winds"
     names = {t.text for t in drawing.texts}
     assert {"WINTER\nSUNRISE", "SUMMER\nSUNSET", "NE SUMMER\nSEA BREEZE"} <= names
     assert any(t.text == "12PM" for t in drawing.texts), "the solar hours along the arcs"
-    outline = [line for line in drawing.lines if line.colour == "#ffffff" and line.weight_mm == 0.3]
-    assert outline, "the neighbour as a white outline, not a grey mass"
+    outline = [line for line in drawing.lines if line.colour == black and line.weight_mm == 0.3]
+    assert outline, "the neighbour as a black outline, not a grey mass"
     assert not any(f.element_id == "SA BUILDINGS" for f in drawing.fills)
     levels = [t for t in drawing.texts if t.text.startswith("RL ") and t.layer.endswith(".Site")]
-    assert levels and all(t.colour == "#cf4a2e" for t in levels), "levels in Heron's red"
+    assert levels and all(t.colour == theme.HERON_ACCENT for t in levels)
     assert "3\n2 STOREY" in names and not any("RESIDENTIAL" in t for t in names if "\n" in t)
     zone = next(f for f in drawing.fills if f.element_id.endswith("(R3)"))
-    assert zone.wash and zone.colour == "#eccbb2"
+    assert zone.hatch and not zone.wash and zone.contour == black and zone.weight_mm == 0.6
+    hatch = [line for line in drawing.lines if line.part == "Zoning" and line.colour == black]
+    assert hatch and all(line.weight_mm == 0.22 for line in hatch)
+    (a, b) = hatch[0].points[:2]
+    assert (b[0] - a[0]) * (b[1] - a[1]) < 0, "R3 in lines falling to the right"
+    # Lines along (-1, 1) keep x + y; one polygon's rows come one after another.
+    offsets = [line.points[0][0] + line.points[0][1] for line in hatch]
+    steps = [abs(q - p) for p, q in pairwise(offsets) if abs(q - p) > 1e-6]
+    assert min(steps) == pytest.approx(drawing.mm(3.0) * math.sqrt(2), rel=0.01), (
+        "3 mm apart on paper"
+    )
     neighbour = next(t for t in drawing.texts if t.text == "3\n2 STOREY")
+    assert neighbour.colour == black
     assert neighbour.height_mm == pytest.approx(3.0 * 1.2), "a fifth larger"
+    contours = [line for line in drawing.lines if line.part == "Contours"]
+    assert contours and all(line.dotted and line.weight_mm == 0.7 for line in contours)
+    row = next(r for r in drawing.legend[1] if r.label.startswith("R3"))
+    assert row.kind == "hatch" and row.pattern == theme.Hatch("lines", 3.0)
 
 
-def test_kingfisher_fills_the_lots_by_zone_and_bands_the_climate() -> None:
+def test_each_zone_heron_hatches_has_a_pattern_of_its_own() -> None:
+    cats = theme.HERON_MONO.categories
+    zoned = {cat.id for cat in cats if cat.hatch is not None}
+    assert {"r2", "r3", "r4", "mixedUse", "localCentre", "commercial"} <= zoned
+    assert {"industrial", "infrastructure", "openSpace", "water"} <= zoned
+    patterns = [cat.hatch for cat in cats if cat.hatch is not None]
+    assert len(set(patterns)) == len(patterns), "no two alike"
+    assert theme.site_theme("heron").template is theme.HERON_MONO
+    assert theme.theme("heron").site == "#cf4a2e", "the context Heron keeps the office palette"
+
+
+def test_kingfisher_fills_the_lots_by_zone_and_dots_the_climate() -> None:
+    """D227: the buildings white in a vivid line of their family's colour,
+    finely hatched; the site's tint under them; the sun's and the winds'
+    crescents as bitmaps of dots."""
     bundle = site_bundle()
     bundle.all_lots = bundle.site_lots
     drawing = site_drawing(bundle, frame(), theme="kingfisher")
@@ -349,13 +423,53 @@ def test_kingfisher_fills_the_lots_by_zone_and_bands_the_climate() -> None:
     lot = next(f for f in drawing.fills if f.element_id == "SA R3 MEDIUM DENSITY RESIDENTIAL")
     assert lot.colour == "#f9e3f1" and lot.contour == "#ffffff"
     building = next(f for f in drawing.fills if f.element_id == "SA BUILDINGS")
-    assert building.colour == "#f8cee8" and building.contour == "#ffffff", "R3's pink, white edge"
+    edge = theme.vivid("#f8cee8", 0.5, 0.62)
+    assert building.colour == "#ffffff" and building.contour == edge and building.weight_mm == 0.7
+    hatch = [line for line in drawing.lines if line.colour == theme.blend(edge, "#ffffff", 0.55)]
+    assert hatch and all(line.weight_mm == 0.25 for line in hatch), "finely hatched"
+    (a, b) = hatch[0].points[:2]
+    assert (b[0] - a[0]) * (b[1] - a[1]) > 0, "rising to the right"
+    site = next(f for f in drawing.fills if f.element_id == "SA SITE")
+    assert site.colour == theme.blend("#c8553a", "#ffffff", 0.1)
+    assert drawing.fills.index(site) < drawing.fills.index(building), "the tint under them"
     paths = [f for f in drawing.fills if f.element_id == "SA SUN PATH"]
-    assert len(paths) == 2, "a crescent per solstice"
+    assert len(paths) > 100, "each crescent a bitmap of dots"
+    assert all(len(f.rings[0]) == 6 for f in paths)
+    band = theme.site_theme("kingfisher").look.sun_band
+    steps = {theme.blend(band[1], band[0], k / 4) for k in range(5)}
+    assert {f.colour for f in paths} <= steps and len({f.colour for f in paths}) > 1
+    winds = [f for f in drawing.fills if f.element_id == "SA WIND"]
+    assert winds and {f.colour for f in winds} == {"#5b8fd6"}
     arrows = [f for f in drawing.fills if f.element_id == "SA WIND ARROW"]
     assert len(arrows) == 27, "three arrows on each of three winds, each of three pieces"
+    assert drawing.fills.index(winds[0]) < drawing.fills.index(arrows[0]), "over the dots"
+    assert drawing.fills.index(winds[-1]) < drawing.fills.index(arrows[-1])
+    rows = {r.label: r for r in drawing.legend[1]}
+    assert rows["SUN PATH, SUMMER AND WINTER"].kind == "bitmap"
+
+
+def test_a_crescents_dots_thin_toward_its_points() -> None:
+    from sun_study.archicad.site_analysis import _dither
+
+    ring = [(0.0, 0.0), (100.0, 0.0), (100.0, 10.0), (0.0, 10.0)]
+    dots = _dither(ring, 1.0, lambda x, _y: 0.1 if x < 50 else 0.9)
+    left = sum(1 for x, _ in dots if x < 50)
+    right = len(dots) - left
+    assert left == pytest.approx(50, abs=15) and right == pytest.approx(450, abs=15)
+    assert all(0 < x < 100 and 0 < y < 10 for x, y in dots)
+
+
+def test_a_flamingo_building_on_the_site_is_drawn_in_the_sites_coral() -> None:
+    bundle = site_bundle()
+    bundle.furniture = replace(
+        bundle.furniture,
+        buildings=(osm.Building(LON, LAT, tuple(square(LON, LAT, 6.0)), levels=2),),
+    )
+    drawing = site_drawing(bundle, frame(), theme="flamingo")
+    building = next(f for f in drawing.fills if f.element_id == "SA BUILDINGS")
+    assert building.colour == "#ffffff" and building.contour == theme.CORAL
     site = next(f for f in drawing.fills if f.element_id == "SA SITE")
-    assert site.contour == "#c2367c"
+    assert drawing.fills.index(site) < drawing.fills.index(building)
 
 
 def test_flamingo_draws_white_hatched_buildings_and_the_office_marks() -> None:
@@ -415,12 +529,30 @@ def test_the_site_keeps_its_colours_on_a_toned_photograph(tmp_path: Path) -> Non
     Image.new("RGB", (100, 86), (200, 60, 60)).save(tmp_path / "aerial_0_0.jpg", "JPEG")
     bundle = site_bundle()
     bundle.aerial = Aerial((Tile("aerial_0_0.jpg", 0.0, 0.0, 1.0, 1.0),), 100, 86, str(tmp_path))
-    drawing = site_drawing(bundle, frame(), theme="heron")
+    drawing = site_drawing(bundle, frame(), theme="canary")
     (figure,) = drawing.figures
     centre = pixel(figure.path, (50, 43))
     corner = pixel(figure.path, (3, 3))
     assert centre[0] - centre[1] > 80, "the site, in the middle, keeps its red"
     assert abs(corner[0] - corner[1]) < 8, "the rest is grey"
+
+
+def test_heron_greys_the_site_too_and_spares_it_the_veil(tmp_path: Path) -> None:
+    """D227: black and white and one colour, the photograph grey all over;
+    the site, unveiled, darker than the rest."""
+    pytest.importorskip("PIL")
+    from PIL import Image
+
+    Image.new("RGB", (100, 86), (200, 60, 60)).save(tmp_path / "aerial_0_0.jpg", "JPEG")
+    bundle = site_bundle()
+    bundle.aerial = Aerial((Tile("aerial_0_0.jpg", 0.0, 0.0, 1.0, 1.0),), 100, 86, str(tmp_path))
+    drawing = site_drawing(bundle, frame(), theme="heron")
+    (figure,) = drawing.figures
+    assert figure.path.endswith("aerial_0_0-mono74.jpg")
+    centre = pixel(figure.path, (50, 43))
+    corner = pixel(figure.path, (3, 3))
+    assert abs(centre[0] - centre[1]) < 8 and abs(corner[0] - corner[1]) < 8, "grey all over"
+    assert centre[0] < corner[0] - 60, "the site unveiled"
 
 
 def test_a_toned_tile_is_reused_and_a_bad_one_left_alone(tmp_path: Path) -> None:
@@ -508,6 +640,30 @@ def test_the_site_is_a_hole_in_the_zone_wash_it_lies_in() -> None:
     drawing = site_drawing(site_bundle(), frame(), theme="canary")
     zone = next(f for f in drawing.fills if f.element_id.startswith("SA R3"))
     assert len(zone.rings) == 2, "the outer ring, and the site cut out of it"
+
+
+def test_a_site_across_two_zones_is_cut_out_of_each() -> None:
+    """D227: a zone is never drawn over the site, whichever zone holds the
+    site's middle."""
+    bundle = site_bundle()
+    north = polygon(square(LON, LAT + 0.0018, 400.0), SYM_CODE="R4")
+    south = polygon(square(LON, LAT - 0.0018 + 0.00005, 400.0), SYM_CODE="R3")
+    bundle.zoning = collection(north, south)
+    drawing = site_drawing(bundle, frame(), theme="heron")
+    site = frame().ring(bundle.site_rings[0])
+    inside = [pt for line in drawing.lines if line.part == "Zoning" for pt in line.points[:1]]
+    assert inside, "both zones hatched"
+    middle = (sum(x for x, _ in site) / len(site), sum(y for _, y in site) / len(site))
+    for f in drawing.fills:
+        if f.part == "Zoning":
+            assert not point_in_ring(middle[0], middle[1], f.rings[0]) or any(
+                point_in_ring(middle[0], middle[1], r) for r in f.rings[1:]
+            )
+    for line in drawing.lines:
+        if line.part == "Zoning":
+            mx = (line.points[0][0] + line.points[-1][0]) / 2
+            my = (line.points[0][1] + line.points[-1][1]) / 2
+            assert not point_in_ring(mx, my, site), "no hatch over the site"
 
 
 def test_a_hole_that_reaches_the_sheets_edge_is_kept_just_inside_it() -> None:
@@ -734,7 +890,7 @@ def test_heron_draws_noise_as_a_white_band_beside_the_road_on_the_sites_side() -
     bundle = site_bundle()
     drawing = site_drawing(bundle, frame(), theme="heron")
     bands = [f for f in drawing.fills if f.element_id == "SA NOISE"]
-    assert bands and all(f.colour == "#ffffff" and f.contour == "#3f6fc2" for f in bands)
+    assert bands and all(f.colour == "#ffffff" and f.contour == "#1a1a1a" for f in bands)
     road = frame().ring(bundle.roads[0].coords)
     site = frame().ring(bundle.site_rings[0])
     for band in bands:
@@ -763,7 +919,7 @@ def test_herons_sun_paths_are_white_bands_winters_broken_into_dashes() -> None:
     paths = [f for f in drawing.fills if f.element_id == "SA SUN PATH"]
     assert len(paths) > 5, "summer's band whole, winter's in dashes"
     assert all(
-        f.colour == "#ffffff" and f.contour == "#6f7377" and f.weight_mm == 0.7 for f in paths
+        f.colour == "#ffffff" and f.contour == "#1a1a1a" and f.weight_mm == 0.7 for f in paths
     )
     largest = max(paths, key=lambda f: abs(ring_area(f.rings[0])))
     smallest = min(paths, key=lambda f: abs(ring_area(f.rings[0])))
@@ -852,8 +1008,13 @@ def test_flamingo_and_canary_take_the_generators_settings() -> None:
     assert theme.site_theme("canary").base == "flamingo", (
         "as the generator's Canary draws on Flamingo"
     )
-    for name in ("heron", "kingfisher", "canary"):
+    for name in ("kingfisher", "canary"):
         assert theme.site_theme(name).look.lot_width_mm == 0.7, name
+    assert theme.site_theme("heron").look.lot_width_mm == 0.3, "Heron's fine black lot line"
+    assert flamingo.site_figure_style is None and flamingo.bitmap_mm is None, (
+        "what Kingfisher took up in D227 and Flamingo did not"
+    )
+    assert flamingo.sun_band == ("#f7a21b", "#ffd12e") and flamingo.noise_pen == "#3f6fc2"
 
 
 def test_a_preset_saved_under_a_former_style_name_still_draws_that_style() -> None:

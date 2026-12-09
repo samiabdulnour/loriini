@@ -1,4 +1,4 @@
-"""D225: the renovation filter is chosen, and seen, rather than guessed unseen.
+"""D228: the renovation filter is chosen, and seen, rather than guessed unseen.
 
 Asked 9 December 2026: "there should be option for renovation filter for
 proposed (or variation for newer archicads) and overall renovation filter

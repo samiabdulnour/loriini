@@ -252,17 +252,17 @@ class SiteArguments(StudyArguments):
         default=None,
         description=(
             "The context sheet's house style: flamingo (paper and four tints, the default), "
-            "kingfisher (the masterplan palette), heron (the office sheet over a grey aerial), "
-            "or canary (heron in the ePlanning zone colours): site-analyst.com's four."
+            "kingfisher (the masterplan palette in dots), heron (the office sheet over a grey "
+            "aerial), or canary (heron in the ePlanning zone colours): site-analyst.com's four."
         ),
     )
     site_theme: Literal["heron", "kingfisher", "flamingo", "canary"] | None = Field(
         default=None,
         description=(
-            "The site sheet's house style: heron (grey aerial, crown suns, the default), "
-            "kingfisher (paper, crescent sun paths), flamingo (paper, the office's drawn "
-            "marks) or canary (the classic sheet with one climate circle): site-analyst.com's "
-            "four."
+            "The site sheet's house style: heron (black and one colour over a grey aerial, crown "
+            "suns, the default), kingfisher (paper, sun paths in dots), flamingo (paper, the "
+            "office's drawn marks) or canary (the classic sheet with one climate circle): "
+            "site-analyst.com's four."
         ),
     )
     out: str | None = Field(

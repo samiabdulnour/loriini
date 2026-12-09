@@ -4940,7 +4940,7 @@ class Window:
             "every layer back afterwards — so the answer does not depend on "
             "what happened to be on screen.",
         )
-        # The planned state, chosen and seen rather than guessed unseen (D225).
+        # The planned state, chosen and seen rather than guessed unseen (D228).
         self.model_filter, row = self._combo(
             frame,
             row,
@@ -5702,7 +5702,7 @@ class Window:
                 # Its own filter, and not its own name: Proposed is what the
                 # legend calls the design. A proposal modelled under a filter
                 # or design option of its own was drawn under the project's
-                # planned filter, with no way to say otherwise (D225).
+                # planned filter, with no way to say otherwise (D228).
                 at = row
                 self.shadow_row_filters[short], row = self._combo(
                     frame,
@@ -6130,14 +6130,12 @@ class Window:
             row,
             "Style",
             "The context sheet's style, one of site-analyst.com's four. Flamingo by default.",
-            "Flamingo sits on plain paper: four tints with textures, every "
-            "street white, the buildings white, green street names. Kingfisher "
-            "is the masterplan palette, pale zone grounds, a white cadastre and "
-            "white buildings. Heron is the office sheet over a grey aerial, "
-            "white lots and lettering. Canary is Heron with the zoning in the "
-            "NSW ePlanning colours, keyed by zone code. All four are "
-            "site-analyst.com's, named as it names them; the link under this "
-            "row opens it.",
+            "Flamingo sits on plain paper: four tints with textures, every street white, the "
+            "buildings white, green street names. Kingfisher is the masterplan palette, the zone "
+            "grounds in dots, a white cadastre, white buildings and the site in terracotta. Heron "
+            "is the office sheet over a grey aerial, white lots and lettering. Canary is Heron "
+            "with the zoning in the NSW ePlanning colours, keyed by zone code. All four are "
+            "site-analyst.com's, named as it names them; the link under this row opens it.",
         )
         self.site_theme.configure(values=list(CONTEXT_STYLES), state="readonly")
         self.site_theme.set(site_theme.theme(site_theme.DEFAULT_THEME).label)
@@ -6180,14 +6178,13 @@ class Window:
             row,
             "Style",
             "The site sheet's style, one of site-analyst.com's four. Heron by default.",
-            "Heron is the grey aerial with the zones hatched in its palette, the "
-            "site in its red, the sun as an open crown and the winds as "
-            "hand-drawn strands. Kingfisher is on paper: the buildings in their "
-            "zone's colour, the sun paths as yellow crescents, the winds as "
-            "blue ones. Flamingo is on paper with the office's drawn suns and "
-            "winds. Canary is the office's classic sheet: one black circle for "
-            "the sun and the winds, the zones in the ePlanning colours. All four "
-            "are site-analyst.com's; the link under this row opens it.",
+            "Heron is black, white and one yellow-orange over a grey aerial: each zone in a black "
+            "hatch of its own, the site in the yellow-orange, the sun as an open crown and the "
+            "winds as hand-drawn strands. Kingfisher is on paper: the buildings white in a line of "
+            "their zone's colour, the site in terracotta, the sun paths and the winds as crescents "
+            "of dots. Flamingo is on paper with the office's drawn suns and winds. Canary is the "
+            "office's classic sheet: one black circle for the sun and the winds, the zones in the "
+            "ePlanning colours. All four are site-analyst.com's; the link under this row opens it.",
         )
         self.site_site_theme.configure(values=list(SITE_STYLES), state="readonly")
         self.site_site_theme.set(site_theme.site_theme(site_theme.DEFAULT_SITE_THEME).label)
@@ -10018,7 +10015,7 @@ class Window:
 
     def _model_filter_args(self) -> list[str]:
         """The Model section's renovation filter, by its name, for a command
-        that reads or pins the model; nothing when it is blank (D225)."""
+        that reads or pins the model; nothing when it is blank (D228)."""
         box = getattr(self, "model_filter", None)
         chosen = box.get().strip() if box is not None else ""
         return ["--renovation-filter", chosen] if chosen else []

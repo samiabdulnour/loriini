@@ -523,7 +523,7 @@ def export_model(
     hand. This one writes triangles, a guid, a layer and a storey, and stops.
 
     ``renovation_filter``, a guid, is shown in the 3D window for the read and
-    put back after (D225); left out, the model is what the 3D window's own
+    put back after (D228); left out, the model is what the 3D window's own
     filter shows. An add-on that cannot is an error rather than a quiet read
     under the wrong one, since what is demolished and what is new decides
     what casts shadow.

@@ -3550,7 +3550,7 @@ def _export_by_route(
     comparison between the two needs.
 
     ``renovation``, a renovation filter's name or guid, is what the native
-    export reads the model under (D225). An IFC is written by the translator's
+    export reads the model under (D228). An IFC is written by the translator's
     own rules, so it is said not to apply there.
     """
     guid = _model_filter(connection, renovation)
@@ -9716,7 +9716,7 @@ def _model_filter(connection: ArchicadConnection, given: str | None) -> str | No
 
 
 def _views_filter(connection: ArchicadConnection, given: str | None) -> str | None:
-    """The renovation filter a study's views are pinned to (D225): the one
+    """The renovation filter a study's views are pinned to (D228): the one
     asked for, else the one most of the project's views carry, which is taken
     to be its planned state. Said either way, so the guess is never unseen."""
     guid = _model_filter(connection, given)
@@ -10506,9 +10506,9 @@ def site_analysis(
         typer.Option(
             "--theme",
             help=(
-                "The context sheet's house style: flamingo (paper and four tints), kingfisher "
-                "(the masterplan palette), heron (the office sheet over a grey aerial) or canary "
-                "(heron in the ePlanning zone colours): site-analyst.com's four."
+                "The context sheet's house style: flamingo (paper and four tints), kingfisher (the "
+                "masterplan palette in dots), heron (the office sheet over a grey aerial) or "
+                "canary (heron in the ePlanning zone colours): site-analyst.com's four."
             ),
         ),
     ] = site_theme.DEFAULT_THEME,
@@ -10517,9 +10517,10 @@ def site_analysis(
         typer.Option(
             "--site-theme",
             help=(
-                "The site sheet's house style: heron (grey aerial, crown suns), kingfisher "
-                "(paper, crescent sun paths), flamingo (paper, the office's drawn marks), "
-                "or canary (the classic sheet, one climate circle): site-analyst.com's four."
+                "The site sheet's house style: heron (black and one colour over a grey aerial, "
+                "crown suns), kingfisher (paper, sun paths in dots), flamingo (paper, the office's "
+                "drawn marks), or canary (the classic sheet, one climate circle): "
+                "site-analyst.com's four."
             ),
         ),
     ] = site_theme.DEFAULT_SITE_THEME,

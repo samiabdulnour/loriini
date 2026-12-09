@@ -10,6 +10,10 @@ Ported from the office's ``au-site-analysis`` generator (``src/render/
 template.ts``), colour for colour: its four graphic templates for the
 context sheet -- Flamingo, Kingfisher, Heron, Canary -- and its four site
 themes of the same names -- site-analyst.com's four, and only those (D152).
+Brought up to the generator again on 9 December 2026 (D227): Heron's site
+sheet in black, white and one yellow-orange, its zones told apart by their
+hatches alone; Kingfisher's sheets in fine lines, its site in terracotta and
+its grounds and climate in dots.
 The office's own legend the sheets were drawn in before the themes was a
 fifth, FUSE, until then; the fields' defaults below are still its values,
 and every theme sets what it draws differently.
@@ -24,6 +28,7 @@ in the texture's ink, dotted or crossed where the texture is.
 
 from __future__ import annotations
 
+import colorsys
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -32,15 +37,20 @@ from sun_study.site import curate
 __all__ = [
     "DEFAULT_SITE_THEME",
     "DEFAULT_THEME",
+    "HERON_ACCENT",
+    "HERON_MONO",
     "LEP_ZONE_FILL",
     "SITE_ANALYST",
     "SITE_THEMES",
     "THEMES",
     "Category",
+    "Hatch",
     "SiteLook",
+    "SiteMark",
     "SiteTheme",
     "Theme",
     "blend",
+    "ground_density",
     "is_site_theme",
     "is_theme",
     "rgb_hex",
@@ -48,14 +58,28 @@ __all__ = [
     "site_theme_ids",
     "theme",
     "theme_ids",
+    "vivid",
     "zone_fill",
 ]
 
 Texture = Literal["dots", "lines", "cross"]
+Lean = Literal["fall", "rise", "flat", "up"]
 
 #: Where the four styles are from, and named: the window links to it beside
 #: the style rows and the info box credits it (D152).
 SITE_ANALYST = "https://site-analyst.com"
+
+
+@dataclass(frozen=True)
+class Hatch:
+    """A category's own hatch, where a sheet draws every zone in one ink and
+    the pattern alone tells them apart (Heron's site sheet, D227): its kind,
+    the spacing of its lines or dots on paper, and the lines' lean -- falling
+    to the right (the usual one), rising, flat or upright."""
+
+    kind: Texture
+    step_mm: float | None = None
+    lean: Lean = "fall"
 
 
 @dataclass(frozen=True)
@@ -76,6 +100,8 @@ class Category:
     """The hatch's ink; the stroke, then the fill, where unset."""
     figure: str | None = None
     """The building footprints' ink on this ground."""
+    hatch: Hatch | None = None
+    """The category's own hatch, where a sheet draws every zone in one ink."""
 
     def on_paper(self) -> str:
         """The colour a reader sees: the tint at its opacity over white."""
@@ -96,6 +122,46 @@ def blend(colour: str, over: str, opacity: float) -> str:
     a = max(0.0, min(1.0, opacity))
     top, under = curate.rgb(colour), curate.rgb(over)
     return rgb_hex(*(t * a + u * (1.0 - a) for t, u in zip(top, under, strict=True)))
+
+
+def vivid(colour: str, min_saturation: float = 0.55, max_lightness: float = 0.45) -> str:
+    """The colour made vivid enough to carry a fine line: its hue kept, its
+    saturation raised to at least ``min_saturation`` and its lightness held
+    under ``max_lightness`` (the generator's ``vivid``). A grey stays grey."""
+    r, g, b = curate.rgb(colour)
+    hue, light, sat = colorsys.rgb_to_hls(r, g, b)
+    sat = sat if sat < 0.05 else max(sat, min_saturation)
+    rr, gg, bb = colorsys.hls_to_rgb(hue, min(light, max_lightness), sat)
+    return "#" + "".join(f"{max(0, min(255, int(v * 255 + 0.5))):02x}" for v in (rr, gg, bb))
+
+
+def ground_density(ground: str, strong: str, strength: float = 1.0) -> float:
+    """How dense a zone ground's dots are, drawn in the family's strong
+    colour: about as dark on the whole as the pale tint they replace (the
+    tint at its strength, as a share of the way from white to the strong
+    colour), and never so sparse it stops reading as a field nor so dense it
+    reads solid (the generator's ``groundDensity``)."""
+    shares = [
+        (1.0 - g) / max(1.0 / 255.0, 1.0 - s)
+        for g, s in zip(curate.rgb(ground), curate.rgb(strong), strict=True)
+    ]
+    return min(0.62, max(0.25, sum(shares) / 3.0 * strength))
+
+
+@dataclass(frozen=True)
+class SiteMark:
+    """The site on a context sheet that marks it its own way (Kingfisher, as
+    its site sheet does): the lot on white in a pale tint of ``ink`` at
+    ``opacity``, inside a white contour ``contour_mm`` wide that lifts it off
+    the tints round it, its boundary a dash-dot line of ``ink`` ``line_mm``
+    heavy; and what stands on the lot filled in the ink, or (``hatch``) white,
+    finely hatched in it inside a fine line of it."""
+
+    ink: str
+    opacity: float
+    contour_mm: float
+    line_mm: float = 0.9
+    figure: Literal["fill", "hatch"] = "fill"
 
 
 @dataclass(frozen=True)
@@ -171,6 +237,13 @@ class Theme:
     zoning: Literal["categories", "lep"] = "categories"
     """The zoning: the theme's land-use categories, or each zone in its own
     NSW ePlanning colour, keyed by zone code."""
+    site_mark: SiteMark | None = None
+    """The site marked its own way; the site's colour at 0.55 in its dashed
+    line where unset."""
+    ground_dots_mm: float | None = None
+    """On paper, the zone grounds as a field of dots in each family's strong
+    colour, about as dark as the tint they replace, on a grid this many
+    millimetres across; flat tints where unset. Water stays a flat fill."""
     categories: tuple[Category, ...] = ()
 
     def category(self, identifier: str) -> Category:
@@ -308,6 +381,10 @@ F2_BLUE, F2_BLUE_GROUND = "#7b91b0", "#e0e9f6"
 F2_VIOLET, F2_VIOLET_GROUND = "#b6b2d3", "#e5e3f4"
 F2_GREY, F2_STONE_GROUND = "#c2c2bc", "#e8e8d8"
 F2_WATER, F2_MAGENTA, F2_PURPLE, F2_DOTS = "#81e0f9", "#c2367c", "#753583", "#1c1c1c"
+#: The reference's salmon, Kingfisher's site on its decks; the same hue
+#: deepened, to carry a line of type; and a red terracotta that sits with the
+#: palette's peach and coral -- the site on both Kingfisher sheets (D227).
+F2_SALMON, F2_SALMON_DEEP, F2_TERRACOTTA = "#f0bcac", "#d27b63", "#c8553a"
 
 KINGFISHER_CATEGORIES: tuple[Category, ...] = (
     Category("site", "SITE", F2_MAGENTA, 0.3),
@@ -453,11 +530,14 @@ THEMES: tuple[Theme, ...] = (
     Theme(
         "kingfisher",
         "Kingfisher",
-        "the masterplan palette: pale zone grounds, a white cadastre, peach street names",
+        "the masterplan palette: the zone grounds in dots, a white cadastre, peach street "
+        "names, the site in terracotta",
         text_scale=0.96,
         ink="#1c1c1c",
         street_ink="#e39a6f",
-        site=F2_MAGENTA,
+        # The decks' salmon; the site itself is marked in the site sheet's
+        # terracotta, as the site sheet draws it (D227).
+        site=F2_SALMON,
         dimension="#56616b",
         wind="#87959d",
         sun="#efe8d4",
@@ -484,6 +564,8 @@ THEMES: tuple[Theme, ...] = (
         places="numbers",
         disc_ink="#e39a6f",
         disc_park_ink="#8faf6a",
+        site_mark=SiteMark(F2_TERRACOTTA, 0.1, 1.4, line_mm=0.6, figure="hatch"),
+        ground_dots_mm=0.7,
         categories=KINGFISHER_CATEGORIES,
     ),
     Theme(
@@ -573,6 +655,139 @@ _ALIASES: dict[str, str] = {
 }
 
 
+# Heron's site sheet in black, white and one colour (D227): every zone a grey,
+# told apart on the site sheet by its own hatch in black -- the residential
+# zones in lines falling to the right, tighter as the density rises; the
+# centres crossed, the commercial tighter than the local; mixed use upright;
+# industry and infrastructure rising, the industry tighter; open space dotted;
+# water in flat lines -- and a yellow-orange, a coloured pencil's lead, for the
+# site and what bears on it. Its context sheet keeps the office palette.
+#: Heron's one colour (it was a brick red, and before that Heron's red).
+HERON_ACCENT = "#e8962e"
+#: Heron's black, for its lines, hatches and words.
+MONO_BLACK = "#1a1a1a"
+_MG = {
+    1: "#f3f3f3",
+    2: "#e6e6e6",
+    3: "#d9d9d9",
+    4: "#c9c9c9",
+    5: "#b5b5b5",
+    6: "#9c9c9c",
+    7: "#7d7d7d",
+    8: "#5c5c5c",
+    9: "#3f3f3f",
+}
+
+HERON_MONO_CATEGORIES: tuple[Category, ...] = (
+    Category("site", "SITE", HERON_ACCENT, 0.45),
+    Category("medical", "MEDICAL", _MG[2], 0.75, _MG[8], figure=_MG[8]),
+    Category("education", "EDUCATION", _MG[3], 0.75, _MG[8], "lines", PAPER, _MG[8]),
+    Category("childCare", "CHILD CARE / AGED CARE", _MG[1], 0.75, _MG[8], figure=_MG[8]),
+    Category(
+        "mixedUse",
+        "MIXED USE CLUSTER RESIDENTIAL/COMMERCIAL",
+        _MG[4],
+        0.7,
+        texture="dots",
+        texture_colour=_MG[8],
+        figure=_MG[8],
+        hatch=Hatch("lines", 2.0, "up"),
+    ),
+    Category(
+        "retail",
+        "ACTIVE RETAIL",
+        _MG[3],
+        0.7,
+        texture="cross",
+        texture_colour=_MG[8],
+        figure=_MG[8],
+    ),
+    Category(
+        "openSpace",
+        "OPEN SPACE",
+        _MG[2],
+        0.7,
+        texture="dots",
+        texture_colour=_MG[7],
+        figure=_MG[7],
+        hatch=Hatch("dots"),
+    ),
+    Category("community", "COMMUNITY HUB", _MG[2], 0.7, _MG[8], "cross", PAPER, _MG[8]),
+    Category(
+        "r2", "R2 LOW DENSITY RESIDENTIAL", _MG[1], 0.75, figure=_MG[6], hatch=Hatch("lines", 4.4)
+    ),
+    Category(
+        "r3", "R3 MEDIUM DENSITY RESIDENTIAL", _MG[3], 0.7, figure=_MG[7], hatch=Hatch("lines", 3.0)
+    ),
+    Category(
+        "r4",
+        "R4 HIGH DENSITY RESIDENTIAL",
+        _MG[4],
+        0.65,
+        texture="lines",
+        texture_colour=_MG[8],
+        figure=_MG[8],
+        hatch=Hatch("lines", 2.0),
+    ),
+    Category("localCentre", "LOCAL CENTRE", _MG[5], 0.65, figure=_MG[8], hatch=Hatch("cross", 3.8)),
+    Category(
+        "commercial",
+        "COMMERCIAL CENTRE",
+        _MG[5],
+        0.65,
+        texture="lines",
+        texture_colour=_MG[9],
+        figure=_MG[9],
+        hatch=Hatch("cross", 2.4),
+    ),
+    Category(
+        "industrial",
+        "GENERAL INDUSTRIAL",
+        _MG[3],
+        0.7,
+        texture="lines",
+        texture_colour=_MG[7],
+        figure=_MG[7],
+        hatch=Hatch("lines", 2.0, "rise"),
+    ),
+    Category(
+        "infrastructure",
+        "INFRASTRUCTURE FACILITY",
+        _MG[2],
+        0.75,
+        _MG[7],
+        figure=_MG[7],
+        hatch=Hatch("lines", 4.0, "rise"),
+    ),
+    Category("water", "WATERWAY", _MG[3], 0.7, hatch=Hatch("lines", 2.4, "flat")),
+    Category("railway", "RAILWAY TRACKS", _MG[2], 0.75, _MG[7], figure=_MG[7]),
+    Category("heritage", "GENERAL HERITAGE SITE", _MG[6], 0.55),
+)
+
+#: Heron as its site sheet takes it: every ink black or grey but the site's,
+#: and the mono categories. Not offered as a context style: the context Heron
+#: keeps the office palette.
+HERON_MONO: Theme = replace(
+    next(t for t in THEMES if t.id == "heron"),
+    disc_ink=MONO_BLACK,
+    disc_park_ink=_MG[9],
+    site=HERON_ACCENT,
+    dimension=MONO_BLACK,
+    wind=_MG[9],
+    sun=_MG[2],
+    road=_MG[8],
+    water=_MG[3],
+    transit=MONO_BLACK,
+    tram=MONO_BLACK,
+    rail=MONO_BLACK,
+    walk5=MONO_BLACK,
+    walk10=_MG[8],
+    bus_route=_MG[9],
+    heritage=MONO_BLACK,
+    categories=HERON_MONO_CATEGORIES,
+)
+
+
 def theme_ids() -> tuple[str, ...]:
     return tuple(t.id for t in THEMES)
 
@@ -601,14 +816,28 @@ class SiteLook:
     """How a site theme draws what the site sheet shows: which marks, in which pens."""
 
     ground: Literal["aerial", "paper"] = "aerial"
-    aerial: Literal["colour", "grey"] = "colour"
-    """The aerial outside the site in its own colours or in greyscale; the
-    site keeps its colours either way."""
+    aerial: Literal["colour", "grey", "mono"] = "colour"
+    """The aerial outside the site in its own colours or in greyscale, the
+    site keeping its colours either way; or (``mono``) all of it in
+    greyscale, the site's too, under no veil."""
     veil: float = 0.0
     """The white veil over the aerial outside the site."""
     site: str = "#e30613"
     """The site's pen: its boundary, corners and levels."""
     site_weight_mm: float = 1.0
+    site_tint: tuple[str, float] | None = None
+    """On paper, the lot's own tint: its colour and strength. The base
+    theme's site category where unset."""
+    site_figure: str | None = None
+    """What stands on the site, where the buildings are filled or white: in
+    the site's pen where unset."""
+    site_figure_style: Literal["hatch"] | None = None
+    """How what stands on the site is drawn: white, hatched in
+    ``site_figure`` inside a contour of it (Kingfisher); or, unset, as every
+    building is, in the site's pen."""
+    site_figure_hatch: tuple[float, float] = (0.5, 2.2)
+    """The site's figure's hatch: its pen and the spacing of its lines, mm."""
+    site_figure_contour_mm: float = 1.8
     dimension_ink: str = "#111111"
     """The boundary dimensions' ink."""
     fall: str = "#2456c4"
@@ -626,6 +855,14 @@ class SiteLook:
     filled in their zone family's strong colour with a white edge, or white
     with a heavy outline of the family's ink and a fine hatch in it."""
     building_edge_mm: float = 0.18
+    building_edge_vivid: bool = False
+    """A white building's line in its family's ink made vivid -- its hue
+    kept, deepened -- so a pastel family still carries a fine line."""
+    building_hatch: tuple[float, float, float] | None = None
+    """A white building's hatch: the spacing of its lines and their pen, mm,
+    and their strength over white; the texture's own where unset."""
+    outline_ink: str = "#ffffff"
+    """The outline of each building over the aerial."""
     neighbour_ink: str = "#111111"
     """The neighbours' number and storeys."""
     neighbour_zone: bool = True
@@ -636,6 +873,9 @@ class SiteLook:
     as the context theme's grounds, or not drawn."""
     zone_tint: float = 0.0
     """With ``hatch``: the tint laid under the hatch, 0 for the hatch alone."""
+    hatch_ink: str | None = None
+    """With ``hatch``: every zone's hatch and outline in this one ink, each
+    told apart by its category's own pattern, not by its family's ink."""
     heritage: bool = False
     heritage_ink: tuple[str, str] = ("#e39a3b", "#c8372d")
     """The LEP heritage items' and conservation areas' hatch inks."""
@@ -643,6 +883,8 @@ class SiteLook:
     contour_ink: str = "#a07c3f"
     contour_label_ink: str | None = None
     """The contours' levels; the ink where unset."""
+    contour_dots: bool = False
+    """The contours dotted, as a site plan draws them; a solid line else."""
     street_ink: str = "#111111"
     street_labels: Literal["plain", "band"] = "band"
     lot_ink: str = "#6f6f6f"
@@ -699,6 +941,11 @@ class SiteLook:
     sun_band: tuple[str, str] = ("#f7a21b", "#ffd12e")
     """The sun's crescent, from its rising end's colour to its noon's."""
     wind_band: str = "#4aa3e8"
+    bitmap_mm: float | None = None
+    """Where set, the banded marks -- the sun's and the winds' crescents --
+    filled as a bitmap of round dots, an ordered dither on a grid square to
+    the page this many millimetres across, thin at a crescent's points and
+    densest at its middle, not as a flat tint."""
 
 
 @dataclass(frozen=True)
@@ -710,6 +957,15 @@ class SiteTheme:
     """The context theme this draws on for what it does not set itself: the
     zones' palette and the categories' inks."""
     look: SiteLook = field(default_factory=SiteLook)
+    palette: Theme | None = None
+    """The palette the sheet is drawn under where it is not the base
+    theme's own: Heron's site sheet takes Heron in black and grey
+    (``HERON_MONO``), its context sheet keeps the office colours."""
+
+    @property
+    def template(self) -> Theme:
+        """The theme whose zones, categories and road ink the sheet draws."""
+        return self.palette or theme(self.base)
 
 
 CLIMATE_GREY = "#6f7377"
@@ -732,48 +988,58 @@ GENERATOR_SITE = {
     "rail": False,
 }
 
-# Heron: the aerial in grey outside the site, the zones hatched and tinted in
-# Heron's palette, the site, its levels and boundary dimensions in Heron's
-# red, the fall in its slate; the climate drawn quietly -- the sun, its path
-# and the winds in one grey, the contours a lighter one; the neighbours
-# white in a fine outline. Every word a fifth larger.
+# Heron: black, white and one yellow-orange, a conventional planning drawing
+# (D227). The aerial in grey, the site's too, under a lighter veil so black
+# reads on it; the site, its levels, its boundary dimensions and the FALL and
+# AREA words in the yellow-orange; the fall's arrow black. The zones are
+# hatches alone in black, each told apart by its category's own pattern
+# (``HERON_MONO_CATEGORIES``), their outlines black too; the cadastre a fine
+# black line, the neighbours black outlines with their numbers in black, the
+# street names black. The climate drawn quietly in black: the sun crowns, the
+# path, the strand winds, the noise; the contours dotted in a dark grey.
+# Every word a fifth larger.
 HERON_LOOK = SiteLook(
     **GENERATOR_SITE,  # type: ignore[arg-type]
     ground="aerial",
-    aerial="grey",
-    veil=0.55,
-    site=HERON_RED,
-    dimension_ink=HERON_RED,
-    fall=HERON_SLATE,
-    fall_ink=HERON_RED,
-    level_ink=HERON_RED,
+    aerial="mono",
+    veil=0.74,
+    site=HERON_ACCENT,
+    dimension_ink=HERON_ACCENT,
+    fall=MONO_BLACK,
+    fall_ink=HERON_ACCENT,
+    level_ink=HERON_ACCENT,
     text_scale=1.2,
     streets="none",
     buildings="outline",
     building_edge_mm=0.3,
-    neighbour_ink="#ffffff",
+    outline_ink=MONO_BLACK,
+    neighbour_ink=MONO_BLACK,
     neighbour_zone=False,
     zones="hatch",
-    zone_tint=0.55,
+    zone_tint=0.0,
+    hatch_ink=MONO_BLACK,
+    heritage_ink=(_MG[8], _MG[9]),
     contours=True,
-    contour_ink="#a9adb1",
-    contour_label_ink="#a9adb1",
-    street_ink="#ffffff",
+    contour_ink=_MG[8],
+    contour_label_ink=_MG[8],
+    contour_dots=True,
+    street_ink=MONO_BLACK,
     street_labels="plain",
-    lot_ink="#ffffff",
-    lot_width_mm=0.7,
+    # The generator's fine lot line: the ink at 60%, 0.3 mm.
+    lot_ink=blend(MONO_BLACK, PAPER, 0.6),
+    lot_width_mm=0.3,
     sun="crown",
-    sun_pen=CLIMATE_GREY,
+    sun_pen=MONO_BLACK,
     sun_fill="#ffffff",
-    sun_edge=CLIMATE_GREY,
-    sun_ink=CLIMATE_GREY,
+    sun_edge=MONO_BLACK,
+    sun_ink=MONO_BLACK,
     sun_hours=True,
     wind="strands",
-    wind_pen=CLIMATE_GREY,
-    climate_ink=CLIMATE_GREY,
+    wind_pen=MONO_BLACK,
+    climate_ink=MONO_BLACK,
     traffic_ink="#ffffff",
     noise="band",
-    noise_pen="#3f6fc2",
+    noise_pen=MONO_BLACK,
 )
 
 # Canary: the office's classic site sheet in the colours of the context
@@ -822,27 +1088,42 @@ CANARY_LOOK = SiteLook(
     parking="hatch",
 )
 
-# Kingfisher: on Kingfisher's paper, no photograph: the zones as its pale
-# grounds on the lots only, every building in its family's strong colour with
-# a white edge, the white cadastre, its peach street names, its magenta site.
-# The climate as the office drew it for this palette: each solstice's path a
-# crescent in warm yellow with the small rayed sun at each rise and set, each
-# wind a blue crescent over the quarter it blows from with white arrows on it.
+# Kingfisher: on Kingfisher's paper, no photograph, in fine lines in the
+# context sheet's palette (D227): the zones as its pale grounds on the lots
+# only, so the roads stay white; every building white in a fine line of its
+# family's colour made vivid and finely hatched in it; the white cadastre, its
+# peach street names and the neighbours' numbers in its slate. The site in a
+# red terracotta: a fine dash-dot boundary, its corners and levels, the lot in
+# the palest tint of it, and what stands on the lot white, hatched in the
+# terracotta inside a fine terracotta line. The climate in the office's marks
+# in the context sheet's own colours, filled as a bitmap of dots: each
+# solstice's path a crescent from the rail orange to the peach with the small
+# rayed sun at each rise and set, each wind a crescent in the bus routes' blue
+# with white arrows on it.
+_KINGFISHER_SLATE = "#56616b"
 KINGFISHER_LOOK = SiteLook(
     **GENERATOR_SITE,  # type: ignore[arg-type]
     ground="paper",
     aerial="colour",
     veil=0.0,
-    site=F2_MAGENTA,
-    dimension_ink="#56616b",
-    fall="#56616b",
-    fall_ink="#56616b",
-    level_ink=F2_MAGENTA,
+    site=F2_TERRACOTTA,
+    site_weight_mm=0.6,
+    site_tint=(F2_TERRACOTTA, 0.1),
+    site_figure=F2_TERRACOTTA,
+    site_figure_style="hatch",
+    site_figure_hatch=(0.25, 1.2),
+    site_figure_contour_mm=0.8,
+    dimension_ink=_KINGFISHER_SLATE,
+    fall=_KINGFISHER_SLATE,
+    fall_ink=_KINGFISHER_SLATE,
+    level_ink=F2_TERRACOTTA,
     text_scale=1.0,
     streets="none",
-    buildings="colour",
-    building_edge_mm=0.4,
-    neighbour_ink="#ffffff",
+    buildings="white",
+    building_edge_mm=0.7,
+    building_edge_vivid=True,
+    building_hatch=(1.4, 0.25, 0.55),
+    neighbour_ink=_KINGFISHER_SLATE,
     neighbour_zone=False,
     zones="fill",
     contours=True,
@@ -853,19 +1134,20 @@ KINGFISHER_LOOK = SiteLook(
     lot_ink="#ffffff",
     lot_width_mm=0.7,
     sun="band",
-    sun_pen="#f2c200",
-    sun_fill="#f5a800",
-    sun_edge="#f5a800",
-    sun_ink="#c98a00",
+    sun_pen="#e8835e",
+    sun_fill="#e8835e",
+    sun_edge="#e8835e",
+    sun_ink=F2_SALMON_DEEP,
     wind="band",
-    wind_pen="#4aa3e8",
-    climate_ink="#2f86c9",
+    wind_pen="#5b8fd6",
+    climate_ink="#5b8fd6",
     noise="band",
-    noise_pen="#3f6fc2",
+    noise_pen="#365696",
     marks_fill="#ffffff",
     marks_edge="#ffffff",
-    sun_band=("#f7a21b", "#ffd12e"),
-    wind_band="#4aa3e8",
+    sun_band=("#e8835e", "#e39a6f"),
+    wind_band="#5b8fd6",
+    bitmap_mm=0.7,
 )
 
 # Flamingo: the same paper and plan in Flamingo's palette, as its context
@@ -877,6 +1159,16 @@ KINGFISHER_LOOK = SiteLook(
 # winds on the same ring, each a pale peach shape in a fine blue outline.
 FLAMINGO_LOOK = replace(
     KINGFISHER_LOOK,
+    # What Kingfisher took up in D227 and Flamingo did not.
+    site_weight_mm=1.0,
+    site_tint=None,
+    site_figure=None,
+    site_figure_style=None,
+    building_edge_vivid=False,
+    building_hatch=None,
+    bitmap_mm=None,
+    sun_band=("#f7a21b", "#ffd12e"),
+    noise_pen="#3f6fc2",
     site=CORAL,
     level_ink=CORAL,
     street_ink="#5f9a58",
@@ -903,16 +1195,19 @@ SITE_THEMES: tuple[SiteTheme, ...] = (
     SiteTheme(
         "heron",
         "Heron",
-        "the grey aerial with the zones in Heron's palette; the site in Heron's red, "
-        "the sun crowns and the winds in grey, the contours in light grey",
+        "the grey aerial in black, white and one yellow-orange: the zones told apart by "
+        "their hatches, the site and its levels in the yellow-orange, the sun crowns, the "
+        "winds and the dotted contours in black",
         "heron",
         HERON_LOOK,
+        HERON_MONO,
     ),
     SiteTheme(
         "kingfisher",
         "Kingfisher",
-        "Kingfisher on paper, no aerial: the zones as its pale grounds, the buildings in "
-        "their family colour, the sun paths as yellow crescents, the winds as blue ones",
+        "Kingfisher on paper, no aerial, in fine lines: the zones as its pale grounds, the "
+        "buildings white in a fine line of their family colour, the site hatched in "
+        "terracotta; the sun paths and the winds as crescents of dots",
         "kingfisher",
         KINGFISHER_LOOK,
     ),
@@ -920,14 +1215,14 @@ SITE_THEMES: tuple[SiteTheme, ...] = (
         "flamingo",
         "Flamingo",
         "Flamingo on paper, as its context sheet: the zones as its tints and textures, "
-        "the buildings white and hatched; the office's suns in amber and winds in blue",
+        "the buildings white and hatched; the suns in amber and the winds in blue",
         "flamingo",
         FLAMINGO_LOOK,
     ),
     SiteTheme(
         "canary",
         "Canary",
-        "the office classic in the context Canary's colours: a grey aerial with the zones "
+        "the classic sheet in the context Canary's colours: a grey aerial with the zones "
         "in the ePlanning colours, one black circle for the sun and the winds",
         "flamingo",
         CANARY_LOOK,
