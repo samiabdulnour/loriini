@@ -237,8 +237,8 @@ def test_a_run_is_streamed_while_a_ping_is_still_answered(client: Client, fake_c
 
     result = response["result"]
     assert result["isError"] is False
-    assert result["structuredContent"] == {"exit_code": 0, "lines": 3, "stopped": False}
     text = result["content"][0]["text"]
+    assert result["structuredContent"] == {"exit_code": 0, "lines": 3, "stopped": False, "output": text}
     assert text.startswith("sun-study slow\nexit code 0, 3 lines")
     assert text.endswith("args: slow\none\ntwo")
 
