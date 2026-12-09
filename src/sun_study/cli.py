@@ -30,8 +30,8 @@ import numpy as np
 import numpy.typing as npt
 import typer
 
-from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, licence
-from sun_study.archicad import context_model, future_context, naming, shadow_flat
+from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, asking, licence
+from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
 from sun_study.archicad.area_sheet import draw_area_sheet
@@ -412,37 +412,49 @@ def _await_floor_plan(connection: ArchicadConnection, wait_s: float, why: str) -
     """
     deadline = time.monotonic() + max(0.0, wait_s)
     said = ""
-    while True:
-        try:
-            front = connection.run_tapir("GetCurrentWindowType", {})
-            where = front.get("currentWindowType") if isinstance(front, dict) else None
-        except ArchicadError as error:
+    shown: str | None = None
+    try:
+        while True:
+            try:
+                front = connection.run_tapir("GetCurrentWindowType", {})
+                where = front.get("currentWindowType") if isinstance(front, dict) else None
+            except ArchicadError as error:
+                if time.monotonic() >= deadline:
+                    raise
+                where = None
+                if not said:
+                    said = f"  Archicad is not answering yet ({error}); waiting for it."
+                    typer.echo(said)
+            if where == "FloorPlan":
+                if said:
+                    typer.echo("  a floor plan is in front; going on")
+                return
             if time.monotonic() >= deadline:
-                raise
-            where = None
-            if not said:
-                said = f"  Archicad is not answering yet ({error}); waiting for it."
-                typer.echo(said)
-        if where == "FloorPlan":
-            if said:
-                typer.echo("  a floor plan is in front; going on")
-            return
-        if time.monotonic() >= deadline:
-            typer.secho(
-                f"  Archicad has a {where or 'non-plan window'} in front. Click a floor plan "
-                f"tab first: {why}",
-                fg=typer.colors.RED,
-                err=True,
-            )
-            raise typer.Exit(code=2)
-        if where is not None and not said.startswith("  Archicad has"):
-            minutes = max(1, round(wait_s / 60.0))
-            said = (
-                f"  Archicad has a {where} in front. Click a floor plan tab: the run "
-                f"starts as soon as one is in front (waiting up to {minutes} min)."
-            )
-            typer.secho(said, fg=typer.colors.YELLOW)
-        time.sleep(PLAN_POLL_S)
+                typer.secho(
+                    f"  Archicad has a {where or 'non-plan window'} in front. Click a "
+                    f"floor plan tab first: {why}",
+                    fg=typer.colors.RED,
+                    err=True,
+                )
+                raise typer.Exit(code=2)
+            if where is not None and not said.startswith("  Archicad has"):
+                minutes = max(1, round(wait_s / 60.0))
+                said = (
+                    f"  Archicad has a {where} in front. Click a floor plan tab: the run "
+                    f"starts as soon as one is in front (waiting up to {minutes} min)."
+                )
+                typer.secho(said, fg=typer.colors.YELLOW)
+                # And in the window, where it is seen (D223): the note at the
+                # foot is where a run reports, not where a person looks.
+                shown = shown or asking.notice(
+                    "Click a floor plan tab in Archicad",
+                    f"Archicad has a {where} in front, and this study needs a floor plan. "
+                    "Click any floor plan tab in Archicad: the study starts by itself as "
+                    f"soon as one is in front. It waits up to {minutes} min.",
+                )
+            time.sleep(PLAN_POLL_S)
+    finally:
+        asking.settled(shown)
 
 
 #: Every subset option says the same about how a subset is named.
@@ -4347,7 +4359,9 @@ def massing(
         window_end=window_end,
     )
 
-    model_layer = model_layer or naming.layer("Facade")
+    # The facade layer's default is read off the prefix where it is used,
+    # after the connection: a run told to name its output afresh (D223) has
+    # its prefix changed as it connects.
 
     if not timezone:
         typer.secho(
@@ -4484,7 +4498,7 @@ def massing(
             result,
             config=config,
             spacing_m=model_grid,
-            layer_name=model_layer,
+            layer_name=model_layer or naming.layer("Facade"),
             pens=pen,
             flat_faces=model_flat,
             favorite=model_favorite,
@@ -4535,7 +4549,7 @@ def massing(
         if report_model_views(
             connection,
             layer_prefix=naming.group(),
-            skin_layer=model_layer,
+            skin_layer=model_layer or naming.layer("Facade"),
             document_name=model_document,
             scale=model_scale,
             also_hide=tuple(hide_layer or ()),
@@ -4572,7 +4586,126 @@ def massing(
 # everything short of Archicad actually answering.
 
 
+#: What a run does about output already under its prefix (D223), when there
+#: is no window to ask: ``overwrite`` -- build over it, as every run always
+#: has -- or ``rename-old`` / ``rename-new``, the window's two other choices
+#: taken without asking. A run from the window asks unless this says
+#: otherwise.
+IF_EXISTS_VAR = "SUN_STUDY_IF_EXISTS"
+IF_EXISTS_MODES = ("ask", "overwrite", "rename-old", "rename-new")
+
+#: The prefixes this process has already settled: a command connects more
+#: than once, and asking at every connection would ask the same thing twice.
+_settled_prefixes: set[str] = set()
+
+
 def _connect(
+    port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
+) -> ArchicadConnection:
+    """A connection to Archicad, with the run's earlier output settled (D223)."""
+    connection = _open_connection(port, timeout, switch_database=switch_database)
+    _settle_existing(connection)
+    return connection
+
+
+def _settle_existing(connection: ArchicadConnection) -> None:
+    """Say what happens to what the project already holds under the prefix.
+
+    Built over, as always; renamed aside under a prefix of its own, so this
+    run starts clean and the earlier set is kept as it was; or left alone,
+    with this run's output named afresh. From the window the person is asked,
+    with the names proposed and changeable; otherwise ``IF_EXISTS_VAR`` says,
+    and unset it builds over, as every run did before this existed.
+    """
+    prefix = naming.prefix()
+    if prefix in _settled_prefixes:
+        return
+    _settled_prefixes.add(prefix)
+    mode = (os.environ.get(IF_EXISTS_VAR) or "").strip().casefold()
+    if mode not in IF_EXISTS_MODES:
+        mode = "ask" if asking.window_listening() else "overwrite"
+    if mode == "overwrite":
+        # Nothing to look up: what the run finds by name it reuses, as ever.
+        return
+    try:
+        found = existing.find(connection, prefix)
+    except ArchicadError as error:
+        typer.secho(
+            f"  could not look for earlier output named {prefix!r} ({error}); "
+            "this run builds over anything of the same name, as before",
+            fg=typer.colors.YELLOW,
+        )
+        return
+    if not found:
+        return
+    total = len(found.found)
+    counts = ", ".join(found.counts())
+    old = existing.old_prefix(prefix, found.names)
+    new = existing.new_prefix(prefix, found.names)
+    typed = ""
+    if mode == "ask":
+        reply = asking.ask(
+            f"Already in the project: {prefix} ...",
+            f"The project already has {counts} named '{prefix} ...', from an earlier "
+            "run. What should this run do with them?",
+            [
+                asking.Choice(
+                    "overwrite", "Build over them: what this run makes again is replaced"
+                ),
+                asking.Choice("rename-old", "Keep them, renamed to", old),
+                asking.Choice("rename-new", "Leave them, and name this run's output", new),
+            ],
+            detail=found.examples(),
+            topic=prefix,
+        )
+        mode, typed = (reply.key, reply.field) if reply is not None else ("overwrite", "")
+    if mode == "cancel":
+        typer.secho("  Cancelled before anything was made.", fg=typer.colors.YELLOW)
+        raise typer.Exit(code=asking.CANCELLED_EXIT)
+    if mode == "rename-old":
+        target = _other_prefix(prefix, typed, old)
+        done = existing.rename_aside(connection, found, target)
+        typer.echo(f"  set the earlier output aside: {done.done} of {total} renamed '{target} ...'")
+        if done.failed:
+            shown = "; ".join(done.failed[:8]) + (" ..." if len(done.failed) > 8 else "")
+            typer.secho(
+                f"  {len(done.failed)} could not be renamed and this run builds over them "
+                f"-- in Teamwork, reserve them first: {shown}",
+                fg=typer.colors.YELLOW,
+            )
+        return
+    if mode == "rename-new":
+        target = _other_prefix(prefix, typed, new)
+        naming.set_prefix(target, default=prefix)
+        _settled_prefixes.add(target)
+        typer.echo(
+            f"  this run's output is named '{target} ...'; the {total} already named "
+            f"'{prefix} ...' are left as they are"
+        )
+        if any(existing.carries(name, target) for name in found.names):
+            typer.secho(
+                f"  '{target} ...' is in the project already too: this run builds over it",
+                fg=typer.colors.YELLOW,
+            )
+        return
+    typer.echo(f"  {total} already named '{prefix} ...' ({counts}): this run builds over them")
+
+
+def _other_prefix(prefix: str, typed: str, proposed: str) -> str:
+    """The second prefix: what was typed, unless it will not do."""
+    if not typed.strip():
+        return proposed
+    problem = existing.other_prefix_problem(prefix, typed)
+    if problem:
+        typer.secho(
+            f"  {typed.strip()!r} will not do as a name ({problem}); using {proposed!r}",
+            fg=typer.colors.YELLOW,
+        )
+        return proposed
+    return " ".join(typed.split())
+
+
+def _open_connection(
     port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
 ) -> ArchicadConnection:
     connection = ArchicadConnection(HttpTransport(port=port, timeout_seconds=timeout))
@@ -6402,11 +6535,12 @@ def archicad_run(
     # midwinter one instead of over it.
     rules = _ruleset_for(ruleset, date=date, min_sun_angle=min_sun_angle)
 
-    layer = layer or default_layer_name()
-    sheet_name = sheet_name or naming.named(naming.GROUP_WORD)
-
     connection = _connect(port, timeout)
     typer.echo(describe_connection(connection))
+    # After the connection, because the names follow the prefix and a run
+    # told to name its output afresh (D223) has it changed as it connects.
+    layer = layer or default_layer_name()
+    sheet_name = sheet_name or naming.named(naming.GROUP_WORD)
     exclude_above, exclude_below = _storey_band(
         port, timeout, above=exclude_above_storey, below=exclude_below_storey, metres=exclude_above
     )

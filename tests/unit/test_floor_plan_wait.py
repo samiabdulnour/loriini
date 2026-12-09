@@ -89,3 +89,23 @@ def test_with_no_wait_a_refused_question_is_raised_as_it_was() -> None:
     front = Front(ArchicadError("Invalid program status (ongoing user input)"))
     with pytest.raises(ArchicadError):
         cli._await_floor_plan(front, 0.0, "why")  # type: ignore[arg-type]
+
+
+def test_from_the_window_the_wait_is_a_pop_up_that_closes_itself(
+    clock: list[float],
+    tmp_path: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """D223: the note at the foot of the window is where a run reports, not
+    where a person looks; the pop-up is, and it goes once a plan is clicked."""
+    from sun_study import asking
+
+    monkeypatch.setenv(asking.ASK_DIR_VAR, str(tmp_path))
+    front = Front("Layout", "Layout", "FloorPlan")
+    cli._await_floor_plan(front, 300.0, "why")  # type: ignore[arg-type]
+    said = [asking.parse(line) for line in capsys.readouterr().out.splitlines()]
+    shown = [one for one in said if one is not None]
+    assert [one.kind for one in shown] == ["notice", "settled"]
+    assert shown[0].title == "Click a floor plan tab in Archicad"
+    assert "Layout in front" in shown[0].text

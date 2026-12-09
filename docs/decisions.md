@@ -7916,3 +7916,76 @@ waited out the same way. When the wait runs out it stops as it always did.
 The window sends five minutes; the command line's default is 0, so a script
 or the agent is refused at once as before and is not left waiting on a
 person who is not there. Loriini still moves no window.
+
+### D223 — A study asks in a pop-up: dialogs, the floor plan, and output of the same name
+
+A study run from the window could only print, and everything it needed from
+the person went into the one-line note at the foot of the window -- which
+nobody reads while working in Archicad. Three things kept stopping runs:
+
+- **A dialog left open in Archicad.** Layer Settings, mostly. Archicad
+  refuses the whole API while one is open, and the run failed on the spot
+  with "Invalid program status". It was the user's own example: "close layer
+  panel pop up, because it blocks loriini".
+- **A layout or the 3D window in front** (D222), said only in the note.
+- **Earlier output of the same name.** Everything a run makes starts with
+  its prefix, and a rerun found last time's layouts, views, documents and
+  layers by name and built over them. That was right for a rerun and wrong
+  for a set someone had signed off. The user asked to be offered three
+  choices: build over it, rename the old one, or give the new one a new
+  name.
+
+**Now.** A study can put up a pop-up in the window (`asking`). A line
+starting `@@loriini ` carries the message out as JSON. The window writes
+the answer back as a file in the folder `SUN_STUDY_ASK_DIR` names, the same
+way the stop request travels. A run with no window -- the command line, the
+agent -- has no folder named, asks nothing, and behaves as before.
+
+- **Notices** stay on top near the head of the screen, clear of Archicad's
+  own dialogs, and close by themselves once the thing is done. Each offers
+  Stop.
+  - *Close the dialog in Archicad*: with a window listening, a refusal for an
+    open dialog is retried every second for up to 15 minutes
+    (`DIALOG_WAIT_S`) instead of failing at once.
+  - *Click a floor plan tab in Archicad*: D222's wait, shown in the window.
+- **The question about earlier output** is asked once a process as a study
+  connects (`cli._settle_existing`). It is asked only if the project has
+  something under the prefix, and it says what, counted by kind, with a
+  few names. Three choices:
+  - *Build over them*: what every run did before.
+  - *Keep them, renamed to `Shadow old |`*: renamed with the add-on's
+    `RenameAttributes` (layers, combinations, pen sets, surfaces, building
+    materials), `RenameDatabase` (layouts, 3D documents, worksheets) and
+    Tapir's `RenameNavigatorItem` (the View Map's views and folders). A fill
+    stays on its layer when the layer is renamed, so the old set keeps its
+    geometry. Whatever cannot be renamed (in Teamwork, whatever is not
+    reserved) is listed, and the run builds over it.
+  - *Leave them, and name this run's output `Shadow 2 |`*: the run's prefix
+    is changed before anything is named.
+
+  Both names are proposed free of anything in the project and can be
+  changed. A name that starts with the prefix is refused, because a run under
+  the prefix would still find it. Cancel stops the study before it has made
+  anything (exit code 5, which the window reports as cancelled, not failed).
+  The window answers a later study in the same run on the same prefix as
+  the first was answered (`repeat_answer`). The shadow diagram and its
+  every-hour drawing share `Shadow |`, and asking twice would rename the
+  first one's fresh sheets as "old".
+- **A study that fails** says why in a box: its last few lines, with the
+  log a click away. A study stopped with Stop, or cancelled, does not.
+
+From the command line, `SUN_STUDY_IF_EXISTS=rename-old` or `rename-new`
+takes the same choice without asking. Unset, it builds over, as before.
+
+Two commands, `massing` and `archicad-run`, built a default name from the
+prefix before connecting. They now build it after connecting, so a new
+prefix chosen at the connection reaches it.
+
+Not tried in Archicad. The user asked for fixes in code without runs in the
+live model. On the sample project on 9 December 2026, `RenameAttributes`
+renamed 776 of 777 attributes and `RenameDatabase` renamed sections and
+worksheets. Layouts and 3D documents through `RenameDatabase`, and the View
+Map through `RenameNavigatorItem`, have not been tried. The Project Map
+answered success to `RenameNavigatorItem` and changed nothing. So the
+renames are counted by reading the project back (`rename_aside`), and
+whatever still carries the prefix is reported by name.

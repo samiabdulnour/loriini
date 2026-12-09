@@ -82,13 +82,14 @@ from tkinter import filedialog, ttk
 from tkinter import font as tkfont
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from sun_study import ADDON_FILE, PRODUCT, WEBSITE, __version__, licence, updates
+from sun_study import ADDON_FILE, PRODUCT, WEBSITE, __version__, asking, licence, updates
 from sun_study.app import (
     claude_mcp,
     icons,
     licence_box,
     motion,
     overlay,
+    popups,
     preferences,
     probe,
     run_log,
@@ -97,6 +98,7 @@ from sun_study.app import (
 from sun_study.app.runner import Run
 from sun_study.archicad import naming
 from sun_study.archicad.design_options import uses_design_options
+from sun_study.archicad.existing import other_prefix_problem
 from sun_study.archicad.layout import AT_START, subset_matches
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
@@ -3826,6 +3828,25 @@ class Job:
     args: list[str] = field(default_factory=list)
 
 
+#: How many of a failed run's last lines its pop-up shows.
+LAST_WORDS = 6
+
+
+def last_words(lines: Sequence[str], most: int = LAST_WORDS) -> list[str]:
+    """The lines that say why a run stopped: its last few with words in them.
+
+    The banner, the rules and the blank lines are spacing; the study's
+    heading and the command line the window echoes are not news. What is
+    left at the end of a failed run is the error and what to do about it.
+    """
+    worded = [
+        line.strip()
+        for line in lines
+        if line.strip(" ─") and not line.startswith(("sun-study ", "──")) and not asking.parse(line)
+    ]
+    return worded[-most:]
+
+
 class MasterChooser(tk.Toplevel):
     """Which master layout the sheets go on: one, from the project's own.
 
@@ -3914,6 +3935,11 @@ class Window:
         self.ports: list[int] = []
         self.run: Run | None = None
         self.queued: list[Job] = []
+        #: The pop-ups a running study has up, by id -- closed with it, when
+        #: it ends or is stopped -- and how each question about a prefix was
+        #: answered since Run was pressed (D223).
+        self.notices: dict[str, popups.Notice | popups.Question] = {}
+        self.answers: dict[str, asking.Answer] = {}
         #: Whether a run is under way, and whether the open Archicad lacks the
         #: add-on. The two things besides an empty queue that switch Run off;
         #: ``_paint_run`` weighs all three in one place.
@@ -10790,6 +10816,7 @@ class Window:
         self.lines.clear()
         self._start_log([job.label for job in queued])
         self.queued = queued
+        self.answers.clear()
         self._running = True
         self._paint_run()
         self.cancel.config(state="normal")
@@ -10822,6 +10849,8 @@ class Window:
             self.run.stop()
 
     def _finished(self) -> None:
+        for ident in list(self.notices):
+            self._close_notice(ident)
         self.progress.stop()
         self.progress.config(mode="determinate", value=0)
         self.progress_row.grid_remove()
@@ -10857,12 +10886,22 @@ class Window:
             while True:
                 kind, payload = self.incoming.get_nowait()
                 if kind == "line":
-                    self._write(str(payload))
+                    message = asking.parse(str(payload))
+                    if message is not None:
+                        self._on_message(message)
+                    else:
+                        self._write(str(payload))
                     continue
                 code = int(payload)  # type: ignore[call-overload]
                 if code == 0:
                     self._next()
+                elif code == asking.CANCELLED_EXIT:
+                    self._write("Cancelled: the study stopped before making anything.")
+                    self.queued.clear()
+                    self._finished()
                 else:
+                    stopped = self.run is not None and self.run.stopped
+                    said = last_words(self.lines)
                     self._write(f"[the study stopped, exit code {code}]")
                     if self.log is not None:
                         # Said on screen as well as filed: the one line left
@@ -10870,9 +10909,77 @@ class Window:
                         self._write(f"The whole run is in {self.log.path}")
                     self.queued.clear()
                     self._finished()
+                    if not stopped:
+                        self.root.after_idle(self._tell_failure, said)
         except queue.Empty:
             pass
         self.root.after(80, self._drain)
+
+    # -- what a running study asks (D223) ------------------------------------
+
+    def _on_message(self, message: asking.Message) -> None:
+        """A pop-up a study put up, or took down."""
+        if message.kind == "settled":
+            self._close_notice(message.ident)
+            return
+        self._write(message.readable())
+        if message.kind == "notice":
+            self._close_notice(message.ident)
+            self.notices[message.ident] = popups.Notice(self.root, message, on_stop=self._stop)
+            return
+        known = self.answers.get(message.topic) if message.topic else None
+        if known is not None:
+            # A later study on a prefix already decided for this run.
+            self._answer(message, asking.repeat_answer(known), remember=False)
+            return
+        topic = message.topic
+        self.notices[message.ident] = popups.Question(
+            self.root,
+            message,
+            on_answer=lambda chosen: self._answer(message, chosen),
+            check=(lambda typed: other_prefix_problem(topic, typed)) if topic else None,
+        )
+
+    def _answer(
+        self, message: asking.Message, chosen: asking.Answer, *, remember: bool = True
+    ) -> None:
+        """Send the study its answer, and keep it for the next on the topic."""
+        self.notices.pop(message.ident, None)
+        if remember and message.topic and chosen.key != "cancel":
+            self.answers[message.topic] = chosen
+        labels = {one.key: one.label for one in message.choices}
+        said = labels.get(chosen.key, "Cancel")
+        self._write(f"  -> {said}" + (f" {chosen.field}" if chosen.field else ""))
+        run = self.run
+        if run is None or not run.running:
+            return
+        try:
+            asking.answer(run.ask_dir, message.ident, chosen)
+        except OSError as error:
+            self._write(f"could not answer the study: {error}")
+
+    def _close_notice(self, ident: str) -> None:
+        notice = self.notices.pop(ident, None)
+        if notice is None:
+            return
+        try:
+            notice.destroy()
+        except tk.TclError:
+            pass
+
+    def _tell_failure(self, said: Sequence[str]) -> None:
+        """A study that stopped on an error says so in a box, not only in
+        the note at the foot, with the log a click away."""
+        from tkinter import messagebox
+
+        text = "\n".join(said) or "The study stopped without saying why."
+        if self.log is None and (self.last_log is None or not self.last_log.is_file()):
+            messagebox.showerror("The study stopped", text, parent=self.root)
+            return
+        if messagebox.askyesno(
+            "The study stopped", text + "\n\nOpen the whole log?", icon="error", parent=self.root
+        ):
+            self._open_log()
 
     def _write(self, line: str) -> None:
         """Keep the line, and show it if it says anything.
