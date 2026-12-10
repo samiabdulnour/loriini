@@ -6425,6 +6425,9 @@ class LayoutReport:
 SUMMARY_MARGIN_MM = 50.0
 SUMMARY_WIDTH_MM = 372.0
 SUMMARY_LARGEST = 1.0
+#: The share of the room beside the table that is left of it: a little left
+#: of the middle, asked for (D234).
+SUMMARY_LEFT_SHARE = 0.36
 
 
 def _summary_fit(
@@ -6434,7 +6437,7 @@ def _summary_fit(
     paper millimetres right of the usable area's left edge and down from its
     top: as large as fits inside the margin, to ``SUMMARY_LARGEST`` and never
     smaller than a sheet too small for the margin allows, in the middle of
-    the area both ways (D234)."""
+    the area up and down and a little left of it across (D234)."""
     _left, _top, width, height = usable
     size = min(
         (width - 2 * margin_mm) / SUMMARY_WIDTH_MM,
@@ -6446,7 +6449,7 @@ def _summary_fit(
         size = max(0.5, min(1.0, width / SUMMARY_WIDTH_MM * 0.94, height / height_mm * 0.94))
     return (
         size,
-        max(0.0, (width - SUMMARY_WIDTH_MM * size) / 2.0),
+        max(0.0, (width - SUMMARY_WIDTH_MM * size) * SUMMARY_LEFT_SHARE),
         max(0.0, (height - height_mm * size) / 2.0),
     )
 

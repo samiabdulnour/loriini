@@ -683,7 +683,9 @@ def test_the_summary_of_controls_is_drawn_straight_onto_a_layout_of_its_own() ->
     assert max(ys) <= 0.594 - 0.03, "and, the table being as tall as it is, what is left above"
     assert min(ys) >= 0.03
     width = 0.372 * size
-    assert min(xs) == pytest.approx((0.841 - width) / 2, abs=0.002), "centred across"
+    assert min(xs) == pytest.approx(0.010 + (0.821 - width) * 0.36, abs=0.002), (
+        "a little left of the middle"
+    )
     assert all(0.0 < t["coordinate"]["y"] < 0.58 for t in texts), "everything on the sheet"
     assert "elementId" not in title, "a layout element takes no ID"
 

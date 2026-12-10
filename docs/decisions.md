@@ -8308,8 +8308,9 @@ its very close to borders ... give it more space"*.
 
 The table hung 15 mm in from the top-left corner of the sheet's usable
 area, against the border, its rules sitting on its words. It now stands in
-the middle of the usable area both ways, 50 mm or more clear of the edges
-where the sheet allows.
+the middle of the usable area up and down, 50 mm or more clear of the edges
+where the sheet allows, and a little left of the middle across (*"just
+shift it to the left a little"*): 36% of the room beside it is on its left.
 
 **Its rows are taller**: 13 mm at the least for 7.6, a section's 15 for 9.6,
 the words 8 mm under the rule above them, lines of one row 5.6 mm apart.
