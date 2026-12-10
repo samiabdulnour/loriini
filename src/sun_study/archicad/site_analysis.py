@@ -92,6 +92,7 @@ from sun_study.site.geo import (
     mga_to_lonlat,
     mga_zone,
     point_in_ring,
+    point_in_rings,
     polyline_length,
     ring_area,
     ring_centroid,
@@ -154,6 +155,20 @@ HATCH_MM = 2.5
 #: Spacing of a category's texture lines, on paper: finer than the
 #: heritage hatch, so a textured tint reads as a tone and not as stripes.
 TEXTURE_MM = 2.0
+#: How strongly a texture's ink is laid on its own ground on a paper sheet,
+#: the rest of the way being the ground's tint. The generator draws it at 0.8
+#: in a line a fifth of a millimetre wide, which a browser thins to a grey;
+#: Archicad draws every line a full pixel, so the same ink read as stripes
+#: over stripes (D233).
+TEXTURE_STRENGTH = 0.4
+#: And for a white building's hairline in its ground's ink.
+ROOF_EDGE_STRENGTH = 0.6
+#: The same for the faint cadastre: the generator's is the road ink at half.
+LOT_STRENGTH = 0.5
+#: A white road's border: the rule grey this strong, and how far outside the
+#: white strip it runs, metres, so the strips of the roads it meets cut it.
+ROAD_EDGE_STRENGTH = 0.85
+ROAD_EDGE_OUT_M = 0.1
 #: A category's own hatch, and a ground's dots: their pens, mm.
 PATTERN_PEN_MM = 0.22
 GROUND_DOT_MM = 0.5
@@ -191,6 +206,9 @@ RESERVE_M = {1: 30.0, 2: 24.0, 3: 20.0, 4: 16.0, 5: 12.0, 6: 10.0}
 CAPS_WIDTH = 0.85
 #: The climate marks' pen on paper, as the generator draws Heron's (PEN_W).
 MARK_PEN_MM = 0.7
+#: Canary's plain sun: its disc's radius and the weight of its line, mm.
+CANARY_SUN_MM = 3.6
+CANARY_SUN_LINE_MM = 1.0
 #: A numbered place's disc on the map, and the key's smaller one, radius on
 #: paper: the map's is the roundels' size, so every dot on the map is one size.
 PLACE_MM = 3.4
@@ -1107,6 +1125,40 @@ class Drawing:
             pts.append(pts[0])
         if len(pts) >= 2:
             self.lines.append(Line(self.layer(part), pts, colour, dashed, weight_mm, dotted, part))
+
+    def stroke(
+        self,
+        part: str,
+        points: Sequence[Point],
+        *,
+        colour: str,
+        width_mm: float,
+        dash_mm: tuple[float, float] | None = None,
+        dots_mm: float | None = None,
+        closed: bool = False,
+        element_id: str = "",
+    ) -> None:
+        """A heavy line as the fills that draw it, ``width_mm`` wide on paper:
+        whole, in dashes of ``dash_mm`` (on, off), or as round dots every
+        ``dots_mm``.
+
+        A polyline's weight is its pen's, and Archicad shows a pen's weight
+        only with True Line Weight on, so a sun path meant 1.3 mm wide stood
+        on the screen as a hairline (D233). A fill is as wide as it is drawn."""
+        pts = list(points)
+        if closed and pts and pts[0] != pts[-1]:
+            pts.append(pts[0])
+        for piece in _stroke_fills(
+            pts,
+            self.mm(width_mm),
+            (self.mm(dash_mm[0]), self.mm(dash_mm[1])) if dash_mm else None,
+            self.mm(dots_mm) if dots_mm else None,
+        ):
+            self.fills.append(
+                Fill(
+                    self.layer(part), [piece], colour, colour, element_id, weight_mm=0.1, part=part
+                )
+            )
 
     def text(
         self,
@@ -2616,6 +2668,11 @@ def context_drawing(
     # another does not let the one under it show through (D227).
     dots_mm = t.ground_dots_mm if on_paper else None
 
+    # Every ground laid, for the buildings to take their family's ink from.
+    tinted: list[
+        tuple[str, themes.Category, list[list[Point]], tuple[float, float, float, float]]
+    ] = []
+
     def tint(
         part: str, rings: Sequence[Sequence[Point]], cat: themes.Category, ident: str
     ) -> list[list[Point]]:
@@ -2623,6 +2680,9 @@ def context_drawing(
         if not rings:
             return []
         present[cat.id] = cat
+        xs = [x for ring in rings for x, _ in ring]
+        ys = [y for ring in rings for _, y in ring]
+        tinted.append((part, cat, rings, (min(xs), min(ys), max(xs), max(ys))))
         if dots_mm and cat.id != "water":
             ink = _dot_ink(cat)
             drawing.fill(
@@ -2649,9 +2709,23 @@ def context_drawing(
             element_id=ident,
             wash=wash,
             texture=cat.texture,
-            texture_colour=cat.hatch_colour,
+            texture_colour=(
+                themes.blend(cat.hatch_colour, colour, TEXTURE_STRENGTH)
+                if on_paper
+                else cat.hatch_colour
+            ),
         )
         return rings
+
+    def ground_at(x: float, y: float) -> themes.Category | None:
+        """The category of the ground a point stands on: an institution's
+        parcel before the zone under it, as the generator takes it."""
+        for wanted in ("Institutions", "Zoning"):
+            for part, cat, rings, (x0, y0, x1, y1) in tinted:
+                if part == wanted and x0 <= x <= x1 and y0 <= y <= y1:
+                    if point_in_rings(x, y, rings):
+                        return cat
+        return None
 
     # Zoning first, so everything else sits over it: the theme's categories,
     # or each zone in its own ePlanning colour, keyed by code.
@@ -2698,9 +2772,11 @@ def context_drawing(
         )
         if laid:
             grounds.append(laid)
-    if dots_mm and grounds:
-        # An institution's ground is laid on white over its zone's, and a fill
-        # cannot cover a line: the zone's dots and textures are cut under it.
+    if on_paper and grounds:
+        # An institution's ground is laid over its zone's, and a fill cannot
+        # cover a line: the zone's dots and textures are cut under it. On
+        # every paper sheet, not only a dotted one: a school in a hatched
+        # zone had the zone's hatch across its own (D233).
         zoning = [line for line in drawing.lines if line.part == "Zoning"]
         rest = [line for line in drawing.lines if line.part != "Zoning"]
         drawing.lines[:] = [*_cut_under(zoning, grounds), *rest]
@@ -2746,13 +2822,42 @@ def context_drawing(
     # no photograph after all, when the centre lines come back.
     streets = t.streets if (t.streets != "none" or wash) else "lines"
     if streets == "white":
+        strips: list[list[list[Point]]] = []
+        edges: list[Line] = []
+        edge_ink = themes.blend(t.rule, "#ffffff", ROAD_EDGE_STRENGTH)
         for road in bundle.roads:
-            for strip in _strips(frame.ring(road.coords), _reserve_m(road.hierarchy) / 2.0):
+            ring = frame.ring(road.coords)
+            half = _reserve_m(road.hierarchy) / 2.0
+            for strip in _strips(ring, half):
                 drawing.fill(
                     "Streets", [strip], "#ffffff", contour="#ffffff", element_id="SA STREET"
                 )
+                strips.append([strip])
+            # The road's border, asked for (D233): white on a pale ground had
+            # no edge to see. The strip's own outline a hand's width out, so
+            # that what of it runs inside another road -- every junction, and
+            # each end -- is cut away and the roads run into each other open.
+            for outline in _strips(ring, half + ROAD_EDGE_OUT_M):
+                edges.append(
+                    Line(
+                        drawing.layer("Streets"),
+                        [*outline, outline[0]],
+                        edge_ink,
+                        False,
+                        0.18,
+                        False,
+                        "Streets",
+                    )
+                )
+        drawing.lines.extend(_cut_under(edges, strips))
 
-    lot_colour = "#ffffff" if t.lots == "white" else t.cadastre
+    lot_colour = (
+        "#ffffff"
+        if t.lots == "white"
+        else themes.blend(t.cadastre, "#ffffff", LOT_STRENGTH)
+        if on_paper
+        else t.cadastre
+    )
     for feature in bundle.all_lots["features"]:
         for ring in rings_of(feature.get("geometry")):
             drawing.line(
@@ -2763,13 +2868,16 @@ def context_drawing(
                 weight_mm=t.lot_width_mm,
             )
 
-    # The neighbours, white over the cadastre and edged in its ink, as the
-    # paper sheets of site-analyst.com draw them (D155), cut to the field as
-    # the zoning is; courtyards stay open. A fill cannot cover a line in
-    # Archicad, so every line drawn so far -- the lots, and the textures of
-    # the tints -- is cut where it runs under a roof instead.
+    # The neighbours, as the paper sheets of site-analyst.com draw them: white
+    # over the cadastre in a hairline of the ink of the ground they stand on
+    # (D155; it was the cadastre's grey on every ground, D233), or filled in
+    # that ink inside a white edge (Kingfisher); one on no tinted ground is
+    # edged in the road ink, or a quiet grey. Cut to the field as the zoning
+    # is; courtyards stay open. A fill cannot cover a line in Archicad, so
+    # every line drawn so far -- the lots, and the textures of the tints -- is
+    # cut where it runs under a roof instead.
     roofs: list[list[list[Point]]] = []
-    if t.buildings == "white":
+    if t.buildings in ("white", "colour"):
         for building in bundle.buildings:
             if len(building.ring) < 3:
                 continue
@@ -2779,14 +2887,32 @@ def context_drawing(
             )
             if not rings:
                 continue
-            drawing.fill(
-                "Buildings",
-                rings,
-                "#ffffff",
-                contour=t.cadastre,
-                weight_mm=t.lot_width_mm,
-                element_id="SA BUILDING",
+            outer = rings[0]
+            under = ground_at(
+                sum(x for x, _ in outer) / len(outer), sum(y for _, y in outer) / len(outer)
             )
+            if t.buildings == "colour":
+                drawing.fill(
+                    "Buildings",
+                    rings,
+                    (under.figure if under else None) or "#d9d9d6",
+                    contour="#ffffff",
+                    weight_mm=0.4,
+                    element_id="SA BUILDING",
+                )
+            else:
+                drawing.fill(
+                    "Buildings",
+                    rings,
+                    "#ffffff",
+                    contour=themes.blend(
+                        (under.figure or under.fill) if under else t.road,
+                        "#ffffff",
+                        ROOF_EDGE_STRENGTH,
+                    ),
+                    weight_mm=0.13,
+                    element_id="SA BUILDING",
+                )
             roofs.append(rings)
         drawing.lines[:] = _cut_under(drawing.lines, roofs)
 
@@ -3454,8 +3580,17 @@ def _suns(
 
     if look.sun == "discs":
         # Winter inner, summer outer, discs with rays at rise and set, N at the top.
-        drawing.line("Sun path", summer_arc, colour=look.sun_pen, weight_mm=0.9)
-        drawing.line("Sun path", winter_arc, colour=look.sun_pen, weight_mm=0.9, dashed=True)
+        drawing.stroke(
+            "Sun path", summer_arc, colour=look.sun_pen, width_mm=0.9, element_id="SA SUN PATH"
+        )
+        drawing.stroke(
+            "Sun path",
+            winter_arc,
+            colour=look.sun_pen,
+            width_mm=0.9,
+            dash_mm=(2.5, 1.2),
+            element_id="SA SUN PATH",
+        )
         for bearing, radius, _name, short in suns:
             at = _on_arc(frame, c, bearing, radius)
             for degrees in range(0, 360, 30):
@@ -3511,15 +3646,39 @@ def _suns(
     elif look.sun == "drawn":
         # The office's drawn suns sit on dashed arcs, summer dashed and winter
         # dotted; where the winds are drawn too, the summer ring goes on round
-        # the side the sun never reaches, dashed in the wind's pen.
-        drawing.line("Sun path", summer_arc, colour=look.sun_pen, weight_mm=0.5, dashed=True)
-        drawing.line("Sun path", winter_arc, colour=look.sun_pen, weight_mm=0.5, dotted=True)
+        # the side the sun never reaches, dashed in the wind's pen. Each as
+        # wide as the generator draws it (1.3 mm in dashes of 7 and 3.5,
+        # winter's dots 1.6 mm every 3), in fills, so it is that wide on the
+        # screen too (D233).
+        drawing.stroke(
+            "Sun path",
+            summer_arc,
+            colour=look.sun_pen,
+            width_mm=1.3,
+            dash_mm=(7.0, 3.5),
+            element_id="SA SUN PATH",
+        )
+        drawing.stroke(
+            "Sun path",
+            winter_arc,
+            colour=look.sun_pen,
+            width_mm=1.6,
+            dots_mm=3.0,
+            element_id="SA SUN PATH",
+        )
         if look.wind == "drawn":
             rest = [
                 _on_arc(frame, c, b, sol.outer)
                 for b in range(int(sol.summer) + 4, int(360 - sol.summer) - 3, 4)
             ]
-            drawing.line("Winds", rest, colour=look.wind_pen, weight_mm=0.5, dashed=True)
+            drawing.stroke(
+                "Winds",
+                rest,
+                colour=look.wind_pen,
+                width_mm=1.3,
+                dash_mm=(7.0, 3.5),
+                element_id="SA WIND RING",
+            )
     elif look.sun == "band":
         # Each solstice's path a crescent, deepest at noon, in the yellow
         # between its ends' colour and its middle's, laid over the paper at
@@ -3831,21 +3990,42 @@ def _climate_circle(
     mm = drawing.mm
     c = sol.centroid
     radius = _climate_radius(drawing, bundle, frame, c, site)
-    drawing.circle(
-        "Climate", c, radius, colour=look.sun_pen, dashed=True, weight_mm=0.6, segments=72
+    # The ring and the two paths in fills, as wide as the generator draws
+    # them and a little over (0.6 and 0.7 mm there): on the photograph a line
+    # that fine does not carry (D233).
+    ring = [
+        (
+            c[0] + radius * math.cos(2 * math.pi * i / 144),
+            c[1] + radius * math.sin(2 * math.pi * i / 144),
+        )
+        for i in range(144)
+    ]
+    drawing.stroke(
+        "Climate",
+        ring,
+        colour=look.sun_pen,
+        width_mm=0.7,
+        dash_mm=(3.2, 1.8),
+        closed=True,
+        element_id="SA CLIMATE RING",
     )
     if look.sun == "circle":
         r_summer = radius - mm(17)
         r_winter = r_summer - mm(17)
-        drawing.line(
-            "Climate", _arc(frame, c, sol.summer, r_summer), colour=look.sun_pen, weight_mm=0.7
+        drawing.stroke(
+            "Climate",
+            _arc(frame, c, sol.summer, r_summer),
+            colour=look.sun_pen,
+            width_mm=1.0,
+            element_id="SA SUN PATH",
         )
-        drawing.line(
+        drawing.stroke(
             "Climate",
             _arc(frame, c, sol.winter, r_winter),
             colour=look.sun_pen,
-            weight_mm=0.7,
-            dashed=True,
+            width_mm=1.0,
+            dash_mm=(2.4, 1.6),
+            element_id="SA SUN PATH",
         )
         for az, r, name in (
             (sol.winter, r_winter, "WINTER\nSUNRISE"),
@@ -3854,17 +4034,26 @@ def _climate_circle(
             (-sol.summer, r_summer, "SUMMER\nSUNSET"),
         ):
             at = _on_arc(frame, c, az, r)
-            disc, rays = marks.plain_sun(at, mm(2.4))
+            # Half as large again as the generator's (2.4 mm), in a line of
+            # 1 mm drawn as fills: asked for, the sun was very small and its
+            # line a hairline (D233).
+            edge, _ = marks.plain_sun(at, mm(CANARY_SUN_MM + CANARY_SUN_LINE_MM / 2))
+            _, rays = marks.plain_sun(at, mm(CANARY_SUN_MM))
+            inner, _ = marks.plain_sun(at, mm(CANARY_SUN_MM - CANARY_SUN_LINE_MM / 2))
             drawing.fill(
-                "Climate",
-                [disc],
-                look.sun_fill,
-                contour=look.sun_edge,
-                weight_mm=0.35,
-                element_id="SA SUN",
+                "Climate", [edge], look.sun_edge, contour=look.sun_edge, element_id="SA SUN EDGE"
+            )
+            drawing.fill(
+                "Climate", [inner], look.sun_fill, contour=look.sun_fill, element_id="SA SUN"
             )
             for a, b in rays:
-                drawing.line("Climate", [a, b], colour=look.sun_edge, weight_mm=0.35)
+                drawing.stroke(
+                    "Climate",
+                    [a, b],
+                    colour=look.sun_edge,
+                    width_mm=CANARY_SUN_LINE_MM,
+                    element_id="SA SUN RAY",
+                )
             name_at = _on_arc(frame, c, az, r - mm(29))
             drawing.text(
                 "Climate",
@@ -4685,9 +4874,21 @@ def site_drawing(
     # theme's hand. The winds' crescents go down before the suns, so a sun
     # from the same quarter stands on its wind's band rather than under it.
     sol = _solstices(bundle, centroid, map_w, map_h)
+    under, before = len(drawing.lines), len(drawing.fills)
     _winds(drawing, bundle, frame, placer, look, sol)
     _suns(drawing, frame, placer, look, sol, bundle.centre_lonlat[1])
     _climate_circle(drawing, bundle, frame, placer, look, sol, site)
+    # The suns, the winds and the paths stand on the map, not in it: a fill
+    # cannot cover a line in Archicad, so every line drawn before them -- the
+    # zones' hatches, the lots, the roofs' outlines -- is cut where it runs
+    # under one of their shapes (D233; Heron's suns were hatched through).
+    # Not under Kingfisher's bitmaps, which are thousands of dots the map
+    # is meant to show between.
+    marks = [
+        list(fill.rings) for fill in drawing.fills[before:] if not fill.wash and not fill.hatch
+    ]
+    if marks and look.sun != "band" and not look.bitmap_mm:
+        drawing.lines[:] = [*_cut_under(drawing.lines[:under], marks), *drawing.lines[under:]]
 
     legend_at = _furniture_of_sheet(drawing, bundle, frame, title="SITE ANALYSIS")
     rows = [
@@ -5044,7 +5245,8 @@ def summary_drawing(bundle: SummaryBundle, scale: float = SUMMARY_SCALE) -> Draw
     """
     drawing = Drawing(scale, SUMMARY_WORD)
     mm = drawing.mm
-    body, lead, pad = 3.9, mm(5.2), mm(5.2)
+    # A row has air over and under its words (D234: the rules sat on them).
+    body, lead, pad = 3.9, mm(5.6), mm(8.0)
     left, right = 0.0, mm(372)
     label_x, controls_x = mm(0.7), mm(SUMMARY_LABEL_MM)
     y = 0.0
@@ -5056,7 +5258,9 @@ def summary_drawing(bundle: SummaryBundle, scale: float = SUMMARY_SCALE) -> Draw
     for kind, label, controls in summary_rows(bundle):
         names = summary_label_lines(label) if kind == "row" else [label]
         lines = max(len(controls), len(names), 1)
-        height = mm(9.6) if kind == "section" else max(mm(7.6), pad + (lines - 1) * lead + mm(2.4))
+        height = (
+            mm(15.0) if kind == "section" else max(mm(13.0), pad + (lines - 1) * lead + mm(5.0))
+        )
         base = y - pad
         if kind == "section":
             drawing.text("Table", label, (label_x, base), height_mm=body, justification="Left")
@@ -5908,6 +6112,107 @@ def place_on_layout(
     return report.layout_name
 
 
+def _stretch(points: Sequence[Point], start: float, end: float) -> list[Point]:
+    """The stretch of a polyline between two distances along it."""
+    out: list[Point] = []
+    walked = 0.0
+    for (ax, ay), (bx, by) in pairwise(points):
+        length = math.hypot(bx - ax, by - ay)
+        if length <= 0:
+            continue
+        if walked + length >= start and walked <= end:
+            t0 = max(0.0, (start - walked) / length)
+            t1 = min(1.0, (end - walked) / length)
+            first = (ax + (bx - ax) * t0, ay + (by - ay) * t0)
+            last = (ax + (bx - ax) * t1, ay + (by - ay) * t1)
+            if not out or math.hypot(out[-1][0] - first[0], out[-1][1] - first[1]) > 1e-9:
+                out.append(first)
+            if math.hypot(out[-1][0] - last[0], out[-1][1] - last[1]) > 1e-9:
+                out.append(last)
+        walked += length
+        if walked > end:
+            break
+    return out
+
+
+def _ribbon(points: Sequence[Point], half: float) -> list[Point]:
+    """A polyline widened ``half`` to each side: one polygon, its corners
+    mitred, a mitre never longer than twice the half width."""
+    left: list[Point] = []
+    right: list[Point] = []
+    normals: list[Point] = []
+    for (ax, ay), (bx, by) in pairwise(points):
+        length = math.hypot(bx - ax, by - ay)
+        normals.append((-(by - ay) / length, (bx - ax) / length))
+    for index, (x, y) in enumerate(points):
+        before = normals[max(0, index - 1)]
+        after = normals[min(len(normals) - 1, index)]
+        nx, ny = before[0] + after[0], before[1] + after[1]
+        size = math.hypot(nx, ny)
+        if size < 1e-9:
+            nx, ny, reach = after[0], after[1], half
+        else:
+            nx, ny = nx / size, ny / size
+            reach = half / max(0.5, nx * after[0] + ny * after[1])
+        left.append((x + nx * reach, y + ny * reach))
+        right.append((x - nx * reach, y - ny * reach))
+    return [*left, *reversed(right)]
+
+
+#: The most corners one piece of an unbroken stroke runs through: a ring drawn
+#: as one ribbon would close on itself, which Archicad refuses as a fill.
+STROKE_PIECE = 12
+
+
+def _stroke_fills(
+    points: Sequence[Point],
+    width: float,
+    dash: tuple[float, float] | None = None,
+    dots: float | None = None,
+) -> list[list[Point]]:
+    """A line as the polygons that draw it ``width`` wide, in the drawing's
+    own units: whole, in dashes (on, off) that run on round its corners, or
+    as round dots ``dots`` apart."""
+    clean: list[Point] = []
+    for point in points:
+        if not clean or math.hypot(point[0] - clean[-1][0], point[1] - clean[-1][1]) > 1e-9:
+            clean.append(point)
+    if len(clean) < 2 or width <= 0:
+        return []
+    total = sum(math.hypot(bx - ax, by - ay) for (ax, ay), (bx, by) in pairwise(clean))
+    half = width / 2.0
+    if dots:
+        pieces = []
+        count = max(1, int(total / dots))
+        for k in range(count + 1):
+            at = _stretch(clean, k * total / count, k * total / count)
+            if at:
+                cx, cy = at[0]
+                pieces.append(
+                    [
+                        (
+                            cx + half * math.cos(math.pi * i / 6),
+                            cy + half * math.sin(math.pi * i / 6),
+                        )
+                        for i in range(12)
+                    ]
+                )
+        return pieces
+    if dash and dash[0] > 0:
+        pieces = []
+        start = 0.0
+        while start < total:
+            run = _stretch(clean, start, min(total, start + dash[0]))
+            if len(run) >= 2:
+                pieces.append(_ribbon(run, half))
+            start += dash[0] + dash[1]
+        return pieces
+    return [
+        _ribbon(clean[index : index + STROKE_PIECE + 1], half)
+        for index in range(0, len(clean) - 1, STROKE_PIECE)
+    ]
+
+
 def _line_fills(line: Line, mm: Callable[[float], float]) -> list[list[Point]]:
     """A line as the rectangles that draw it, ``weight_mm`` wide: dashes of
     2.5 mm with 1.2 mm between, dots of 0.5 mm every 1.2 mm, or one per
@@ -6208,8 +6513,39 @@ class LayoutReport:
         return "\n".join(lines)
 
 
-#: Paper millimetres from the sheet's usable corner to the table's corner.
-SUMMARY_MARGIN_MM = 15.0
+#: The least paper millimetres between the table and the edge of the sheet's
+#: usable area; the table's width as drawn at 1; and the most it is enlarged.
+#: Not at all: enlarged to fill an A1 its text was 5.7 mm, and too much.
+SUMMARY_MARGIN_MM = 50.0
+SUMMARY_WIDTH_MM = 372.0
+SUMMARY_LARGEST = 1.0
+#: The share of the room beside the table that is left of it: a little left
+#: of the middle, asked for (D234).
+SUMMARY_LEFT_SHARE = 0.36
+
+
+def _summary_fit(
+    usable: tuple[float, float, float, float], height_mm: float, margin_mm: float
+) -> tuple[float, float, float]:
+    """How large the table is drawn and where its top-left corner goes, in
+    paper millimetres right of the usable area's left edge and down from its
+    top: as large as fits inside the margin, to ``SUMMARY_LARGEST`` and never
+    smaller than a sheet too small for the margin allows, in the middle of
+    the area up and down and a little left of it across (D234)."""
+    _left, _top, width, height = usable
+    size = min(
+        (width - 2 * margin_mm) / SUMMARY_WIDTH_MM,
+        (height - 2 * margin_mm) / height_mm,
+        SUMMARY_LARGEST,
+    )
+    if size < 1.0:
+        # A sheet too small for the margin: the margin gives way before the text does.
+        size = max(0.5, min(1.0, width / SUMMARY_WIDTH_MM * 0.94, height / height_mm * 0.94))
+    return (
+        size,
+        max(0.0, (width - SUMMARY_WIDTH_MM * size) * SUMMARY_LEFT_SHARE),
+        max(0.0, (height - height_mm * size) / 2.0),
+    )
 
 
 def draw_summary(
@@ -6231,8 +6567,9 @@ def draw_summary(
     element will not take, and a table does not need them.
 
     Layout coordinates are metres, upward from the sheet's bottom-left
-    (``docs/addon.md``); the table hangs from the usable area's top-left
-    corner, ``margin_mm`` in.
+    (``docs/addon.md``). The table stands in the middle of the usable area
+    at its own size, ``margin_mm`` clear of its edges where the sheet allows
+    (D234; it hung 15 mm from the top-left corner, close to the border).
     """
     name = naming.named(SUMMARY_WORD)
     notes: list[str] = []
@@ -6249,9 +6586,17 @@ def draw_summary(
             "open it in the Layout Book and run again."
         )
     left, top, _width, _height = sheet.usable
-    x0 = (left + margin_mm) / MM_PER_M
-    y0 = (sheet.height_mm - top - margin_mm) / MM_PER_M
-    drawing = summary_drawing(bundle, scale=1.0).moved(x0, y0)
+    plain = summary_drawing(bundle, scale=1.0)
+    # The table runs down from its title, 12 mm above zero, to its last text.
+    over = 12.0
+    under = -min(text.at[1] for text in plain.texts) * MM_PER_M + 4.0
+    size, dx, dy = _summary_fit(sheet.usable, over + under, margin_mm)
+    x0 = (left + dx) / MM_PER_M
+    y0 = (sheet.height_mm - top - dy - over * size) / MM_PER_M
+    drawing = summary_drawing(bundle, scale=size)
+    for text in drawing.texts:
+        text.height_mm *= size
+    drawing = drawing.moved(x0, y0)
     attributes = _attributes(connection)
     if not attributes.pens:
         notes.append("the pen table could not be read; lines take the tool's current pen.")
