@@ -264,7 +264,7 @@ def email(licence: LicenceKey, text: str, *, sender: str, portal: str = "") -> E
     """The message the buyer receives: the key, what it covers, how to install it.
 
     ``portal`` is where a subscriber changes the card or the seats, or cancels:
-    Stripe's own customer portal (D229). It is said to somebody paying for a
+    Stripe's own customer portal (D230). It is said to somebody paying for a
     subscription and to nobody else -- a trial and a licence that never lapses
     have nothing there to cancel -- and left out when there is none to say.
     """

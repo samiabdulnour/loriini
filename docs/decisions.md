@@ -8098,7 +8098,7 @@ that window's filter, and that the rebuild then takes it in. The first run that
 sets a filter should compare the export's element count with that filter shown
 by hand in the 3D window.
 
-### D229 — Cancelling never depends on loriini.app
+### D230 — Cancelling never depends on loriini.app
 
 Asked 5 December 2026, five days before the vendor's own A$75 subscription
 renewed and after trying to cancel it from Link: *"subscribers must be able

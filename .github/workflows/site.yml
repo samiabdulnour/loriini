@@ -25,7 +25,7 @@ name: Website
 #
 # With LORIINI_ADMIN_TOKEN set as well (the backup workflow's), the licence
 # service is told where the download page is after each deploy, so a
-# recall's notice can point there, and where the customer portal is (D229),
+# recall's notice can point there, and where the customer portal is (D230),
 # so a lapsed licence, a failed payment and the key's email can.
 
 on:
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # Sign in, the prices, the terms and /account all go to Stripe's
-      # customer portal, the one place a subscriber cancels (D229). A site
+      # customer portal, the one place a subscriber cancels (D230). A site
       # put up with the link still unfilled would send all four nowhere, so
       # it is not put up; the one already serving stays as it is.
       - name: Check the customer portal's link is filled in
@@ -169,7 +169,7 @@ jobs:
           curl -sS "https://loriini.app/latest.json" > "$RUNNER_TEMP/latest.json"
           cat "$RUNNER_TEMP/latest.json"
           cmp -s "$RUNNER_TEMP/latest.json" site/latest.json || { echo "::error::The site serves a latest.json other than the one deployed."; exit 1; }
-          # Where a subscriber cancels (D229): /account has to go on to
+          # Where a subscriber cancels (D230): /account has to go on to
           # Stripe's customer portal.
           to=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "https://loriini.app/account")
           echo "/account: $to"
@@ -192,7 +192,7 @@ jobs:
           fi
           pip install --quiet uv
           uv sync --no-dev
-          # And where a subscriber cancels (D229): Stripe's own address, as
+          # And where a subscriber cancels (D230): Stripe's own address, as
           # nginx's /account has it, and not /account itself, so that what the
           # service says of it works while this site is down. An empty value
           # would clear the setting, so it is only sent when found.
