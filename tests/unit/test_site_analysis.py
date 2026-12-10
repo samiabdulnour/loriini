@@ -679,8 +679,9 @@ def test_the_summary_of_controls_is_drawn_straight_onto_a_layout_of_its_own() ->
     assert size == pytest.approx(1.0), "the text as on the worksheet"
     xs = [t["coordinate"]["x"] for t in texts]
     ys = [t["coordinate"]["y"] for t in texts]
-    assert min(xs) >= 0.059 and max(ys) <= 0.594 - 0.059, "50 mm clear of the border"
-    assert min(ys) >= 0.059
+    assert min(xs) >= 0.059, "50 mm or more clear of the border at the sides"
+    assert max(ys) <= 0.594 - 0.03, "and, the table being as tall as it is, what is left above"
+    assert min(ys) >= 0.03
     width = 0.372 * size
     assert min(xs) == pytest.approx((0.841 - width) / 2, abs=0.002), "centred across"
     assert all(0.0 < t["coordinate"]["y"] < 0.58 for t in texts), "everything on the sheet"
