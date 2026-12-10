@@ -65,6 +65,26 @@ WORKSHEET_TREE = {
 }
 
 
+#: The add-on's ``GetCurrentDatabase`` with the worksheet current, in the
+#: shape ``ProjectCommands.cpp`` builds it.
+IN_THE_WORKSHEET = {
+    "success": True,
+    "databaseId": {"guid": "db-1"},
+    "windowType": "Worksheet",
+    "name": "Solar Penetration Outlines",
+    "referenceId": "W-01",
+}
+
+#: And with the move not made: still on the storey the run started from.
+ON_THE_FLOOR_PLAN = {
+    "success": True,
+    "databaseId": {"guid": "plan-1"},
+    "windowType": "FloorPlan",
+    "name": "1. Ground Floor",
+    "referenceId": "",
+}
+
+
 def connect(responses: dict[str, Any]) -> tuple[ArchicadConnection, FakeTransport]:
     transport = FakeTransport(
         {
@@ -73,6 +93,9 @@ def connect(responses: dict[str, Any]) -> tuple[ArchicadConnection, FakeTranspor
             "GetNavigatorItemTree": WORKSHEET_TREE,
             "GetDatabaseIdFromNavigatorItemId": {"databases": [{"databaseId": {"guid": "db-1"}}]},
             "ChangeWindow": {"success": True},
+            # Standing in the worksheet, as the add-on says it: what the clear
+            # asks before it deletes anything.
+            "GetCurrentDatabase": IN_THE_WORKSHEET,
             **responses,
         }
     )
@@ -272,9 +295,140 @@ def test_clearing_a_database_takes_hatches_and_texts_together() -> None:
             "DeleteElements": {"success": True},
         }
     )
-    deleted, left = clear_database(connection)
+    deleted, left = clear_database(connection, "db-1")
     assert (deleted, left) == (3, 0)
     assert transport.commands().count("DeleteElements") == 1, "one request, not one per element"
+    commands = transport.commands()
+    assert commands.index("GetCurrentDatabase") < commands.index("GetElementsByType"), (
+        "the worksheet is confirmed before anything in it is so much as listed"
+    )
+
+
+def _a_floor_plan_with_the_users_drawing_on_it(**overrides: Any) -> dict[str, Any]:
+    """Whatever database this is, it holds something: every kind asked for
+    answers with an element, as a floor plan with annotation on it would."""
+    return drawing_responses(
+        GetElementsByType={"elements": [{"elementId": {"guid": "the-users-own"}}]},
+        **overrides,
+    )
+
+
+def _draw_one_instant(connection: ArchicadConnection) -> Any:
+    worksheet = find_worksheet(connection, "Solar Penetration Outlines")
+    # As the run does: the move, which Tapir answers as made either way.
+    activate(connection, worksheet.database_id, "Worksheet")
+    return draw_patch_series(
+        connection,
+        worksheet=worksheet,
+        positions=POSITIONS,
+        sunlit=SUNLIT,
+        times=["09:00"],
+        spacing_m=0.25,
+        layer_name="Solar Analysis",
+    )
+
+
+def test_a_move_answered_as_made_and_not_made_deletes_nothing_and_says_why() -> None:
+    """The clear deletes every fill, text, line and picture in the current
+    database. With the move believed and the floor plan still current, that
+    was the plan's own annotation on every storey."""
+    connection, transport = connect(
+        _a_floor_plan_with_the_users_drawing_on_it(GetCurrentDatabase=ON_THE_FLOOR_PLAN)
+    )
+
+    with pytest.raises(ArchicadError) as refused:
+        _draw_one_instant(connection)
+
+    said = str(refused.value)
+    assert "standing in a FloorPlan called '1. Ground Floor'" in said
+    assert "although the move was answered as made" in said
+    assert "Nothing was deleted" in said
+    commands = transport.commands()
+    assert "DeleteElements" not in commands
+    assert "GetElementsByType" not in commands, "nothing is even listed for deletion"
+    assert "CreateHatches" not in commands, "and nothing is drawn where it is not wanted"
+
+
+def test_a_read_back_that_fails_deletes_nothing() -> None:
+    connection, transport = connect(
+        _a_floor_plan_with_the_users_drawing_on_it(
+            GetCurrentDatabase={
+                "success": False,
+                "error": {"code": -2130313112, "message": "Failed to read the current database."},
+            }
+        )
+    )
+
+    with pytest.raises(ArchicadError, match="would not say which database is current") as refused:
+        _draw_one_instant(connection)
+
+    assert "Failed to read the current database" in str(refused.value)
+    assert "Nothing was deleted" in str(refused.value)
+    assert "DeleteElements" not in transport.commands()
+
+
+def test_an_add_on_too_old_to_say_where_it_stands_deletes_nothing_and_names_the_remedy() -> None:
+    """Unknown is not a place to delete from. An add-on from before
+    ``GetCurrentDatabase`` cannot answer, and the run stops and says what to
+    install rather than take the move on trust."""
+    connection, transport = connect(
+        _a_floor_plan_with_the_users_drawing_on_it(
+            GetCurrentDatabase={
+                "error": {
+                    "code": 4010,
+                    "message": "does not have the registered Add-On command GetCurrentDatabase",
+                }
+            }
+        )
+    )
+
+    with pytest.raises(ArchicadError, match="it has no GetCurrentDatabase") as refused:
+        _draw_one_instant(connection)
+
+    assert "Install the current Loriini add-on" in str(refused.value)
+    assert "Nothing was deleted" in str(refused.value)
+    assert "DeleteElements" not in transport.commands()
+
+
+def test_an_answer_that_names_no_database_deletes_nothing() -> None:
+    connection, transport = connect(
+        _a_floor_plan_with_the_users_drawing_on_it(GetCurrentDatabase={"success": True})
+    )
+
+    with pytest.raises(ArchicadError, match="does not say which database is current"):
+        _draw_one_instant(connection)
+    assert "DeleteElements" not in transport.commands()
+
+
+def test_the_right_id_on_the_wrong_kind_of_database_deletes_nothing() -> None:
+    """A database is its kind and its id together, which is how the add-on
+    moves to one; half a match is not the worksheet."""
+    connection, transport = connect(
+        _a_floor_plan_with_the_users_drawing_on_it(
+            GetCurrentDatabase={**IN_THE_WORKSHEET, "windowType": "Layout"}
+        )
+    )
+
+    with pytest.raises(ArchicadError, match="standing in a Layout"):
+        _draw_one_instant(connection)
+    assert "DeleteElements" not in transport.commands()
+
+
+def test_a_worksheet_whose_id_comes_back_in_the_other_case_is_still_cleared() -> None:
+    connection, transport = connect(
+        drawing_responses(
+            GetCurrentDatabase={**IN_THE_WORKSHEET, "databaseId": {"guid": "DB-1"}},
+            GetElementsByType=Sequential(
+                {"elements": [{"elementId": {"guid": "old-hatch"}}]},
+                {"elements": []},
+            ),
+        )
+    )
+
+    report = _draw_one_instant(connection)
+
+    assert report.cleared == 1
+    assert transport.commands().count("DeleteElements") == 1
 
 
 def test_a_restore_that_archicad_ignores_is_reported_as_such() -> None:
@@ -394,7 +548,7 @@ def test_elements_left_behind_by_a_refused_delete_are_reported() -> None:
             "DeleteElements": {"success": True},
         }
     )
-    deleted, left = clear_database(connection)
+    deleted, left = clear_database(connection, "db-1")
 
     assert deleted == 0, "nothing actually went"
     assert left == 4, (

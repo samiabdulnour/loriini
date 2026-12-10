@@ -7751,6 +7751,203 @@ already in the subset from an earlier run is left where it is.
 *Still not made:* a subset that is not there. The Layout Book is the
 office's, as D66 says.
 
+---
+
+### D211 — The packaged program is checked by reading a model, not only by starting
+
+**What was there.** `Loriini.spec` left out ifcopenshell's `express`
+folder as tooling for people who write schemas. It is also where the IFC4
+reader lives: ifcopenshell opens a file, looks for the schema's rules in
+`ifcopenshell.express.rules`, and when that import fails goes looking for
+`ifc4.exp` to compile them. The packaged program could not read an IFC
+file at all -- "Couldn't find express file 'ifc4.exp'" -- and the check
+the build ran was `--help`, which reads none.
+
+**Why nobody saw it.** A study from Archicad reads the add-on's own model
+file (D104), and only falls back to IFC when the add-on is older. The IFC
+route in the packaged program is the fallback and `info`, `run` and
+`massing` on a file a consultant sent; all three failed.
+
+**What is carried now.** The generated rules for each schema, and
+`express_parser.py` as a file: the package's `__init__` checks that file
+is on disk and tries to write it when it is not, which a bundle cannot
+do. The `.exp` sources, the model-view-definition tooling and the
+validator stay out, as before.
+
+**And the check.** Both build workflows run the packaged program on
+`tests/fixtures/sample_building.ifc` and look for its four rooms. A build
+that cannot read a model does not become the download.
+
+*What this changes:* nothing a study measures. The packaged program reads
+IFC files, which it was always documented as doing.
+
+---
+
+### D212 — A change to the program rebuilds the download
+
+**What was there.** `Loriini.exe` and `Loriini.app` are made by the two
+add-on workflows, which run when the add-on or the build recipe changes,
+and otherwise on request. D118 chose that knowingly -- "the newest folder
+can be a commit or more behind its branch" -- when the folder was handed
+over by hand and the note in it named its commit. The site now serves
+whatever was built last, to people who read no note. D199 changed how a
+wall's sun is counted on 27 November 2026; the download a week later was
+the build of the 20th, counting it the old way, under the same version
+number.
+
+**The rule.** A push to `windows` that changes `src/sun_study`,
+`pyproject.toml`, `uv.lock` or the licence terms starts both builds, from
+a workflow of its own (`rebuild-download.yml`). Not as more paths on the
+build workflows, because those run for any branch, and five add-ons
+compiled for every push to every working branch is a cost nothing asks
+for. Only `windows` is served.
+
+**What it does not do.** Tell anybody. The reminder (D198) speaks of a
+higher version number, so a rebuild at the same number reaches whoever
+downloads next and nobody who already has it. A release subscribers
+should hear about raises the version as well, in three places:
+`__version__`, `pyproject.toml`, and `uv lock`. That stays a person's
+decision; a merge is not a release.
+
+*What this changes:* what the site serves after a merge. Nothing in the
+program.
+
+---
+
+### D213 — `Loriini.exe licence`, typed, is the licence command
+
+**What was there.** The packaged program is the window unless it is
+started as the window's own child or as `mcp`. The seat refusal, the key
+email and `docs/licensing.md` all tell a person to run
+`Loriini.exe licence --remove` to free a seat on a computer they are
+leaving. That opened the window and freed nothing. Separately, `license`
+was accepted as a spelling by the command line and then stopped by the
+key check, which knew only `licence` as a command that needs no key --
+on the one command whose job is to install one.
+
+**The rule.** `licence` and `license` as the first word are the command,
+in the packaged program as anywhere. A windowed Windows program has no
+console, so what the command says is shown in a message box when there is
+nowhere to print it, and printed when there is. Other commands typed at
+`Loriini.exe` still open the window: they are what `sun-study` is for,
+and a study's output does not fit a box.
+
+*What this changes:* the instructions already sent to people work.
+
+---
+
+### D214 — The add-on opens the model file by the name Windows knows it by
+
+**What was there.** `ExportModel` opened its file with the path in the
+system code page. The file goes in the user's temporary folder, under
+their name, and a name the code page cannot spell -- Jiří on a Western
+European Windows, any name in Greek or Chinese -- made a path that does
+not exist. Every study on that computer failed with "Could not write the
+model file. Check the path is writable", about a folder that was.
+
+**The rule.** The file is opened by its UTF-16 name, as `Launch.cpp`
+already starts the program. An add-on from before 6 December 2026 stays
+installed wherever it is, so when that message comes back for a path that
+is not plain ASCII the program says the add-on is the likely cause and
+which one to install. The command's response schema also allows the
+error it returns, like every other command's.
+
+*What this changes:* studies run for users it failed for. Compiled by
+the build; not yet run in Archicad on such a computer.
+
+---
+
+### D215 — A delete that goes by "the current database" asks which one that is
+
+**What was there.** Before a worksheet is redrawn it is emptied: every
+fill, text, line and picture in the current database. What made the
+current database the worksheet was the move before it, and the move's
+own answer. D40 already records that a move can be answered as made and
+not made, and one path believed it twice: `ensure_worksheet` read the
+position back, found it wrong, waited, and the wait returned on the
+add-on's bare `success`. The same delete on a floor plan takes the
+plan's annotation, and Archicad gives one undo for it.
+
+**The rule.** The delete names its target and asks first.
+`clear_database` takes the worksheet's database id;
+`confirm_current_database` asks the add-on's `GetCurrentDatabase` where
+Archicad is standing, and both the id and the kind have to match. The
+three places that cleared a layout's texts and fills share one
+`clear_layout` behind the same check.
+
+**Not being able to ask is a refusal.** An add-on without the command
+(before 10 September 2026), a read that fails, an answer with no id:
+nothing is deleted, and the message says to install the current add-on.
+A run that cannot be sure where it stands redraws nothing rather than
+risk a plan. Deletes that are scoped some other way -- by the tool's own
+layer, by the ids it placed -- are unchanged.
+
+*What this changes:* nothing where the move works, which is everywhere
+it has been run. Where it does not, a stopped run with the reason in
+place of a floor plan with its annotation gone.
+
+---
+
+### D216 — A run goes into the project it was started for, or stops
+
+**What was there.** The window reads a project at Refresh and sends each
+job the port it read it from. If that Archicad had closed by the time Run
+was pressed, the command found nothing on the port and fell through to
+"the one Archicad that is running" -- a convenience meant for a person at
+a terminal who named no port. With two projects open and one since
+closed, the one still running was the other project: the run switched its
+layers, drew its sheets from the first project's settings, and saved it.
+
+**A port that was named is that Archicad and no other.** Nothing
+answering there stops the run, says the Archicad it was started for is no
+longer there, and lists what is still running without touching it. Only a
+run given no `--port` falls through, as before.
+
+**And a run can be told which project it is for.** `--expect-project`, on
+every command that takes `--port`: the project's path, or its name, or
+`Untitled`. The first thing the run reads is which project is open, and
+it stops if it is another or if that cannot be read. The window sends it
+on every job, from the project the page was filled from; the path where
+Archicad gives one, because an archived copy of a job has the same file
+name. Left out, nothing is checked, so a command typed by hand behaves as
+it did. A project saved under a new name since Refresh stops too, and
+asks for Refresh: the page may be stale and reading it again is cheap.
+
+**What it cannot tell.** Two projects never saved: both are `Untitled`.
+
+**How the command knows.** `_connect` asks the running command whether
+its port came from the command line, rather than each of sixteen commands
+passing that down. Typer carries its own copy of Click and offers no
+public way to ask, so `cli.py` imports from `typer._click`; the tests run
+the real commands through it, and a Typer that moves it fails there.
+
+*What this changes:* a run started from a stale page stops with the
+reason. Checked against stand-in Archicads; what `GetProjectInfo` gives
+for a Teamwork project's path has not been read from a real one.
+
+---
+
+### D217 — The build's term ends on 1 January 2028
+
+**What was there.** `EXPIRES` was 1 January 2027, set when the program
+went to one office as a prototype. It binds offline keys and builds that
+take no keys; an online key is exempt, the service standing in for it.
+The date was 26 days off, and an offline key good past it would have
+stopped with the build whatever the key said.
+
+**The rule.** One more year: the build runs through 31 December 2027 and
+not on 1 January 2028. Nothing else about the term changes -- it is still
+the floor for an offline key, still silent until it fires, and the
+message when it does now says where the current build is.
+
+**What it needs.** The date is compiled in, so it moves only for somebody
+who installs a build made after this. A build already installed still
+stops on 1 January 2027; anybody on an offline key or a build without
+keys has to be sent the new one before then.
+
+*What this changes:* nothing a study measures. Offline-key and no-key
+builds made from here on run a year longer.
+
 ### D218 — The shadow diagram is given its terrain, not a layer combination
 
 Asked 8 December 2026, after asking where the terrain is chosen for the

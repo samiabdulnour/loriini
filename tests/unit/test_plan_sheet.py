@@ -151,7 +151,7 @@ def test_the_legend_and_the_outline_go_on_the_sheet_where_the_drawings_are(
     project = Project({"CreateFills": lambda given: {"elements": given["fills"]}})
     texts: list[dict[str, Any]] = []
     monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
-    monkeypatch.setattr(plan_sheet, "_clear", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
     monkeypatch.setattr(
         plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0, 10, 10, 10, 10), False)
@@ -210,7 +210,7 @@ def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
 ) -> None:
     project = Project({"CreateFills": lambda given: {"elements": given["fills"]}})
     monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
-    monkeypatch.setattr(plan_sheet, "_clear", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
     monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: None)
@@ -288,3 +288,98 @@ def test_drawings_already_on_top_are_not_brought_forward_again() -> None:
     assert all_on_top(Reads([TOP_LEVEL, TOP_LEVEL]), ["a", "b"])  # type: ignore[arg-type]
     assert not all_on_top(Reads([TOP_LEVEL, 6]), ["a", "b"])  # type: ignore[arg-type]
     assert not all_on_top(Reads(None), ["a"])  # type: ignore[arg-type]
+
+
+# -- the clear before a sheet's texts and fills are drawn again ---------------
+
+
+def _sheet(current: dict[str, Any]) -> Project:
+    """A project whose current database holds a text and a fill, and says it
+    is ``current`` when asked. Which database that is, is the whole question."""
+    return Project(
+        {
+            "ChangeWindow": {"success": True},
+            "SetCurrentDatabase": {"success": True},
+            "GetCurrentDatabase": current,
+            "GetElementsByType": lambda given: {
+                "elements": [{"elementId": {"guid": f"a-{given['elementType']}"}}]
+            },
+            "DeleteElements": {"success": True},
+        }
+    )
+
+
+def _deleted(project: Project) -> list[str]:
+    return [
+        element["elementId"]["guid"]
+        for name, given in project.sent
+        if name == "DeleteElements"
+        for element in given["elements"]
+    ]
+
+
+def test_a_sheet_is_cleared_of_its_texts_and_fills_once_archicad_says_it_is_current() -> None:
+    from sun_study.archicad.sheets import clear_layout
+
+    project = _sheet({"success": True, "databaseId": {"guid": "LAYOUT"}, "windowType": "Layout"})
+
+    clear_layout(ArchicadConnection(project), "LAYOUT")
+
+    assert _deleted(project) == ["a-Text", "a-Hatch"]
+    asked = [name for name, _ in project.sent]
+    assert asked.index("GetCurrentDatabase") < asked.index("GetElementsByType")
+
+
+def test_a_statistics_sheet_does_not_clear_the_floor_plan_when_the_move_was_not_made() -> None:
+    """Tapir's ``ChangeWindow`` answers success for a move it did not make.
+    Every text and fill of the floor plan was next."""
+    from sun_study.archicad.connection import ArchicadError
+    from sun_study.archicad.sheets import draw_statistics
+
+    project = _sheet(
+        {
+            "success": True,
+            "databaseId": {"guid": "PLAN"},
+            "windowType": "FloorPlan",
+            "name": "1. Ground Floor",
+        }
+    )
+
+    with pytest.raises(ArchicadError, match="standing in a FloorPlan") as refused:
+        draw_statistics(
+            ArchicadConnection(project), "LAYOUT", title="Solar access", rows=[("a", "1")]
+        )
+
+    assert "Nothing was deleted" in str(refused.value)
+    assert _deleted(project) == []
+    assert "CreateTexts" not in [name for name, _ in project.sent]
+
+
+def test_a_legend_is_not_drawn_over_a_sheet_that_could_not_be_confirmed() -> None:
+    """The add-on's move reads itself back now; one from before that says
+    ``success`` on trust, and one from before ``GetCurrentDatabase`` cannot
+    be asked. Either way nothing is deleted."""
+    from sun_study.archicad.connection import ArchicadError
+
+    project = _sheet(
+        {
+            "error": {
+                "code": 4010,
+                "message": "does not have the registered Add-On command GetCurrentDatabase",
+            }
+        }
+    )
+
+    with pytest.raises(ArchicadError, match="Install the current Loriini add-on"):
+        draw_legend_and_outline(
+            ArchicadConnection(project),
+            "LAYOUT",
+            title="SHADOW LEGEND",
+            rows=[("EXISTING", (235, 235, 235))],
+            cells=[],
+            window=None,
+            scale=500.0,
+            title_block_mm=115.0,
+        )
+
+    assert _deleted(project) == []

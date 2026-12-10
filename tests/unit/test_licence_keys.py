@@ -11,6 +11,7 @@ takes keys and one that does not.
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -167,7 +168,7 @@ def test_a_build_without_a_public_key_takes_no_keys_and_behaves_as_before(
     assert not licence.keys_required()
     assert licence.standing(TODAY).usable
     licence.check(TODAY)  # silent
-    assert "licensed until 1 January 2027" in licence.credential(TODAY)
+    assert "licensed until 1 January 2028" in licence.credential(TODAY)
     with pytest.raises(KeyRefusedError, match="takes no licence keys"):
         licence.install(licence_key.make(FUSE, SEED), TODAY)
 
@@ -193,9 +194,21 @@ def test_an_installed_key_is_kept_tidy_and_lets_the_work_run(keyed: Path) -> Non
     assert installed == FUSE
     assert keyed.read_text(encoding="utf-8").strip() == text
     licence.check(TODAY)
-    assert licence.credential(TODAY).endswith("licensed to Fuse Architects until 1 January 2027"), (
+    assert licence.credential(TODAY).endswith(
+        "licensed to Fuse Architects until 28 September 2027"
+    ), "the key ends before the build does, and the earlier of the two is what is said"
+
+
+def test_a_key_that_outlasts_the_build_is_good_only_until_the_build_ends(keyed: Path) -> None:
+    """The build's own term is the floor for an offline key: one good until
+    late 2028 does not carry a build that ends on 1 January 2028 past it."""
+    licence.install(licence_key.make(replace(FUSE, expires=dt.date(2028, 9, 28)), SEED), TODAY)
+
+    assert licence.credential(TODAY).endswith("licensed to Fuse Architects until 1 January 2028"), (
         "the build's own end is earlier than the key's, and it still governs"
     )
+    with pytest.raises(licence.LicenceExpiredError):
+        licence.check(dt.date(2028, 1, 1))
 
 
 def test_a_refused_key_leaves_the_one_before_it_where_it_was(keyed: Path) -> None:
@@ -219,8 +232,8 @@ def test_a_key_past_its_last_day_stops_the_work_and_names_the_day(keyed: Path) -
     licence.install(licence_key.make(FUSE, SEED), TODAY)
 
     later = dt.date(2027, 9, 29)
-    with pytest.raises(licence.LicenceExpiredError):
-        licence.check(later)  # and the build's own term, earlier, stops it first
+    with pytest.raises(licence.LicenceKeyError, match="ended on 28 September 2027"):
+        licence.check(later)  # the key's end, which comes before the build's
     found = licence.standing(later)
     assert not found.usable
     assert "ended on 28 September 2027" in found.problem

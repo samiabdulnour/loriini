@@ -846,6 +846,117 @@ def test_the_run_waits_for_a_person_to_open_the_worksheet() -> None:
     assert transport_.commands().count("GetCurrentDatabase") == 4
 
 
+def test_a_move_into_the_worksheet_answered_as_made_and_not_made_is_not_believed() -> None:
+    """The first check read the move back and found it not made; the wait
+    that followed asked for the same move, was told the same thing, and
+    returned as though the worksheet were in front. The clear came next."""
+    from sun_study.archicad.site_analysis import WorksheetNotEnteredError, ensure_worksheet
+
+    connection, transport_ = connect(
+        {
+            "GetCurrentDatabase": {"databaseId": {"guid": "PLAN"}, "windowType": "FloorPlan"},
+            "GetNavigatorItemTree": navigator_tree((f"{SS} Site Analysis", "NAV")),
+            "GetDatabaseIdFromNavigatorItemId": {"databases": [{"databaseId": {"guid": "WS"}}]},
+            "SetCurrentDatabase": {"success": True},
+        }
+    )
+
+    with pytest.raises(WorksheetNotEnteredError):
+        ensure_worksheet(connection, f"{SS} Site Analysis", wait_s=0.0)
+    assert transport_.commands()[-1] == "GetCurrentDatabase", "the last word is the read-back's"
+
+
+def _a_site_sheet_drawn_before(**overrides: Any) -> dict[str, Any]:
+    """A project whose context worksheet exists from an earlier run and whose
+    current database holds something -- enough of Archicad to reach the clear."""
+    return {
+        "GetNavigatorItemTree": navigator_tree((f"{SS} {CONTEXT_WORD}", "NAV")),
+        "GetDatabaseIdFromNavigatorItemId": {"databases": [{"databaseId": {"guid": "WS"}}]},
+        "SetCurrentDatabase": {"success": True},
+        "GetAttributesByType": {
+            "attributes": [{"name": "Solid Fill", "index": 1, "attributeId": {"guid": "F1"}}]
+        },
+        "GetPenTables": {"penTables": []},
+        "CreatePenTables": {"attributeIds": [{"attributeId": {"guid": "PENS"}}]},
+        "GetElementsByType": {"elements": [{"elementId": {"guid": "the-users-own"}}]},
+        **overrides,
+    }
+
+
+def test_a_site_sheet_is_not_emptied_on_the_word_of_an_add_on_that_cannot_say_where_it_is() -> None:
+    """An add-on with ``SetCurrentDatabase`` and no ``GetCurrentDatabase``:
+    the move is answered as made and nothing can confirm it. Drawing into a
+    new worksheet on that word costs nothing; emptying one could cost a
+    floor plan its annotation, so the run stops and says what to install."""
+    connection, transport_ = connect(
+        _a_site_sheet_drawn_before(
+            GetCurrentDatabase={
+                "error": {
+                    "code": 4010,
+                    "message": "does not have the registered Add-On command GetCurrentDatabase",
+                }
+            }
+        )
+    )
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+
+    with pytest.raises(ArchicadError, match="Install the current Loriini add-on") as refused:
+        draw_context(connection, context_bundle(), frame, view=False, theme="heron")
+
+    assert "Nothing was deleted" in str(refused.value)
+    commands = transport_.commands()
+    assert "DeleteElements" not in commands
+    assert "GetElementsByType" not in commands
+    assert "CreateFills" not in commands
+
+
+def test_a_site_sheet_drawn_before_is_emptied_once_archicad_says_it_is_the_one_in_front(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The ordinary rerun. The clear is told which worksheet it is for --
+    the one the run has just entered -- and asks Archicad before deleting."""
+    from sun_study.archicad import site_analysis
+    from sun_study.archicad.series import clear_database as real
+
+    cleared: list[tuple[int, int]] = []
+
+    def clear_and_stop(connection: Any, database_id: str) -> tuple[int, int]:
+        cleared.append(real(connection, database_id))
+        raise ArchicadError("far enough: the sheet is empty and the drawing would start here")
+
+    monkeypatch.setattr(site_analysis, "clear_database", clear_and_stop)
+    connection, transport_ = connect(
+        _a_site_sheet_drawn_before(
+            GetCurrentDatabase={
+                "success": True,
+                "databaseId": {"guid": "WS"},
+                "windowType": "Worksheet",
+                "name": f"{SS} {CONTEXT_WORD}",
+            },
+            GetElementsByType=Sequential(
+                {"elements": [{"elementId": {"guid": "last-runs-fill"}}]},
+                {"elements": []},
+            ),
+            GetDetailsOfElements={"detailsOfElements": [{"layerIndex": 1}]},
+            GetLayers={
+                "layers": [{"layerAttribute": {"name": "x", "isHidden": False, "isLocked": False}}]
+            },
+            DeleteElements={"success": True},
+        )
+    )
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+
+    with pytest.raises(ArchicadError, match="far enough"):
+        draw_context(connection, context_bundle(), frame, view=False, theme="heron")
+
+    assert cleared == [(1, 0)]
+    deleted = transport_.parameters_for("DeleteElements")["elements"]
+    assert [element["elementId"]["guid"] for element in deleted] == ["last-runs-fill"]
+    commands = transport_.commands()
+    assert "SetCurrentDatabase" not in commands, "already in front, so no move to believe"
+    assert commands.index("GetCurrentDatabase") < commands.index("DeleteElements")
+
+
 def test_texts_fall_back_to_tapir_and_a_move_when_the_add_on_is_older() -> None:
     """An add-on without CreateTexts answers 'not registered'; the texts then
     go through Tapir on the Text tool's layer and are moved onto the study's."""

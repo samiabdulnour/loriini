@@ -356,6 +356,49 @@ def test_the_listings_read_the_project_as_the_window_does(
 # -- the studies' command lines ---------------------------------------------------------
 
 
+def test_a_study_from_the_assistant_names_its_port_and_can_name_its_project() -> None:
+    """The port always, so the run is held to that Archicad and stops if it
+    has gone; the project when the assistant gives it, so the run stops if
+    another has taken the port."""
+    named = [
+        tools.site_argv(tools.SiteArguments(address="1 Test St", expect_project="Tower")),
+        tools.shadow_argv(
+            tools.ShadowArguments(scenarios={"PROPOSED": ["20 | Massing"]}, expect_project="Tower")
+        ),
+        tools.shadow_plans_argv(
+            tools.ShadowPlanArguments(
+                terrain_layers=["03 | Site Context.Terrain"],
+                scenarios={"PROPOSED": ["20 | Massing"]},
+                expect_project="Tower",
+            )
+        ),
+        tools.sun_views_argv(tools.SunViewArguments(expect_project="Tower")),
+        tools.cos_argv(
+            tools.CosArguments(
+                master_layout="A1",
+                layer_combination="12 | IFC ARCH. EXPORT",
+                view_combination="01 | Plans - DA",
+                zone_layer="06 | Zone.Balcony",
+                expect_project="Tower",
+            )
+        ),
+    ]
+    assert [argv[0] for argv in named] == [
+        "site",
+        "shadows",
+        "shadow-plans",
+        "sun-views",
+        "massing",
+    ]
+    for argv in named:
+        assert argv[argv.index("--port") + 1] == "19723", argv[0]
+        assert argv[argv.index("--expect-project") + 1] == "Tower", argv[0]
+
+    unnamed = tools.sun_views_argv(tools.SunViewArguments(port=19724))
+    assert unnamed[unnamed.index("--port") + 1] == "19724"
+    assert "--expect-project" not in unnamed
+
+
 def test_the_site_analysis_is_spelled_as_the_window_spells_it() -> None:
     plain = tools.site_argv(tools.SiteArguments(address="1 Test St, Newtown NSW 2042"))
     assert plain == [

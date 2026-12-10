@@ -21,13 +21,13 @@ import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from sun_study import STOP_FILE_VAR
+from sun_study import STOP_FILE_VAR, WINDOW_CHILD_VAR
 from sun_study.asking import ASK_DIR_VAR
 
 #: Set on the child so a frozen build knows to be the command line rather than
 #: open a second window. A packaged app is one executable: ``sys.executable``
 #: is the app itself, not a Python that can be asked for ``-m sun_study.cli``.
-CLI_MARKER = "SUN_STUDY_RUN_CLI"
+CLI_MARKER = WINDOW_CHILD_VAR
 
 #: Windows only, and only when frozen: keep a console from flashing up behind
 #: the window for every run. 0 elsewhere, where the flag does not exist.

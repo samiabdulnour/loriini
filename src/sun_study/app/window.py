@@ -10103,11 +10103,25 @@ class Window:
             return "PROPOSED"
         return compared[-1] if compared else ""
 
+    def _project_args(self) -> list[str]:
+        """``--expect-project`` with the project this page was filled from, or
+        nothing where none was read.
+
+        The port alone is not the project. An Archicad closed since Refresh
+        gives its port to the next one started, and a person can open another
+        file in the same Archicad; either way the layers, zones and masters on
+        this page belong to a project that is no longer there, and the run
+        would draw them into whatever is. Told which project it is for, the
+        run reads the name first and stops if it is another.
+        """
+        expected = self.options.project_identity or self.options.project
+        return ["--expect-project", expected] if expected else []
+
     def jobs(self) -> list[Job]:
         """The command lines the ticked boxes mean. Public, and pure, because
         this is the part worth testing without a window on screen."""
         port = str(self.ports[max(self._picked(), 0)]) if self.ports else ""
-        common = ["--port", port, "--timeout", self._wait_seconds()]
+        common = ["--port", port, "--timeout", self._wait_seconds(), *self._project_args()]
         made: list[Job] = []
 
         if self.do_facade.get():

@@ -29,8 +29,18 @@ from typing import Annotated, Any, NoReturn
 import numpy as np
 import numpy.typing as npt
 import typer
+from typer._click.core import ParameterSource
+from typer._click.globals import get_current_context
 
-from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, asking, licence
+from sun_study import (
+    AUTHOR,
+    PRODUCT,
+    STOP_FILE_VAR,
+    WINDOW_CHILD_VAR,
+    __version__,
+    asking,
+    licence,
+)
 from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
@@ -46,6 +56,8 @@ from sun_study.archicad.connection import (
     HttpTransport,
     activate,
     find_instances,
+    is_project,
+    project_identity,
     where_archicad_actually_is,
 )
 from sun_study.archicad.cos_schedule import (
@@ -4314,6 +4326,7 @@ def massing(
         ),
     ] = None,
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -4637,6 +4650,44 @@ def massing(
 # everything short of Archicad actually answering.
 
 
+#: The project a run is for, on every command that takes a port. Nothing reads
+#: it from the command's own arguments: ``_connect`` asks the command being
+#: run, so each of them is held to it without having to remember to pass it.
+ExpectProject = Annotated[
+    str | None,
+    typer.Option(
+        "--expect-project",
+        help=(
+            "The project this run is for, by its path or its name ('Untitled' for one "
+            "never saved). The run stops before changing anything if the Archicad it "
+            "reaches has another project open. The window sends it; left out, nothing "
+            "is checked."
+        ),
+    ),
+]
+
+
+def _asked_for() -> tuple[bool, str]:
+    """Whether this run named its port, and the project it said it is for.
+
+    Asked of the command being run rather than handed down by each of the
+    sixteen that connect, because a run reaches ``_connect`` by several roads
+    -- an export, a storey lookup, the drawing -- and one that forgot to pass
+    either on would be the one that drew in the wrong project. Called outside
+    a command, as a test calls it, nothing was named and nothing is expected.
+
+    The command being run is Click's to say, and Typer carries its own copy
+    of Click with no door of its own onto this: hence the two imports from
+    ``typer._click``. ``test_right_project`` runs the real commands through
+    it, so a Typer that moves it fails there and not in somebody's project.
+    """
+    context = get_current_context(silent=True)
+    if context is None:
+        return False, ""
+    named = context.get_parameter_source("port") not in (None, ParameterSource.DEFAULT)
+    return named, str(context.params.get("expect_project") or "").strip()
+
+
 #: What a shadow-plans run left out -- an hour, a row -- gathered from the
 #: notes its documents were made with, to be listed at its end (D224).
 _left_out: list[str] = []
@@ -4804,24 +4855,58 @@ def _other_prefix(prefix: str, typed: str, proposed: str) -> str:
 def _open_connection(
     port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
 ) -> ArchicadConnection:
+    """The Archicad this run is for, or no run.
+
+    A port somebody named is that Archicad and no other: the window names the
+    one it read at Refresh, and if that Archicad has since closed, the one
+    still running is a different project -- the run used to go on into it,
+    change its layers and sheets, and save it. Only a run given no port at all
+    falls through to the one Archicad that is running. Either way, a run told
+    which project it is for goes no further than reading that project's name.
+    """
+    named, expected = _asked_for()
     connection = ArchicadConnection(HttpTransport(port=port, timeout_seconds=timeout))
     try:
         connection.require_tapir()
     except ArchicadNotRunningError as error:
+        if named:
+            typer.secho(
+                f"Nothing is answering on port {port}: the Archicad this run was started "
+                "for is no longer there. The run has stopped, and no other Archicad was "
+                "touched. Press Refresh to find the Archicad that is open now, then run "
+                "again.",
+                fg=typer.colors.RED,
+                err=True,
+            )
+            # Which are running, but not "re-run with --port": the one still
+            # open is another project, and pointing this run at it is the
+            # mistake being stopped. With none running, the transport's own
+            # advice stands -- at a terminal the port may simply be mistyped,
+            # or the JSON interface switched off.
+            others = "; ".join(one.describe() for one in find_instances() if one.port != port)
+            typer.secho(
+                f"Still running, and not touched: {others}." if others else str(error),
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            raise typer.Exit(code=2) from error
         # Only here, and only once. The port scan is real network I/O, so it
         # belongs on the path that has already decided to tell a human --
         # not inside the transport, where every failed call would pay for it.
         found = _the_only_archicad(port, timeout)
-        if found is not None:
-            return found
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        elsewhere = where_archicad_actually_is(port)
-        if elsewhere:
-            typer.secho(elsewhere, fg=typer.colors.YELLOW, err=True)
-        raise typer.Exit(code=2) from error
+        if found is None:
+            typer.secho(str(error), fg=typer.colors.RED, err=True)
+            elsewhere = where_archicad_actually_is(port)
+            if elsewhere:
+                typer.secho(elsewhere, fg=typer.colors.YELLOW, err=True)
+            raise typer.Exit(code=2) from error
+        port, connection = found
     except ArchicadError as error:
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from error
+
+    if expected:
+        _stop_unless_it_is(expected, connection, port)
 
     # Every read below is scoped to the current database, so a worksheet left
     # in front by the last run makes the project look empty of Zones.
@@ -4845,10 +4930,47 @@ def _open_connection(
     return connection
 
 
+def _stop_unless_it_is(expected: str, connection: ArchicadConnection, port: int) -> None:
+    """Stop the run unless the project open on this port is the one it is for.
+
+    Before the first thing that changes anything: this is one read, and the
+    next step of every command moves the current database or switches layers.
+    A project that cannot be named is not known to be the right one, so that
+    stops the run too.
+    """
+    try:
+        info = connection.run_tapir("GetProjectInfo", {}) or {}
+    except ArchicadError as error:
+        typer.secho(
+            f"Could not read which project is open on port {port}, so this run, started "
+            f"for {expected}, has stopped without changing anything there. ({error})",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2) from error
+    if not isinstance(info, dict):
+        info = {}
+    if is_project(expected, info):
+        return
+    now = project_identity(info)
+    typer.secho(
+        f"This run was started for {expected}, but the Archicad on port {port} "
+        + (f"now has {now} open" if now else "has no project open")
+        + ". The run has stopped without changing anything there. Press Refresh, "
+        "check the project is the one you mean, then run again.",
+        fg=typer.colors.RED,
+        err=True,
+    )
+    raise typer.Exit(code=2)
+
+
 def _the_only_archicad(
     tried: int, timeout: float = DEFAULT_TIMEOUT_SECONDS
-) -> ArchicadConnection | None:
+) -> tuple[int, ArchicadConnection] | None:
     """Fall through to the one running Archicad, when there is exactly one.
+
+    For a run that named no port. One that named its port is never brought
+    here: see ``_connect``.
 
     Archicad hands each instance its own port, so the default is right only
     for whichever started first. Making a person look the number up and pass
@@ -4874,7 +4996,7 @@ def _the_only_archicad(
         connection.require_tapir()
     except ArchicadError:
         return None
-    return connection
+    return only.port, connection
 
 
 def _warn_if_zone_layers_hidden(
@@ -4936,6 +5058,7 @@ def locate(
         typer.Argument(help='The site, e.g. "59 Great Buckingham St, Redfern NSW 2016". NSW only.'),
     ],
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -5032,6 +5155,7 @@ def archicad_ports() -> None:
 @app.command("archicad-info")
 def archicad_info(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5233,6 +5357,7 @@ def _report_zone_names(found: Sequence[ArchicadZone], *, limit: int) -> None:
 @app.command("init-properties")
 def init_properties_command(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5314,6 +5439,7 @@ def init_properties_command(
 @app.command("archicad-rooms")
 def archicad_rooms(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5459,6 +5585,7 @@ def _report_living_rooms(match: RoomMatch, living: Sequence[str], labels: Sequen
 @app.command("archicad-objects")
 def archicad_objects(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5656,6 +5783,7 @@ def _looks_numeric(value: str) -> bool:
 @app.command("archicad-report")
 def archicad_report(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5795,6 +5923,7 @@ def _report_rooms_section(connection: ArchicadConnection) -> None:
 @app.command("archicad-probe")
 def archicad_probe(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5933,6 +6062,7 @@ def _run_probe(connection: ArchicadConnection, group_id: str, items: list[str]) 
 @app.command("archicad-selftest")
 def archicad_selftest(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -6161,6 +6291,7 @@ def archicad_run(
         str, typer.Option("--timezone", "-z", help="IANA timezone, e.g. Australia/Sydney.")
     ],
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -7259,6 +7390,7 @@ def _published(folder: Path, wanted: str) -> Path:
 @app.command("shadows")
 def shadows(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -8099,6 +8231,7 @@ def _out_of_memory(doing: str, error: MemoryError) -> NoReturn:
 @app.command("sun-eyes", hidden=True)
 def sun_eye_views(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -8448,6 +8581,7 @@ def sun_eye_views(
 @app.command("shadow-plans")
 def shadow_plan_documents(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -10316,6 +10450,7 @@ def site_analysis(
         typer.Argument(help='The site, e.g. "26-30 Campsie St, Campsie NSW 2194". NSW only.'),
     ] = None,
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -11126,6 +11261,7 @@ def _slabs(count: int) -> str:
 @app.command("area-yield", hidden=True)
 def area_yield(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -11817,6 +11953,7 @@ def area_yield(
 @app.command("ifc-export")
 def ifc_export(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -12475,9 +12612,19 @@ def main() -> None:
     templates. Windows is the primary deployment platform here, so an
     unrepresentable character has to become a question mark, not an exception.
     """
+    # A run the window started is read by the window as UTF-8, whatever this
+    # computer's code page is, so that is what it has to write: left to the
+    # code page, a degree sign or a name with an accent arrives as a
+    # replacement mark. A packaged build takes no ``PYTHONIOENCODING`` from
+    # its environment, so the parent cannot ask for this; the child does it.
+    for_the_window = os.environ.get(WINDOW_CHILD_VAR) == "1"
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:  # pragma: no branch - always present on 3.11+
+        if reconfigure is None:  # pragma: no cover - a windowed build with no stream
+            continue
+        if for_the_window:
+            reconfigure(encoding="utf-8", errors="replace")
+        else:
             reconfigure(errors="replace")
 
     # A master layout nobody named is asked for, where there is somebody to

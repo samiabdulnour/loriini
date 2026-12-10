@@ -28,7 +28,12 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from sun_study.archicad.connection import ArchicadConnection, ArchicadError, activate
+from sun_study.archicad.connection import (
+    ArchicadConnection,
+    ArchicadError,
+    activate,
+    confirm_current_database,
+)
 from sun_study.archicad.draw import COLOUR_KEY, create_hatches, create_texts
 from sun_study.archicad.layout import LayoutSheet, Tiling, tile_positions
 from sun_study.archicad.paper import PaperFrame, StudyElements, onto_paper
@@ -39,6 +44,7 @@ __all__ = [
     "PaperReport",
     "SheetReport",
     "TableRow",
+    "clear_layout",
     "draw_statistics",
     "draw_table",
     "enter_layout",
@@ -437,6 +443,27 @@ class TableRow:
 MM = 0.001
 
 
+def clear_layout(connection: ArchicadConnection, layout_database_id: str) -> None:
+    """Every text and fill on one of the tool's own layouts, which has to be
+    the current database: the last run's figures, legend and outlines. The
+    drawings are another element type and stay.
+
+    The elements are found by asking the current database for all it has of
+    each kind, so the layout is confirmed to *be* the current database first,
+    by Archicad and not by the move that came before. A move answered as
+    made and not made would otherwise delete every text and fill of whatever
+    was current instead -- a floor plan's. See ``confirm_current_database``.
+    """
+    confirm_current_database(
+        connection, layout_database_id, "Layout", before="clear the sheet's texts and fills"
+    )
+    for kind in ("Text", "Hatch"):
+        found = connection.run_tapir("GetElementsByType", {"elementType": kind})
+        elements = found.get("elements") if isinstance(found, dict) else None
+        if isinstance(elements, list) and elements:
+            connection.run_tapir("DeleteElements", {"elements": elements})
+
+
 def draw_statistics(
     connection: ArchicadConnection,
     layout_database_id: str,
@@ -464,11 +491,7 @@ def draw_statistics(
     own, and a rerun that appended would print the new numbers over the old.
     """
     activate(connection, layout_database_id, "Layout")
-    for kind in ("Text", "Hatch"):
-        found = connection.run_tapir("GetElementsByType", {"elementType": kind})
-        elements = found.get("elements") if isinstance(found, dict) else None
-        if isinstance(elements, list) and elements:
-            connection.run_tapir("DeleteElements", {"elements": elements})
+    clear_layout(connection, layout_database_id)
 
     texts: list[dict[str, Any]] = [
         {
@@ -536,11 +559,7 @@ def draw_table(
         activate(connection, layout_database_id, "Layout")
         # The sheet is regenerated with its layout, so anything here is this
         # tool's own from an earlier pass over the same sheet.
-        for kind in ("Text", "Hatch"):
-            found = connection.run_tapir("GetElementsByType", {"elementType": kind})
-            elements = found.get("elements") if isinstance(found, dict) else None
-            if isinstance(elements, list) and elements:
-                connection.run_tapir("DeleteElements", {"elements": elements})
+        clear_layout(connection, layout_database_id)
         placements = measure_drawings(connection, layout_database_id)
 
     if at is not None:

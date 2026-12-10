@@ -82,15 +82,26 @@ private:
 
 	// The file, opened for writing by its name as the platform spells one.
 	//
-	// Windows takes a narrow name in the system code page, which is what
-	// `ToCStr` gives by default. A Mac spells every path in UTF-8, and has no
-	// `fopen_s` at all: it is from C11's optional Annex K, which Microsoft's
-	// library carries and Apple's does not.
+	// Windows spells a path in UTF-16, and that is the name it is opened by.
+	// It was opened by its narrow name in the system code page, `ToCStr`'s
+	// default, and a path the code page cannot spell -- the temporary folder
+	// of a user whose name is Czech or Greek on a Western European Windows --
+	// became a path that does not exist: every export failed with "Could not
+	// write the model file", on that computer and no other. The wide buffer
+	// is held in a named local for the reason `Launch.cpp` gives: `ToUStr`
+	// lends it out from a helper that owns it.
+	//
+	// A Mac spells every path in UTF-8, and has no `fopen_s` at all: it is
+	// from C11's optional Annex K, which Microsoft's library carries and
+	// Apple's does not.
 	static FILE* Open (const GS::UniString& path)
 	{
 #if defined (WINDOWS)
+		const auto wide = path.ToUStr ();
 		FILE* file = nullptr;
-		return fopen_s (&file, path.ToCStr ().Get (), "wb") == 0 ? file : nullptr;
+		return _wfopen_s (&file, reinterpret_cast<const wchar_t*> (wide.Get ()), L"wb") == 0
+			? file
+			: nullptr;
 #else
 		return std::fopen (path.ToCStr (CC_UTF8).Get (), "wb");
 #endif
@@ -668,7 +679,8 @@ GS::Optional<GS::UniString> ExportModelCommand::GetResponseSchema () const
 			"polygonsConcave": { "type": "integer" },
 			"triangulated": { "type": "integer" },
 			"triangulationFailed": { "type": "integer" },
-			"areaMismatch": { "type": "integer" }
+			"areaMismatch": { "type": "integer" },
+			"error": { "type": "object" }
 		},
 		"additionalProperties": false
 	})");
