@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, TypeVar
 
-from sun_study.site import nsw, osm, overture, sources, terrain, transport, trees
+from sun_study.site import nsw, osm, ours, overture, sources, terrain, transport, trees
 from sun_study.site.arcgis import FeatureCollection, empty, rings_of
 from sun_study.site.curate import keyword_category
 from sun_study.site.geo import (
@@ -565,6 +565,7 @@ def locate(
     as they are and the address is not looked up: it only titles the sheets.
     """
     say = log or (lambda _line: None)
+    ours.begin(say)
     if lots:
         wanted = [nsw.lot_id(lot) for lot in lots]
         site = nsw.lots_by_id(wanted)

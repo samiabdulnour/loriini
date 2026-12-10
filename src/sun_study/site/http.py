@@ -53,7 +53,40 @@ Log = Callable[[str], None]
 
 
 class FetchError(Exception):
-    """A request that failed for good: every attempt, or a definite refusal."""
+    """A request that failed for good: every attempt, or a definite refusal.
+
+    ``status`` is the last HTTP status when there was one (``None`` for a
+    network failure), ``body`` the start of what came with it, and
+    ``retry_after`` the seconds a 429 or 503 asked for. Most callers read only
+    the message; site-analyst.com's answers mean different things by their
+    status (``ours``), so it keeps them.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        body: bytes = b"",
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.body = body
+        self.retry_after = retry_after
+
+
+def _refusal(error: urllib.error.HTTPError) -> tuple[bytes, float | None]:
+    """What an error response said, and how long it asked to be left alone."""
+    try:
+        body = error.read(4096) or b""
+    except (OSError, ValueError):
+        body = b""
+    try:
+        wait: float | None = float(error.headers.get("Retry-After") or "")
+    except (TypeError, ValueError, AttributeError):
+        wait = None
+    return body, wait
 
 
 def _trust() -> ssl.SSLContext:
@@ -99,10 +132,21 @@ def fetch(
                 return bytes(response.read())
         except urllib.error.HTTPError as error:
             if error.code not in TRANSIENT:
-                raise FetchError(f"{label or url} -> HTTP {error.code}") from error
+                body, wait = _refusal(error)
+                raise FetchError(
+                    f"{label or url} -> HTTP {error.code}",
+                    status=error.code,
+                    body=body,
+                    retry_after=wait,
+                ) from error
             last = error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             last = error
+    if isinstance(last, urllib.error.HTTPError):
+        body, wait = _refusal(last)
+        raise FetchError(
+            f"{label or url} -> {last}", status=last.code, body=body, retry_after=wait
+        ) from last
     raise FetchError(f"{label or url} -> {last}") from last
 
 
@@ -186,7 +230,8 @@ def overpass(
     max_age_s: float = 30 * 24 * 3600.0,
     log: Log | None = None,
 ) -> dict[str, Any]:
-    """Run an Overpass QL query, trying every mirror per round.
+    """Run an Overpass QL query: site-analyst.com's own Overpass first (D230),
+    then every mirror per round.
 
     A cached answer younger than ``max_age_s`` is returned without a request.
     When every mirror fails, a stale cached answer is returned with a note;
@@ -216,6 +261,49 @@ def overpass(
 
     last: Exception | None = None
     partial: dict[str, Any] | None = None
+
+    def complete(text: str, source: str) -> dict[str, Any] | None:
+        """A whole answer, kept in the cache; or ``None``, with why kept in
+        ``last`` and a cut-short answer kept as the fullest partial one."""
+        nonlocal last, partial
+        if not text.lstrip().startswith("{"):
+            last = FetchError(f"{source} -> non-JSON response")
+            return None
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError as error:
+            last = error
+            return None
+        if not isinstance(parsed, dict):
+            last = FetchError(f"{source} -> not an Overpass answer")
+            return None
+        stopped = cut_short(parsed)
+        if stopped is not None:
+            last = FetchError(f"{source} -> cut short: {stopped}")
+            count = len(parsed.get("elements") or [])
+            if partial is None or count > len(partial.get("elements") or []):
+                partial = parsed
+            if log:
+                log(f"  OSM answered only in part ({count} elements): {stopped[:120]}")
+            return None
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(text, encoding="utf-8")
+        except OSError:
+            pass
+        return dict(parsed)
+
+    # site-analyst.com's own Overpass first (D230): all of New South Wales,
+    # refreshed weekly, and nobody else's queue. Imported here, as ``ours``
+    # fetches through this module.
+    from sun_study.site import ours
+
+    held = ours.overpass(query, timeout=timeout)
+    if held is not None:
+        answer = complete(held, "site-analyst.com")
+        if answer is not None:
+            return answer
+
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
     for round_number in range(rounds):
         if round_number:
@@ -231,32 +319,9 @@ def overpass(
             except FetchError as error:
                 last = error
                 continue
-            if not text.lstrip().startswith("{"):
-                last = FetchError(f"{mirror} -> non-JSON response")
-                continue
-            try:
-                parsed = json.loads(text)
-            except json.JSONDecodeError as error:
-                last = error
-                continue
-            if not isinstance(parsed, dict):
-                last = FetchError(f"{mirror} -> not an Overpass answer")
-                continue
-            stopped = cut_short(parsed)
-            if stopped is not None:
-                last = FetchError(f"{mirror} -> cut short: {stopped}")
-                count = len(parsed.get("elements") or [])
-                if partial is None or count > len(partial.get("elements") or []):
-                    partial = parsed
-                if log:
-                    log(f"  OSM answered only in part ({count} elements): {stopped[:120]}")
-                continue
-            try:
-                cache_dir.mkdir(parents=True, exist_ok=True)
-                cache_file.write_text(text, encoding="utf-8")
-            except OSError:
-                pass
-            return dict(parsed)
+            answer = complete(text, mirror)
+            if answer is not None:
+                return answer
 
     try:
         stale = json.loads(cache_file.read_text(encoding="utf-8"))

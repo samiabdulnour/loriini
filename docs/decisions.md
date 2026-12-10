@@ -8235,6 +8235,122 @@ measures is unchanged: fitting to the site or to the shadows instead is
 another decision.
 
 
+### D230 — The site analysis asks site-analyst.com's copies first
+
+Asked 10 December 2026: *"we save quite significant amount of data on our
+server. it would be good to fetch the data directly from our server"*.
+
+The server behind site-analyst.com keeps its own copy of every register the
+sheets are drawn from, refreshed on a schedule: the 104 ArcGIS layers its
+sheets read (the cadastre, addresses, roads, contours, every planning control,
+the heritage registers, the City of Sydney's contours and trees), an Overpass
+holding all of New South Wales, a Valhalla built from the same extract, and
+Overture's buildings for the state. On 10 December that was 21 million
+features, all copied. Loriini asked the publishers' own services for the same
+things, one at a time, through their bad hours. Now it asks the server first
+(`sun_study.site.ours`), and the publishers only for what the server does not
+hold.
+
+**Who may ask.** The person chose the Loriini licence: every request carries
+the computer's lease (D125) as `Authorization: Loriini-Lease <lease>`, and the
+server checks its Ed25519 signature against the public key Loriini pins, under
+the lease's own domain tag. No new account, nothing to type. A computer with
+no lease, a refused one, or one out of force asks nothing and reads the public
+services as before. The lease names a licence and a hashed computer, nothing
+about a project.
+
+**What is asked, and where it lands.** The contract (v1) has five addresses
+under `https://site-analyst.com/api/data`:
+
+- `GET /api/data` -- what the server holds: its layers with the day each was
+  copied, and whether it has Overpass, Valhalla and which Overture release.
+  Asked once and believed for an hour. A layer it does not list is asked
+  about once all the same: the server declines at once and notes the layer
+  for its copier, so a layer only Loriini reads is copied too. Every later
+  question about it goes straight to its service.
+- `POST /layer` -- one ArcGIS question (`arcgis.py`'s four: by extent, by
+  point, by points in degrees, by clause), answered from the copy. The answer
+  is put into the shapes the service's Esri answer is read into -- every ring
+  in one `Polygon`, every path in one `MultiLineString` -- so nothing
+  downstream can tell which answered.
+- `POST /overpass` -- an Overpass query, to the server's own Overpass, before
+  `OVERPASS_LOCAL` and the mirrors; cached and checked for a cut-short answer
+  as the mirrors' are.
+- `GET /isochrone` -- the walking catchments, from the server's Valhalla.
+- `GET /buildings` -- Overture's buildings in a box, from the server's copy of
+  the release. DuckDB is not needed for this, so a packaged Loriini without it
+  now gets Overture's footprints and heights when the server answers.
+
+The aerial stays on SIX Maps: the server does not copy imagery.
+
+**When the server says no.** It never asks a public service on Loriini's
+behalf; it answers or it says why not. A 404 that says *declined* -- no copy
+that can answer this question: a box outside its extract or wider than it
+answers, a clause its copy cannot read, too many features, a catchment too
+small to trust -- sends that one question to the publisher, and so does a
+400. A 503 means that kind of copy is down or not set up (its Overpass
+rebuilding), so that kind goes to the public services for ten minutes. A
+401, a 429, a 404 or 405 that declines nothing (an address this server does
+not have: one older or newer than this Loriini), any other error or no answer
+at all leaves the whole server alone for ten minutes (or as long as a 429
+asks), said once in the run's log. A dead server costs one ten-second wait for
+the first question, not one per layer. Four requests go at once at most: a run
+fetches eight at a time and the server allows six per licence.
+
+**What is not sent.** The server lists its layers' addresses with the host in
+lower case and no trailing slash or query; Loriini compares them the same way
+(and in one case throughout, since services spell paths in either). It also
+says its limits, and a question it would decline is not asked: an Overpass
+query naming no box or a box wider than `overpassSide`, a buildings box wider
+than `buildingsSide`.
+
+**What the log says.** Each run starts with one line: *data: site-analyst.com's
+copies first (104 layers, as of 7 Dec 2026 to 10 Dec 2026 and OSM, walking
+catchments, Overture buildings); the public services for anything it lacks*,
+or why the public services are used. A site analysis is three runs in a row,
+so the line is said again only when it changes.
+
+**Credits** are unchanged: a copy is its publisher's data, and the sheet
+credits the publisher (`sources`). site-analyst.com is owed nothing for
+holding it, and stays in `NOT_A_SOURCE`. The Valhalla credit still names
+FOSSGIS's server, which answers whenever the server's own cannot; it now
+over-credits a run the server answered, which costs nobody anything.
+
+**Beyond the contract.** The breaker rests for ten minutes rather than for
+the rest of the process, because the window is one process all day.
+`LORIINI_DATA_SERVER` names another server (a test one, or the office's) or
+turns this off with `off`. The tests turn it off for every test but their
+own (`tests/conftest.py`), since a developer's computer holds a real lease.
+
+Not yet tried against the live server: the endpoints were built the same day
+in au-site-analysis, to the same contract.
+
+### D231 — Overture's release is asked of the bucket, not pinned
+
+10 December 2026. A test run in the TEST project for 183 Victoria Rd,
+Marrickville, found no Overture buildings: the pinned release, 2026-09-23.1,
+was gone from the bucket ("No files found"), and the Azure mirror refused the
+handshake on this computer. The run went on with OpenStreetMap's, as it is
+meant to, but every Loriini had lost Overture's footprints without a word
+beyond that line. Overture keeps only its last two releases or so; a pinned
+name goes stale within a few months.
+
+Now `overture.release()` asks the bucket's own listing which releases it holds
+and reads the newest, as au-site-analysis's copier does
+(`src/py/overture_copy.py`). The answer is kept for a day beside the cached
+buildings. A scan that finds no files asks again at once and reads the newer
+release when there is one. `OVERTURE_RELEASE` still names one outright; when
+the listing cannot be read, the last release asked is read, however old, and
+only then `RELEASE`, now 2026-11-18.0. Cached buildings are keyed by the
+release they came from, as before.
+
+DuckDB's progress bar is turned off: it wrote a few hundred lines of bars into
+the run's log.
+
+Tried live: the Marrickville box gave 169 buildings, 124 with a height, from
+2026-11-18.0 in 78 s. Not changed: the Azure mirror's certificate failure,
+which is DuckDB's own curl on this computer, not the release.
+
 ### D232 — A fill cut to the window loses its spikes, and a refused fill is named
 
 Met 10 December 2026, running `site` for 183 Victoria Road, Marrickville into

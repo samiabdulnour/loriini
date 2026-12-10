@@ -34,6 +34,9 @@ ANSWERED_BY: dict[str, str] = {
     "overpass.kumi.systems": "OpenStreetMap",
     "overpass.private.coffee": "OpenStreetMap",
     "overpass.osm.jp": "OpenStreetMap",
+    # Overture's public bucket: the listing its newest release is read from
+    # (D231), and the buildings themselves through DuckDB.
+    "overturemaps-us-west-2.s3.amazonaws.com": "Overture Maps",
     "valhalla1.openstreetmap.de": "Valhalla",
     "api.transport.nsw.gov.au": "Transport for NSW",
     # Esri's shared ArcGIS Online host, where the City of Sydney publishes its
@@ -43,10 +46,12 @@ ANSWERED_BY: dict[str, str] = {
     "services1.arcgis.com": "City of Sydney",
 }
 
-#: Hosts that appear in the package and are not where any data comes from:
+#: Hosts that appear in the package and are not a publisher of anything drawn:
 #: the contact address in the User-Agent header, which the Overpass mirrors
 #: ask for and which credits nobody; and site-analyst.com, where the sheets'
-#: four styles are from, which the window links to and nothing fetches (D152).
+#: four styles are from (D152) and which now keeps copies of the registers
+#: above (D230). A copy is still its publisher's data, credited as such; the
+#: server that held it is owed nothing.
 NOT_A_SOURCE = {"github.com", "site-analyst.com"}
 
 

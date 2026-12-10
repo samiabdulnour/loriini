@@ -274,6 +274,16 @@ a context sheet.
 | walking catchments | Valhalla's public server, pedestrian costing, 5 and 10 minutes |
 | aerial | NSW SIX imagery export, tiled, with `.jgw` world files on the MGA grid |
 
+**site-analyst.com's copies first** (D230). The server behind site-analyst.com
+keeps its own copy of every layer above but the aerial, an Overpass and a
+Valhalla for all of New South Wales, and Overture's buildings, refreshed on a
+schedule. A computer with a Loriini licence lease asks it first, showing the
+lease, and goes to the services in the table only for what it does not hold or
+while it is down. The run's first line says which: *data: site-analyst.com's
+copies first (...)*, or why the public services were used.
+`LORIINI_DATA_SERVER=off` turns it off; a URL there names another server.
+Overture's buildings come from the server without DuckDB installed.
+
 The curation is the office's: zoning is the base, and a named complex is
 coloured by what its name says it is -- `SCHOOL` is education, `HOSPITAL` is
 medical, `CHURCH` is community -- because the register's type codes are
