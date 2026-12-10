@@ -2494,3 +2494,24 @@ def test_a_dashed_fill_reaches_archicad_with_the_dashed_line_type() -> None:
     dashed, solid = transport_.parameters_for("CreateFills")["fills"]
     assert dashed["lineTypeIndex"] == 2 and dashed["fillIndex"] == 3
     assert "lineTypeIndex" not in solid
+
+
+def test_a_stroke_is_drawn_as_fills_as_wide_as_it_is_meant() -> None:
+    """D233: a heavy line is fills, so it is its width on the screen whether
+    or not True Line Weight is on; dashes run on round a corner, dots are
+    round, and an unbroken ring comes in pieces, never one that closes on
+    itself."""
+    from sun_study.archicad.site_analysis import _stroke_fills
+
+    whole = _stroke_fills([(0.0, 0.0), (10.0, 0.0)], 2.0)
+    assert len(whole) == 1
+    assert sorted(whole[0]) == [(0.0, -1.0), (0.0, 1.0), (10.0, -1.0), (10.0, 1.0)]
+    corner = [(0.0, 0.0), (3.0, 0.0), (3.0, 10.0)]
+    dashes = _stroke_fills(corner, 0.5, dash=(4.0, 2.0))
+    assert len(dashes) == 3, "13 long: dashes at 0-4, 6-10 and 12-13"
+    assert len(dashes[0]) == 6, "the first runs round the corner"
+    dots = _stroke_fills([(0.0, 0.0), (9.0, 0.0)], 1.0, dots=3.0)
+    assert len(dots) == 4 and all(len(d) == 12 for d in dots)
+    ring = [(math.cos(i * math.pi / 36) * 5, math.sin(i * math.pi / 36) * 5) for i in range(73)]
+    pieces = _stroke_fills(ring, 0.2)
+    assert len(pieces) == 6 and _stroke_fills([(1.0, 1.0)], 1.0) == []

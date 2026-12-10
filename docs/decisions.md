@@ -8233,3 +8233,70 @@ A drawing at a closer scale than the fit is cut to its cell around the
 middle of what the plans show, as the sun views are (D143). What the fit
 measures is unchanged: fitting to the site or to the shadows instead is
 another decision.
+
+### D233 — The sheets read on the screen as the web's do on paper
+
+Asked for (10 Dec 2026), after the four styles were drawn into a test file
+for 183 Victoria Rd, Marrickville and laid beside site-analyst.com's own
+sheets for the same address: *"Flamingo looks too patchy. a lot of lines
+hatching over each other. ease up on that. thickness for some lines is not
+right. the solar path appears too thin. the kingfisher is too patchy. simply
+can't read in that. building fills are missing and outlines. the heron site
+analysis has issue. the sun symbol is overlaid in map. it should not. also
+the trees should be black, not green. canary is ok, just the sunpaths are too
+thin"*.
+
+D227 took the generator's numbers. What it could not take is how a browser
+draws them: a line a fifth of a millimetre wide is thinned to a grey there,
+and Archicad draws every line a full pixel in its full ink, and a pen's
+weight only with True Line Weight on. So the same numbers gave a heavier
+sheet with thinner marks.
+
+**Heavy lines are fills.** `Drawing.stroke` draws a line as the fills that
+make it its width: whole, in dashes that run on round a corner, or in round
+dots. Flamingo's sun paths are the generator's 1.3 mm dashes (7 and 3.5) and
+1.6 mm dots every 3, and the winds' ring the same 1.3 mm; they were 0.5 mm
+polylines. Canary's ring is 0.7 mm and its two paths 1.0 mm, a little over
+the generator's 0.6 and 0.7, which is what was asked. The discs' paths
+(0.9 mm) are fills too.
+
+**The marks cover the map.** Every line drawn before the suns, the winds and
+the paths is cut where it runs under one of their shapes, as lines are cut
+under a roof (D155): Heron's white crowns had the zones' hatches drawn
+through them. Not under Kingfisher's bitmaps, which the map is meant to show
+between.
+
+**Kingfisher's grounds are flat.** The generator dithers each ground into
+dots; here they were rows of a dotted line, 33,000 on one sheet, and read as
+stripes. The pale tint the dots stand for is laid instead
+(`ground_dots_mm` unset; a theme that sets it still gets dots). **Its
+buildings are filled** in the strong colour of the ground they stand on,
+inside a 0.4 mm white edge, as the generator's are (`buildings="colour"`);
+they were white in a white line on a white ground, which is nothing.
+
+**Flamingo is eased.** A building's hairline is the ink of its own ground
+(an institution's parcel before the zone) at 0.6 (`ROOF_EDGE_STRENGTH`),
+not the cadastre's grey on every ground. The faint cadastre is the generator's: its ink at half
+(`LOT_STRENGTH`). A texture's ink is laid at 0.4 toward its own tint
+(`TEXTURE_STRENGTH`; the generator's 0.8 is under a browser's thinning). A
+zone's texture is cut under an institution's ground on every paper sheet,
+not only a dotted one.
+
+**A white road has a border** (asked for the same evening: *"roads should
+have some visible outline in all styles. in kingfisher the road is only
+fill"*). On the paper context sheets each road's strip is outlined in the
+rule grey at 0.85 (Kingfisher's road ink is too pale to see), a hand's width outside the white, and the outline is cut
+wherever it runs inside another road's strip, so junctions stay open. The
+aerial sheets draw no roads: the photograph shows them.
+
+**Canary's sun is larger and heavier** (*"the canary has very small sun. the
+line of the canary sun should be thicker"*): a 3.6 mm disc for the
+generator's 2.4, its edge and its rays 1 mm, in fills.
+
+**Heron's trees are black**: a grey canopy, black edge and trunk. The
+generator draws them teal in every style, Heron too, so this is the one
+place the sheet now differs from the web's on purpose.
+
+Not done: the other fine lines keep their pens' weights, so with True Line
+Weight off a building's outline or a site boundary is still a hairline on
+the screen and its weight on paper.
