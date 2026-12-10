@@ -571,6 +571,45 @@ def _clean_ring(ring: Sequence[Point]) -> list[Point]:
     return out
 
 
+#: How far, in metres, a turn-back may stray from its own line and still be a
+#: spike: a tenth of a millimetre, below anything a sheet shows.
+SPIKE_M = 1e-4
+
+
+def _despiked(ring: list[Point]) -> list[Point]:
+    """The ring less every vertex where its outline turns straight back on
+    itself: a spike of no width, which Archicad refuses (D232).
+
+    Cutting a long zone to the sheet's window makes them: Sutherland-Hodgman
+    runs the cut along the window's edge to its corner and back down the same
+    edge, and the corner is left as the tip of a spike. A vertex is a tip when
+    both its neighbours lie the same way from it, the nearer within
+    ``SPIKE_M`` of the line to the farther. Taking it away joins its
+    neighbours, which may make one of them a tip in turn, so the ring is
+    walked until none is left. A vertex the outline merely passes straight
+    through is kept: it is not a fault.
+    """
+    pts = list(ring)
+    changed = True
+    while changed and len(pts) >= 3:
+        changed = False
+        i = 0
+        while i < len(pts) and len(pts) >= 3:
+            n = len(pts)
+            (ax, ay), (bx, by), (cx, cy) = pts[i - 1], pts[i], pts[(i + 1) % n]
+            ux, uy, vx, vy = ax - bx, ay - by, cx - bx, cy - by
+            lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+            if lu > 0.0 and lv > 0.0 and ux * vx + uy * vy > 0.0:
+                # the nearer neighbour's distance from the line to the farther
+                off = abs(ux * vy - uy * vx) / max(lu, lv)
+                if off < SPIKE_M:
+                    del pts[i]
+                    changed = True
+                    continue
+            i += 1
+    return pts if len(pts) >= 3 else []
+
+
 def _polygons(
     rings: Sequence[Sequence[Point]], floor_m2: float = 1e-4
 ) -> list[tuple[list[Point], list[list[Point]]]]:
@@ -586,11 +625,13 @@ def _polygons(
 
     A ring under ``floor_m2`` is a sliver and is dropped: a square centimetre
     of ground by default, and less on paper, where the drawing's own unit is
-    a metre of sheet and a 3 mm disc is a quarter of that (D138).
+    a metre of sheet and a 3 mm disc is a quarter of that (D138). A spike is
+    taken off every ring first, as Archicad refuses the fill that has one
+    (D232).
     """
     cleaned = [
         ring
-        for ring in (_clean_ring(r) for r in rings)
+        for ring in (_despiked(_clean_ring(r)) for r in rings)
         if len(ring) >= 3 and abs(ring_area(ring)) > floor_m2
     ]
     cleaned.sort(key=lambda ring: -abs(ring_area(ring)))
@@ -2192,11 +2233,23 @@ def _pinched(ring: Sequence[Point], tolerance: float = PINCH_PART_M) -> list[Poi
     can be split at it. Archicad refuses the near miss as it refuses the
     touch, and a cut polygon makes both."""
     pts = list(ring)
-    for _ in range(8):
-        n = len(pts)
-        found = False
-        for i in range(n):
+    # Walks round the ring, each taking every near-touch in order, until one
+    # finds none. It used to take the first near-touch, start again from the
+    # top, and give up after eight: the long SP2 zone cut to the Marrickville
+    # sheet had more than eight, and one left over was the spike Archicad
+    # refused (D232). A vertex just snapped is tried again, as it may touch a
+    # second edge too; the next walk catches an earlier vertex that a snap
+    # brought near an edge it had passed. A budget keeps a vertex between two
+    # edges from being moved to and fro for ever.
+    for _ in range(4):
+        budget = 2 * len(pts) + 8
+        snaps = 0
+        i = 0
+        again = 0
+        while i < len(pts) and snaps < budget:
+            n = len(pts)
             px, py = pts[i]
+            snapped = False
             for j in range(n):
                 if j in (i, (i - 1) % n):
                     continue
@@ -2212,11 +2265,17 @@ def _pinched(ring: Sequence[Point], tolerance: float = PINCH_PART_M) -> list[Poi
                 if math.hypot(px - qx, py - qy) < tolerance:
                     pts[i] = (qx, qy)
                     pts.insert(j + 1, (qx, qy))
-                    found = True
+                    if j + 1 <= i:
+                        i += 1
+                    snaps += 1
+                    snapped = True
                     break
-            if found:
-                break
-        if not found:
+            if snapped and again < 2:
+                again += 1
+                continue
+            again = 0
+            i += 1
+        if not snaps:
             break
     return pts
 
@@ -5757,12 +5816,40 @@ def _figures(
     return placed
 
 
+def _refusal(fill: Fill, error: Exception) -> str:
+    """A refused fill in a few words, so a run says which and why (D232):
+    what it is, its layer, its vertices, its outline's area in the drawing's
+    unit (square metres of ground on a worksheet, of sheet on a layout), and
+    the first line of what Archicad answered."""
+    vertices = sum(len(ring) for ring in fill.rings)
+    size = abs(ring_area(fill.rings[0])) if fill.rings and len(fill.rings[0]) >= 3 else 0.0
+    what = fill.element_id or f"SA {fill.part.upper()}"
+    layer = fill.layer.rsplit(".", 1)[-1] or fill.part
+    rings = f" in {len(fill.rings)} rings" if len(fill.rings) > 1 else ""
+    said = str(error).strip()
+    answer = said.splitlines()[0][:160] if said else type(error).__name__
+    return f"{what!r} on {layer}, {vertices} vertices{rings}, {size:.4g} m2: {answer}"
+
+
+def _refused_note(refused: Sequence[str]) -> str:
+    """The run's note for refused fills: how many, and the first two by name
+    with Archicad's answer. A count alone left the one refusal on the
+    Marrickville runs to be found offline (D232)."""
+    named = "; ".join(refused[:2])
+    more = f"; and {len(refused) - 2} more" if len(refused) > 2 else ""
+    return (
+        f"Archicad refused {len(refused)} fill{'s' if len(refused) != 1 else ''}; "
+        f"they are left out of the sheet: {named}{more}."
+    )
+
+
 def _flush(
     connection: ArchicadConnection, drawing: Drawing, attributes: _Attributes
-) -> tuple[int, int, int, int, int, int]:
+) -> tuple[int, int, int, int, int, list[str]]:
     """Create every element of the drawing in the current database.
 
-    Returns ``(figures, fills, lines, texts, texts on their layer, fills refused)``.
+    Returns ``(figures, fills, lines, texts, texts on their layer, fills
+    refused)``, the last as a line for each refused fill (``_refusal``).
 
     The figure count is returned and not discarded, because the orthophoto is
     the one element here that a run could silently fail to place -- a missing
@@ -5778,19 +5865,20 @@ def _flush(
         data = _fill_data(fill, attributes)
         data["layerIndex"] = indices[fill.layer]
         fills.append(data)
-    refused = 0
-    for batch in _batched(fills, 300):
+    refused: list[str] = []
+    for start in range(0, len(fills), 300):
+        batch = fills[start : start + 300]
         try:
             _created(connection.run_loriini("CreateFills", {"fills": batch}), "CreateFills")
         except ArchicadError:
             # The whole batch rolls back on one refusal, so it goes again one
-            # fill at a time and the refused ones are counted rather than
+            # fill at a time and the refused ones are described rather than
             # costing the sheet.
-            for one in batch:
+            for offset, one in enumerate(batch):
                 try:
                     _created(connection.run_loriini("CreateFills", {"fills": [one]}), "CreateFills")
-                except ArchicadError:
-                    refused += 1
+                except ArchicadError as error:
+                    refused.append(_refusal(drawing.fills[start + offset], error))
 
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
@@ -5820,7 +5908,7 @@ def _flush(
 
     on_layer = _texts(connection, drawing.texts, indices, attributes)
 
-    return figures, len(fills) - refused, len(lines), len(drawing.texts), on_layer, refused
+    return figures, len(fills) - len(refused), len(lines), len(drawing.texts), on_layer, refused
 
 
 def _view_of(
@@ -6012,10 +6100,15 @@ def place_on_layout(
         raise ArchicadError(f"ArrangeDrawings answered {response!r}")
     if drawing.legend is not None:
         try:
-            _legend_on_layout(connection, report.database_id, sheet, (x0, y0, x1, y1), drawing)
+            refused = _legend_on_layout(
+                connection, report.database_id, sheet, (x0, y0, x1, y1), drawing
+            )
         except ArchicadError as error:
             if notes is not None:
                 notes.append(f"the sheet is made; its legend is not: {error}")
+        else:
+            if refused and notes is not None:
+                notes.append(f"In the legend: {_refused_note(refused)}")
     return report.layout_name
 
 
@@ -6195,11 +6288,12 @@ def _legend_on_layout(
     sheet: LayoutSheet,
     field: tuple[float, float, float, float],
     drawing: Drawing,
-) -> None:
+) -> list[str]:
     """The legend drawn straight onto the layout, in the column right of the
     map field: the place the office's sheets keep it, with the title block
     under it. Paper, at paper size: the column's width breaks the long labels
-    and the key is the size it was measured at (D138)."""
+    and the key is the size it was measured at (D138). Returns the key's
+    refused fills, described (D232)."""
     assert drawing.legend is not None
     title, rows = drawing.legend
     _x0, _y0, x1, y1 = field
@@ -6211,7 +6305,7 @@ def _legend_on_layout(
     paper = Drawing(1.0, drawing.word)
     _legend(paper, rows, (left, y1 - 12.0 / MM_PER_M), title=title, width_mm=width_mm)
     attributes = _attributes(connection, layout=True)
-    _flush_on_paper(connection, _in_fills(paper), attributes)
+    return _flush_on_paper(connection, _in_fills(paper), attributes)[2]
 
 
 def _draw(
@@ -6289,7 +6383,7 @@ def _draw(
         drawing.figures.clear()
         figures, fills, lines, texts, on_layer, refused = _flush(connection, drawing, attributes)
     if refused:
-        notes.append(f"Archicad refused {refused} fills; they are left out of the sheet.")
+        notes.append(_refused_note(refused))
     # The silent one. A tile whose file has gone is skipped by `_aerial` and by
     # `_figures` without a word, and the sheet then comes out bare rather than
     # wrong -- which nobody notices, because a site plan with no photo under it
@@ -6506,7 +6600,9 @@ def draw_summary(
     attributes = _attributes(connection)
     if not attributes.pens:
         notes.append("the pen table could not be read; lines take the tool's current pen.")
-    lines, texts = _flush_on_paper(connection, drawing, attributes)
+    lines, texts, refused = _flush_on_paper(connection, drawing, attributes)
+    if refused:
+        notes.append(_refused_note(refused))
     if say:
         say(f"  {lines} rules and {texts} texts on the layout")
     return LayoutReport(
@@ -6555,20 +6651,22 @@ def _fill_data(fill: Fill, attributes: _Attributes) -> dict[str, Any]:
 
 def _flush_on_paper(
     connection: ArchicadConnection, drawing: Drawing, attributes: _Attributes
-) -> tuple[int, int]:
+) -> tuple[int, int, list[str]]:
     """The drawing's fills, rules and texts into the current layout, on no
     layer of the tool's own: a layout element sits on the Fill, Line or Text
     tool's own layer, and a layer made for a table on paper is one more layer
-    for nothing. Figures are not drawn on paper. Returns ``(lines, texts)``;
-    a refused fill is left out, as on a worksheet."""
+    for nothing. Figures are not drawn on paper. Returns ``(lines, texts,
+    fills refused)``; a refused fill is left out, as on a worksheet, and
+    described (``_refusal``) for the run's notes (D232)."""
+    refused: list[str] = []
     for fill in drawing.fills:
         data = _fill_data(fill, attributes)
         # A layout element takes no element ID (draw_summary's note).
         data.pop("elementId", None)
         try:
             _created(connection.run_loriini("CreateFills", {"fills": [data]}), "CreateFills")
-        except ArchicadError:
-            continue
+        except ArchicadError as error:
+            refused.append(_refusal(fill, error))
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
         points = _polyline(line.points)
@@ -6606,7 +6704,7 @@ def _flush_on_paper(
             one["pen"] = pen
         rows.append(one)
     create_texts(connection, rows)
-    return len(lines), len(rows)
+    return len(lines), len(rows), refused
 
 
 def _enter_layout(connection: ArchicadConnection, database_id: str) -> bool:

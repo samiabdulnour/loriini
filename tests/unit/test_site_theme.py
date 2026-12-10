@@ -25,6 +25,7 @@ from sun_study.archicad.site_analysis import (
     _buffered,
     _clipped,
     _cut_under,
+    _despiked,
     _loops,
     _strips,
     context_drawing,
@@ -752,6 +753,56 @@ def test_a_ring_that_nearly_touches_itself_is_split_as_if_it_did() -> None:
     ]
     loops = _loops(ring)
     assert len(loops) == 2, [len(loop) for loop in loops]
+
+
+def test_a_ring_that_nearly_touches_itself_more_than_eight_times_is_split_at_each() -> None:
+    """D232: the pinch repair gave up after eight near-touches, and the long
+    SP2 zone cut to the Marrickville sheet had more; one left over was a spike
+    Archicad refused. A comb of twelve teeth, each hanging to a centimetre of
+    the bottom edge, is thirteen loops, not five."""
+    ring = [(0.0, 0.0), (130.0, 0.0), (130.0, 10.0)]
+    for k in range(12, 0, -1):
+        x = 10.0 * k
+        ring += [(x + 3.0, 10.0), (x + 0.5, 0.01), (x - 0.5, 0.01), (x - 3.0, 10.0)]
+    ring.append((0.0, 10.0))
+    loops = _loops(ring)
+    assert len(loops) == 13, [len(loop) for loop in loops]
+
+
+#: The SP2 zone's ring as it reached CreateFills on both Marrickville context
+#: sheets (Flamingo and Kingfisher, 10 Dec 2026), and was refused.
+REFUSED_SP2 = [
+    (1142.369869, 926.959808),
+    (1142.369869, -841.793575),
+    (1141.689614, -842.319148),
+    (1133.682674, -848.505398),
+    (1133.597724, -848.571030),
+    (1093.609867, -848.571180),
+    (1122.133359, -826.254990),
+    (1136.652007, -814.882449),
+    (1142.369869, -810.680655),
+]
+
+
+def test_the_spike_a_cut_leaves_at_the_window_corner_is_taken_off_a_fill() -> None:
+    """D232: the outline ran up the window's right edge to its top corner and
+    straight back down the same edge, so the corner was the tip of a spike of
+    no width, and Archicad refused the fill. The fill is sent without it, and
+    with the same area, as the spike had none."""
+    drawing = Drawing(1000.0, "Context Analysis")
+    drawing.fill("Zoning", [REFUSED_SP2], "#f0f0f0")
+    (fill,) = drawing.fills
+    (ring,) = fill.rings
+    assert len(ring) == 8 and REFUSED_SP2[0] not in ring
+    assert abs(ring_area(ring)) == pytest.approx(abs(ring_area(REFUSED_SP2)))
+
+
+def test_a_vertex_the_outline_passes_straight_through_is_not_a_spike() -> None:
+    square = [(0.0, 0.0), (5.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+    assert _despiked(square) == square
+    sharp = [(0.0, 0.0), (10.0, 0.0), (0.0, 0.5)]
+    assert _despiked(sharp) == sharp, "a sharp corner half a metre wide is a corner"
+    assert _despiked([(0.0, 0.0), (10.0, 0.0), (0.0, 0.00001)]) == [], "a sliver goes"
 
 
 # -- numbered places and the legend on the layout (D138) ---------------------------
