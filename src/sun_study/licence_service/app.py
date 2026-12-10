@@ -383,7 +383,7 @@ class Service:
             return False
         key = read(licence.key, self.public)
         # Where to cancel is said to a licence Stripe bills, and is Stripe's own
-        # address, so it works whatever of ours is down (D230). A licence paid
+        # address, so it works whatever of ours is down (D235). A licence paid
         # by invoice has no account there to sign in to.
         portal = self.terms().portal if licence.subscription else ""
         message = licence_issue.email(key, licence.key, sender=settings.sender, portal=portal)

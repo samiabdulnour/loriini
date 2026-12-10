@@ -8233,7 +8233,7 @@ middle of what the plans show, as the sun views are (D143). What the fit
 measures is unchanged: fitting to the site or to the shadows instead is
 another decision.
 
-### D230 — Cancelling never depends on loriini.app
+### D235 — Cancelling never depends on loriini.app
 
 Asked 5 December 2026, five days before the vendor's own A$75 subscription
 renewed and after trying to cancel it from Link: *"subscribers must be able
