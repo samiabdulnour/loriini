@@ -24,14 +24,16 @@ What a refusal means
 The server never asks a public service on Loriini's behalf. It answers, or it
 says why not, and the reason decides what happens next:
 
-- *404, declined*: it holds no copy that can answer this one question (a
-  layer it does not copy, a clause its copy cannot read, a box outside its
-  extract, too many features). This question goes to the publisher; the next
-  is asked of the server again.
+- *404 with ``declined``*, or *400*: it holds no copy that can answer this
+  one question (a clause its copy cannot read, a box outside its extract or
+  wider than it answers, too many features, a catchment too small to trust).
+  This question goes to the publisher; the next is asked of the server again.
 - *503*: that kind of copy is down or not set up there (its Overpass
   rebuilding, say). That kind goes to the public services for a while.
-- *401, 429, anything else, or no answer*: the server is left alone for a
-  while and everything goes to the public services.
+- *401, 429, a 404 or 405 that declines nothing* (an address this server does
+  not have: one older or newer than this Loriini), *anything else, or no
+  answer*: the server is left alone for a while and everything goes to the
+  public services.
 
 A while is ``COOL_OFF_S``, or what a 429 asked for. A dead server therefore
 costs one short timeout, not one per layer.
@@ -45,6 +47,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -87,8 +90,12 @@ HOLDINGS_TTL_S = 3600.0
 #: fetches go out eight at a time, so without this the ninth would be a 429.
 IN_FLIGHT = 4
 
-#: The longest side of a box the server's buildings answer for, in degrees.
+#: The longest side of a box the server's buildings answer for, in degrees,
+#: when it does not say (its ``limits.buildingsSide``).
 BUILDINGS_MAX_DEG = 0.05
+
+#: An Overpass box, ``(south,west,north,east)``, as the queries here write it.
+_BOX = re.compile(r"\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)")
 
 #: Seconds to wait for each kind of answer. Short: a slow server is worse
 #: than none, since the public service is still to be asked afterwards.
@@ -116,6 +123,10 @@ class Holdings:
     isochrones: bool
     buildings: str | None
     """The Overture release it holds, or ``None``."""
+    buildings_side: float = BUILDINGS_MAX_DEG
+    """The widest box, in degrees, its buildings answer for."""
+    overpass_side: float | None = None
+    """The widest box, in degrees, its Overpass answers for; ``None`` unsaid."""
 
     def layer(self, url: str) -> tuple[str, str] | None:
         return self.layers.get(_key(url))
@@ -160,8 +171,9 @@ def base() -> str | None:
 
 
 def _key(url: str) -> str:
-    """A layer's address as compared: services spell paths in either case."""
-    return url.strip().rstrip("/").lower()
+    """A layer's address as compared: no query, no trailing slash, and in one
+    case, since services spell paths in either (the server lowers the host)."""
+    return url.strip().split("?", 1)[0].rstrip("/").lower()
 
 
 def _lease() -> tuple[str, str]:
@@ -211,11 +223,22 @@ def _why(error: FetchError) -> str:
             detail = ""
     if status is None:
         return f"no answer ({str(error).split(' -> ', 1)[-1][:120]})"
+    if status in (404, 405):
+        return f"it does not answer this address (HTTP {status}): a server of another version"
     if status == 401:
         return "the licence lease was not accepted" + (f" ({detail})" if detail else "")
     if status == 429:
         return "asked too often"
     return f"HTTP {status}" + (f" ({detail})" if detail else "")
+
+
+def _declined(error: FetchError) -> bool:
+    """Whether a refusal says the server holds nothing for this one question."""
+    try:
+        said = json.loads(error.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(said, dict) and "declined" in said
 
 
 def _ask(
@@ -246,7 +269,7 @@ def _ask(
             )
         except FetchError as error:
             status = error.status
-            if status in (400, 404):
+            if status == 400 or (status == 404 and _declined(error)):
                 return None  # declined, or a question it cannot read: this one only
             if status == 503:
                 _rest(kind, _why(error), error.retry_after)
@@ -274,12 +297,20 @@ def _read_holdings(data: Any) -> Holdings | None:
             layers[_key(entry["url"])] = (entry["url"], str(entry.get("asOf") or ""))
     held = data.get("buildings")
     release = held.get("release") if isinstance(held, dict) else None
+    said = data.get("limits")
+    limits: dict[str, Any] = said if isinstance(said, dict) else {}
     return Holdings(
         layers=layers,
         overpass=bool(data.get("overpass")),
         isochrones=bool(data.get("isochrones")),
         buildings=str(release) if release else None,
+        buildings_side=_degrees(limits.get("buildingsSide")) or BUILDINGS_MAX_DEG,
+        overpass_side=_degrees(limits.get("overpassSide")),
     )
+
+
+def _degrees(value: Any) -> float | None:
+    return float(value) if isinstance(value, int | float) and value > 0 else None
 
 
 def holdings() -> tuple[Holdings, str] | None:
@@ -397,9 +428,21 @@ def layer(layer_url: str, query: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def overpass(query: str, *, timeout: float) -> str | None:
-    """An Overpass QL answer from the server's own Overpass, as text, or ``None``."""
+    """An Overpass QL answer from the server's own Overpass, as text, or ``None``.
+
+    A query the server would decline is not sent: one naming no box, or a box
+    wider than it answers for."""
     held = holdings()
     if held is None or not held[0].overpass:
+        return None
+    try:
+        boxes = [tuple(float(v) for v in box) for box in _BOX.findall(query)]
+    except ValueError:
+        return None
+    if not boxes:
+        return None
+    widest = held[0].overpass_side
+    if widest is not None and any(n - s > widest or e - w > widest for s, w, n, e in boxes):
         return None
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
     answer = _ask(
@@ -440,7 +483,8 @@ def buildings(
     held = holdings()
     if held is None or not held[0].buildings:
         return None
-    if east - west > BUILDINGS_MAX_DEG or north - south > BUILDINGS_MAX_DEG:
+    side = held[0].buildings_side
+    if east - west > side or north - south > side:
         return None
     box = {"west": west, "south": south, "east": east, "north": north}
     query = urllib.parse.urlencode({side: f"{value:.7f}" for side, value in box.items()})

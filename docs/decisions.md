@@ -8282,14 +8282,25 @@ under `https://site-analyst.com/api/data`:
 The aerial stays on SIX Maps: the server does not copy imagery.
 
 **When the server says no.** It never asks a public service on Loriini's
-behalf; it answers or it says why not. A 404 is *declined* -- no copy that can
-answer this question -- and that one question goes to the publisher. A 503
-means that kind of copy is down (its Overpass rebuilding), so that kind goes
-to the public services for ten minutes. A 401, a 429, any other error or no
-answer at all leaves the whole server alone for ten minutes (or as long as a
-429 asks), said once in the run's log. A dead server costs one ten-second wait
-for the first question, not one per layer. Four requests go at once at most:
-a run fetches eight at a time and the server allows six per licence.
+behalf; it answers or it says why not. A 404 that says *declined* -- no copy
+that can answer this question: a box outside its extract or wider than it
+answers, a clause its copy cannot read, too many features, a catchment too
+small to trust -- sends that one question to the publisher, and so does a
+400. A 503 means that kind of copy is down or not set up (its Overpass
+rebuilding), so that kind goes to the public services for ten minutes. A
+401, a 429, a 404 or 405 that declines nothing (an address this server does
+not have: one older or newer than this Loriini), any other error or no answer
+at all leaves the whole server alone for ten minutes (or as long as a 429
+asks), said once in the run's log. A dead server costs one ten-second wait for
+the first question, not one per layer. Four requests go at once at most: a run
+fetches eight at a time and the server allows six per licence.
+
+**What is not sent.** The server lists its layers' addresses with the host in
+lower case and no trailing slash or query; Loriini compares them the same way
+(and in one case throughout, since services spell paths in either). It also
+says its limits, and a question it would decline is not asked: an Overpass
+query naming no box or a box wider than `overpassSide`, a buildings box wider
+than `buildingsSide`.
 
 **What the log says.** Each run starts with one line: *data: site-analyst.com's
 copies first (104 layers, as of 7 Dec 2026 to 10 Dec 2026 and OSM, walking

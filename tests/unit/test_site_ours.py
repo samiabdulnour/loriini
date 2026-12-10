@@ -34,7 +34,7 @@ NOT_COPIED = (
     "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Trees/FeatureServer/0"
 )
 
-HOLDINGS = {
+HOLDINGS: dict[str, Any] = {
     "version": 1,
     # The server spells the path its own way; Loriini matches without case.
     "layers": [
@@ -44,6 +44,13 @@ HOLDINGS = {
     "overpass": True,
     "isochrones": True,
     "buildings": {"release": "2026-11-18.0"},
+    "limits": {
+        "features": 20000,
+        "buildingsSide": 0.05,
+        "overpassSide": 0.25,
+        "perTenMinutes": 1200,
+        "atOnce": 6,
+    },
 }
 
 SQUARE = [[151.10, -33.91], [151.11, -33.91], [151.11, -33.90], [151.10, -33.90], [151.10, -33.91]]
@@ -380,7 +387,7 @@ def test_no_answer_at_all_rests_the_server_for_a_while(
     ours.begin(said.append)
     assert "no answer" in said[-1]
     assert ours.holdings() is None
-    assert ours.overpass("[out:json];node(1);out;", timeout=10.0) is None
+    assert ours.overpass(QUERY, timeout=10.0) is None
     assert server.paths() == [""]
 
     clock[0] += ours.COOL_OFF_S + 1
@@ -400,7 +407,7 @@ def test_a_refused_lease_or_a_broken_server_rests_everything(
     server.answers["/layer"] = lambda _url, _data: _refused(status, {"error": "lease expired"})
     arcgis.query_by_extent(ZONES, EXTENT)
     arcgis.query_by_extent(ZONES, EXTENT)
-    assert ours.overpass("[out:json];node(1);out;", timeout=10.0) is None
+    assert ours.overpass(QUERY, timeout=10.0) is None
     assert server.paths() == ["", "/layer"]
     assert len(service) == 2
     assert "the public services for the next 10 min" in said[-1]
@@ -431,8 +438,8 @@ def test_one_kind_down_leaves_the_others_asked(
     monkeypatch.setattr(arcgis, "get_json", lambda *_a, **_k: {"features": []})
     server.answers["/overpass"] = lambda _url, _data: _refused(503, {"error": "rebuilding"})
     server.answers["/layer"] = lambda _url, _data: _features()
-    assert ours.overpass("[out:json];node(1);out;", timeout=10.0) is None
-    assert ours.overpass("[out:json];node(1);out;", timeout=10.0) is None
+    assert ours.overpass(QUERY, timeout=10.0) is None
+    assert ours.overpass(QUERY, timeout=10.0) is None
     arcgis.query_by_extent(ZONES, EXTENT)
     assert server.paths() == ["", "/overpass", "/layer"]
 
@@ -509,7 +516,11 @@ def test_catchments_come_from_the_servers_valhalla(
     assert request["costing"] == "pedestrian"
 
 
-@pytest.mark.parametrize("answer", [_refused(404), {"features": []}], ids=["declined", "empty"])
+@pytest.mark.parametrize(
+    "answer",
+    [_refused(404, {"declined": "outside the box"}), {"features": []}],
+    ids=["declined", "empty"],
+)
 def test_catchments_the_server_cannot_draw_come_from_valhallas_own(
     server: Server, monkeypatch: pytest.MonkeyPatch, answer: Any
 ) -> None:
@@ -588,3 +599,79 @@ def test_the_buildings_box_is_sent_in_degrees(server: Server) -> None:
     assert ours.buildings(151.1, -33.91, 151.11, -33.9) == ("r", [])
     url = server.asked[-1][0]
     assert "west=151.1000000" in url and "south=-33.9100000" in url
+
+
+# -- the server's own words (au-site-analysis #185) --------------------------------
+
+
+@pytest.mark.parametrize("status", [404, 405])
+def test_an_address_the_server_does_not_have_rests_everything(
+    server: Server, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """A 404 that declines nothing is not a missing copy but a missing
+    address: a server older or newer than this Loriini."""
+    service: list[str] = []
+    monkeypatch.setattr(arcgis, "get_json", _service(service))
+    server.answers["/layer"] = lambda _url, _data: _refused(status, {"error": "not found"})
+    arcgis.query_by_extent(ZONES, EXTENT)
+    arcgis.query_by_extent(ZONES, EXTENT)
+    assert server.paths() == ["", "/layer"]
+    assert len(service) == 2
+
+
+def test_a_server_without_the_data_addresses_costs_one_request(server: Server) -> None:
+    """Before au-site-analysis has them deployed, every run asks once and goes
+    to the public services."""
+    server.answers[""] = lambda _url, _data: _refused(404, {"error": "not found"})
+    said: list[str] = []
+    ours.begin(said.append)
+    assert "does not answer this address (HTTP 404)" in said[-1]
+    assert ours.layer(ZONES, {"kind": "count", "where": "1=1"}) is None
+    assert server.paths() == [""]
+
+
+def test_a_bad_question_goes_to_the_service_alone(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(arcgis, "get_json", _service([]))
+    server.answers["/layer"] = lambda _url, _data: _refused(400, {"error": "where clause"})
+    arcgis.query_by_extent(ZONES, EXTENT)
+    arcgis.query_by_extent(ZONES, EXTENT)
+    assert server.paths().count("/layer") == 2
+
+
+def test_a_layer_is_found_whatever_query_or_slash_follows_it(server: Server) -> None:
+    server.answers["/layer"] = lambda _url, _data: _features()
+    assert ours.layer(f"{ZONES}/?f=json", {"kind": "count", "where": "1=1"}) is not None
+    assert json.loads(server.asked[-1][1] or b"")["layer"] == ZONES
+
+
+def test_an_overpass_query_naming_no_box_is_not_sent(server: Server) -> None:
+    assert ours.overpass('[out:json];area["name"="Sydney"];out;', timeout=10.0) is None
+    assert "/overpass" not in server.paths()
+
+
+def test_an_overpass_box_wider_than_the_server_answers_is_not_sent(server: Server) -> None:
+    wide = "[out:json];way[building](-34.0,151.0,-33.7,151.1);out;"
+    assert ours.overpass(wide, timeout=10.0) is None
+    assert "/overpass" not in server.paths()
+    server.answers["/overpass"] = lambda _url, _data: {"elements": []}
+    assert ours.overpass(QUERY, timeout=10.0) is not None
+
+
+def test_the_buildings_box_is_the_one_the_server_says(server: Server) -> None:
+    narrow = {**HOLDINGS, "limits": {"buildingsSide": 0.005}}
+    server.answers[""] = lambda _url, _data: narrow
+    assert ours.buildings(151.1, -33.91, 151.11, -33.9) is None
+    assert "/buildings" not in server.paths()
+
+
+def test_an_out_of_area_overpass_answer_goes_to_the_mirrors_without_resting(
+    server: Server, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    mirrors = _mirrors(monkeypatch, {"elements": [{"id": 3}]})
+    server.answers["/overpass"] = lambda _url, _data: _refused(404, {"declined": "outside NSW"})
+    assert http.overpass(QUERY, cache_dir=tmp_path)["elements"] == [{"id": 3}]
+    assert http.overpass(QUERY.replace("25", "26"), cache_dir=tmp_path)["elements"] == [{"id": 3}]
+    assert server.paths().count("/overpass") == 2
+    assert len(mirrors) == 2
