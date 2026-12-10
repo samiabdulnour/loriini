@@ -8264,8 +8264,10 @@ under `https://site-analyst.com/api/data`:
 
 - `GET /api/data` -- what the server holds: its layers with the day each was
   copied, and whether it has Overpass, Valhalla and which Overture release.
-  Asked once and believed for an hour, so a layer it does not copy goes
-  straight to its service.
+  Asked once and believed for an hour. A layer it does not list is asked
+  about once all the same: the server declines at once and notes the layer
+  for its copier, so a layer only Loriini reads is copied too. Every later
+  question about it goes straight to its service.
 - `POST /layer` -- one ArcGIS question (`arcgis.py`'s four: by extent, by
   point, by points in degrees, by clause), answered from the copy. The answer
   is put into the shapes the service's Esri answer is read into -- every ring
