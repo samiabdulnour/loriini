@@ -428,7 +428,7 @@ def test_a_long_label_wraps_inside_its_column_rather_than_over_the_controls() ->
     # The wrapped label's second line sits one lead under its first.
     first, second = by_text["3F. VISUAL PRIVACY /"], by_text["BUILDING SEPARATION"]
     assert first.at[0] == second.at[0]
-    assert first.at[1] - second.at[1] == pytest.approx(drawing.mm(5.2))
+    assert first.at[1] - second.at[1] == pytest.approx(drawing.mm(5.6))
 
 
 def test_the_bundles_survive_a_round_trip_through_json(tmp_path: Path) -> None:
@@ -670,13 +670,22 @@ def test_the_summary_of_controls_is_drawn_straight_onto_a_layout_of_its_own() ->
         "databaseId": {"guid": "LAY"},
         "windowType": "Layout",
     }
-    # Paper metres, hanging from the usable top-left corner 15 mm in: the
-    # title sits near x = 0.026 m, y just under 0.569 m, on an A1 landscape.
+    # Paper metres. D234: in the middle of the usable area (821 by 574 mm
+    # here), enlarged to fill it to within 50 mm of its edges, at most 1.6.
+    # Since: at its own size (the larger text was too much), rows taller.
     texts = transport_.parameters_for("CreateTexts")["texts"]
     title = next(t for t in texts if t["text"] == "SUMMARY OF CONTROLS")
-    assert 0.02 < title["coordinate"]["x"] < 0.03
-    assert 0.55 < title["coordinate"]["y"] < 0.58
-    assert title["height"] == pytest.approx(8.2), "paper millimetres, as on the worksheet"
+    size = title["height"] / 8.2
+    assert size == pytest.approx(1.0), "the text as on the worksheet"
+    xs = [t["coordinate"]["x"] for t in texts]
+    ys = [t["coordinate"]["y"] for t in texts]
+    assert min(xs) >= 0.059, "50 mm or more clear of the border at the sides"
+    assert max(ys) <= 0.594 - 0.03, "and, the table being as tall as it is, what is left above"
+    assert min(ys) >= 0.03
+    width = 0.372 * size
+    assert min(xs) == pytest.approx(0.010 + (0.821 - width) * 0.36, abs=0.002), (
+        "a little left of the middle"
+    )
     assert all(0.0 < t["coordinate"]["y"] < 0.58 for t in texts), "everything on the sheet"
     assert "elementId" not in title, "a layout element takes no ID"
 
@@ -2453,6 +2462,71 @@ def test_a_polyline_too_short_for_archicad_is_not_sent() -> None:
     assert kept["coordinates"] == [{"x": 0.0, "y": 5.0}, {"x": 10.0, "y": 5.0}]
 
 
+_REFUSAL = {
+    "error": {
+        "code": -2130313112,
+        "message": "Archicad refused to create fill 1 of the 1 in this batch.",
+    }
+}
+
+
+def test_a_refused_fill_is_named_in_the_note_with_archicads_answer() -> None:
+    """D232: a refused fill was counted and no more, so the one on the
+    Marrickville context sheets had to be found by replaying the sheet
+    offline. The batch goes again one fill at a time, and each refusal is
+    kept with the fill's ID, layer, vertices and area and Archicad's answer;
+    the note names the first two."""
+    from sun_study.archicad.site_analysis import (
+        Drawing,
+        _Attributes,
+        _flush,
+        _refused_note,
+    )
+
+    drawing = Drawing(200.0, "Site Analysis")
+    drawing.fill("Site", [[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]], "#ffffff", element_id="SA OK")
+    drawing.fill(
+        "Zoning",
+        [[(0.0, 0.0), (20.0, 0.0), (20.0, 5.0), (0.0, 5.0)]],
+        "#f0f0f0",
+        element_id="SA INFRASTRUCTURE (SP2)",
+    )
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = Sequential(
+        _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}, _REFUSAL
+    )
+
+    *_, fills, _lines, _texts, _on_layer, refused = _flush(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+
+    assert fills == 1 and len(refused) == 1
+    (said,) = refused
+    assert said.startswith("'SA INFRASTRUCTURE (SP2)' on ")
+    assert "4 vertices, 100 m2" in said and "refused to create fill 1 of the 1" in said
+    note = _refused_note(refused * 3)
+    assert note.startswith("Archicad refused 3 fills; they are left out of the sheet: ")
+    assert note.count("SA INFRASTRUCTURE") == 2 and note.endswith("; and 1 more.")
+    assert _refused_note(refused).startswith("Archicad refused 1 fill; ")
+
+
+def test_a_fill_refused_on_a_layout_is_described_too() -> None:
+    """D232: on paper a refused fill was passed over without a word."""
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush_on_paper
+
+    drawing = Drawing(1.0, "Site Analysis")
+    drawing.fill("Legend", [[(0.0, 0.0), (0.01, 0.0), (0.01, 0.005)]], "#f0f0f0")
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = _REFUSAL
+
+    lines, texts, refused = _flush_on_paper(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+
+    assert (lines, texts) == (0, 0) and len(refused) == 1
+    assert refused[0].startswith("'SA LEGEND' on ") and "3 vertices" in refused[0]
+
+
 def test_the_solid_line_type_is_found_by_its_names() -> None:
     from sun_study.archicad.site_analysis import SOLID_LINES, attribute_index
 
@@ -2494,3 +2568,24 @@ def test_a_dashed_fill_reaches_archicad_with_the_dashed_line_type() -> None:
     dashed, solid = transport_.parameters_for("CreateFills")["fills"]
     assert dashed["lineTypeIndex"] == 2 and dashed["fillIndex"] == 3
     assert "lineTypeIndex" not in solid
+
+
+def test_a_stroke_is_drawn_as_fills_as_wide_as_it_is_meant() -> None:
+    """D233: a heavy line is fills, so it is its width on the screen whether
+    or not True Line Weight is on; dashes run on round a corner, dots are
+    round, and an unbroken ring comes in pieces, never one that closes on
+    itself."""
+    from sun_study.archicad.site_analysis import _stroke_fills
+
+    whole = _stroke_fills([(0.0, 0.0), (10.0, 0.0)], 2.0)
+    assert len(whole) == 1
+    assert sorted(whole[0]) == [(0.0, -1.0), (0.0, 1.0), (10.0, -1.0), (10.0, 1.0)]
+    corner = [(0.0, 0.0), (3.0, 0.0), (3.0, 10.0)]
+    dashes = _stroke_fills(corner, 0.5, dash=(4.0, 2.0))
+    assert len(dashes) == 3, "13 long: dashes at 0-4, 6-10 and 12-13"
+    assert len(dashes[0]) == 6, "the first runs round the corner"
+    dots = _stroke_fills([(0.0, 0.0), (9.0, 0.0)], 1.0, dots=3.0)
+    assert len(dots) == 4 and all(len(d) == 12 for d in dots)
+    ring = [(math.cos(i * math.pi / 36) * 5, math.sin(i * math.pi / 36) * 5) for i in range(73)]
+    pieces = _stroke_fills(ring, 0.2)
+    assert len(pieces) == 6 and _stroke_fills([(1.0, 1.0)], 1.0) == []

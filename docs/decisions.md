@@ -8324,3 +8324,132 @@ own (`tests/conftest.py`), since a developer's computer holds a real lease.
 
 Not yet tried against the live server: the endpoints were built the same day
 in au-site-analysis, to the same contract.
+
+### D232 — A fill cut to the window loses its spikes, and a refused fill is named
+
+Met 10 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the office's test project in every style: each context sheet said `Archicad
+refused 1 fills; they are left out of the sheet.`, as the sample project's
+had on 9 December, and nothing said which.
+
+**The cause.** Replaying the saved Flamingo and Kingfisher bundles offline,
+and checking every fill as Archicad would, found one fault in each: the same
+fill, the SP2 Infrastructure zone, nine vertices and 900 m². Its outline ran
+up the window's right edge to the window's top corner and straight back down
+the same edge, so the corner was the tip of a spike of no width. Cutting a
+long zone that leaves the window and comes back makes such spikes
+(Sutherland–Hodgman runs the cut along the window's edge), and `_loops` is
+there to split them off: `_pinched` snaps a vertex lying on an edge onto it,
+and the ring is split at the snap. But it took one near-touch at a time,
+starting again from the top, and gave up after eight. The SP2 zone was cut
+to a ring of several hundred vertices with more than eight, and the spike's
+was never reached.
+
+**The repair.** `_pinched` walks the ring taking every near-touch in order,
+and walks again until a walk finds none. Then `_polygons`, which every fill
+goes through on its way to Archicad, takes any spike off what is left
+(`_despiked`): a vertex whose two neighbours lie the same way from it, the
+nearer within `SPIKE_M`, a tenth of a millimetre, of the line to the
+farther. A vertex the outline passes straight through stays. The 3D model's
+rings are not touched.
+
+Replayed with the old code and the new, the SP2 fill is the only one that
+changed on either style's context sheet (2,947 and 2,964 fills): it lost its
+spike's tip and kept its area. Every fill of both site sheets (446 and
+28,383) came out the same.
+
+**The note.** A refused fill was counted and no more. Now each is described
+(`_refusal`): its ID, its layer, its vertices, its outline's area, and the
+first line of Archicad's answer. The note names the first two, as `Archicad
+refused 1 fill; they are left out of the sheet: 'SA INFRASTRUCTURE FACILITY
+(SP2)' on Land Use, 9 vertices, 899.7 m2: …`. A fill refused on a layout,
+in the legend or a table, was passed over without a word; it goes in the
+run's notes the same way.
+
+### D233 — The sheets read on the screen as the web's do on paper
+
+Asked for (10 Dec 2026), after the four styles were drawn into a test file
+for 183 Victoria Rd, Marrickville and laid beside site-analyst.com's own
+sheets for the same address: *"Flamingo looks too patchy. a lot of lines
+hatching over each other. ease up on that. thickness for some lines is not
+right. the solar path appears too thin. the kingfisher is too patchy. simply
+can't read in that. building fills are missing and outlines. the heron site
+analysis has issue. the sun symbol is overlaid in map. it should not. also
+the trees should be black, not green. canary is ok, just the sunpaths are too
+thin"*.
+
+D227 took the generator's numbers. What it could not take is how a browser
+draws them: a line a fifth of a millimetre wide is thinned to a grey there,
+and Archicad draws every line a full pixel in its full ink, and a pen's
+weight only with True Line Weight on. So the same numbers gave a heavier
+sheet with thinner marks.
+
+**Heavy lines are fills.** `Drawing.stroke` draws a line as the fills that
+make it its width: whole, in dashes that run on round a corner, or in round
+dots. Flamingo's sun paths are the generator's 1.3 mm dashes (7 and 3.5) and
+1.6 mm dots every 3, and the winds' ring the same 1.3 mm; they were 0.5 mm
+polylines. Canary's ring is 0.7 mm and its two paths 1.0 mm, a little over
+the generator's 0.6 and 0.7, which is what was asked. The discs' paths
+(0.9 mm) are fills too.
+
+**The marks cover the map.** Every line drawn before the suns, the winds and
+the paths is cut where it runs under one of their shapes, as lines are cut
+under a roof (D155): Heron's white crowns had the zones' hatches drawn
+through them. Not under Kingfisher's bitmaps, which the map is meant to show
+between.
+
+**Kingfisher's grounds are flat.** The generator dithers each ground into
+dots; here they were rows of a dotted line, 33,000 on one sheet, and read as
+stripes. The pale tint the dots stand for is laid instead
+(`ground_dots_mm` unset; a theme that sets it still gets dots). **Its
+buildings are filled** in the strong colour of the ground they stand on,
+inside a 0.4 mm white edge, as the generator's are (`buildings="colour"`);
+they were white in a white line on a white ground, which is nothing.
+
+**Flamingo is eased.** A building's hairline is the ink of its own ground
+(an institution's parcel before the zone) at 0.6 (`ROOF_EDGE_STRENGTH`),
+not the cadastre's grey on every ground. The faint cadastre is the generator's: its ink at half
+(`LOT_STRENGTH`). A texture's ink is laid at 0.4 toward its own tint
+(`TEXTURE_STRENGTH`; the generator's 0.8 is under a browser's thinning). A
+zone's texture is cut under an institution's ground on every paper sheet,
+not only a dotted one.
+
+**A white road has a border** (asked for the same evening: *"roads should
+have some visible outline in all styles. in kingfisher the road is only
+fill"*). On the paper context sheets each road's strip is outlined in the
+rule grey at 0.85 (Kingfisher's road ink is too pale to see), a hand's width outside the white, and the outline is cut
+wherever it runs inside another road's strip, so junctions stay open. The
+aerial sheets draw no roads: the photograph shows them.
+
+**Canary's sun is larger and heavier** (*"the canary has very small sun. the
+line of the canary sun should be thicker"*): a 3.6 mm disc for the
+generator's 2.4, its edge and its rays 1 mm, in fills.
+
+**Heron's trees are black**: a grey canopy, black edge and trunk. The
+generator draws them teal in every style, Heron too, so this is the one
+place the sheet now differs from the web's on purpose.
+
+Not done: the other fine lines keep their pens' weights, so with True Line
+Weight off a building's outline or a site boundary is still a hairline on
+the screen and its weight on paper.
+
+### D234 — The summary of controls stands in the middle of its sheet
+
+Asked for (10 Dec 2026): *"the summary of controls could sit better there.
+its very close to borders ... give it more space"*.
+
+The table hung 15 mm in from the top-left corner of the sheet's usable
+area, against the border, its rules sitting on its words. It now stands in
+the middle of the usable area up and down, 50 mm or more clear of the edges
+where the sheet allows, and a little left of the middle across (*"just
+shift it to the left a little"*): 36% of the room beside it is on its left.
+
+**Its rows are taller**: 13 mm at the least for 7.6, a section's 15 for 9.6,
+the words 8 mm under the rule above them, lines of one row 5.6 mm apart.
+
+**Its text is the size it was** (3.9 mm). A first try enlarged the whole
+table to fill the sheet, to 1.6 times; on an A1 that was 5.7 mm text, and
+the answer was *"this is too much i think. also font could be smaller. but
+the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
+1 for whoever wants it larger. On a sheet too small for the margin the
+margin gives way, then the table shrinks, to half at the least.

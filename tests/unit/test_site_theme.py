@@ -25,6 +25,7 @@ from sun_study.archicad.site_analysis import (
     _buffered,
     _clipped,
     _cut_under,
+    _despiked,
     _loops,
     _strips,
     context_drawing,
@@ -171,24 +172,29 @@ def test_kingfisher_draws_the_cadastre_white_and_marks_the_site_in_terracotta() 
             assert not point_in_ring(x, y, site.rings[0]), "nothing under the lot shows on it"
 
 
-def test_kingfisher_lays_its_grounds_as_dots_and_keeps_water_flat() -> None:
-    """D227: each ground on white, a field of dots in the family's strong
-    colour about as dark as the tint it replaces; the legend's swatch the
-    same."""
+def test_kingfisher_lays_its_grounds_as_flat_pale_tints() -> None:
+    """D233: the generator's dotted grounds were rows of a dotted line in
+    Archicad and read as stripes; the pale tint the dots stand for is laid
+    flat, and no dotted row is drawn. A theme that asks for dots still gets
+    them (D227)."""
     drawing = context_drawing(context_bundle(), frame(), theme="kingfisher")
     r3 = theme.theme("kingfisher").category("r3")
     zone = next(f for f in drawing.fills if f.element_id.endswith("(R3)"))
-    assert zone.colour == "#ffffff"
-    dots = [line for line in drawing.lines if line.part == "Zoning" and line.dotted]
-    assert dots and all(line.colour == r3.figure for line in dots)
+    assert zone.colour == r3.on_paper() != "#ffffff"
+    assert not any(line.part == "Zoning" and line.dotted for line in drawing.lines)
     assert drawing.legend is not None
     swatch = next(row for row in drawing.legend[1] if row.label == r3.label)
-    assert swatch.kind == "dots" and swatch.colour == r3.figure
-    assert swatch.density == theme.ground_density(r3.fill, r3.figure or "", r3.opacity)
-    flamingo = context_drawing(context_bundle(), frame(), theme="flamingo")
-    assert not any(line.part == "Zoning" and line.dotted for line in flamingo.lines), (
-        "Flamingo keeps its tints"
-    )
+    assert swatch.kind != "dots"
+
+
+def test_kingfisher_fills_each_building_in_the_ink_of_its_ground() -> None:
+    """D233, as the generator's Kingfisher: a building in its family's strong
+    colour inside a white edge, on the family's pale ground."""
+    drawing = context_drawing(_with_a_building_over_a_lot_line(), frame(), theme="kingfisher")
+    (roof,) = [f for f in drawing.fills if f.element_id == "SA BUILDING"]
+    figures = {c.figure for c in theme.theme("kingfisher").categories if c.figure}
+    assert roof.colour in figures | {"#d9d9d6"} and roof.colour != "#ffffff"
+    assert roof.contour == "#ffffff" and roof.weight_mm == 0.4
 
 
 def _off(x: float, y: float, a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -208,13 +214,18 @@ def _with_a_building_over_a_lot_line() -> ContextBundle:
 
 
 def test_flamingo_draws_the_buildings_white_over_the_cadastre() -> None:
-    """D155. White, edged in the cadastre's ink, and nothing drawn before them
+    """D155. White, edged in the ink of the ground they stand on (D233; the
+    road ink on no ground), and nothing drawn before them
     -- the lot lines, the tints' textures -- runs across a roof: a fill cannot
     cover a line in Archicad, so those lines are cut instead."""
     drawing = context_drawing(_with_a_building_over_a_lot_line(), frame(), theme="flamingo")
     (roof,) = [f for f in drawing.fills if f.element_id == "SA BUILDING"]
     flamingo = theme.theme("flamingo")
-    assert roof.colour == "#ffffff" and roof.contour == flamingo.cadastre
+    inks = {
+        theme.blend(ink, "#ffffff", 0.6)
+        for ink in {c.figure or c.fill for c in flamingo.categories} | {flamingo.road}
+    }
+    assert roof.colour == "#ffffff" and roof.contour in inks
     assert roof.layer.endswith(".Land Use")
     ring = roof.rings[0]
 
@@ -227,7 +238,8 @@ def test_flamingo_draws_the_buildings_white_over_the_cadastre() -> None:
     lot_lines = [
         line
         for line in drawing.lines
-        if line.colour == flamingo.cadastre and line.weight_mm == flamingo.lot_width_mm
+        if line.colour == theme.blend(flamingo.cadastre, "#ffffff", 0.5)
+        and line.weight_mm == flamingo.lot_width_mm
     ]
     assert lot_lines, "the cadastre is still drawn"
     for line in drawing.lines:
@@ -485,7 +497,11 @@ def test_flamingo_draws_white_hatched_buildings_and_the_office_marks() -> None:
     assert len(suns) >= 4 * 9 and all(f.colour == "#d48f00" for f in suns)
     winds = [f for f in drawing.fills if f.element_id == "SA WIND"]
     assert winds and all(f.colour == "#3d8fd1" for f in winds)
-    assert any(line.dotted for line in drawing.lines), "the winter arc dotted"
+    paths = [f for f in drawing.fills if f.element_id == "SA SUN PATH"]
+    assert paths and all(f.colour == theme.site_theme("flamingo").look.sun_pen for f in paths)
+    assert any(len(f.rings[0]) == 12 for f in paths), "the winter arc in round dots"
+    ring = [f for f in drawing.fills if f.element_id == "SA WIND RING"]
+    assert ring, "and the winds' ring, as heavy, in fills (D233)"
 
 
 def test_canary_draws_one_climate_circle_and_the_statutory_colours() -> None:
@@ -493,10 +509,9 @@ def test_canary_draws_one_climate_circle_and_the_statutory_colours() -> None:
     drawing = site_drawing(bundle, frame(), theme="canary")
     zone = next(f for f in drawing.fills if f.element_id.startswith("SA R3"))
     assert zone.colour == "#ff776e" and zone.wash
-    circle = [
-        line for line in drawing.lines if line.layer.endswith(".Sheet") and len(line.points) == 73
-    ]
-    assert circle and circle[0].dashed, "one dashed ring about the site"
+    ring = [f for f in drawing.fills if f.element_id == "SA CLIMATE RING"]
+    assert len(ring) > 20, "one dashed ring about the site, in fills (D233)"
+    assert [f for f in drawing.fills if f.element_id == "SA SUN PATH"], "and the two paths"
     suns = [f for f in drawing.fills if f.element_id == "SA SUN"]
     assert len(suns) == 4 and all(f.colour == "#ffffff" for f in suns)
     quarters = [f for f in drawing.fills if f.element_id == "SA WIND"]
@@ -738,6 +753,56 @@ def test_a_ring_that_nearly_touches_itself_is_split_as_if_it_did() -> None:
     ]
     loops = _loops(ring)
     assert len(loops) == 2, [len(loop) for loop in loops]
+
+
+def test_a_ring_that_nearly_touches_itself_more_than_eight_times_is_split_at_each() -> None:
+    """D232: the pinch repair gave up after eight near-touches, and the long
+    SP2 zone cut to the Marrickville sheet had more; one left over was a spike
+    Archicad refused. A comb of twelve teeth, each hanging to a centimetre of
+    the bottom edge, is thirteen loops, not five."""
+    ring = [(0.0, 0.0), (130.0, 0.0), (130.0, 10.0)]
+    for k in range(12, 0, -1):
+        x = 10.0 * k
+        ring += [(x + 3.0, 10.0), (x + 0.5, 0.01), (x - 0.5, 0.01), (x - 3.0, 10.0)]
+    ring.append((0.0, 10.0))
+    loops = _loops(ring)
+    assert len(loops) == 13, [len(loop) for loop in loops]
+
+
+#: The SP2 zone's ring as it reached CreateFills on both Marrickville context
+#: sheets (Flamingo and Kingfisher, 10 Dec 2026), and was refused.
+REFUSED_SP2 = [
+    (1142.369869, 926.959808),
+    (1142.369869, -841.793575),
+    (1141.689614, -842.319148),
+    (1133.682674, -848.505398),
+    (1133.597724, -848.571030),
+    (1093.609867, -848.571180),
+    (1122.133359, -826.254990),
+    (1136.652007, -814.882449),
+    (1142.369869, -810.680655),
+]
+
+
+def test_the_spike_a_cut_leaves_at_the_window_corner_is_taken_off_a_fill() -> None:
+    """D232: the outline ran up the window's right edge to its top corner and
+    straight back down the same edge, so the corner was the tip of a spike of
+    no width, and Archicad refused the fill. The fill is sent without it, and
+    with the same area, as the spike had none."""
+    drawing = Drawing(1000.0, "Context Analysis")
+    drawing.fill("Zoning", [REFUSED_SP2], "#f0f0f0")
+    (fill,) = drawing.fills
+    (ring,) = fill.rings
+    assert len(ring) == 8 and REFUSED_SP2[0] not in ring
+    assert abs(ring_area(ring)) == pytest.approx(abs(ring_area(REFUSED_SP2)))
+
+
+def test_a_vertex_the_outline_passes_straight_through_is_not_a_spike() -> None:
+    square = [(0.0, 0.0), (5.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+    assert _despiked(square) == square
+    sharp = [(0.0, 0.0), (10.0, 0.0), (0.0, 0.5)]
+    assert _despiked(sharp) == sharp, "a sharp corner half a metre wide is a corner"
+    assert _despiked([(0.0, 0.0), (10.0, 0.0), (0.0, 0.00001)]) == [], "a sliver goes"
 
 
 # -- numbered places and the legend on the layout (D138) ---------------------------
@@ -986,7 +1051,8 @@ def test_the_generator_themes_draw_the_site_sheets_furniture_in_its_colours() ->
     canopy = next(
         f for f in heron.fills if f.element_id.startswith("SA TREE") and "TRUNK" not in f.element_id
     )
-    assert canopy.colour == "#5a9c89" and canopy.wash, "over the photo, a wash of the teal"
+    assert canopy.colour == "#9c9c9c" and canopy.wash, "Heron's trees in its one ink (D233)"
+    assert canopy.contour == theme.MONO_BLACK
 
 
 def test_bus_stops_on_the_site_sheet_are_the_blue_ring_in_every_theme() -> None:
@@ -1034,3 +1100,21 @@ def test_a_preset_saved_under_a_former_style_name_still_draws_that_style() -> No
     assert _style_id("FUSE", site=False) == "" and _style_id("Oatley", site=True) == ""
     assert _style_id("Heron", site=True) == "heron"
     assert _style_id("nonsense", site=False) == ""
+
+
+def test_a_white_road_has_a_border_open_at_its_junctions() -> None:
+    """D233: each road's strip outlined in a grey just outside the white, the
+    outline cut wherever it runs inside another road's strip."""
+    for name in ("flamingo", "kingfisher"):
+        drawing = context_drawing(context_bundle(), frame(), theme=name)
+        ink = theme.blend(theme.theme(name).rule, "#ffffff", 0.85)
+        edges = [line for line in drawing.lines if line.part == "Streets" and line.colour == ink]
+        assert edges, name
+        strips = [f.rings[0] for f in drawing.fills if f.element_id == "SA STREET"]
+        for line in edges:
+            for (ax, ay), (bx, by) in pairwise(line.points):
+                x, y = (ax + bx) / 2, (ay + by) / 2
+                inside = [s for s in strips if point_in_ring(x, y, s)]
+                assert all(
+                    min(_off(x, y, a, b) for a, b in pairwise([*s, s[0]])) < 0.2 for s in inside
+                ), "no border runs across a road"
