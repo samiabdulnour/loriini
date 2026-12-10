@@ -2453,6 +2453,71 @@ def test_a_polyline_too_short_for_archicad_is_not_sent() -> None:
     assert kept["coordinates"] == [{"x": 0.0, "y": 5.0}, {"x": 10.0, "y": 5.0}]
 
 
+_REFUSAL = {
+    "error": {
+        "code": -2130313112,
+        "message": "Archicad refused to create fill 1 of the 1 in this batch.",
+    }
+}
+
+
+def test_a_refused_fill_is_named_in_the_note_with_archicads_answer() -> None:
+    """D232: a refused fill was counted and no more, so the one on the
+    Marrickville context sheets had to be found by replaying the sheet
+    offline. The batch goes again one fill at a time, and each refusal is
+    kept with the fill's ID, layer, vertices and area and Archicad's answer;
+    the note names the first two."""
+    from sun_study.archicad.site_analysis import (
+        Drawing,
+        _Attributes,
+        _flush,
+        _refused_note,
+    )
+
+    drawing = Drawing(200.0, "Site Analysis")
+    drawing.fill("Site", [[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]], "#ffffff", element_id="SA OK")
+    drawing.fill(
+        "Zoning",
+        [[(0.0, 0.0), (20.0, 0.0), (20.0, 5.0), (0.0, 5.0)]],
+        "#f0f0f0",
+        element_id="SA INFRASTRUCTURE (SP2)",
+    )
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = Sequential(
+        _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}, _REFUSAL
+    )
+
+    *_, fills, _lines, _texts, _on_layer, refused = _flush(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+
+    assert fills == 1 and len(refused) == 1
+    (said,) = refused
+    assert said.startswith("'SA INFRASTRUCTURE (SP2)' on ")
+    assert "4 vertices, 100 m2" in said and "refused to create fill 1 of the 1" in said
+    note = _refused_note(refused * 3)
+    assert note.startswith("Archicad refused 3 fills; they are left out of the sheet: ")
+    assert note.count("SA INFRASTRUCTURE") == 2 and note.endswith("; and 1 more.")
+    assert _refused_note(refused).startswith("Archicad refused 1 fill; ")
+
+
+def test_a_fill_refused_on_a_layout_is_described_too() -> None:
+    """D232: on paper a refused fill was passed over without a word."""
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush_on_paper
+
+    drawing = Drawing(1.0, "Site Analysis")
+    drawing.fill("Legend", [[(0.0, 0.0), (0.01, 0.0), (0.01, 0.005)]], "#f0f0f0")
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = _REFUSAL
+
+    lines, texts, refused = _flush_on_paper(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+
+    assert (lines, texts) == (0, 0) and len(refused) == 1
+    assert refused[0].startswith("'SA LEGEND' on ") and "3 vertices" in refused[0]
+
+
 def test_the_solid_line_type_is_found_by_its_names() -> None:
     from sun_study.archicad.site_analysis import SOLID_LINES, attribute_index
 

@@ -8233,3 +8233,45 @@ A drawing at a closer scale than the fit is cut to its cell around the
 middle of what the plans show, as the sun views are (D143). What the fit
 measures is unchanged: fitting to the site or to the shadows instead is
 another decision.
+
+
+### D232 — A fill cut to the window loses its spikes, and a refused fill is named
+
+Met 10 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the office's test project in every style: each context sheet said `Archicad
+refused 1 fills; they are left out of the sheet.`, as the sample project's
+had on 9 December, and nothing said which.
+
+**The cause.** Replaying the saved Flamingo and Kingfisher bundles offline,
+and checking every fill as Archicad would, found one fault in each: the same
+fill, the SP2 Infrastructure zone, nine vertices and 900 m². Its outline ran
+up the window's right edge to the window's top corner and straight back down
+the same edge, so the corner was the tip of a spike of no width. Cutting a
+long zone that leaves the window and comes back makes such spikes
+(Sutherland–Hodgman runs the cut along the window's edge), and `_loops` is
+there to split them off: `_pinched` snaps a vertex lying on an edge onto it,
+and the ring is split at the snap. But it took one near-touch at a time,
+starting again from the top, and gave up after eight. The SP2 zone was cut
+to a ring of several hundred vertices with more than eight, and the spike's
+was never reached.
+
+**The repair.** `_pinched` walks the ring taking every near-touch in order,
+and walks again until a walk finds none. Then `_polygons`, which every fill
+goes through on its way to Archicad, takes any spike off what is left
+(`_despiked`): a vertex whose two neighbours lie the same way from it, the
+nearer within `SPIKE_M`, a tenth of a millimetre, of the line to the
+farther. A vertex the outline passes straight through stays. The 3D model's
+rings are not touched.
+
+Replayed with the old code and the new, the SP2 fill is the only one that
+changed on either style's context sheet (2,947 and 2,964 fills): it lost its
+spike's tip and kept its area. Every fill of both site sheets (446 and
+28,383) came out the same.
+
+**The note.** A refused fill was counted and no more. Now each is described
+(`_refusal`): its ID, its layer, its vertices, its outline's area, and the
+first line of Archicad's answer. The note names the first two, as `Archicad
+refused 1 fill; they are left out of the sheet: 'SA INFRASTRUCTURE FACILITY
+(SP2)' on Land Use, 9 vertices, 899.7 m2: …`. A fill refused on a layout,
+in the legend or a table, was passed over without a word; it goes in the
+run's notes the same way.

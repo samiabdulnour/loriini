@@ -39,6 +39,7 @@ from sun_study.archicad.site_analysis import (
     _attributes,
     _enter_layout,
     _flush_on_paper,
+    _refused_note,
     _remove_layout,
 )
 from sun_study.archicad.sun_eyes import TITLE_BLOCK_MM, arrange_drawings
@@ -294,7 +295,9 @@ def draw_area_sheet(
     attributes = _attributes(connection)
     if not attributes.pens:
         said.append("the pen table could not be read; lines take the tool's current pen.")
-    lines, texts = _flush_on_paper(connection, drawing, attributes)
+    lines, texts, refused = _flush_on_paper(connection, drawing, attributes)
+    if refused:
+        said.append(_refused_note(refused))
     if say:
         say(f"  {texts} texts and {lines} lines on the layout")
 
