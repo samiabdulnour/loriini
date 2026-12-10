@@ -5186,7 +5186,8 @@ def summary_drawing(bundle: SummaryBundle, scale: float = SUMMARY_SCALE) -> Draw
     """
     drawing = Drawing(scale, SUMMARY_WORD)
     mm = drawing.mm
-    body, lead, pad = 3.9, mm(5.2), mm(5.2)
+    # A row has air over and under its words (D234: the rules sat on them).
+    body, lead, pad = 3.9, mm(5.6), mm(8.0)
     left, right = 0.0, mm(372)
     label_x, controls_x = mm(0.7), mm(SUMMARY_LABEL_MM)
     y = 0.0
@@ -5198,7 +5199,9 @@ def summary_drawing(bundle: SummaryBundle, scale: float = SUMMARY_SCALE) -> Draw
     for kind, label, controls in summary_rows(bundle):
         names = summary_label_lines(label) if kind == "row" else [label]
         lines = max(len(controls), len(names), 1)
-        height = mm(9.6) if kind == "section" else max(mm(7.6), pad + (lines - 1) * lead + mm(2.4))
+        height = (
+            mm(15.0) if kind == "section" else max(mm(13.0), pad + (lines - 1) * lead + mm(5.0))
+        )
         base = y - pad
         if kind == "section":
             drawing.text("Table", label, (label_x, base), height_mm=body, justification="Left")
@@ -6416,8 +6419,36 @@ class LayoutReport:
         return "\n".join(lines)
 
 
-#: Paper millimetres from the sheet's usable corner to the table's corner.
-SUMMARY_MARGIN_MM = 15.0
+#: The least paper millimetres between the table and the edge of the sheet's
+#: usable area; the table's width as drawn at 1; and the most it is enlarged.
+#: Not at all: enlarged to fill an A1 its text was 5.7 mm, and too much.
+SUMMARY_MARGIN_MM = 50.0
+SUMMARY_WIDTH_MM = 372.0
+SUMMARY_LARGEST = 1.0
+
+
+def _summary_fit(
+    usable: tuple[float, float, float, float], height_mm: float, margin_mm: float
+) -> tuple[float, float, float]:
+    """How large the table is drawn and where its top-left corner goes, in
+    paper millimetres right of the usable area's left edge and down from its
+    top: as large as fits inside the margin, to ``SUMMARY_LARGEST`` and never
+    smaller than a sheet too small for the margin allows, in the middle of
+    the area both ways (D234)."""
+    _left, _top, width, height = usable
+    size = min(
+        (width - 2 * margin_mm) / SUMMARY_WIDTH_MM,
+        (height - 2 * margin_mm) / height_mm,
+        SUMMARY_LARGEST,
+    )
+    if size < 1.0:
+        # A sheet too small for the margin: the margin gives way before the text does.
+        size = max(0.5, min(1.0, width / SUMMARY_WIDTH_MM * 0.94, height / height_mm * 0.94))
+    return (
+        size,
+        max(0.0, (width - SUMMARY_WIDTH_MM * size) / 2.0),
+        max(0.0, (height - height_mm * size) / 2.0),
+    )
 
 
 def draw_summary(
@@ -6439,8 +6470,9 @@ def draw_summary(
     element will not take, and a table does not need them.
 
     Layout coordinates are metres, upward from the sheet's bottom-left
-    (``docs/addon.md``); the table hangs from the usable area's top-left
-    corner, ``margin_mm`` in.
+    (``docs/addon.md``). The table stands in the middle of the usable area
+    at its own size, ``margin_mm`` clear of its edges where the sheet allows
+    (D234; it hung 15 mm from the top-left corner, close to the border).
     """
     name = naming.named(SUMMARY_WORD)
     notes: list[str] = []
@@ -6457,9 +6489,17 @@ def draw_summary(
             "open it in the Layout Book and run again."
         )
     left, top, _width, _height = sheet.usable
-    x0 = (left + margin_mm) / MM_PER_M
-    y0 = (sheet.height_mm - top - margin_mm) / MM_PER_M
-    drawing = summary_drawing(bundle, scale=1.0).moved(x0, y0)
+    plain = summary_drawing(bundle, scale=1.0)
+    # The table runs down from its title, 12 mm above zero, to its last text.
+    over = 12.0
+    under = -min(text.at[1] for text in plain.texts) * MM_PER_M + 4.0
+    size, dx, dy = _summary_fit(sheet.usable, over + under, margin_mm)
+    x0 = (left + dx) / MM_PER_M
+    y0 = (sheet.height_mm - top - dy - over * size) / MM_PER_M
+    drawing = summary_drawing(bundle, scale=size)
+    for text in drawing.texts:
+        text.height_mm *= size
+    drawing = drawing.moved(x0, y0)
     attributes = _attributes(connection)
     if not attributes.pens:
         notes.append("the pen table could not be read; lines take the tool's current pen.")

@@ -428,7 +428,7 @@ def test_a_long_label_wraps_inside_its_column_rather_than_over_the_controls() ->
     # The wrapped label's second line sits one lead under its first.
     first, second = by_text["3F. VISUAL PRIVACY /"], by_text["BUILDING SEPARATION"]
     assert first.at[0] == second.at[0]
-    assert first.at[1] - second.at[1] == pytest.approx(drawing.mm(5.2))
+    assert first.at[1] - second.at[1] == pytest.approx(drawing.mm(5.6))
 
 
 def test_the_bundles_survive_a_round_trip_through_json(tmp_path: Path) -> None:
@@ -670,13 +670,19 @@ def test_the_summary_of_controls_is_drawn_straight_onto_a_layout_of_its_own() ->
         "databaseId": {"guid": "LAY"},
         "windowType": "Layout",
     }
-    # Paper metres, hanging from the usable top-left corner 15 mm in: the
-    # title sits near x = 0.026 m, y just under 0.569 m, on an A1 landscape.
+    # Paper metres. D234: in the middle of the usable area (821 by 574 mm
+    # here), enlarged to fill it to within 50 mm of its edges, at most 1.6.
+    # Since: at its own size (the larger text was too much), rows taller.
     texts = transport_.parameters_for("CreateTexts")["texts"]
     title = next(t for t in texts if t["text"] == "SUMMARY OF CONTROLS")
-    assert 0.02 < title["coordinate"]["x"] < 0.03
-    assert 0.55 < title["coordinate"]["y"] < 0.58
-    assert title["height"] == pytest.approx(8.2), "paper millimetres, as on the worksheet"
+    size = title["height"] / 8.2
+    assert size == pytest.approx(1.0), "the text as on the worksheet"
+    xs = [t["coordinate"]["x"] for t in texts]
+    ys = [t["coordinate"]["y"] for t in texts]
+    assert min(xs) >= 0.059 and max(ys) <= 0.594 - 0.059, "50 mm clear of the border"
+    assert min(ys) >= 0.059
+    width = 0.372 * size
+    assert min(xs) == pytest.approx((0.841 - width) / 2, abs=0.002), "centred across"
     assert all(0.0 < t["coordinate"]["y"] < 0.58 for t in texts), "everything on the sheet"
     assert "elementId" not in title, "a layout element takes no ID"
 

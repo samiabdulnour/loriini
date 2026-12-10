@@ -8300,3 +8300,23 @@ place the sheet now differs from the web's on purpose.
 Not done: the other fine lines keep their pens' weights, so with True Line
 Weight off a building's outline or a site boundary is still a hairline on
 the screen and its weight on paper.
+
+### D234 — The summary of controls stands in the middle of its sheet
+
+Asked for (10 Dec 2026): *"the summary of controls could sit better there.
+its very close to borders ... give it more space"*.
+
+The table hung 15 mm in from the top-left corner of the sheet's usable
+area, against the border, its rules sitting on its words. It now stands in
+the middle of the usable area both ways, 50 mm or more clear of the edges
+where the sheet allows.
+
+**Its rows are taller**: 13 mm at the least for 7.6, a section's 15 for 9.6,
+the words 8 mm under the rule above them, lines of one row 5.6 mm apart.
+
+**Its text is the size it was** (3.9 mm). A first try enlarged the whole
+table to fill the sheet, to 1.6 times; on an A1 that was 5.7 mm text, and
+the answer was *"this is too much i think. also font could be smaller. but
+the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
+1 for whoever wants it larger. On a sheet too small for the margin the
+margin gives way, then the table shrinks, to half at the least.
