@@ -8,6 +8,11 @@ latitude, whatever the layer is stored in.
 A feature is a plain dictionary -- ``{"type": "Feature", "geometry": {...},
 "properties": {...}}`` -- so a bundle can be written to disk as JSON and read
 back without a class per layer.
+
+Every question is put to site-analyst.com's copy of the layer first
+(``ours``, D230), and to the layer's own service when the server has no copy
+that answers it. What comes back from the copy is put into the same shapes
+the service's answer is read into here, so nothing downstream can tell.
 """
 
 from __future__ import annotations
@@ -16,6 +21,7 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from sun_study.site import ours
 from sun_study.site.geo import Extent, Point
 from sun_study.site.http import get_json
 
@@ -59,6 +65,50 @@ def _to_geojson(data: Any) -> FeatureCollection:
     return {"type": "FeatureCollection", "features": features}
 
 
+def _shape(geometry: Any) -> dict[str, Any] | None:
+    """A GeoJSON geometry from the server's copy, in the shape ``_to_geojson``
+    gives the service's Esri geometry: every ring of a polygon in one
+    ``Polygon``, every path of a line in one ``MultiLineString``, a point as
+    its x and y. A multipoint has no geometry here, as from the service."""
+    if not isinstance(geometry, dict):
+        return None
+    kind = geometry.get("type")
+    coordinates = geometry.get("coordinates")
+    if not isinstance(coordinates, list):
+        return None
+    if kind == "Polygon":
+        return {"type": "Polygon", "coordinates": coordinates}
+    if kind == "MultiPolygon":
+        return {"type": "Polygon", "coordinates": [ring for part in coordinates for ring in part]}
+    if kind == "MultiLineString":
+        return {"type": "MultiLineString", "coordinates": coordinates}
+    if kind == "LineString":
+        return {"type": "MultiLineString", "coordinates": [coordinates]}
+    if kind == "Point":
+        return {"type": "Point", "coordinates": [coordinates[0], coordinates[1]]}
+    return None
+
+
+def _from_ours(layer_url: str, query: dict[str, Any]) -> FeatureCollection | None:
+    """The question answered from site-analyst.com's copy, or ``None`` for
+    the service. A copy's answer that cannot be read is the service's to give."""
+    held = ours.layer(layer_url, query)
+    if held is None:
+        return None
+    try:
+        features: list[Feature] = [
+            {
+                "type": "Feature",
+                "geometry": _shape(entry.get("geometry")),
+                "properties": dict(entry.get("properties") or {}),
+            }
+            for entry in held["features"]
+        ]
+    except (AttributeError, TypeError, ValueError, IndexError):
+        return None
+    return {"type": "FeatureCollection", "features": features}
+
+
 def query_by_extent(
     layer_url: str,
     extent: Extent,
@@ -72,6 +122,23 @@ def query_by_extent(
     is ``maxAllowableOffset``, which has the server generalise the geometry
     before it is sent -- in the output's units, so degrees here.
     """
+    held = _from_ours(
+        layer_url,
+        {
+            "kind": "extent",
+            "extent": {
+                "xmin": extent.xmin,
+                "ymin": extent.ymin,
+                "xmax": extent.xmax,
+                "ymax": extent.ymax,
+            },
+            "where": where,
+            "outFields": out_fields,
+            **({"extra": dict(extra)} if extra else {}),
+        },
+    )
+    if held is not None:
+        return held
     features: list[Feature] = []
     offset = 0
     while True:
@@ -102,6 +169,12 @@ def query_by_extent(
 
 def query_by_point(layer_url: str, point: Point, out_fields: str = "*") -> FeatureCollection:
     """Everything containing one Web Mercator point."""
+    held = _from_ours(
+        layer_url,
+        {"kind": "point", "point": {"x": point[0], "y": point[1]}, "outFields": out_fields},
+    )
+    if held is not None:
+        return held
     data = get_json(
         f"{layer_url}/query",
         {
@@ -123,7 +196,21 @@ def query_by_point(layer_url: str, point: Point, out_fields: str = "*") -> Featu
 def query_by_geometry(
     layer_url: str, geometry: dict[str, Any], geometry_type: str, out_fields: str = "*"
 ) -> FeatureCollection:
-    """Everything intersecting a geometry given in longitude and latitude."""
+    """Everything intersecting a geometry given in longitude and latitude.
+
+    The server's copy answers the one shape asked of it, points in degrees."""
+    points = geometry.get("points")
+    if (
+        geometry_type == "esriGeometryMultipoint"
+        and (geometry.get("spatialReference") or {}).get("wkid") == 4326
+        and isinstance(points, list)
+    ):
+        held = _from_ours(
+            layer_url,
+            {"kind": "multipoint", "points": points, "outFields": out_fields},
+        )
+        if held is not None:
+            return held
     data = get_json(
         f"{layer_url}/query",
         {
@@ -143,6 +230,12 @@ def query_by_geometry(
 def query_where(
     layer_url: str, where: str, out_fields: str = "*", count: int | None = None
 ) -> FeatureCollection:
+    query: dict[str, Any] = {"kind": "where", "where": where, "outFields": out_fields}
+    if count:
+        query["limit"] = count
+    held = _from_ours(layer_url, query)
+    if held is not None:
+        return held
     params = {**_BASE, "where": where, "outFields": out_fields}
     if count:
         params["resultRecordCount"] = str(count)

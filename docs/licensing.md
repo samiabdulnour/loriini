@@ -103,6 +103,13 @@ door, before connecting to Archicad, with the sentence that says what to do.
 
 Nothing about any project, file or result is sent.
 
+**The site analysis shows the lease to site-analyst.com** (D230): the server
+that keeps copies of the registers the sheets are drawn from answers only a
+licensed Loriini, and each request carries the lease the licence service
+gave. The lease says the licence number, a hash of the computer, its days and
+seats, and nothing about any project. The questions themselves are the ones
+the public services were always asked: a box, a point, a lot number.
+
 **Through a proxy or firewall**, Loriini needs HTTPS to the licence service's
 one address. It uses Windows' own proxy setting and certificate store, as a
 browser does.

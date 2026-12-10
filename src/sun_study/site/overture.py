@@ -14,6 +14,11 @@ The answer is cached for a month, as Overpass answers are: Overture
 publishes monthly, and a minute's scan is worth not repeating for every run
 of the same address. ``None`` means DuckDB is not installed, and the caller
 falls back to OpenStreetMap.
+
+site-analyst.com keeps the newest release's buildings for the whole state in
+one sorted file, and answers a box from it in a second (``ours``, D230). It is
+asked first, and needs no DuckDB here: a packaged Loriini that has none still
+gets Overture's footprints when the server answers.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from sun_study.site import ours
 from sun_study.site.geo import Extent
 from sun_study.site.http import overpass_cache_dir
 from sun_study.site.osm import Building
@@ -50,8 +56,10 @@ _SELECT = """
 """
 
 
-def _cache_file(west: float, south: float, east: float, north: float) -> Path:
-    key = f"{RELEASE}:{west:.5f},{south:.5f},{east:.5f},{north:.5f}"
+def _cache_file(
+    west: float, south: float, east: float, north: float, release: str = RELEASE
+) -> Path:
+    key = f"{release}:{west:.5f},{south:.5f},{east:.5f},{north:.5f}"
     digest = hashlib.sha256(key.encode()).hexdigest()[:24]
     return overpass_cache_dir().parent / "overture" / f"{digest}.json"
 
@@ -119,6 +127,9 @@ def buildings(extent: Extent, *, log: Log | None = None) -> tuple[Building, ...]
     """
     say = log or (lambda _message: None)
     south, west, north, east = extent.lonlat_bbox()
+    rows = _from_ours(west, south, east, north, say)
+    if rows is not None:
+        return _made(rows)
     cache = _cache_file(west, south, east, north)
     if cache.is_file() and time.time() - cache.stat().st_mtime < MAX_AGE_S:
         rows = json.loads(cache.read_text(encoding="utf-8"))
@@ -149,6 +160,39 @@ def buildings(extent: Extent, *, log: Log | None = None) -> tuple[Building, ...]
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(rows), encoding="utf-8")
         say(f"  buildings: {len(rows)} from Overture {RELEASE} in {time.time() - started:.0f} s")
+    return _made(rows)
+
+
+def _from_ours(
+    west: float, south: float, east: float, north: float, say: Log
+) -> list[list[Any]] | None:
+    """The box's buildings from site-analyst.com's copy, cached under its
+    release as the bucket's are under ours; ``None`` when it does not answer."""
+    release = ours.buildings_release()
+    if not release:
+        return None
+    cache = _cache_file(west, south, east, north, release)
+    if cache.is_file() and time.time() - cache.stat().st_mtime < MAX_AGE_S:
+        try:
+            cached: list[list[Any]] = json.loads(cache.read_text(encoding="utf-8"))
+            return cached
+        except (OSError, json.JSONDecodeError):
+            pass
+    answer = ours.buildings(west, south, east, north)
+    if answer is None:
+        return None
+    held, rows = answer
+    try:
+        cache = _cache_file(west, south, east, north, held)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(rows), encoding="utf-8")
+    except OSError:
+        pass
+    say(f"  buildings: {len(rows)} from site-analyst.com's copy of Overture {held}")
+    return rows
+
+
+def _made(rows: Sequence[Sequence[Any]]) -> tuple[Building, ...]:
     made: list[Building] = []
     for height, floors, geometry in rows:
         for polygon in _rings(geometry):

@@ -43,10 +43,12 @@ ANSWERED_BY: dict[str, str] = {
     "services1.arcgis.com": "City of Sydney",
 }
 
-#: Hosts that appear in the package and are not where any data comes from:
+#: Hosts that appear in the package and are not a publisher of anything drawn:
 #: the contact address in the User-Agent header, which the Overpass mirrors
 #: ask for and which credits nobody; and site-analyst.com, where the sheets'
-#: four styles are from, which the window links to and nothing fetches (D152).
+#: four styles are from (D152) and which now keeps copies of the registers
+#: above (D230). A copy is still its publisher's data, credited as such; the
+#: server that held it is owed nothing.
 NOT_A_SOURCE = {"github.com", "site-analyst.com"}
 
 
