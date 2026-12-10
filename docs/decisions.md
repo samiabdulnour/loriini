@@ -7751,6 +7751,182 @@ already in the subset from an earlier run is left where it is.
 *Still not made:* a subset that is not there. The Layout Book is the
 office's, as D66 says.
 
+---
+
+**D203 to D210 were found by the review before deployment.** Asked
+5 December 2026: *"I need you to go through loriini, check for mistakes
+and problems, review the software. before the deployment"*, and then, of what
+it found: *"fix them in the order you suggested"*. Each of the eight changes a
+published figure, or what is written into a project, so each is a decision
+rather than a repair. **All of them still need your confirmation**, and each
+says what to change to reverse it.
+
+### D203 — A room's minutes are weighted by the glazing each sample stands for
+
+**What was there.** An apartment's minutes were the plain mean over its
+sample points. The windows of one room are each gridded to their own size,
+so a narrow slot lit all day counted as much per sample as the slider beside
+it. A 3.0 x 2.4 m slider lit 105 minutes with a 0.1 x 2.4 m slot lit 360
+read 120.9 minutes and passed at two hours; 97% of that glazing had 105.
+
+**Now.** The mean is weighted by sample area (`area_weighted_mean`), as the
+per-instant shares have been since D18, so the minutes are the sum of the
+shares a drawing shows. `summarise_by_parent`'s `mean` is the same mean.
+
+A figure that is two hours on paper can now arrive as 119.99999999999999,
+so "meets the minimum" takes a thousandth of a second of tolerance
+(`MEETS_TOLERANCE_MINUTES`).
+
+*What this changes:* a room with windows of very different sizes and very
+different sun. A room with one window, or windows gridded alike, reads as
+before; the fixture's figures did not move.
+
+### D204 — A living room with no measured window is named, however rooms were found
+
+**What was there.** A Zone taken for a living room with no opening measured
+for it is not in the result at all, and the warning that says so printed
+only when the apartments were named by layer. Matched by name or by a marked
+opening, a slider exported as a door took its apartment out of the count in
+silence: three of four meeting the minimum read as two of two, 75% as 100%.
+
+**Now.** The warning names every such room in every configuration. Only a
+run told nothing at all -- no layer, no mark, no name -- has every Zone as a
+candidate, and there a corridor with no window is not reported.
+
+*What this does not change:* the count itself. The room is still left out of
+the percentage, because the run does not know what it would have measured;
+it now says so. Counting such a room as failing instead is a ruleset
+question and has not been decided here.
+
+### D205 — A balcony is measured on its own outline
+
+**What was there.** Private open space was gridded over the bounding
+rectangle of the balcony on the project axes, by either route (a balcony
+Zone, or the slab under it). `_open_space_grid` said so in a comment and
+called turning it on "a decision rather than a tidy-up". The fixture turned
+thirty degrees, north compensated and physically the same building, sampled
+46.5 m2 of balcony where it has 24.0 and lost a quarter to a third of every
+balcony's minutes to samples standing inside the flat or over the street.
+
+**Now.** The grid is clipped to the face, as the floor patch drawn for the
+same balcony always was. A sliver that clips to nothing is measured on its
+rectangle rather than read as no open space.
+
+*What this changes:* the open-space minutes of any balcony that is not a
+rectangle square to the project axes. `grid(False)` alone in
+`_open_space_grid` is the old behaviour.
+
+### D206 — An L-shaped room is asked for its own outline
+
+Two places took a room for the rectangle around it.
+
+**Which way a window faces.** Outward was "away from the room's centroid".
+On the notch wall of an L the centroid is behind the window, the inner face
+was the one measured, and a living room in full sun read 0 minutes, DOES NOT
+COMPLY. `_outward_from` now steps off the glass each way until one side is
+in the room's plan and the other is not. The centroid is still used where
+that never happens: a skylight, or a window far from the room it was given.
+
+**Whose window it is.** Without space boundaries a window went to the room
+whose bounding box was nearest. A bedroom window standing in the notch of an
+L-shaped living room is inside that box and was counted as living-room
+glazing: 180 minutes reported, true figure 0. Distance is now to the room's
+plan outline (`_distance_to_space`), for the nearest room and for a rival
+room the run is not assessing.
+
+*What this does not change:* a rectangular room, for which box and outline
+are the same thing, and any window resolved by a space boundary. The
+balcony's owner is still found by box; that is a separate question.
+
+### D207 — Vegetation is taken out, where the model says what is vegetation
+
+D10 excludes vegetation and every header has said "vegetation excluded".
+Nothing excluded it: a tree a metre from a window took it from 360 minutes
+to 32 under that line.
+
+**The rule.** An element is planting when the file types it so
+(`IfcGeographicElement` of type `VEGETATION`), or when it is an object -- a
+proxy, a furnishing element -- on a layer whose name has one of these as a
+whole word: tree, trees, vegetation, planting, shrub, shrubs, hedge, hedges,
+foliage. An export carries nothing better: a library tree arrives as an
+object like any other, and the layer is where an office says what it is.
+Walls, slabs and terrain are never planting on a layer's word, because a
+planter is built and shades. `plant` is not in the list, for the plant room.
+
+**Said.** Under the settings line the run prints what it left out and from
+which layers, or that it recognised none and that a tree on any other layer
+therefore casts a shadow. The same reduction is applied to the apartments,
+the massing and the shadow diagrams, so a sheet and a figure see one model.
+
+**Needs your eye:** the word list is mine. A wrong word leaves real
+structure out and reads as more sun than there is, which is why the layers
+are printed on every run. `SceneConfig.include_vegetation` keeps everything;
+it has no command-line switch yet.
+
+### D208 — A Zone that is not in this run does not keep an earlier run's results
+
+**What was there.** Write-back skipped a value that was now empty and never
+visited a Zone the run no longer matched. A removed balcony kept its hours.
+A Zone dropped from the study went on reading "Meets Minimum: Yes" beside
+rows a newer run had written.
+
+**Now.** A value this run has none of is written as not assessed (-1 for
+hours, blank for the Yes/No texts, since "No" is a verdict too). After the
+write, every Zone carrying an earlier run's stamp and not matched by this
+run has its nine properties set to not assessed and its stamp to `Not in the
+run of <this run>`. The report names them. Nothing is reset when nothing of
+this run landed, when Archicad's list of Zones is not the whole project's,
+or on a Zone this tool never wrote to.
+
+**The cost, and the way out.** A run of part of a project -- one building of
+two -- resets the other part. That is loud and recoverable, where the stale
+Yes was silent, and `archicad-run --write --keep-earlier` declines it. The
+window has no such switch yet. `archicad-selftest` never resets.
+
+*Not measured against Archicad:* "-1.00" sent as a number property's value.
+If it is refused the old value stays and the Zone is reported.
+
+### D209 — The window asks which ADG minimum, 2 hours or 3
+
+The command line takes `--area` and the window never sent it, so every
+study from the window was held to the Sydney Metropolitan Area's 2
+hours. A project anywhere else in NSW was told COMPLIES at 2 where the ADG
+asks 3.
+
+The solar analysis card has **ADG minimum**, 2 hours or 3 hours, saved with
+the rest. 3 hours sends `--area other` to the facade and the apartments and
+nothing else changes; 2 hours sends nothing, so a study set up before the
+row existed makes the commands it always made. **Not to the communal open
+space**: objective 3D-1 asks 2 hours of that wherever the site is. The
+apartments' "hours on the floor" tables are totalled at the run's minimum
+rather than at 2.
+
+*Left as it is:* the IFC export's field is still named "Solar 2h" on a
+3-hour site, and the colour ramp's first green band still starts at 2.
+
+### D210 — An address keeps its street's name, its suburb's St and its number
+
+Three readings of a typed address were wrong, each reproduced.
+
+- "12 Australia St, Newtown NSW 2042" lost "Australia" as a country and
+  parsed to a street called STREET; the lookup then accepted number 12 on
+  any street in Newtown and merged more than thirty lots into one site.
+- "10 Pacific Hwy, St Leonards NSW 2065" read the suburb's St as Street, so
+  every St suburb (St Ives, St Peters, St Marys) was "Address not found".
+- "1408 Pacific Highway, Turramurra NSW 2074" would not parse: a four-digit
+  house number was removed as a postcode.
+
+State, country and postcode now come off the end only; an abbreviation is
+expanded only where a street type stands; a comma ends the street; and a
+candidate is kept only on the street and suburb asked for. A typed range
+asks at most 40 lookups.
+
+*Still doubtful, and said in the code:* without a comma, a suburb with a
+type word in it (Lane Cove, Raymond Terrace) still splits in the wrong
+place, and is found only because the combined string is right.
+
+---
+
 ### D218 — The shadow diagram is given its terrain, not a layer combination
 
 Asked 8 December 2026, after asking where the terrain is chosen for the

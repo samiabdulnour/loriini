@@ -940,7 +940,7 @@ def test_a_write_failure_does_not_cancel_the_drawing() -> None:
         if isinstance(node, ast.FunctionDef) and node.name == "archicad_run"
     )
     source = ast.get_source_segment(text, command) or ""
-    write_at = source.index("write_assessment(connection")
+    write_at = source.index("write_assessment(")
     draw_at = source.index("draw_assessment(")
     between = source[write_at:draw_at]
 

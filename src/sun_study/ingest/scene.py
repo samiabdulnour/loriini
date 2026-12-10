@@ -74,6 +74,12 @@ WINDOW_MAX_DISTANCE_M = 2.0
 #: ``_belongs_elsewhere`` for why a bare comparison is not enough.
 UNASSESSED_OWNER_MARGIN_M = 0.5
 
+#: How far to step off a window, each way, to find which side its room is on.
+#: From inside a thin partition to past a thick masonry wall; the first reach
+#: at which the two sides differ decides, so a narrow light well beyond the
+#: glass is not mistaken for the room. See ``_outward_from``.
+OUTWARD_PROBE_REACHES_M = (0.15, 0.25, 0.4, 0.6, 0.9, 1.3)
+
 
 @dataclass(frozen=True)
 class SceneConfig:
@@ -394,9 +400,11 @@ class Scene:
         if isinstance(uncounted, tuple) and uncounted:
             shown = ", ".join(str(name) for name in uncounted[:12])
             more = f" and {len(uncounted) - 12} more" if len(uncounted) > 12 else ""
+            one = len(uncounted) == 1
             lines.append(
-                f"  WARNING: {len(uncounted)} apartment zones have no measured living-room "
-                f"opening and are NOT in the count below: {shown}{more}."
+                f"  WARNING: {len(uncounted)} apartment {'zone has' if one else 'zones have'} "
+                f"no measured living-room opening and {'is' if one else 'are'} NOT in the "
+                f"count below: {shown}{more}."
             )
             lines.append(
                 "    Each needs an opening the run can match to it"
@@ -407,6 +415,8 @@ class Scene:
                 )
                 + ". Until then the percentage is of fewer apartments than the building has."
             )
+        if self.provenance.get("vegetation"):
+            lines.append(f"  {self.provenance['vegetation']}")
         if self.provenance.get("glass"):
             lines.append(f"  {self.provenance['glass']}")
         overhead = self.provenance.get("geometry_above_building")
@@ -633,23 +643,121 @@ def _distance_to_box(point: FloatArray, lower: FloatArray, upper: FloatArray) ->
     return float(np.linalg.norm(outside))
 
 
+def _plan_outline(space: IfcElement) -> FloatArray:
+    """A space's outline in plan, as the triangles it is made of: every face
+    that is not upright, flattened. ``(n, 3, 2)``; empty for a mesh with none.
+
+    Floor and ceiling both, because either alone can be missing or cut about
+    by what the Zone was trimmed against, and together they cover the plan.
+    """
+    if space.mesh.triangle_count == 0:
+        return np.zeros((0, 3, 2), dtype=np.float64)
+    normals, areas = _triangle_normals_and_areas(space.mesh)
+    flat = (areas > 1e-12) & (np.abs(normals[:, 2]) > 0.3)
+    return np.asarray(space.mesh.triangles()[flat][:, :, :2], dtype=np.float64)
+
+
+def _plan_distance(point: FloatArray, outline: FloatArray) -> float:
+    """How far a point is, in plan, from an outline of triangles: zero inside."""
+    p = np.asarray(point, dtype=np.float64)[:2]
+    a, b, c = outline[:, 0], outline[:, 1], outline[:, 2]
+
+    def side(start: FloatArray, end: FloatArray) -> FloatArray:
+        along, to = end - start, p - start
+        return np.asarray(along[:, 0] * to[:, 1] - along[:, 1] * to[:, 0])
+
+    ab, bc, ca = side(a, b), side(b, c), side(c, a)
+    inside = ((ab >= -1e-9) & (bc >= -1e-9) & (ca >= -1e-9)) | (
+        (ab <= 1e-9) & (bc <= 1e-9) & (ca <= 1e-9)
+    )
+    if inside.any():
+        return 0.0
+
+    def to_edge(start: FloatArray, end: FloatArray) -> FloatArray:
+        along = end - start
+        length = np.maximum(np.einsum("ij,ij->i", along, along), 1e-18)
+        t = np.clip(np.einsum("ij,ij->i", p - start, along) / length, 0.0, 1.0)
+        return np.asarray(np.linalg.norm(start + t[:, None] * along - p, axis=1))
+
+    return float(np.min(np.minimum(np.minimum(to_edge(a, b), to_edge(b, c)), to_edge(c, a))))
+
+
+def _distance_to_space(point: FloatArray, space: IfcElement) -> float:
+    """How far a point is from a space's own shape: zero inside it.
+
+    Its shape, not its box. An L-shaped living room's bounding box takes in
+    the notch the L leaves, and whatever stands in the notch -- a bedroom, its
+    window -- is then "inside" the living room by the box and metres from it
+    by the plan (D206). Upright the space is a plain extent, so the box is
+    exact there.
+    """
+    lower, upper = space.bounds
+    outline = _plan_outline(space)
+    if not len(outline):
+        return _distance_to_box(point, lower, upper)
+    plan = _plan_distance(point, outline)
+    upright = max(float(lower[2] - point[2]), float(point[2] - upper[2]), 0.0)
+    return float(np.hypot(plan, upright))
+
+
 def _nearest_space(
     element: IfcElement, spaces: tuple[IfcElement, ...], max_distance_m: float
 ) -> IfcElement | None:
     """The space an element most likely belongs to, or None if none is close.
 
     A window sits in the wall and a balcony hangs off it, so neither is
-    *inside* its space; nearest-bounding-box is the workable test. The distance
-    limit matters: without it every stairwell window and communal terrace gets
+    *inside* its space; nearest is the workable test. The distance limit
+    matters: without it every stairwell window and communal terrace gets
     attached to whichever apartment happens to be nearest, which is a silently
     wrong answer rather than a missing one.
+
+    Nearest to the space's own outline. It was nearest to its bounding box,
+    and a bedroom window standing in the notch of an L-shaped living room was
+    counted as that living room's glazing: 180 minutes reported for a room
+    whose own windows had none.
     """
-    if not spaces:
+    # The box is never further than the shape inside it, so it rules a space
+    # out cheaply; only what is left is measured properly.
+    near = [
+        space
+        for space in spaces
+        if _distance_to_box(element.centroid, *space.bounds) <= max_distance_m
+    ]
+    if not near:
         return None
-    nearest = min(spaces, key=lambda s: _distance_to_box(element.centroid, *s.bounds))
-    if _distance_to_box(element.centroid, *nearest.bounds) > max_distance_m:
-        return None
-    return nearest
+    distances = [_distance_to_space(element.centroid, space) for space in near]
+    best = int(np.argmin(distances))
+    return near[best] if distances[best] <= max_distance_m else None
+
+
+def _outward_from(window: IfcElement, space: IfcElement) -> FloatArray:
+    """Which way a window looks out, given the space it serves.
+
+    Away from the room it is in the wall of. That was taken as away from the
+    room's *centroid*, which is the same thing for a rectangle and is not for
+    an L: on the wall of the notch, the centroid is behind the window's back
+    as often as in front of it, the inner face was the one measured, and a
+    living room in full sun read 0 minutes, DOES NOT COMPLY.
+
+    So the room is asked where it is. A step off the glass each way, growing
+    until one side lands in the room's plan and the other does not: outward is
+    the other. Where that never happens -- a skylight, a window nowhere near
+    the plan it was given to -- the centroid is still the best there is.
+    """
+    towards_centroid: FloatArray = window.centroid - space.centroid
+    outline = _plan_outline(space)
+    if window.mesh.triangle_count == 0 or not len(outline):
+        return towards_centroid
+    normals, areas = _triangle_normals_and_areas(window.mesh)
+    normal = normals[int(np.argmax(areas))]
+    if abs(float(normal[2])) > 0.7 or not float(np.linalg.norm(normal)):
+        return towards_centroid
+    for reach in OUTWARD_PROBE_REACHES_M:
+        ahead = _plan_distance(window.centroid + reach * normal, outline) == 0.0
+        behind = _plan_distance(window.centroid - reach * normal, outline) == 0.0
+        if ahead != behind:
+            return np.asarray(-normal if ahead else normal, dtype=np.float64)
+    return towards_centroid
 
 
 def _assign_windows(
@@ -709,9 +817,18 @@ def _belongs_elsewhere(
     """
     if not unassessed:
         return False
-    here = _distance_to_box(element.centroid, *owner.bounds)
-    there = min(_distance_to_box(element.centroid, *space.bounds) for space in unassessed)
-    return there + UNASSESSED_OWNER_MARGIN_M < here
+    here = _distance_to_space(element.centroid, owner)
+    # A box is never further than the space in it, so one already too far to
+    # be the better owner needs no closer look.
+    rivals = [
+        space
+        for space in unassessed
+        if _distance_to_box(element.centroid, *space.bounds) + UNASSESSED_OWNER_MARGIN_M < here
+    ]
+    return any(
+        _distance_to_space(element.centroid, space) + UNASSESSED_OWNER_MARGIN_M < here
+        for space in rivals
+    )
 
 
 def _drop_other_rooms_windows(
@@ -769,29 +886,39 @@ def _open_space_grid(
     whose normal points *down* out of the volume, offsetting against that
     normal to rise off the floor, and then flipping the normals back up. Open
     space faces the sky whichever way the face it was derived from pointed.
+
+    Either way the grid is clipped to the face itself. Unclipped it covers the
+    face's bounding rectangle on the project axes, which is the balcony only
+    when the balcony is a rectangle drawn square to them: the same building
+    turned thirty degrees, north compensated, sampled 46.5 m2 of balcony where
+    it has 24.0 and lost a quarter to a third of every balcony's minutes to
+    the samples that stood inside the flat or out over the street (D205). The
+    floor patch drawn for the same balcony was always clipped, so the picture
+    and the figure disagreed about where the balcony ends.
     """
-    if element.ifc_class != "IfcSpace":
-        return planar_face_grid(
-            element.mesh,
+
+    def grid(clip_to_face: bool) -> SamplePoints | None:
+        if element.ifc_class != "IfcSpace":
+            return planar_face_grid(
+                element.mesh,
+                owner_id,
+                np.array([0.0, 0.0, 1.0]),
+                spacing_m=config.grid_spacing_m,
+                surface_offset_m=config.open_space_height_m,
+                clip_to_face=clip_to_face,
+            )
+        return zone_floor_grid(
+            element,
             owner_id,
-            np.array([0.0, 0.0, 1.0]),
             spacing_m=config.grid_spacing_m,
-            surface_offset_m=config.open_space_height_m,
+            height_m=config.open_space_height_m,
+            clip_to_face=clip_to_face,
         )
 
-    return zone_floor_grid(
-        element,
-        owner_id,
-        spacing_m=config.grid_spacing_m,
-        height_m=config.open_space_height_m,
-        # Unclipped, which is what this path has always done. It over-measures
-        # any balcony that is not an axis-aligned rectangle, because the grid
-        # covers the face's bounding rectangle -- and ``_floor_grid`` clips the
-        # same Zone, so the drawn patch and the measured number can already
-        # disagree about a balcony's extent. Turning it on changes published
-        # ADG figures, so it is a decision rather than a tidy-up.
-        clip_to_face=False,
-    )
+    # A sliver narrower than the grid can fall between its points and clip to
+    # nothing. An apartment that then read as having no open space at all
+    # would be assessed on other terms, so the rectangle is measured instead.
+    return grid(True) or grid(False)
 
 
 #: How far above the ground a sample must sit to be measuring the sky rather
@@ -1179,6 +1306,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
     orientation = model.orientation(config.timezone)
     model, cut_above = _cut_above(model, config.exclude_above_m, config.exclude_below_m)
     model, glass = _let_glass_through(model, config.see_through_glass_pct)
+    model, vegetation = _leave_vegetation_out(model, include=config.include_vegetation)
 
     all_spaces = model.of_class("IfcSpace")
     open_space_zones = tuple(
@@ -1269,7 +1397,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
         space = space_by_id[assignment.space_id]
         # Outward is away from the space the window serves. Using the building
         # centroid instead would point the wrong way for a courtyard window.
-        hint = window.centroid - space.centroid
+        hint = _outward_from(window, space)
         samples = planar_face_grid(
             window.mesh,
             assignment.space_id,
@@ -1285,14 +1413,23 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
         assessed += 1
 
     # An apartment nothing was measured for is not in the result at all, so
-    # the count it is missing from has to say so. Only where the apartments
-    # were named by layer: without that every Zone is a candidate, and a
-    # corridor with no slider is not news.
-    uncounted: tuple[str, ...] = ()
+    # the count it is missing from has to say so, however the apartments were
+    # told apart: named by layer, every Zone on it is one; otherwise it is
+    # the Zones the run itself took for living rooms, by a marked opening or
+    # by name. A slider exported as a door, a curtain wall, a window that
+    # would not grid each took its apartment out of the count without a word
+    # unless the layers had been named: three of four meeting the minimum
+    # read as two of two (D204). Only a run told nothing at all -- no layer,
+    # no mark, no name -- has every Zone as a candidate, and there a corridor
+    # with no window is not news.
+    expected: tuple[IfcElement, ...] = ()
     if config.apartment_zone_layers:
-        uncounted = tuple(
-            sorted(space.name for space in spaces if space.global_id not in measured_rooms)
-        )
+        expected = spaces
+    elif config.livable_opening_suffix or config.living_room_space_names:
+        expected = tuple(space for space in spaces if space.global_id in living_rooms)
+    uncounted = tuple(
+        sorted(space.name for space in expected if space.global_id not in measured_rooms)
+    )
 
     # D7. A Zone is the balcony's actual extent; a slab is whatever happened to
     # be drawn under it, and may run past the balustrade or stop short of it.
@@ -1383,6 +1520,7 @@ def build_scene(model: IfcModel, config: SceneConfig) -> Scene:
         "unresolved": sum(1 for a in assignments if a.method == "unresolved"),
         "occluder_triangles": occluders.triangle_count,
         "vegetation_included": config.include_vegetation,
+        "vegetation": vegetation,
         "glass": glass,
         **_geometry_overhead(model, spaces),
     }
@@ -1434,6 +1572,16 @@ def _let_glass_through(model: IfcModel, from_pct: int | None) -> tuple[IfcModel,
     if from_pct is None:
         return model, ""
     model, report = model.without_glass(from_pct)
+    return model, report.describe()
+
+
+def _leave_vegetation_out(model: IfcModel, *, include: bool = False) -> tuple[IfcModel, str]:
+    """The model without its planting, and the sentence that says what went --
+    or that nothing was recognised, which a header reading "vegetation
+    excluded" otherwise hides. "" when the run was asked to keep it."""
+    if include:
+        return model, ""
+    model, report = model.without_vegetation()
     return model, report.describe()
 
 
@@ -1763,6 +1911,7 @@ class MassingScene:
                 if len(self.zone_samples)
                 else ""
             )
+            + (f"\n  {self.provenance['vegetation']}" if self.provenance.get("vegetation") else "")
             + (f"\n  {self.provenance['glass']}" if self.provenance.get("glass") else "")
         )
 
@@ -1797,6 +1946,8 @@ class MassingSubject:
     context: list[IfcElement]
     glass: str = ""
     """What glass was let through, as ``GlassReport.describe`` says it."""
+    vegetation: str = ""
+    """What planting was left out, as ``VegetationReport.describe`` says it."""
 
 
 def massing_subject(model: IfcModel, config: MassingConfig) -> MassingSubject:
@@ -1813,6 +1964,7 @@ def massing_subject(model: IfcModel, config: MassingConfig) -> MassingSubject:
     """
     model, cut_above = _cut_above(model, config.exclude_above_m, config.exclude_below_m)
     model, glass = _let_glass_through(model, config.see_through_glass_pct)
+    model, vegetation = _leave_vegetation_out(model)
     # IfcSpace is a void, never a solid; it would shade the building from
     # inside. Everything else occludes, subject and context alike.
     solids = model.occluders()
@@ -1820,6 +1972,7 @@ def massing_subject(model: IfcModel, config: MassingConfig) -> MassingSubject:
         model=model,
         elements_above_cut=cut_above,
         glass=glass,
+        vegetation=vegetation,
         solids=solids,
         subject=[element for element in solids if not _is_context(element, config)],
         context=[element for element in solids if _is_context(element, config)],
@@ -1941,6 +2094,7 @@ def build_massing_scene(model: IfcModel, config: MassingConfig) -> MassingScene:
         "zone_area_m2": round(zone_surface.total_area_m2, 3),
         "zone_height_m": config.zone_height_m,
         "vegetation_included": False,
+        "vegetation": reduced.vegetation,
         "glass": reduced.glass,
     }
     return MassingScene(
@@ -2287,6 +2441,7 @@ def build_shadow_scene_from_files(
         elements: list[IfcElement] = []
         for path in paths:
             model, _ = _cut_above(model_for(path), config.exclude_above_m, config.exclude_below_m)
+            model, _ = _leave_vegetation_out(model)
             elements.extend(e for e in model.occluders() if e.mesh.triangle_count)
         return TriangleMesh.concatenate([e.mesh for e in elements]), elements
 

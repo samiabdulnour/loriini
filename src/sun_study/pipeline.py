@@ -21,6 +21,7 @@ import numpy.typing as npt
 from sun_study.core.analysis import (
     BandedResult,
     Weighting,
+    area_weighted_mean,
     band_by_area,
     cumulative_minutes,
     instant_weights,
@@ -240,8 +241,12 @@ def _durations(
 ) -> _Durations:
     """Cumulative and longest-continuous minutes, per parent element.
 
-    Samples are reduced by mean, so an element's figure is the share of its
-    area in sun expressed as minutes. Reducing by worst-sample instead is a
+    Samples are reduced by their area-weighted mean, so an element's figure
+    is the share of its area in sun expressed as minutes. Weighted, because a
+    living room's samples come from every window it has and each window is
+    gridded to its own size: counted one sample one vote, a 100 mm slot lit
+    all day carried as much per sample as the slider beside it and could lift
+    the room over the minimum (D203). Reducing by worst-sample instead is a
     ruleset question and is available on ``summarise_by_parent``.
     """
     if len(points) == 0:
@@ -256,8 +261,8 @@ def _durations(
     continuous: dict[str, float] = {}
     for parent in points.unique_parents:
         mask = points.mask_for(parent)
-        cumulative[parent] = float(np.mean(per_sample[mask]))
-        continuous[parent] = float(np.mean(per_sample_continuous[mask]))
+        cumulative[parent] = area_weighted_mean(per_sample[mask], points.areas[mask])
+        continuous[parent] = area_weighted_mean(per_sample_continuous[mask], points.areas[mask])
     return _Durations(
         cumulative=cumulative,
         continuous=continuous,
