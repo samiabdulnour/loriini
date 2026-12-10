@@ -8324,3 +8324,29 @@ own (`tests/conftest.py`), since a developer's computer holds a real lease.
 
 Not yet tried against the live server: the endpoints were built the same day
 in au-site-analysis, to the same contract.
+
+### D231 — Overture's release is asked of the bucket, not pinned
+
+10 December 2026. A test run in the TEST project for 183 Victoria Rd,
+Marrickville, found no Overture buildings: the pinned release, 2026-09-23.1,
+was gone from the bucket ("No files found"), and the Azure mirror refused the
+handshake on this computer. The run went on with OpenStreetMap's, as it is
+meant to, but every Loriini had lost Overture's footprints without a word
+beyond that line. Overture keeps only its last two releases or so; a pinned
+name goes stale within a few months.
+
+Now `overture.release()` asks the bucket's own listing which releases it holds
+and reads the newest, as au-site-analysis's copier does
+(`src/py/overture_copy.py`). The answer is kept for a day beside the cached
+buildings. A scan that finds no files asks again at once and reads the newer
+release when there is one. `OVERTURE_RELEASE` still names one outright; when
+the listing cannot be read, the last release asked is read, however old, and
+only then `RELEASE`, now 2026-11-18.0. Cached buildings are keyed by the
+release they came from, as before.
+
+DuckDB's progress bar is turned off: it wrote a few hundred lines of bars into
+the run's log.
+
+Tried live: the Marrickville box gave 169 buildings, 124 with a height, from
+2026-11-18.0 in 78 s. Not changed: the Azure mirror's certificate failure,
+which is DuckDB's own curl on this computer, not the release.
