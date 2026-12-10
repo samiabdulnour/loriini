@@ -11,34 +11,32 @@ from __future__ import annotations
 import os
 import sys
 
+from sun_study import WINDOW_CHILD_VAR
+
 
 def main() -> None:
-    # The term this build runs under, checked at the only door the packaged
-    # executable has -- both halves below come through here. It is silent
-    # while the build is inside its term; see ``sun_study.licence``.
-    from sun_study import licence
-
     # An MCP client starts the executable with ``mcp`` as its one argument;
     # that is the command line too, without the marker, so that a client's
     # settings need no environment variable to make it so.
-    asked_for_cli = os.environ.get("SUN_STUDY_RUN_CLI") == "1" or sys.argv[1:2] == ["mcp"]
+    asked_for_cli = os.environ.get(WINDOW_CHILD_VAR) == "1" or sys.argv[1:2] == ["mcp"]
     if asked_for_cli and getattr(sys, "frozen", False):
-        from sun_study.cli import app
+        # The child of a window run, through the same door as a run typed at
+        # a terminal. It used to make the licence check here and call the
+        # commands directly, and so skipped the rest of what ``cli.main``
+        # does before a command starts: nothing listened for the window's
+        # Stop, so a packaged run ignored it until the runner killed it with
+        # the project's layers as the export had left them, and its output
+        # kept the code page's strictness, so one character the code page
+        # lacks ended the run. One door, so the two cannot drift apart again.
+        from sun_study.cli import main as command_line
 
-        # The child of a window run. ``cli.main`` is not what starts it, so
-        # the check is made here instead, and reported the way a child is
-        # heard: on stderr, which the window is already streaming.
-        try:
-            licence.check(key_needed=licence.needs_key(sys.argv[1:]))
-        except licence.LicenceExpiredError as expired:
-            print(str(expired), file=sys.stderr)
-            raise SystemExit(4) from expired
-        except licence.LicenceKeyError as unlicensed:
-            print(str(unlicensed), file=sys.stderr)
-            raise SystemExit(5) from unlicensed
-
-        app()
+        command_line()
         return
+
+    # The term this build runs under, checked at the only door the window
+    # has. It is silent while the build is inside its term; see
+    # ``sun_study.licence``.
+    from sun_study import licence
 
     # The build's own term only: a missing licence key is asked for by the
     # window when it opens, rather than refused before there is one.

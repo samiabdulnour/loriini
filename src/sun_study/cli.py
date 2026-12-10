@@ -30,7 +30,15 @@ import numpy as np
 import numpy.typing as npt
 import typer
 
-from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, asking, licence
+from sun_study import (
+    AUTHOR,
+    PRODUCT,
+    STOP_FILE_VAR,
+    WINDOW_CHILD_VAR,
+    __version__,
+    asking,
+    licence,
+)
 from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
@@ -12475,9 +12483,19 @@ def main() -> None:
     templates. Windows is the primary deployment platform here, so an
     unrepresentable character has to become a question mark, not an exception.
     """
+    # A run the window started is read by the window as UTF-8, whatever this
+    # computer's code page is, so that is what it has to write: left to the
+    # code page, a degree sign or a name with an accent arrives as a
+    # replacement mark. A packaged build takes no ``PYTHONIOENCODING`` from
+    # its environment, so the parent cannot ask for this; the child does it.
+    for_the_window = os.environ.get(WINDOW_CHILD_VAR) == "1"
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:  # pragma: no branch - always present on 3.11+
+        if reconfigure is None:  # pragma: no cover - a windowed build with no stream
+            continue
+        if for_the_window:
+            reconfigure(encoding="utf-8", errors="replace")
+        else:
             reconfigure(errors="replace")
 
     # A master layout nobody named is asked for, where there is somebody to
