@@ -342,14 +342,35 @@ def test_points_in_degrees_are_the_one_geometry_the_copy_is_asked(
     assert service == [f"{LOTS}/query"]
 
 
-def test_a_layer_it_does_not_copy_goes_to_the_service_unasked(
+def test_a_layer_it_does_not_copy_is_asked_once_so_it_is_copied_then_not_again(
     server: Server, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service: list[str] = []
     monkeypatch.setattr(arcgis, "get_json", _service(service))
+    server.answers["/layer"] = lambda _url, _data: _refused(
+        404, {"declined": "no copy of this layer; noted, to be copied"}
+    )
     arcgis.query_by_extent(NOT_COPIED, EXTENT)
-    assert "/layer" not in server.paths()
-    assert service == [f"{NOT_COPIED}/query"]
+    arcgis.query_by_extent(NOT_COPIED, EXTENT)
+    arcgis.query_by_extent(NOT_COPIED + "/", EXTENT)
+    assert server.paths().count("/layer") == 1
+    _url, data, _headers = next(a for a in server.asked if a[0].endswith("/layer"))
+    assert json.loads(data or b"{}")["layer"] == NOT_COPIED
+    assert len(service) == 3
+    assert ours.holdings() is not None, "a decline does not rest the server"
+
+
+def test_a_layer_it_does_not_list_but_answers_is_taken(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Copied since the list was read: the answer is the copy's."""
+    monkeypatch.setattr(arcgis, "get_json", _no_service)
+    server.answers["/layer"] = lambda _url, _data: {
+        "type": "FeatureCollection",
+        "features": [],
+        "asOf": "2026-12-10",
+    }
+    assert arcgis.query_by_extent(NOT_COPIED, EXTENT) == arcgis.empty()
 
 
 def test_a_declined_question_goes_to_the_service_and_the_next_is_asked_again(

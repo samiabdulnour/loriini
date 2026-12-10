@@ -150,6 +150,8 @@ class _State:
         self.say: Log | None = None
         self.said = ""
         self.said_at = 0.0
+        self.told: set[str] = set()
+        """Layers it lists no copy of, each asked about once so it copies them."""
 
 
 _state = _State()
@@ -409,7 +411,15 @@ def layer(layer_url: str, query: dict[str, Any]) -> dict[str, Any] | None:
     found, lease = held
     named = found.layer(layer_url)
     if named is None:
-        return None
+        # A layer it holds no copy of is asked about once all the same: the
+        # server declines in a moment and notes the layer, and its copier
+        # copies it overnight. After that once, the service answers at once.
+        key = _key(layer_url)
+        with _state.lock:
+            if key in _state.told:
+                return None
+            _state.told.add(key)
+        named = (layer_url, "")
     body = json.dumps({"layer": named[0], "query": query}).encode("utf-8")
     data = _json(
         "layers",
