@@ -260,7 +260,7 @@ class SiteArguments(StudyArguments):
         default=None,
         description=(
             "The context sheet's house style: flamingo (paper and four tints, the default), "
-            "kingfisher (the masterplan palette in dots), heron (the office sheet over a grey "
+            "kingfisher (the masterplan palette in colour), heron (the office sheet over a grey "
             "aerial), or canary (heron in the ePlanning zone colours): site-analyst.com's four."
         ),
     )

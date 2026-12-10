@@ -6174,8 +6174,8 @@ class Window:
             "Style",
             "The context sheet's style, one of site-analyst.com's four. Flamingo by default.",
             "Flamingo sits on plain paper: four tints with textures, every street white, the "
-            "buildings white, green street names. Kingfisher is the masterplan palette, the zone "
-            "grounds in dots, a white cadastre, white buildings and the site in terracotta. Heron "
+            "buildings white, green street names. Kingfisher is the masterplan palette: pale zone "
+            "grounds, each building in its zone's strong colour, the site in terracotta. Heron "
             "is the office sheet over a grey aerial, white lots and lettering. Canary is Heron "
             "with the zoning in the NSW ePlanning colours, keyed by zone code. All four are "
             "site-analyst.com's, named as it names them; the link under this row opens it.",

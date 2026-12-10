@@ -216,10 +216,12 @@ class Theme:
     lots: Literal["faint", "white"] = "faint"
     """The cadastre: a faint hairline in the cadastre ink, or a white line."""
     lot_width_mm: float = 0.13
-    buildings: Literal["white", "none"] = "none"
-    """The neighbours' footprints: white fills over the cadastre, edged in
-    its ink, as site-analyst.com's paper sheets draw them; or none, where
-    the photograph shows the roofs (D155)."""
+    buildings: Literal["white", "colour", "none"] = "none"
+    """The neighbours' footprints: white fills over the cadastre, each in a
+    hairline of its ground's ink, as site-analyst.com's paper sheets draw
+    them; filled in the ink of the ground they stand on inside a white edge
+    (Kingfisher, D233); or none, where the photograph shows the roofs
+    (D155)."""
     streets: Literal["white", "lines", "none"] = "lines"
     """The roads: white strips over the tints (the paper styles), the centre
     lines in the road ink, or nothing (the aerial shows them)."""
@@ -530,8 +532,8 @@ THEMES: tuple[Theme, ...] = (
     Theme(
         "kingfisher",
         "Kingfisher",
-        "the masterplan palette: the zone grounds in dots, a white cadastre, peach street "
-        "names, the site in terracotta",
+        "the masterplan palette: pale zone grounds with the buildings in each family's "
+        "strong colour, a white cadastre, peach street names, the site in terracotta",
         text_scale=0.96,
         ink="#1c1c1c",
         street_ink="#e39a6f",
@@ -558,14 +560,18 @@ THEMES: tuple[Theme, ...] = (
         ground="paper",
         lots="white",
         lot_width_mm=0.45,
-        buildings="white",
+        buildings="colour",
         streets="white",
         street_labels="plain",
         places="numbers",
         disc_ink="#e39a6f",
         disc_park_ink="#8faf6a",
         site_mark=SiteMark(F2_TERRACOTTA, 0.1, 1.4, line_mm=0.6, figure="hatch"),
-        ground_dots_mm=0.7,
+        # The generator dithers each ground into dots of the family's strong
+        # colour, as dark on the whole as the pale tint. In Archicad the dots
+        # were rows of a dotted line, 33,000 of them on one sheet, and read
+        # as stripes nobody could read a block through: the pale tint itself
+        # is laid, flat (``ground_dots_mm`` unset, D233).
         categories=KINGFISHER_CATEGORIES,
     ),
     Theme(
@@ -999,7 +1005,14 @@ GENERATOR_SITE = {
 # path, the strand winds, the noise; the contours dotted in a dark grey.
 # Every word a fifth larger.
 HERON_LOOK = SiteLook(
-    **GENERATOR_SITE,  # type: ignore[arg-type]
+    # One ink: the trees too, their canopies a grey and their edges and
+    # trunks black, not the generator's park green (asked for, D233).
+    **{  # type: ignore[arg-type]
+        **GENERATOR_SITE,
+        "tree_fill": _MG[6],
+        "tree_edge": MONO_BLACK,
+        "tree_trunk": MONO_BLACK,
+    },
     ground="aerial",
     aerial="mono",
     veil=0.74,
