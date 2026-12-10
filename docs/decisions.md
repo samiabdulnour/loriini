@@ -8199,6 +8199,7 @@ that window's filter, and that the rebuild then takes it in. The first run that
 sets a filter should compare the export's element count with that filter shown
 by hand in the 3D window.
 
+
 ### D229 — A shadow drawing's scale can be chosen
 
 Asked 9 December 2026: *"loriini kind of tends to pick wrong scale
