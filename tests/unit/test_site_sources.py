@@ -34,6 +34,9 @@ ANSWERED_BY: dict[str, str] = {
     "overpass.kumi.systems": "OpenStreetMap",
     "overpass.private.coffee": "OpenStreetMap",
     "overpass.osm.jp": "OpenStreetMap",
+    # Overture's public bucket: the listing its newest release is read from
+    # (D231), and the buildings themselves through DuckDB.
+    "overturemaps-us-west-2.s3.amazonaws.com": "Overture Maps",
     "valhalla1.openstreetmap.de": "Valhalla",
     "api.transport.nsw.gov.au": "Transport for NSW",
     # Esri's shared ArcGIS Online host, where the City of Sydney publishes its
