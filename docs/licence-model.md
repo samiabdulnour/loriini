@@ -257,6 +257,11 @@ It sends nothing about projects, files or results. This is a deliberate change f
 R6's stance that the update check sends no identifier. The privacy note says what
 is sent and why, and so does `licensing.md`.
 
+The lease it gets back is also shown to site-analyst.com, whose copies of the
+registers the site analysis reads first and which answers only a licensed
+Loriini (D230). The lease carries the licence number and the computer's hash,
+never anything about a project.
+
 ### 4.4 When things go wrong
 
 - **The service is down.** Nobody notices for a fortnight. One small instance is

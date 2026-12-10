@@ -9,6 +9,7 @@ import pytest
 
 from sun_study.site import osm, overture, pipeline
 from sun_study.site.geo import Extent
+from sun_study.site.http import FetchError
 from sun_study.site.osm import Building
 
 EXTENT = Extent(16820000.0, -4017000.0, 16821000.0, -4016000.0)
@@ -66,3 +67,89 @@ def test_openstreetmap_stands_in_when_overture_cannot_be_had(
 
     monkeypatch.setattr(overture, "buildings", lambda extent, log=None: None)
     assert pipeline.building_footprints(EXTENT, said.append) == from_osm
+
+
+# -- which release is read (D231) -------------------------------------------
+
+_LIST = (
+    b"<ListBucketResult><CommonPrefixes><Prefix>release/2026-10-21.0/</Prefix></CommonPrefixes>"
+    b"<CommonPrefixes><Prefix>release/2026-11-18.0/</Prefix></CommonPrefixes></ListBucketResult>"
+)
+
+
+@pytest.fixture
+def kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    where = tmp_path / "release.json"
+    monkeypatch.setattr(overture, "_release_file", lambda: where)
+    monkeypatch.setattr(overture, "_PINNED", "")
+    return where
+
+
+def test_the_newest_release_the_bucket_lists_is_read_and_kept(
+    kept: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    def listing(url: str, **_kwargs: object) -> bytes:
+        asked.append(url)
+        return _LIST
+
+    monkeypatch.setattr(overture, "fetch", listing)
+    assert overture.release() == "2026-11-18.0"
+    assert overture.release() == "2026-11-18.0"
+    assert len(asked) == 1, "asked once a day, not once a run"
+    assert json.loads(kept.read_text(encoding="utf-8"))["release"] == "2026-11-18.0"
+    assert overture.release(fresh=True) == "2026-11-18.0"
+    assert len(asked) == 2
+
+
+def test_a_release_named_outright_is_read_without_asking(
+    kept: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(overture, "_PINNED", "2026-10-21.0")
+    monkeypatch.setattr(overture, "fetch", _never)
+    assert overture.release() == "2026-10-21.0"
+
+
+def test_a_list_that_cannot_be_read_falls_back_to_the_last_known_then_the_pin(
+    kept: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def down(_url: str, **_kwargs: object) -> bytes:
+        raise FetchError("no answer")
+
+    monkeypatch.setattr(overture, "fetch", down)
+    said: list[str] = []
+    assert overture.release(log=said.append) == overture.RELEASE
+    assert said and "could not be read" in said[0]
+    kept.write_text(json.dumps({"release": "2026-10-21.0", "asked": 0}), encoding="utf-8")
+    assert overture.release() == "2026-10-21.0", "an old answer beats the pin"
+
+
+def test_a_withdrawn_release_is_asked_again_and_the_newest_read(
+    kept: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept.write_text(json.dumps({"release": "2026-09-23.1", "asked": 9e12}), encoding="utf-8")
+    monkeypatch.setattr(overture, "fetch", lambda _url, **_kw: _LIST)
+    monkeypatch.setattr(overture, "_from_ours", lambda *args: None)
+    monkeypatch.setattr(overture, "overpass_cache_dir", lambda: tmp_path / "osm")
+    scanned: list[str] = []
+    square = {"type": "Polygon", "coordinates": [[[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]]}
+
+    def scan(_duckdb: object, where: str, _box: object, release: str) -> list[tuple[object, ...]]:
+        scanned.append(f"{where} {release}")
+        if release == "2026-09-23.1":
+            raise RuntimeError('IO Error: No files found that match the pattern "s3://..."')
+        return [(12.0, 4, json.dumps(square))]
+
+    monkeypatch.setattr(overture, "_scan", scan)
+    pytest.importorskip("duckdb")
+    said: list[str] = []
+    made = overture.buildings(Extent(0, 0, 100, 100), log=said.append)
+    assert made is not None and len(made) == 1
+    assert scanned == ["s3 2026-09-23.1", "s3 2026-11-18.0"]
+    assert any("2026-09-23.1 is gone" in line for line in said)
+    assert any("from Overture 2026-11-18.0" in line for line in said)
+
+
+def _never(*_args: object, **_kwargs: object) -> bytes:
+    raise AssertionError("not to be asked")

@@ -14,6 +14,11 @@ The answer is cached for a month, as Overpass answers are: Overture
 publishes monthly, and a minute's scan is worth not repeating for every run
 of the same address. ``None`` means DuckDB is not installed, and the caller
 falls back to OpenStreetMap.
+
+site-analyst.com keeps the newest release's buildings for the whole state in
+one sorted file, and answers a box from it in a second (``ours``, D230). It is
+asked first, and needs no DuckDB here: a packaged Loriini that has none still
+gets Overture's footprints when the server answers.
 """
 
 from __future__ import annotations
@@ -21,23 +26,37 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from sun_study.site import ours
 from sun_study.site.geo import Extent
-from sun_study.site.http import overpass_cache_dir
+from sun_study.site.http import FetchError, fetch, overpass_cache_dir
 from sun_study.site.osm import Building
 
-__all__ = ["RELEASE", "buildings"]
+__all__ = ["RELEASE", "buildings", "release"]
 
 Log = Callable[[str], None]
 
-#: The Overture release read, overridable as au-site-analysis allows. A
-#: release stays in the bucket for a few months after the next one is out.
-RELEASE = os.environ.get("OVERTURE_RELEASE", "2026-09-23.1")
+#: The release read when the bucket cannot be asked which is newest. Overture
+#: keeps only its last two or so: 2026-09-23.1, pinned here until 10 December
+#: 2026, was gone by then, and every scan of it found no files (D231). So the
+#: release is asked of the bucket, as au-site-analysis's copier asks it, and
+#: this is only the last resort.
+RELEASE = "2026-11-18.0"
+
+#: ``OVERTURE_RELEASE`` names a release outright, as au-site-analysis allows.
+_PINNED = os.environ.get("OVERTURE_RELEASE", "").strip()
+
+#: The bucket's own listing of its releases.
+LISTING = "https://overturemaps-us-west-2.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/"
+
+#: How long the newest release, once asked, is believed.
+RELEASE_MAX_AGE_S = 24 * 3600.0
 
 #: How long a cached answer is served without asking again.
 MAX_AGE_S = 30 * 24 * 3600.0
@@ -50,18 +69,70 @@ _SELECT = """
 """
 
 
-def _cache_file(west: float, south: float, east: float, north: float) -> Path:
-    key = f"{RELEASE}:{west:.5f},{south:.5f},{east:.5f},{north:.5f}"
+def _release_file() -> Path:
+    return overpass_cache_dir().parent / "overture" / "release.json"
+
+
+def _listed() -> str:
+    """The newest release the bucket lists. Raises ``FetchError`` when it
+    cannot be asked or lists none."""
+    body = fetch(LISTING, attempts=2, timeout=20.0, label="Overture's release list")
+    names = re.findall(
+        r"<Prefix>release/([0-9A-Za-z._-]+)/</Prefix>", body.decode("utf-8", "replace")
+    )
+    if not names:
+        raise FetchError("Overture's bucket lists no release")
+    return str(sorted(names)[-1])
+
+
+def release(*, fresh: bool = False, log: Log | None = None) -> str:
+    """The release to read: ``OVERTURE_RELEASE`` when set; else the newest the
+    bucket lists, asked once a day (``fresh`` asks now); else the last one
+    asked, however old; else ``RELEASE``."""
+    if _PINNED:
+        return _PINNED
+    kept = _release_file()
+    known = ""
+    try:
+        held = json.loads(kept.read_text(encoding="utf-8"))
+        known = str(held.get("release") or "")
+        if known and not fresh and time.time() - float(held.get("asked", 0)) < RELEASE_MAX_AGE_S:
+            return known
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        newest = _listed()
+    except FetchError as error:
+        if log:
+            log(
+                f"  Overture's release list could not be read ({error}); reading {known or RELEASE}"
+            )
+        return known or RELEASE
+    try:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps({"release": newest, "asked": time.time()}), encoding="utf-8")
+    except OSError:
+        pass
+    return newest
+
+
+def _cache_file(
+    west: float, south: float, east: float, north: float, release: str = RELEASE
+) -> Path:
+    key = f"{release}:{west:.5f},{south:.5f},{east:.5f},{north:.5f}"
     digest = hashlib.sha256(key.encode()).hexdigest()[:24]
     return overpass_cache_dir().parent / "overture" / f"{digest}.json"
 
 
-def _scan(duckdb: Any, where: str, box: dict[str, float]) -> list[tuple[Any, ...]]:
+def _scan(duckdb: Any, where: str, box: dict[str, float], release: str) -> list[tuple[Any, ...]]:
     """One scan of the release, from S3 or from the Azure mirror."""
-    suffix = f"release/{RELEASE}/theme=buildings/type=building/*"
+    suffix = f"release/{release}/theme=buildings/type=building/*"
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
     proxy_url = urlparse(proxy) if proxy else None
     con = duckdb.connect()
+    # Its progress bar is drawn on the terminal and lands in the run's log as
+    # a few hundred lines of bars.
+    con.execute("SET enable_progress_bar=false;")
     if where == "s3":
         con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial;")
         con.execute(
@@ -119,7 +190,11 @@ def buildings(extent: Extent, *, log: Log | None = None) -> tuple[Building, ...]
     """
     say = log or (lambda _message: None)
     south, west, north, east = extent.lonlat_bbox()
-    cache = _cache_file(west, south, east, north)
+    rows = _from_ours(west, south, east, north, say)
+    if rows is not None:
+        return _made(rows)
+    reading = release(log=say)
+    cache = _cache_file(west, south, east, north, reading)
     if cache.is_file() and time.time() - cache.stat().st_mtime < MAX_AGE_S:
         rows = json.loads(cache.read_text(encoding="utf-8"))
     else:
@@ -137,18 +212,60 @@ def buildings(extent: Extent, *, log: Log | None = None) -> tuple[Building, ...]
         attempts = ("s3", "s3", "azure")
         for number, where in enumerate(attempts):
             try:
-                found = _scan(duckdb, where, box)
+                found = _scan(duckdb, where, box, reading)
                 break
             except Exception as error:
                 if number == len(attempts) - 1:
                     raise
                 first = str(error).splitlines()[0][:120]
+                if "No files found" in str(error):
+                    # The release was withdrawn since it was asked: ask again
+                    # now, and read the newest if it is another.
+                    newer = release(fresh=True, log=say)
+                    if newer != reading:
+                        say(f"  Overture {reading} is gone from the bucket; reading {newer}")
+                        reading = newer
+                        cache = _cache_file(west, south, east, north, reading)
+                        continue
                 say(f"  Overture {where} scan failed ({first}); trying {attempts[number + 1]}")
         assert found is not None
         rows = [[height, floors, json.loads(geojson)] for height, floors, geojson in found]
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(rows), encoding="utf-8")
-        say(f"  buildings: {len(rows)} from Overture {RELEASE} in {time.time() - started:.0f} s")
+        say(f"  buildings: {len(rows)} from Overture {reading} in {time.time() - started:.0f} s")
+    return _made(rows)
+
+
+def _from_ours(
+    west: float, south: float, east: float, north: float, say: Log
+) -> list[list[Any]] | None:
+    """The box's buildings from site-analyst.com's copy, cached under its
+    release as the bucket's are under ours; ``None`` when it does not answer."""
+    release = ours.buildings_release()
+    if not release:
+        return None
+    cache = _cache_file(west, south, east, north, release)
+    if cache.is_file() and time.time() - cache.stat().st_mtime < MAX_AGE_S:
+        try:
+            cached: list[list[Any]] = json.loads(cache.read_text(encoding="utf-8"))
+            return cached
+        except (OSError, json.JSONDecodeError):
+            pass
+    answer = ours.buildings(west, south, east, north)
+    if answer is None:
+        return None
+    held, rows = answer
+    try:
+        cache = _cache_file(west, south, east, north, held)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(rows), encoding="utf-8")
+    except OSError:
+        pass
+    say(f"  buildings: {len(rows)} from site-analyst.com's copy of Overture {held}")
+    return rows
+
+
+def _made(rows: Sequence[Sequence[Any]]) -> tuple[Building, ...]:
     made: list[Building] = []
     for height, floors, geometry in rows:
         for polygon in _rings(geometry):
