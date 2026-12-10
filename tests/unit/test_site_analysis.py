@@ -2422,6 +2422,37 @@ def test_a_line_or_a_contour_that_is_not_dashed_is_drawn_solid() -> None:
     assert (plain["lineTypeIndex"], dashed["lineTypeIndex"], dotted["lineTypeIndex"]) == (7, 2, 4)
 
 
+def test_a_hatch_line_that_grazes_a_corner_is_left_out() -> None:
+    """D225: a hatch line across the very tip of an area is cut to a sliver
+    Archicad refuses -- 0.1 mm on the ground stopped the Victoria Road site
+    sheet. The sliver is left out and every other line is kept."""
+    from sun_study.archicad.site_analysis import SHORTEST_LINE_M, _hatch_segments
+
+    # Level lines a metre apart; the tenth passes 0.05 mm under the apex.
+    triangle = [(0.0, 0.0), (10.0, 0.0), (5.0, 9.50005)]
+    segments = _hatch_segments([triangle], 1.0, angle_deg=0.0)
+
+    assert len(segments) == 9
+    assert min(math.dist(a, b) for a, b in segments) >= SHORTEST_LINE_M
+
+
+def test_a_polyline_too_short_for_archicad_is_not_sent() -> None:
+    """D225: one refused polyline fails its whole batch, so a line whose
+    points all but coincide never reaches Archicad, and a point that all but
+    repeats the one before it is dropped from a line that is kept."""
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush
+
+    drawing = Drawing(200.0, "Site Analysis")
+    drawing.line("Site", [(0.0, 0.0), (0.0001, 0.0)])
+    drawing.line("Site", [(0.0, 5.0), (0.00001, 5.0), (10.0, 5.0)])
+    connection, transport_ = _flush_project(drawing, 0)
+
+    _flush(connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3, solid=7))
+
+    (kept,) = transport_.parameters_for("CreatePolylines")["polylinesData"]
+    assert kept["coordinates"] == [{"x": 0.0, "y": 5.0}, {"x": 10.0, "y": 5.0}]
+
+
 def test_the_solid_line_type_is_found_by_its_names() -> None:
     from sun_study.archicad.site_analysis import SOLID_LINES, attribute_index
 

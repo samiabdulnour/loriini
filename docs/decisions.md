@@ -8049,6 +8049,107 @@ answering. A wrong result that looks right is worse than a missing one.
 Not tried in Archicad: the user asked for fixes in code without runs in the
 live model.
 
+### D225 — A hatch line that grazes a corner is left out
+
+Met 9 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the sample project: the context sheet was drawn, and the site sheet stopped
+at `CreatePolylines failed for some elements: Failed to create new
+PolyLine`. The zoning hatch on that sheet had 31 lines of two points about a
+tenth of a millimetre apart: hatch lines that only grazed a corner of a zone,
+clipped to slivers. The clip kept any piece over a micrometre, Archicad
+refuses one that short, and one refusal fails its batch of 500 and the run
+with it.
+
+**The hatch.** `_hatch_segments` leaves out a piece shorter than `shortest`.
+The drawing passes a fifth of a millimetre on paper (`SHORTEST_STROKE_MM`),
+in its own metres -- 0.12 m on the ground at 1:600 -- and never less than
+`SHORTEST_LINE_M`. A stroke that short shows as nothing at any scale.
+
+**The writer.** Both writers, the worksheet's and the layout's, send each
+line through `_polyline` first: a point that all but repeats the one before
+it is dropped, and a line with fewer than two points left is not sent.
+`SHORTEST_LINE_M` is half a millimetre in the database's own metres, ground
+or paper, clear of the tenth Archicad refuses. Whatever else makes a sliver
+later costs a line nobody would see, not the sheet.
+
+
+### D226 — A run's lines go in its structured result too
+
+Met 9 December 2026, when an assistant in Claude Code asked the Loriini
+server for `loriini_help archicad-run` to zone the sample project for the
+apartment solar run. It got back `{"exit_code":0,"lines":141,"stopped":false}`
+and no help, and had to run `sun-study archicad-run --help` itself.
+
+**Why.** Every command tool answers with two things: the text (the command,
+its exit code and its last lines) and a structured result. The structured
+result held only the exit code, the line count and whether it was stopped.
+A client that is given structured content may show only that, and Claude
+Code does. So an agent there never saw the help it asked for, nor the last
+lines of a study, which is where a run says what it made or why it stopped.
+
+**Now.** The structured result carries `output`, the same text the text
+block carries. Nothing that read `exit_code`, `lines` or `stopped` changes.
+\n
+
+
+### D227 — The generator's new styles: Heron in black and one colour, Kingfisher's dots
+
+9 December 2026. The site-analysis generator (`au-site-analysis`, the
+TypeScript one the themes come from) changed how Heron and Kingfisher look;
+the sheets drawn into Archicad follow it.
+
+**Heron's site sheet** is black, white and one yellow-orange
+(`HERON_ACCENT`, #e8962e). Its palette is `HERON_MONO`, a copy of Heron's
+with greys for colours, which `SiteTheme.palette` hands the site sheet; the
+context sheet keeps the office palette. The photograph is grey all over, the
+site's part too, spared only the veil (`toned(..., keep_grey=True)`, saved as
+`-mono74`). Every zone is an empty fill with a black hatch of its category's
+own (`Category.hatch`: lines, dots or cross, their spacing and lean -- R2
+wide, R4 close, industrial rising, water flat) inside a 0.6 mm black line; no
+tint under it. Contours are dotted at 0.7 mm; footprints, crowns, strands and
+words black; the site, its levels and dimensions in the yellow-orange; the
+lot lines 0.3 mm, black at 60 %.
+
+**Kingfisher's context sheet** marks the site as the generator's `siteMark`
+does: a white contour round the lot and its buildings, the lot in a tenth of
+the terracotta (#c8553a) inside a fine dash-dot line of it, and each
+building on it white, hatched in the terracotta, falling. Its grounds are
+dots (`ground_dots_mm`): each zone on white, a field of dots in its family's
+strong colour, as dense as the tint it replaces is dark
+(`ground_density`, 0.25 to 0.62); water stays flat.
+
+**Kingfisher's site sheet** lays the site's tint with the zones, under the
+buildings; draws the buildings white in a vivid line of their family's
+colour (`vivid`) with a fine rising hatch; and draws the sun's and the winds'
+crescents as the generator's dithered bitmap: thin at their points and
+densest at noon, the sun's dots in five steps from the band's end colour to
+its noon colour.
+
+**Flamingo** is as it was, except that a texture now leans the generator's
+way by default, falling to the right; a building's hatch is asked to rise.
+
+**How Archicad draws what SVG does.**
+
+- *Dots.* A field of dots is rows of the dotted line type, spaced so that the
+  share of paper they cover matches the dither's (`dot_field`). The API has
+  no `GetLineAttributes` (error 2002), so the dotted line's period is taken
+  as 1.2 mm, as `_line_fills` already takes it; a project whose dotted line
+  differs draws its grounds a little lighter or darker, not wrong.
+- *Bitmaps.* A crescent's dots are one small hexagon fill each, kept by a
+  4×4 Bayer dither (`_dither`) -- the only way to vary density along a
+  shape. That is many fills: the sample's Kingfisher site sheet makes about
+  20,000 for the sun and 7,000 for the winds. The colour comes in five steps
+  so the sheet's pens are not spent on a gradient.
+- *A white contour.* Lines always lie over fills, so the contour is a white
+  fill grown round the shape and laid under it, with every line beneath it
+  cut away (`_cut_under`).
+- *Opacity* is the colour blended toward white, as everywhere else (D139).
+
+**A site across two zones** is now cut out of each (`_less`). It was cut
+only out of the zone holding its middle; the sample's site spans two, and
+the other's hatch ran over its photograph.
+
+
 ### D228 — The renovation filter is chosen in the Model section, and Proposed can have its own
 
 Asked on 9 December 2026, looking at the Shadow diagram panel: "what if proposed
@@ -8097,3 +8198,38 @@ unverified: that `SetActualRenovationFilter` with the 3D window in front sets
 that window's filter, and that the rebuild then takes it in. The first run that
 sets a filter should compare the export's element count with that filter shown
 by hand in the 3D window.
+
+
+### D229 — A shadow drawing's scale can be chosen
+
+Asked 9 December 2026: *"loriini kind of tends to pick wrong scale
+sometimes. for example in darlinghurst it picked 1:1000 scale instead much
+better 1:500. maybe add option to select the scale for drawings"*.
+
+The shadow diagram is fitted (D143): the largest standard scale at which
+everything the plans show fits a cell of the sheet. Everything includes the
+survey's terrain and the modelled neighbours, so at Darlinghurst it was
+1:1000 where the office reads its shadow sheets at 1:500. The fit stays the
+default; now it can be overruled wherever the person draws from.
+
+**The window.** The Shadow diagram panel and the Every hour panel each have
+a **Scale** row: *Fit the sheet*, or a standard scale from 1:200 to 1:2500.
+*Fit the sheet* sends nothing. A scale is sent as its denominator: the
+diagram's as `--scale`; the every-hour drawing's as `--drawing-scale` to
+`shadows`, or as `--every-hour-scale` when the drawing is read out of the
+diagram's documents. Both are saved with the settings, and the sheets panel
+shows the chosen scale.
+
+**The command.** `shadow-plans --every-hour-scale` is new; the every-hour
+drawing read out of the documents was always fitted. `--scale` and
+`shadows --drawing-scale` were already there.
+
+**The agent.** `shadow_every_hour` takes `scale`, and `site_analysis` takes
+`site_scale` beside the context sheet's `scale`. The shadow diagram's
+`scale` already existed; its description now says what the fit takes in, so
+the agent asks for a scale when the person has one.
+
+A drawing at a closer scale than the fit is cut to its cell around the
+middle of what the plans show, as the sun views are (D143). What the fit
+measures is unchanged: fitting to the site or to the shadows instead is
+another decision.

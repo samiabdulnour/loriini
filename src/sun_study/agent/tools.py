@@ -221,6 +221,14 @@ class SiteArguments(StudyArguments):
     scale: int | None = Field(
         default=None, gt=0, description="The context sheet's scale, e.g. 3000 for 1:3000."
     )
+    site_scale: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "The site sheet's scale, e.g. 500 for 1:500. Left out, the largest scale the "
+            "site fits the sheet at. Ask the person when their sheets are read at one scale."
+        ),
+    )
     anchor: Literal["location", "site"] | None = Field(
         default=None,
         description=(
@@ -252,17 +260,17 @@ class SiteArguments(StudyArguments):
         default=None,
         description=(
             "The context sheet's house style: flamingo (paper and four tints, the default), "
-            "kingfisher (the masterplan palette), heron (the office sheet over a grey aerial), "
-            "or canary (heron in the ePlanning zone colours): site-analyst.com's four."
+            "kingfisher (the masterplan palette in dots), heron (the office sheet over a grey "
+            "aerial), or canary (heron in the ePlanning zone colours): site-analyst.com's four."
         ),
     )
     site_theme: Literal["heron", "kingfisher", "flamingo", "canary"] | None = Field(
         default=None,
         description=(
-            "The site sheet's house style: heron (grey aerial, crown suns, the default), "
-            "kingfisher (paper, crescent sun paths), flamingo (paper, the office's drawn "
-            "marks) or canary (the classic sheet with one climate circle): site-analyst.com's "
-            "four."
+            "The site sheet's house style: heron (black and one colour over a grey aerial, crown "
+            "suns, the default), kingfisher (paper, sun paths in dots), flamingo (paper, the "
+            "office's drawn marks) or canary (the classic sheet with one climate circle): "
+            "site-analyst.com's four."
         ),
     )
     out: str | None = Field(
@@ -328,6 +336,14 @@ class ShadowArguments(SheetedArguments):
         description=(
             "The drawing's colour, each hour a 25 % drafting fill in the pen nearest it: "
             "red, the office's, unless the person asks for blue."
+        ),
+    )
+    scale: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "The drawing's scale, e.g. 500 for 1:500. Left out, the largest standard scale "
+            "the day's shadows fit the sheet at."
         ),
     )
     subset: str | None = Field(
@@ -427,7 +443,14 @@ class ShadowPlanArguments(SheetedArguments):
     )
     pen_set: str | None = Field(default=None, description="The pen set the plans print in.")
     scale: int | None = Field(
-        default=None, gt=0, description="The scale the plans are placed at, e.g. 1000."
+        default=None,
+        gt=0,
+        description=(
+            "The scale the plans are placed at, e.g. 500 for 1:500. Left out, the largest "
+            "standard scale at which everything the plans show fits a cell of the sheet -- "
+            "the survey and the neighbours too, which can make it 1:1000 where the office "
+            "reads its shadow sheets at 1:500. Ask the person when they have a scale."
+        ),
     )
     subset: str | None = Field(
         default=None,
@@ -658,8 +681,8 @@ def site_argv(arguments: SiteArguments) -> list[str]:
         argv += ["--future", *_option("--future-reach", a.future_reach_m)]
     if not a.set_location:
         argv += ["--keep-location"]
-    argv += _option("--scale", a.scale) + _option("--anchor", a.anchor)
-    argv += _option("--origin-at", a.origin_at)
+    argv += _option("--scale", a.scale) + _option("--site-scale", a.site_scale)
+    argv += _option("--anchor", a.anchor) + _option("--origin-at", a.origin_at)
     if a.square_to_site:
         argv += ["--square-to-site"]
     argv += _option("--theme", a.theme) + _option("--site-theme", a.site_theme)
@@ -697,6 +720,7 @@ def shadow_argv(arguments: ShadowArguments) -> list[str]:
     argv += ["--export", "native", "--shadow-all-hours-only", "--draw", "--sheet"]
     argv += _option("--shadow-grid", a.grid_m)
     argv += _option("--shadow-all-hours-colour", a.colour)
+    argv += _option("--drawing-scale", a.scale)
     argv += _option("--shadow-terrain-floor", a.terrain_floor_m)
     argv += ["--shadow-date", ",".join(_mmdd(day) for day in a.dates)]
     if a.hours:
@@ -841,9 +865,19 @@ def run_command(argv: Sequence[str], call: Call) -> ToolResult:
         head.append(
             f"(the first {len(lines) - len(shown)} lines were streamed and are not repeated)"
         )
+    text = "\n".join([*head, "", *shown])
+    # D226: the text goes in the structured result too. A client that is
+    # given structured content may show only that, and Claude Code does:
+    # without it the agent saw an exit code and a line count, never the
+    # help it asked for nor the last lines of a run.
     return ToolResult(
-        text="\n".join([*head, "", *shown]),
-        structured={"exit_code": code, "lines": len(lines), "stopped": call.stopped},
+        text=text,
+        structured={
+            "exit_code": code,
+            "lines": len(lines),
+            "stopped": call.stopped,
+            "output": text,
+        },
         is_error=code != 0,
     )
 
