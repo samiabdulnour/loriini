@@ -1,7 +1,9 @@
 # The Loriini website on Fly.io (docs/website.md). Static pages and the
 # current build's download, nothing else; no volume, no secrets.
 app = "loriini-site"
-primary_region = "syd"
+# Singapore: Fly closed Sydney to new machines in December 2026 and moves
+# what is left there to Singapore by March 2027 (fly.io/region-consolidation).
+primary_region = "sin"
 
 [http_service]
   internal_port = 80

@@ -130,7 +130,19 @@ uv run python scripts/licence.py set download=https://loriini.app/download
 
 A shared machine that stops when idle, started by the next visitor: cents a
 month. The two downloads, some 190 MB, are inside the image, so a visitor's
-download comes from Fly's edge in Sydney.
+download comes from the machine in Singapore through Fly's edge.
+
+The site ran in Sydney until Fly closed that region to new machines in
+December 2026 (its 2027 region consolidation keeps six regions, Singapore
+the nearest). A deploy then failed for good, since every deploy relaunches
+the machine, and the site went down with it. The workflow now destroys any
+machine outside `primary_region` before it deploys, so the deploy makes a
+fresh one there; by hand it is the same:
+
+```
+fly machines list -a loriini-site
+fly machine destroy <id> -a loriini-site --force
+```
 
 ## The demo videos
 

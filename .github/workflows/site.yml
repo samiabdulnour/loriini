@@ -139,6 +139,15 @@ jobs:
             echo "::error::The FLY_API_TOKEN repository secret is not set (fly tokens create deploy -a loriini-site)."
             exit 1
           fi
+          # A machine outside the primary region is replaced rather than
+          # updated: Fly will not relaunch one in a region it has closed
+          # (Sydney, December 2026), and the deploy then makes a new one in
+          # the primary region. The site keeps nothing on its machines.
+          region=$(awk -F'"' '/^primary_region/ {print $2}' deploy/site/fly.toml)
+          for id in $(flyctl machines list -a loriini-site --json | jq -r --arg r "$region" '.[] | select(.region != $r) | .id'); do
+            echo "Machine $id is outside $region: destroying it so the deploy makes one there."
+            flyctl machine destroy "$id" -a loriini-site --force
+          done
           flyctl deploy . --config deploy/site/fly.toml --dockerfile deploy/site/Dockerfile --ha=false --remote-only
 
       - name: Check the site serves them
