@@ -77,12 +77,21 @@ def _listed() -> str:
     """The newest release the bucket lists. Raises ``FetchError`` when it
     cannot be asked or lists none."""
     body = fetch(LISTING, attempts=2, timeout=20.0, label="Overture's release list")
+    # Only a dated release, ``2026-11-18.0``, is read (D237): the bucket can
+    # list other names beside them -- a beta, as ``2024-04-16-beta.0`` was --
+    # which sort after an older full release and would be taken for newest.
     names = re.findall(
-        r"<Prefix>release/([0-9A-Za-z._-]+)/</Prefix>", body.decode("utf-8", "replace")
+        r"<Prefix>release/(\d{4}-\d{2}-\d{2}\.\d+)/</Prefix>", body.decode("utf-8", "replace")
     )
     if not names:
         raise FetchError("Overture's bucket lists no release")
-    return str(sorted(names)[-1])
+    return str(max(names, key=_release_order))
+
+
+def _release_order(name: str) -> tuple[str, int]:
+    """A release's place: its day, then its number, as a number (``.10`` after ``.9``)."""
+    day, _, number = name.partition(".")
+    return day, int(number)
 
 
 def release(*, fresh: bool = False, log: Log | None = None) -> str:
