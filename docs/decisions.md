@@ -8479,3 +8479,52 @@ the answer was *"this is too much i think. also font could be smaller. but
 the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
 1 for whoever wants it larger. On a sheet too small for the margin the
 margin gives way, then the table shrinks, to half at the least.
+
+### D236 — The lease goes to site-analyst.com and nowhere a redirect points
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+`urllib` follows a redirect with every header of the request, `Authorization`
+included, to whatever host and scheme the redirect names. A request to
+site-analyst.com carries the computer's licence lease (D230), so a redirect
+from it, for whatever reason, would have sent the lease on as well.
+
+`http.fetch` takes `follow_redirects`, true as before for every public
+service, and `ours` asks with it false. A redirect is then a refusal with its
+3xx status, and the server is left alone for ten minutes like any other
+unexpected answer, so the run reads the public services. The server answers
+its own address directly today (a 401 without a lease, checked live), so
+nothing changes for a run that works.
+
+To reverse: drop `follow_redirects=False` from `ours._ask`.
+
+### D237 — Only a dated Overture release is taken for the newest
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+D231 read the newest name the bucket lists under `release/`, by sorting the
+names as text. A name of another shape -- a beta, as Overture published in
+2024 (`2024-04-16-beta.0`) -- sorts after an older full release of an earlier
+day, and so did `.10` before `.9`. Only names shaped `YYYY-MM-DD.N` are now
+read, ordered by day and then by the number as a number.
+
+To reverse: the pattern and `_release_order` in `overture._listed`.
+
+### D238 — The earlier output is not renamed onto names already in use
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+Keeping the earlier output (D223) renames it under a second prefix, proposed
+free or typed by the person. A typed one was checked only against the run's
+own prefix, so a name already in the project -- `Shadow 2 |` from a run named
+afresh, or last month's `Shadow old |` -- was accepted. The views and layouts
+would have been renamed into that set, and the attributes, refused for their
+duplicate names, left behind: two sets mixed, and a later run under that
+prefix building over both.
+
+A typed name that the project already uses is now replaced by the proposed
+one, which is free, and the run says so, as it already did for a name that
+would still be found. Naming this run's output afresh already warned of the
+same thing and builds over it on purpose; that is unchanged.
+
+To reverse: the check after `_other_prefix` in `cli._settle_existing`.
