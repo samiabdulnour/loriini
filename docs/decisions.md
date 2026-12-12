@@ -8479,3 +8479,69 @@ the answer was *"this is too much i think. also font could be smaller. but
 the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
 1 for whoever wants it larger. On a sheet too small for the margin the
 margin gives way, then the table shrinks, to half at the least.
+
+### D235 — Cancelling never depends on loriini.app
+
+Asked 5 December 2026, five days before the vendor's own A$75 subscription
+renewed and after trying to cancel it from Link: *"subscribers must be able
+to cancel without loriini.app"*, and as the goal, *"A subscriber can always
+cancel, or change the card or seats, through Stripe's hosted customer
+portal, which keeps working when loriini.app or the licence service is down.
+Every surface points at it: the site, the emails, the licence messages and
+Stripe's own emails."*
+
+**What was there.** Nothing a subscriber could reach. Link (app.link.com >
+Recurring) offers *Manage at Loriini.app* and *Contact business* and no
+cancel button, because these are ordinary Stripe subscriptions and not ones
+sold through Link: cancelling is the merchant's to provide. Sign in on the
+front went to the prices, the fourth placeholder of D166, never filled.
+The prices and clause 3 of the terms both said seats, the card and
+cancelling are "in the customer portal", linked from nowhere. The key's
+email said nothing of it. So the only way out was to write to
+hi@loriini.app, and after that a chargeback: the terms promised something
+the site did not deliver.
+
+**The portal is Stripe's, and is named by Stripe's own address.** The
+customer portal's login link (`https://billing.stripe.com/p/login/...`) is
+on Stripe's servers: a subscriber signs in with an email address and a code
+Stripe sends, and cancels, with nothing of ours running. Everything that
+can be read while the site is down names that address outright: the key's
+email (`licence_issue.email`, to a licence Stripe bills and not to a trial,
+a complimentary licence or one paid by invoice, which have no account
+there), the service's `portal` setting, which the lapsed and failed-payment
+sentences carry into the program (`decide`), and Stripe's own receipts,
+which carry the link once it is active. Going through `loriini.app/account`
+in any of these would put our site back between a subscriber and the cancel
+button.
+
+**On the site, the same address, and `/account` beside it.** Sign in, a
+line under the prices ("Already subscribed?") and the clause in the terms
+link the portal directly. `loriini.app/account`, with `/manage` and
+`/cancel`, goes on to it with a 302, not a 301, which a browser would keep
+after the address changed. That one is for Stripe's public details, where a
+business gives a website and Link's *Manage at Loriini.app* may take its
+address from, and for anything printed: an address of our own that can be
+pointed elsewhere in one line.
+
+**Cancelling is at the period's end.** The portal is set to cancel at the
+end of the period paid, as the terms say. Stripe then sends
+`customer.subscription.updated` with `cancel_at_period_end`, the service
+drops the licence's grace, every lease in the last fortnight says the day
+it ends, and it lapses on that day.
+
+**Held to it.** `tests/unit/test_site_portal.py`: Sign in is a Stripe login
+link, no page sends Sign in to the prices, the portal is linked where it is
+named, nginx redirects `/account` with a 302, and the four files name one
+address. The *Website* workflow will not put up a site whose link is still
+the placeholder, checks after a deploy that `/account` goes on to Stripe,
+and gives the service the same address as its `portal` setting, so the
+admin token need be on no computer for it.
+
+**Not done: Stripe Managed Payments ("Sold through Link").** That would put
+a cancel button in Link itself. It also makes Link the merchant of record,
+which changes who charges the tax, the fees, and whose terms the sale is
+under. It is the vendor's to decide and nothing here builds towards it.
+
+*What this does not change:* what a cancellation does to a licence, which
+the service already did; the payment links; and a licence paid by invoice,
+which is still ended by writing to hi@loriini.app.

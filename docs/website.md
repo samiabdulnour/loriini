@@ -33,8 +33,8 @@ birds, inline, talking to nothing.
 
 ## Before it goes live
 
-Three things on the page are placeholders, each marked with an HTML comment
-beside it:
+What on the page was, or still is, a placeholder, each marked with an HTML
+comment beside it:
 
 1. ~~The payment links~~ Live since 10 October: Stripe's live payment links,
    made through the API with the product, the prices, the webhook destination
@@ -43,10 +43,19 @@ beside it:
    Loriini.app, IČO 19785283, DIČ CZ0154024321, as on the Stripe account.
 3. **The prices** are the placeholders from licence-model.md §8, A$75 a seat
    a month and A$750 a year; change them with the Stripe prices.
-4. **Sign in**, on the front, is the Stripe customer portal, where a
-   subscriber changes the card and the seats. Its login link is made in the
-   Stripe dashboard (Settings > Customer portal); until it is pasted in, the
-   tab goes to Plans.
+4. ~~Sign in~~ Wired on 5 December 2026 (D235): Sign in on the front, the
+   line under the prices and the clause in the terms all go to the Stripe
+   customer portal, where a subscriber changes the card and the seats, or
+   cancels, and `loriini.app/account` (with `/manage` and `/cancel`) goes on
+   to it with a 302. The address in those five places (`site/index.html`,
+   `site/price.html` twice, `site/terms.html` and `deploy/site/default.conf`)
+   is Stripe's own login link, `https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00`,
+   put in on 12 December 2026 (Settings > Billing > Customer portal >
+   *Portal link*; licence-service.md, "Stripe", step 4). If Stripe ever
+   gives a new one, change all five; `tests/unit/test_site_portal.py` holds
+   the four files to one address, and the *Website* workflow refuses to
+   deploy while the old placeholder `REPLACE_WITH_THE_LOGIN_LINK` is there,
+   then checks after a deploy that `/account` goes on to Stripe.
 
 And the two drafts want a lawyer's hour before a practice is asked to accept
 them.
