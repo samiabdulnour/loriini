@@ -30,7 +30,7 @@ everywhere below and as `app` in `deploy/licence-service/fly.toml`.
 
 ```
 fly apps create loriini-licences
-fly volumes create licences --app loriini-licences --region syd --size 1
+fly volumes create licences --app loriini-licences --region sin --size 1
 ```
 
 The secrets. The signing key is the hex line of the private key file `keygen`
@@ -172,6 +172,42 @@ card, the key arriving by email, installed on a computer, and the licence under
     next use.
 - **Updating.** Deploy again with the same command; the database stays on the
   volume.
+- **Moving region.** A machine stays in the region of its volume, and a
+  deploy relaunches the machine, so when Fly closes a region (Sydney, December
+  2026: it takes no new machines, and what is left there moves to Singapore
+  from 1 February 2027) every deploy fails until the volume is moved. The
+  move, from the repository's root once `primary_region` in
+  `deploy/licence-service/fly.toml` names the new region; the service is down
+  for the few minutes between the stop and the deploy, and Stripe retries
+  its events for days, so none is lost:
+
+  ```
+  # 1. A copy first: Run workflow on "Licence database backup", or
+  uv run python scripts/licence.py backup --out licences-before-move.sqlite3
+  uv run python scripts/licence.py status          # note how many licences
+
+  # 2. The old machine and volume, and stop it so nothing more is written.
+  fly machines list --app loriini-licences
+  fly volumes list --app loriini-licences
+  fly machine stop <machine id> --app loriini-licences
+
+  # 3. A copy of the volume in the new region, under the same name.
+  fly volumes fork <volume id> --region sin --app loriini-licences
+
+  # 4. The old machine goes; the deploy makes one in sin on the copy.
+  fly machine destroy <machine id> --app loriini-licences --force
+  fly deploy . --config deploy/licence-service/fly.toml --dockerfile deploy/licence-service/Dockerfile --ha=false
+
+  # 5. Check: the machine is in sin, health answers, the licences are there.
+  fly machines list --app loriini-licences
+  curl https://licence.loriini.app/v1/health
+  uv run python scripts/licence.py status          # the same count as in 1
+  ```
+
+  Keep the old volume a week, then `fly volumes destroy <old volume id>`.
+  If step 5 goes wrong, the old volume is untouched: destroy the new machine
+  and volume, and restore `licences-before-move.sqlite3` as under
+  *Restoring*.
 - **Logs.** `fly logs --app loriini-licences`. Each lease refused, each payment
   and each change by the vendor is also in the service's own log, under
   `status 0042`.
