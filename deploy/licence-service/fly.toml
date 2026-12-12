@@ -1,7 +1,10 @@
 # The licence service on Fly.io (docs/licence-service.md). Change `app` to a
 # name of your own; everything secret is set with `fly secrets set`, never here.
 app = "loriini-licences"
-primary_region = "syd"
+# Singapore: Fly closed Sydney to new machines in December 2026 and moves
+# what is left there by March 2027. The move of the volume, by hand, is in
+# docs/licence-service.md, "Moving region".
+primary_region = "sin"
 
 [env]
   PORT = "8080"
