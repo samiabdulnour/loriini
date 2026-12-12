@@ -47,20 +47,14 @@ comment beside it:
    line under the prices and the clause in the terms all go to the Stripe
    customer portal, where a subscriber changes the card and the seats, or
    cancels, and `loriini.app/account` (with `/manage` and `/cancel`) goes on
-   to it with a 302. **One step is left, and the site is not put up until it
-   is done:** the address in those four places is the placeholder
-   `https://billing.stripe.com/p/login/REPLACE_WITH_THE_LOGIN_LINK`. Paste
-   Stripe's own login link over it (Settings > Billing > Customer portal >
-   *Activate link*; licence-service.md, "Stripe", step 4) in
-   `site/index.html`, `site/price.html` (twice), `site/terms.html` and
-   `deploy/site/default.conf`. This lists the five places:
-
-   ```
-   git grep -n REPLACE_WITH_THE_LOGIN_LINK -- site deploy
-   ```
-
-   `tests/unit/test_site_portal.py` holds the four files to one address, and
-   the *Website* workflow refuses to deploy while the placeholder is there,
+   to it with a 302. The address in those five places (`site/index.html`,
+   `site/price.html` twice, `site/terms.html` and `deploy/site/default.conf`)
+   is Stripe's own login link, `https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00`,
+   put in on 12 December 2026 (Settings > Billing > Customer portal >
+   *Portal link*; licence-service.md, "Stripe", step 4). If Stripe ever
+   gives a new one, change all five; `tests/unit/test_site_portal.py` holds
+   the four files to one address, and the *Website* workflow refuses to
+   deploy while the old placeholder `REPLACE_WITH_THE_LOGIN_LINK` is there,
    then checks after a deploy that `/account` goes on to Stripe.
 
 And the two drafts want a lawyer's hour before a practice is asked to accept
