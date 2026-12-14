@@ -8591,3 +8591,19 @@ add-on's `GetCurrentDatabase` first, which says which database is current,
 and keeps the window and the read only for an add-on without it. Measured:
 with the plan in front and the sheet's database current, the old test said
 floor plan and read 0 Zones; the new one moved and read 266.
+
+Rerun on the fixed code (14 Dec 2026, 21:46): finished without parts
+missing; the floor patch fitted from 136 apartments, 0 mm residual; every
+sheet filed (A505-A514); every view on 'No Overrides' with its zoom in use.
+The communal sheet with one drawing (A510) is right. Still wrong on Archicad
+26, and not changed here:
+- The apartments sheet (A505) is still empty. Its views are clones, and a
+  clone draws what its storey shows in the plan window -- that window's
+  override and layers -- whatever its own settings say. It wants independent
+  views pinned to a combination, as `views_for_storeys` makes.
+- Sheets whose drawings the run shrank to fit (the communal hours, 87.2%)
+  show empty drawings, though each source view shows its patch and a manual
+  Update changes nothing. The sheets placed at 100% are full. Not measured
+  further; suspect the magnification set on an Archicad 26 drawing.
+- On the sheets drawn on paper over the plans (the apartments' hours and
+  bands, shrunk to 25-50%), the patches and labels sit off their plans.
