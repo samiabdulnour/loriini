@@ -13,6 +13,17 @@ combinations show -- and chooses the largest standard scale at which that
 window fits a cell (``fitted_scale``); and each drawing's origin is put where
 the window's centre lands in the middle of the cell, not the model origin.
 
+**The site was a speck (D239).** Everything the rows show is the context
+model too, and a context fetched 500 m round the site is a square kilometre
+and more: on the promo sample the window was 1793 x 1396 m and the plans came
+out at 1:10000, the building a thumbnail in each cell. What a shadow diagram
+is about is the proposal and the ground its shadow reaches. So where the
+stack has a proposal, the window is the proposal's own plan grown on every
+side by the length of the longest shadow it casts in the hours drawn -- its
+height over the tangent of the lowest sun (``reach_window``) -- with the site
+outline taken in and kept within what the rows show (``overlap``). A stack
+with no proposal keeps the whole of what it shows.
+
 **The colours were the project's, not the legend's.** A 3D Document's shadow
 can only be a pen, and a pen is whatever the pen table says. The nearest pen
 to the legend's pale grey in the sample project's table was a pale green.
@@ -63,8 +74,12 @@ __all__ = [
     "fitted_scale",
     "legend_pen_set",
     "nearest_pen",
+    "overlap",
     "pen_table_index",
     "plan_window",
+    "reach_window",
+    "ring_window",
+    "shadow_reach",
 ]
 
 #: The scales a site plan is drawn at, smallest first. A fitted scale is the
@@ -87,6 +102,17 @@ STANDARD_SCALES: tuple[int, ...] = (
 #: How much of a cell a drawing may fill, each way: room for the drawing's
 #: title under it and a margin either side.
 CELL_FILL = 0.92
+
+#: Kept round the tip of the proposal's longest shadow, in project metres: the
+#: tip itself and a little of what it falls on beyond (D239).
+REACH_MARGIN_M = 15.0
+
+#: The lowest sun a shadow's length is worked out for, in degrees. Nearer the
+#: horizon the length runs away -- a 24 m building's shadow is 275 m at 5
+#: degrees and endless at none -- and a diagram that tried to hold it would be
+#: the speck it is meant to cure; the plans are clipped to what the rows show
+#: in any case.
+LOWEST_SUN_DEG = 5.0
 
 #: Archicad's own layer, index 1 in every project. Nothing can hide or lock
 #: it, which is what a legend on a sheet needs: a layer of the tool's own is
@@ -177,27 +203,9 @@ def plan_window(connection: ArchicadConnection, combinations: Sequence[str]) -> 
                 shown.add(index)
     if not shown:
         return None
-
-    listed = connection.run_official("API.GetAllElements")
-    elements = listed.get("elements") if isinstance(listed, dict) else None
-    if not isinstance(elements, list) or not elements:
-        return None
-    wanted: list[dict[str, Any]] = []
-    for start in range(0, len(elements), 500):
-        batch = elements[start : start + 500]
-        details = connection.run_tapir("GetDetailsOfElements", {"elements": batch})
-        rows = details.get("detailsOfElements") if isinstance(details, dict) else None
-        if not isinstance(rows, list) or len(rows) != len(batch):
-            continue
-        wanted += [
-            element
-            for element, row in zip(batch, rows, strict=True)
-            if isinstance(row, dict)
-            and row.get("layerIndex") in shown
-            and row.get("type") in MODEL_TYPES
-        ]
     xs: list[float] = []
     ys: list[float] = []
+    wanted = _model_elements_on(connection, shown)
     for start in range(0, len(wanted), 500):
         boxes = connection.run_official(
             "API.Get2DBoundingBoxes", {"elements": wanted[start : start + 500]}
@@ -210,6 +218,132 @@ def plan_window(connection: ArchicadConnection, combinations: Sequence[str]) -> 
     if not xs:
         return None
     return PlanWindow(min(xs), min(ys), max(xs), max(ys))
+
+
+def _model_elements_on(connection: ArchicadConnection, indexes: set[int]) -> list[dict[str, Any]]:
+    """Every model element on these layers, hidden layers' included, as the
+    element ids the official API takes."""
+    listed = connection.run_official("API.GetAllElements")
+    elements = listed.get("elements") if isinstance(listed, dict) else None
+    if not isinstance(elements, list) or not elements:
+        return []
+    wanted: list[dict[str, Any]] = []
+    for start in range(0, len(elements), 500):
+        batch = elements[start : start + 500]
+        details = connection.run_tapir("GetDetailsOfElements", {"elements": batch})
+        rows = details.get("detailsOfElements") if isinstance(details, dict) else None
+        if not isinstance(rows, list) or len(rows) != len(batch):
+            continue
+        wanted += [
+            element
+            for element, row in zip(batch, rows, strict=True)
+            if isinstance(row, dict)
+            and row.get("layerIndex") in indexes
+            and row.get("type") in MODEL_TYPES
+        ]
+    return wanted
+
+
+def shadow_reach(height_m: float, altitudes_deg: Sequence[float]) -> float:
+    """How far the longest shadow of something ``height_m`` tall falls, in
+    metres, over suns at these altitudes: its height over the tangent of the
+    lowest, which is never taken below ``LOWEST_SUN_DEG``. Nothing tall, or
+    no sun, casts nothing."""
+    if height_m <= 0 or not altitudes_deg:
+        return 0.0
+    lowest = max(min(altitudes_deg), LOWEST_SUN_DEG)
+    return height_m / math.tan(math.radians(lowest))
+
+
+def overlap(a: PlanWindow, b: PlanWindow) -> PlanWindow | None:
+    """The part of the plan both windows hold, or ``None`` when they are apart."""
+    x_min, y_min = max(a.x_min, b.x_min), max(a.y_min, b.y_min)
+    x_max, y_max = min(a.x_max, b.x_max), min(a.y_max, b.y_max)
+    if x_max <= x_min or y_max <= y_min:
+        return None
+    return PlanWindow(x_min, y_min, x_max, y_max)
+
+
+def ring_window(rings: Sequence[Sequence[tuple[float, float]]]) -> PlanWindow | None:
+    """The plan the site outlines cover, or ``None`` with no outline."""
+    points = [point for ring in rings for point in ring]
+    if not points:
+        return None
+    xs = [x for x, _ in points]
+    ys = [y for _, y in points]
+    return PlanWindow(min(xs), min(ys), max(xs), max(ys))
+
+
+@dataclass(frozen=True)
+class ReachWindow:
+    """The plan a shadow diagram is about: what the layers hold, and round it
+    the ground its shadow reaches."""
+
+    window: PlanWindow
+    held: PlanWindow
+    """The plan of the layers' elements alone."""
+    height_m: float
+    reach_m: float
+
+
+def reach_window(
+    connection: ArchicadConnection,
+    layers: Sequence[str],
+    altitudes_deg: Sequence[float],
+    *,
+    also: PlanWindow | None = None,
+    margin_m: float = REACH_MARGIN_M,
+) -> ReachWindow | None:
+    """The plan of the model elements on these layers -- the proposal --
+    grown on every side by the reach of the longest shadow they cast at
+    these sun altitudes, and by ``margin_m`` beyond its tip (D239).
+
+    The height is the elements' own, from their 3D boxes: the top of the
+    highest less the foot of the lowest. Every side, not only the side away
+    from the sun, so the drawing keeps the proposal in the middle of its cell
+    through the day. ``also`` -- the site outline -- is taken into the plan
+    grown. ``None`` when nothing is on the layers.
+    """
+    response = connection.run_tapir("GetAttributesByType", {"attributeType": "Layer"})
+    wanted_names = {name.casefold() for name in layers}
+    indexes = {
+        a["index"]
+        for a in (response or {}).get("attributes") or []
+        if isinstance(a, dict)
+        and isinstance(a.get("index"), int)
+        and str(a.get("name", "")).casefold() in wanted_names
+    }
+    if not indexes:
+        return None
+    elements = _model_elements_on(connection, indexes)
+    xs: list[float] = []
+    ys: list[float] = []
+    zs: list[float] = []
+    for start in range(0, len(elements), 500):
+        boxes = connection.run_official(
+            "API.Get3DBoundingBoxes", {"elements": elements[start : start + 500]}
+        )
+        for entry in (boxes or {}).get("boundingBoxes3D") or []:
+            box = entry.get("boundingBox3D") if isinstance(entry, dict) else None
+            if isinstance(box, dict):
+                xs += [float(box["xMin"]), float(box["xMax"])]
+                ys += [float(box["yMin"]), float(box["yMax"])]
+                zs += [float(box["zMin"]), float(box["zMax"])]
+    if not xs:
+        return None
+    held = PlanWindow(min(xs), min(ys), max(xs), max(ys))
+    height = max(zs) - min(zs)
+    reach = shadow_reach(height, altitudes_deg)
+    grow = reach + margin_m
+    window = PlanWindow(held.x_min - grow, held.y_min - grow, held.x_max + grow, held.y_max + grow)
+    if also is not None:
+        window = PlanWindow(
+            min(window.x_min, also.x_min - margin_m),
+            min(window.y_min, also.y_min - margin_m),
+            max(window.x_max, also.x_max + margin_m),
+            max(window.y_max, also.y_max + margin_m),
+        )
+    return ReachWindow(window=window, held=held, height_m=height, reach_m=reach)
 
 
 def fitted_scale(window: PlanWindow, cell_mm: tuple[float, float]) -> int:
@@ -322,6 +456,13 @@ def boundary_rings(
     whole model's element list, as the window is, since Tapir's per-type list
     answers for the current database and a run that has just made a sheet is
     standing in a layout.
+
+    The whole model's list leaves 2D elements out in Archicad 26 -- the
+    promo sample's lot, a polyline on ``Site Boundary``, was not in it, and
+    the run said there was no site (D239) -- so the polylines and fills of
+    Tapir's own lists are read as well. Those answer for the window in front,
+    which is why the stacked run reads the outline first, while the plan the
+    person left in front still is.
     """
     response = connection.run_tapir("GetAttributesByType", {"attributeType": "Layer"})
     indexes = {
@@ -332,7 +473,20 @@ def boundary_rings(
     if not indexes:
         return []
     listed = connection.run_official("API.GetAllElements")
-    elements = listed.get("elements") if isinstance(listed, dict) else None
+    elements = list((listed.get("elements") if isinstance(listed, dict) else None) or [])
+    seen = {
+        str((e.get("elementId") or {}).get("guid", "")) for e in elements if isinstance(e, dict)
+    }
+    for kind in ("PolyLine", "Hatch"):
+        try:
+            found = connection.run_tapir("GetElementsByType", {"elementType": kind})
+        except ArchicadError:
+            continue
+        for element in (found or {}).get("elements") or []:
+            guid = str(((element or {}).get("elementId") or {}).get("guid", ""))
+            if guid and guid not in seen:
+                seen.add(guid)
+                elements.append(element)
     rings: list[list[tuple[float, float]]] = []
     for start in range(0, len(elements or []), 500):
         batch = (elements or [])[start : start + 500]

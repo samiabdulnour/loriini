@@ -115,7 +115,10 @@ from sun_study.archicad.plan_sheet import (
     fitted_scale,
     legend_pen_set,
     nearest_pen,
+    overlap,
     plan_window,
+    reach_window,
+    ring_window,
 )
 from sun_study.archicad.read import (
     ArchicadZone,
@@ -9334,16 +9337,19 @@ def _plan_fit(
     title_block_mm: float,
     scale: float | None,
     layout: bool,
+    reach_layers: Sequence[str] = (),
+    site: PlanWindow | None = None,
 ) -> tuple[float, PlanWindow | None, str | None]:
     """The scale the plans are drawn at, the window of the plan each drawing
     centres in its cell, and the master the sheets go on (D143).
 
     The master is settled here, before anything is made, since its page is
-    what a cell is cut from; the window is everything the combinations show;
-    and with no ``--scale`` the scale is the largest standard one the window
-    fits a cell at. A window or a page that cannot be read leaves the scale
-    at 1:1000 and the drawings around the model's origin, as before, and the
-    run says so.
+    what a cell is cut from; the window is everything the combinations show,
+    or with ``reach_layers`` -- the proposal's -- the part of it the
+    proposal's shadow reaches, with the ``site`` taken in (D239); and with no
+    ``--scale`` the scale is the largest standard one the window fits a cell
+    at. A window or a page that cannot be read leaves the scale at 1:1000 and
+    the drawings around the model's origin, as before, and the run says so.
     """
     master = None
     if layout:
@@ -9364,6 +9370,27 @@ def _plan_fit(
             f"  the plans show {window.width:.0f} x {window.height:.0f} m, centred at "
             f"({cx:.0f}, {cy:.0f}) in the project"
         )
+    if window is not None and reach_layers:
+        altitudes = [plan.altitude_deg for plan in plans]
+        reached = reach_window(connection, reach_layers, altitudes, also=site)
+        focus = overlap(window, reached.window) if reached is not None else None
+        if reached is None or focus is None:
+            typer.secho(
+                "  the proposal's layers hold nothing in the plans, so the drawings hold "
+                "everything the plans show",
+                fg=typer.colors.YELLOW,
+            )
+        else:
+            window = focus
+            cx, cy = window.centre
+            typer.echo(
+                f"  drawn: the proposal, {reached.held.width:.0f} x {reached.held.height:.0f} m "
+                f"and {reached.height_m:.0f} m tall, and its longest shadow, "
+                f"{reached.reach_m:.0f} m at {min(altitudes):.1f} degrees, round it"
+                + (" with the site" if site is not None else "")
+                + f": {window.width:.0f} x {window.height:.0f} m, centred at "
+                f"({cx:.0f}, {cy:.0f})"
+            )
     name = master.name if master is not None else master_layout
     if scale is not None:
         return scale, window, name
@@ -9437,6 +9464,30 @@ def _stacked_shadow_plans(
     if flat and legend and all(row.label.casefold() in kept_live for row in legend):
         typer.echo("  every row is kept live, so the documents are stacked and nothing is filled")
         flat = False
+    # Before Archicad 27 a Drawing of a 3D Document is drawn only when its
+    # layout is opened, and nothing a run can ask redraws it (UpdateDrawings
+    # is 27's), so a document read off the working layout reads as nothing:
+    # on the promo sample every EXISTING hour read 0 pieces and the sheet
+    # had no neighbours' shadow at all (D239).
+    version = connection.archicad_version
+    unreadable = version is not None and version < 27
+    if flat and unreadable:
+        typer.secho(
+            f"  Archicad {version} draws a document's drawing only when its layout is opened, "
+            "so the documents cannot be read out as fills: every row is kept live, the "
+            "documents stacked",
+            fg=typer.colors.YELLOW,
+        )
+        flat = False
+    if every_hour is not None and unreadable:
+        typer.secho(
+            f"  the every-hour drawing is read out of the documents, which Archicad {version} "
+            "does not draw until their layout is opened. Not drawn.",
+            fg=typer.colors.YELLOW,
+        )
+        if every_hour.only:
+            raise typer.Exit(code=2)
+        every_hour = None
     typer.echo("  shadow pens for the legend:")
     source_guid, source_name = _pen_source(connection, settings.pen_set)
     try:
@@ -9528,6 +9579,13 @@ def _stacked_shadow_plans(
         # is still made, for the window and the documents' settings, and no
         # other row's.
         members = [member for member in members if member.label == designed]
+    # The site outline first, while the plan the person left in front still
+    # is: Tapir's lists of polylines and fills answer for the window in front,
+    # and the outline is part of what the drawings frame (D239).
+    boundary = context_model.boundary_layer(connection, "auto") if layout else None
+    rings: list[list[tuple[float, float]]] = (
+        boundary_rings(connection, boundary) if boundary else []
+    )
     fitted, window, master_layout = _plan_fit(
         connection,
         plans,
@@ -9537,6 +9595,8 @@ def _stacked_shadow_plans(
         title_block_mm=title_block_mm + LEGEND_COLUMN_MM,
         scale=scale,
         layout=layout,
+        reach_layers=[layer for row in legend if row.role == SCENARIO for layer in row.layers],
+        site=ring_window(rings),
     )
     settings = replace(settings, scale=fitted)
     typer.echo(
@@ -9565,12 +9625,8 @@ def _stacked_shadow_plans(
             )
     typer.echo(clock.said("made the documents"))
 
-    rings: list[list[tuple[float, float]]] = []
     outline_pen: int | None = None
     if layout:
-        boundary = context_model.boundary_layer(connection, "auto")
-        if boundary:
-            rings = boundary_rings(connection, boundary)
         if rings:
             try:
                 outline_pen = nearest_pen(pen_table(connection, layout=True), BOUNDARY_RGB)

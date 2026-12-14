@@ -8479,3 +8479,50 @@ the answer was *"this is too much i think. also font could be smaller. but
 the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
 1 for whoever wants it larger. On a sheet too small for the margin the
 margin gives way, then the table shrinks, to half at the least.
+
+### D239 — The shadow diagram frames the proposal's shadow, and Archicad 26 keeps its rows live
+
+Met on 14 Dec 2026, recording the promo video on the sample project (Archicad
+26, a 500 m context model from the site analysis, the lot a polyline on
+`Site Boundary`). The window's shadow diagram ran clean and made two sheets
+that were no use:
+
+**A speck at 1:10000.** The window of the plan was everything the rows show
+-- the terrain, the roads and 412 neighbours fetched 500 m round the site,
+and two site meshes a kilometre off -- 1793 x 1396 m, so the largest
+standard scale a 253 mm cell held it at was 1:10000. The building was a
+thumbnail and the shadows unreadable. A shadow diagram is about the proposal
+and the ground its shadow reaches, so where the stack has a proposal (a
+scenario row) the window is now the proposal's own plan, from the 3D boxes
+of the elements on its layers, grown on every side by the longest shadow it
+casts in the hours drawn -- its height over the tangent of the lowest sun,
+never taken below 5 degrees -- and 15 m beyond the tip, with the site
+outline taken in, and kept within what the rows show
+(`plan_sheet.reach_window`, `overlap`). On the sample: the proposal 123 x 94
+m and 25 m tall, its 9 am shadow 75 m, the window 303 x 274 m, and the
+plans at 1:1500. Every side rather than only the side away from the sun, so
+the proposal stays in the middle of its cell through the day. A stack with
+no proposal keeps the whole of what it shows, as before.
+
+**No site.** "no site outline: no layer named for a boundary holds a slab, a
+fill or a polyline", with the lot drawn on `Site Boundary`. The outline was
+read from the official whole-model list, which in Archicad 26 leaves 2D
+elements out, so a polyline lot was never seen. `boundary_rings` now reads
+Tapir's own lists of polylines and fills as well; those answer for the
+window in front, so the stacked run reads the outline first, while the plan
+the person left in front still is, and the outline is part of the window.
+
+**No neighbours' shadow.** EXISTING read 0 pieces at every hour and the
+worksheet had no fill. A drawing of a 3D Document placed on a layout is
+drawn by Archicad 26 only when somebody opens that layout, and the command
+that redraws it from a run (`UpdateDrawings`) is Archicad 27's; read off the
+working layout, which nobody opens, each drawing held its frame and nothing
+else (four polygons). So before 27 the run keeps every row live -- the
+documents stacked, which draw when the sheet is opened -- and says why; the
+every-hour drawing, read the same way, is not drawn there, and says so.
+
+Also met: deleting a layout through `DeleteNavigatorItems` while that layout
+was open in a tab closed Archicad 26 (the test's own sheets, between runs;
+nothing of the project was lost). `remove_stale_layouts` does the same for a
+run's stale sheets, so a sheet left open when its run is renamed may do the
+same; not changed here.
