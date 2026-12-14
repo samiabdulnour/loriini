@@ -8247,6 +8247,32 @@ def sun_eye_views(
     else:
         hours = list(range(rules.assessment.start_time.hour, rules.assessment.end_time.hour + 1))
 
+    # What the sheets centre each cell on: the site, read now, while the
+    # plan the person left in front still is -- Tapir's lists of polylines
+    # and fills answer only for the window in front, and the views below
+    # bring the 3D window forward. Without it a cell is centred on the
+    # project origin, which on a georeferenced site is somewhere else (D240).
+    centre: tuple[float, float, float] | None = None
+    if layout:
+        try:
+            boundary = context_model.boundary_layer(connection, "auto")
+            site = ring_window(boundary_rings(connection, boundary) if boundary else [])
+        except ArchicadError as error:
+            typer.secho(f"  the site outline was not read: {error}", fg=typer.colors.YELLOW)
+            site = None
+        if site is not None:
+            centre = ((site.x_min + site.x_max) / 2.0, (site.y_min + site.y_max) / 2.0, 0.0)
+            typer.echo(
+                f"  each cell centred on the site, at ({centre[0]:.0f}, {centre[1]:.0f}) "
+                f"from {boundary!r}"
+            )
+        else:
+            typer.secho(
+                "  no site outline found, so each cell is centred on the project origin; "
+                "a site modelled far from it may fall outside its cell",
+                fg=typer.colors.YELLOW,
+            )
+
     # Before any view is made, because a saved 3D view keeps the storey
     # filter it was made under (D98).
     trouble = show_every_storey(connection)
@@ -8413,6 +8439,7 @@ def sun_eye_views(
             sheets=sheets,
             master_layout=master_layout,
             title_block_mm=title_block_mm,
+            centre=centre,
         )
     except ArchicadError as error:
         typer.secho(

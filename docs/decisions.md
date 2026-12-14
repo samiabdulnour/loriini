@@ -8526,3 +8526,33 @@ was open in a tab closed Archicad 26 (the test's own sheets, between runs;
 nothing of the project was lost). `remove_stale_layouts` does the same for a
 run's stale sheets, so a sheet left open when its run is renamed may do the
 same; not changed here.
+
+### D240 — The sun views centre each cell on the site
+
+Met on 14 Dec 2026 on the promo sample, the run after D239. The sun views
+ran clean and every cell showed a corner of a neighbouring block and no
+building. A drawing of a sun view's 3D Document is placed by its origin, the
+project origin as the view projects it -- the building, on a site modelled
+round it, which the office's are. The sample is georeferenced: its building
+stands about 450 m from the project origin, and the context the site
+analysis fetched fills the ground between, so each cell was the street by
+the origin.
+
+The add-on aims every view by a matrix of its own with no translation
+(`Projection.cpp`), so where a model point lands on each hour's drawing is
+known exactly: along the view's right, `(-cos b, sin b, 0)`, and its up,
+`(-sin a sin b, -sin a cos b, cos a)`, for the view's bearing b in the
+project frame and the sun's altitude a; straight overhead, north up
+(`sun_eyes.drawn_at`). The run reads the site outline first, while the plan
+is still in front -- the same read as D239's, which on Archicad 26 needs
+Tapir's polyline list and the plan window -- and each drawing is moved so the
+site's centre, at the project's zero, sits in the middle of its cell
+(`arrange_drawings`'s new `offsets`, one per drawing, since every hour looks
+from a different side). With no outline the cells stay on the origin, as
+before, and the run says so. On the sample: centred at (401, 479), the
+building whole in every cell at 1:500.
+
+Not done: the point is taken at the project's zero, so a tall building sits a
+little above the middle of its cell (half its height, foreshortened: about
+20 mm at 1:500 for the sample's 25 m). Its own mid-height would need the 3D
+boxes of what stands on the site.
