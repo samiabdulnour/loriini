@@ -8556,3 +8556,38 @@ Not done: the point is taken at the project's zero, so a tall building sits a
 little above the middle of its cell (half its height, foreshortened: about
 20 mm at 1:500 for the sample's 25 m). Its own mid-height would need the 3D
 boxes of what stands on the site.
+
+### D241 — The solar analysis plans print in their own colours, and find the Zones after a sheet
+
+Met on 14 Dec 2026 on the promo sample, Archicad 26, the run after D240: the
+apartments and the communal open space together, from the window. Both
+finished; neither sheet could be shown. Three faults, each fixed where it
+was.
+
+The fills came out black. A view is made with the graphic override
+combination of the window in front, and the plan in front had
+'05 Sketch / Marketing', which paints every fill over. Under 'No Overrides'
+the same drawing showed its bands (measured: one view switched by hand). The
+site analysis had met this and pinned 'No Overrides' on its own views; the
+plan views of every other study now do the same, through one helper
+(`layout.set_plain_view_settings`), used by `views_for_storeys` and by the
+apartments sheet's clones. A project that calls the empty combination
+something else is sent the settings without it, as before.
+
+The apartments sheet was five specks along a 300 m line, at the book root
+numbered 0. Its views are clones of the storeys, and a clone comes with
+"ignore saved zoom" on, so the assessed extent pinned on it was saved and
+never used, and each drawing was the whole storey out to the last line of the
+site context. `_pin_view` now switches that off with the zoom. The sheet is
+also filed under the run's analysis subset, as its statistics sheet already
+was.
+
+The apartments' floor patch was refused: "Only 0 apartment(s) could be
+paired". After the sheet the run stood in the layout, and
+`ensure_model_database` decided it was on a floor plan because the plan was
+the window in front and a read found elements -- the layout's own drawings
+and titles. It read no Zones from the sheet and paired none. It now asks the
+add-on's `GetCurrentDatabase` first, which says which database is current,
+and keeps the window and the read only for an add-on without it. Measured:
+with the plan in front and the sheet's database current, the old test said
+floor plan and read 0 Zones; the new one moved and read 266.

@@ -786,6 +786,8 @@ def report_layout(
     name: str,
     master: str | None = None,
     zoom: tuple[float, float, float, float] | None = None,
+    subset: str = "",
+    layout_after: str = AT_END,
 ) -> None:
     """Put the drawn storeys on a sheet, and say what happened.
 
@@ -793,6 +795,10 @@ def report_layout(
     sheet that could not be made is a worse reason to fail the run than to
     finish it with a note -- the numbers and the diagram are the deliverable,
     the layout is a convenience on top.
+
+    Filed under ``subset`` like the run's other sheets. It was the one sheet
+    of a solar analysis left at the book root, numbered 0, with its own
+    statistics sheet filed and numbered beside the rest (D241).
     """
     try:
         placed = layout_results(
@@ -823,6 +829,13 @@ def report_layout(
             fg=typer.colors.YELLOW,
         )
     finally:
+        if subset:
+            try:
+                typer.echo(
+                    file_under_subset(connection, [name], subset, after=layout_after).describe()
+                )
+            except ArchicadError as error:
+                typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
         # Finishing a sheet means standing in it, and a Layout has no Zones.
         # Whatever runs next reads the database that is current, so leaving
         # one in front makes the project look empty of apartments: the first
@@ -6922,6 +6935,8 @@ def archicad_run(
                         name=sheet_name,
                         master=master_layout,
                         zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
+                        subset=adg_subset or "",
+                        layout_after=layout_after,
                     )
 
         # Only with sheets: on the sheet is the only place that route draws,

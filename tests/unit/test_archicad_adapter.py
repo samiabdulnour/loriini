@@ -218,6 +218,15 @@ NO_CREATE_FILLS = {
 }
 
 
+#: An add-on built before ``GetCurrentDatabase``.
+NO_CURRENT_DATABASE = {
+    "error": {
+        "code": 4010,
+        "message": "does not have the registered Add-On command GetCurrentDatabase",
+    }
+}
+
+
 def connect(responses: dict[str, Any]) -> tuple[ArchicadConnection, FakeTransport]:
     transport = FakeTransport(
         {
@@ -228,6 +237,9 @@ def connect(responses: dict[str, Any]) -> tuple[ArchicadConnection, FakeTranspor
             # The add-on's own clock answer (D135): a Sydney project keeping AEST,
             # which every scripted run here is, so an hour goes over unchanged.
             "GetPlace": {"success": True, "timeZoneInMinutes": 600, "summerTime": False},
+            # An add-on that cannot say which database is current, unless a
+            # test scripts one that can: the window and a read decide (D241).
+            "GetCurrentDatabase": NO_CURRENT_DATABASE,
             **responses,
         }
     )
@@ -4945,6 +4957,126 @@ def test_a_strayed_database_under_a_floor_plan_is_moved_without_the_window() -> 
     )
     assert ensure_model_database(refused) == "FloorPlan"
     assert "ChangeWindow" in transport.commands(), "the fallback"
+
+
+def test_a_layout_left_current_under_the_floor_plan_is_left_for_the_plan() -> None:
+    """D241. The sheet just made is the current database and the plan is the
+    window in front. A layout has elements of its own -- its drawings, their
+    titles -- so the window and a read both said "floor plan", the run read
+    the sheet for Zones and paired none. The add-on says which database is
+    current, and is believed over both."""
+    from sun_study.archicad.series import ensure_model_database
+
+    tree = {
+        "navigatorItemTree": {
+            "navigatorItemId": {"guid": "R"},
+            "name": "Project Map",
+            "children": [
+                {
+                    "navigatorItem": {
+                        "navigatorItemId": {"guid": "N0"},
+                        "name": "Ground",
+                        "type": "StoryItem",
+                        "prefix": "0",
+                    }
+                }
+            ],
+        }
+    }
+    connection, transport = connect(
+        {
+            "GetCurrentDatabase": {
+                "success": True,
+                "databaseId": {"guid": "L1"},
+                "windowType": "Layout",
+            },
+            "GetCurrentWindowType": {"currentWindowType": "FloorPlan"},
+            "GetAllElements": {"elements": [{"elementId": {"guid": "DRAWING"}}]},
+            "GetNavigatorItemTree": tree,
+            "GetDatabaseIdFromNavigatorItemId": {"databases": [{"databaseId": {"guid": "S0"}}]},
+            "SetCurrentDatabase": {"success": True},
+        }
+    )
+    ensure_model_database(connection)
+    assert transport.parameters_for("SetCurrentDatabase") == {
+        "databaseId": {"guid": "S0"},
+        "windowType": "FloorPlan",
+    }
+    assert connection.database is not None and connection.database.is_model
+
+
+def test_a_floor_plan_the_add_on_names_is_believed_without_a_read() -> None:
+    """D241. When the add-on says a floor plan is current nothing is read and
+    nothing is moved."""
+    from sun_study.archicad.series import ensure_model_database
+
+    connection, transport = connect(
+        {
+            "GetCurrentDatabase": {
+                "success": True,
+                "databaseId": {"guid": "S0"},
+                "windowType": "FloorPlan",
+            },
+        }
+    )
+    assert ensure_model_database(connection) is None
+    assert connection.database is not None and connection.database.is_model
+    assert transport.commands()[-1] == "GetCurrentDatabase"
+    assert "GetAllElements" not in transport.commands()
+    assert "ChangeWindow" not in transport.commands()
+
+
+def test_a_studys_views_are_pinned_to_no_graphic_override() -> None:
+    """D241. A view takes the override of the window in front, and the
+    sample's '05 Sketch / Marketing' printed every fill of a solar analysis
+    black."""
+    from sun_study.archicad.layout import NO_OVERRIDES, set_plain_view_settings
+
+    connection, transport = connect({"SetViewSettings": {"executionResults": [{"success": True}]}})
+    set_plain_view_settings(connection, ["V1"], {"drawingScale": 200})
+    sent = transport.parameters_for("SetViewSettings")["navigatorItemIdsWithViewSettings"]
+    assert sent == [
+        {
+            "navigatorItemId": {"guid": "V1"},
+            "viewSettings": {"drawingScale": 200, "graphicOverrideCombination": NO_OVERRIDES},
+        }
+    ]
+
+
+def test_a_project_without_no_overrides_gets_the_settings_without_it() -> None:
+    """Archicad in another language calls the empty combination something
+    else. The view is still given its scale and zoom, as before D241."""
+    from sun_study.archicad.layout import set_plain_view_settings
+
+    connection, transport = connect(
+        {
+            "SetViewSettings": Sequential(
+                {"executionResults": [{"success": False, "error": {"code": 1, "message": "x"}}]},
+                {"executionResults": [{"success": True}]},
+            )
+        }
+    )
+    answer = set_plain_view_settings(connection, ["V1"], {"drawingScale": 200})
+    calls = transport.all_parameters_for("SetViewSettings")
+    assert len(calls) == 2
+    assert calls[1]["navigatorItemIdsWithViewSettings"][0]["viewSettings"] == {"drawingScale": 200}
+    assert answer == {"executionResults": [{"success": True}]}
+
+
+def test_a_clones_saved_zoom_is_used() -> None:
+    """D241. A clone comes with "ignore saved zoom" on, so the extent pinned
+    on it was saved and never used: each drawing of the apartments sheet was
+    the whole storey, out to the site context."""
+    from sun_study.archicad.layout import _pin_view
+
+    connection, transport = connect({"SetViewSettings": {"executionResults": [{"success": True}]}})
+    _pin_view(connection, ["V1"], 200, (0.0, 0.0, 10.0, 20.0))
+    settings = transport.parameters_for("SetViewSettings")["navigatorItemIdsWithViewSettings"][0][
+        "viewSettings"
+    ]
+    assert settings["saveZoom"] is True
+    assert settings["ignoreSavedZoom"] is False
+    assert settings["zoom"] == {"xMin": 0.0, "yMin": 0.0, "xMax": 10.0, "yMax": 20.0}
 
 
 def test_a_layer_both_hidden_and_locked_is_counted_once() -> None:
