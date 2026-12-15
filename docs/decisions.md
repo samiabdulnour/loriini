@@ -5578,11 +5578,11 @@ draws the traffic arrows white in every theme, which on the paper themes is
 white on the white road; they are white over the photograph here and stay
 the road grey on paper, where they can be seen.
 
-**Oatley is called FUSE.** Asked the same day: *"call oatley FUSE"*. The
+**Oatley is renamed after the office.** Asked the same day to rename it. The
 theme is the office's own legend, still read off its Oatley (2546) sheet,
 which is where the old name came from. `oatley` and `office` still resolve
 to it on the command line, and a preset saved with "Oatley" in a style row
-draws FUSE.
+draws the office legend.
 
 *What this does not change:* what a sheet shows, or any fill's colour.
 
@@ -6050,20 +6050,20 @@ like the others; or the lemon theme around the mark.
 
 ### D152 — Site-analyst.com's four styles, and only those
 
-Asked 25 October 2026: *"remove fuse theme from site and context analysis.
+Asked 25 October 2026: *"remove [the office] theme from site and context analysis.
 its gonna be only those four. give a link on site-analyst.com in explanation
 and in about"*.
 
-**FUSE goes.** The context and site sheets are drawn in Flamingo,
+**The office legend goes.** The context and site sheets are drawn in Flamingo,
 Kingfisher, Heron or Canary -- site-analyst.com's four -- and nothing else.
-FUSE, the office's own legend over the colour aerial that the sheets were
+The office's own legend over the colour aerial that the sheets were
 drawn in before the themes, kept since as a fifth so a saved run would draw
 what it drew, is out of both style rows, both lists in
 `sun_study.site.theme`, the CLI's `--theme` / `--site-theme`, and the MCP
 tool's choices; its retired names `office` and `oatley` go with it. A preset
 that chose it names nothing now and is drawn in the default (Flamingo,
 Heron), and the CLI says so on the way, as it does for any name it does not
-know. The fields' defaults in `Theme` and `SiteLook` were FUSE's values and
+know. The fields' defaults in `Theme` and `SiteLook` were the office legend's values and
 stay as they are -- every theme sets what it draws differently, and the
 drawing code is not touched.
 
@@ -6076,10 +6076,10 @@ of its own, *The sheets' styles*, saying the sheets are drawn in its four,
 ported colour for colour and named as it names them, with the address under
 it as the registers' terms are.
 
-**Tests.** The drawing tests that read their colours off FUSE now read them
+**Tests.** The drawing tests that read their colours off the office legend now read them
 off Heron's palette (the context sheet, the worksheet through the add-on,
 the site's dimensions) or Kingfisher's (the neighbours as fills); the tests
-of FUSE alone -- the names on the map, the zigzag on the road's own line --
+of the office legend alone -- the names on the map, the zigzag on the road's own line --
 are gone.
 
 *What this does not change:* the four styles, their colours or defaults, or
@@ -7718,7 +7718,7 @@ APPLICATION > SHADOW DIAGRAMS`.
 
 **What was wrong.** Three things. The subset was found by its name, and
 the first of a name won: that book has a `UNIT TYPES` under the DA and
-another under Marketing, and two `TEMPLATE`s under `FUSE TEMPLATE`. The
+another under Marketing, and two `TEMPLATE`s under the office's `TEMPLATE` subset. The
 window listed the names sorted, so it could not say which. The sun views,
 the site and the yield made sheets and filed none of them, whatever General
 said. And `MoveNavigatorItem` was sent without a neighbour, which puts a
@@ -8246,6 +8246,107 @@ answering. A wrong result that looks right is worse than a missing one.
 Not tried in Archicad: the user asked for fixes in code without runs in the
 live model.
 
+### D225 — A hatch line that grazes a corner is left out
+
+Met 9 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the sample project: the context sheet was drawn, and the site sheet stopped
+at `CreatePolylines failed for some elements: Failed to create new
+PolyLine`. The zoning hatch on that sheet had 31 lines of two points about a
+tenth of a millimetre apart: hatch lines that only grazed a corner of a zone,
+clipped to slivers. The clip kept any piece over a micrometre, Archicad
+refuses one that short, and one refusal fails its batch of 500 and the run
+with it.
+
+**The hatch.** `_hatch_segments` leaves out a piece shorter than `shortest`.
+The drawing passes a fifth of a millimetre on paper (`SHORTEST_STROKE_MM`),
+in its own metres -- 0.12 m on the ground at 1:600 -- and never less than
+`SHORTEST_LINE_M`. A stroke that short shows as nothing at any scale.
+
+**The writer.** Both writers, the worksheet's and the layout's, send each
+line through `_polyline` first: a point that all but repeats the one before
+it is dropped, and a line with fewer than two points left is not sent.
+`SHORTEST_LINE_M` is half a millimetre in the database's own metres, ground
+or paper, clear of the tenth Archicad refuses. Whatever else makes a sliver
+later costs a line nobody would see, not the sheet.
+
+
+### D226 — A run's lines go in its structured result too
+
+Met 9 December 2026, when an assistant in Claude Code asked the Loriini
+server for `loriini_help archicad-run` to zone the sample project for the
+apartment solar run. It got back `{"exit_code":0,"lines":141,"stopped":false}`
+and no help, and had to run `sun-study archicad-run --help` itself.
+
+**Why.** Every command tool answers with two things: the text (the command,
+its exit code and its last lines) and a structured result. The structured
+result held only the exit code, the line count and whether it was stopped.
+A client that is given structured content may show only that, and Claude
+Code does. So an agent there never saw the help it asked for, nor the last
+lines of a study, which is where a run says what it made or why it stopped.
+
+**Now.** The structured result carries `output`, the same text the text
+block carries. Nothing that read `exit_code`, `lines` or `stopped` changes.
+\n
+
+
+### D227 — The generator's new styles: Heron in black and one colour, Kingfisher's dots
+
+9 December 2026. The site-analysis generator (`au-site-analysis`, the
+TypeScript one the themes come from) changed how Heron and Kingfisher look;
+the sheets drawn into Archicad follow it.
+
+**Heron's site sheet** is black, white and one yellow-orange
+(`HERON_ACCENT`, #e8962e). Its palette is `HERON_MONO`, a copy of Heron's
+with greys for colours, which `SiteTheme.palette` hands the site sheet; the
+context sheet keeps the office palette. The photograph is grey all over, the
+site's part too, spared only the veil (`toned(..., keep_grey=True)`, saved as
+`-mono74`). Every zone is an empty fill with a black hatch of its category's
+own (`Category.hatch`: lines, dots or cross, their spacing and lean -- R2
+wide, R4 close, industrial rising, water flat) inside a 0.6 mm black line; no
+tint under it. Contours are dotted at 0.7 mm; footprints, crowns, strands and
+words black; the site, its levels and dimensions in the yellow-orange; the
+lot lines 0.3 mm, black at 60 %.
+
+**Kingfisher's context sheet** marks the site as the generator's `siteMark`
+does: a white contour round the lot and its buildings, the lot in a tenth of
+the terracotta (#c8553a) inside a fine dash-dot line of it, and each
+building on it white, hatched in the terracotta, falling. Its grounds are
+dots (`ground_dots_mm`): each zone on white, a field of dots in its family's
+strong colour, as dense as the tint it replaces is dark
+(`ground_density`, 0.25 to 0.62); water stays flat.
+
+**Kingfisher's site sheet** lays the site's tint with the zones, under the
+buildings; draws the buildings white in a vivid line of their family's
+colour (`vivid`) with a fine rising hatch; and draws the sun's and the winds'
+crescents as the generator's dithered bitmap: thin at their points and
+densest at noon, the sun's dots in five steps from the band's end colour to
+its noon colour.
+
+**Flamingo** is as it was, except that a texture now leans the generator's
+way by default, falling to the right; a building's hatch is asked to rise.
+
+**How Archicad draws what SVG does.**
+
+- *Dots.* A field of dots is rows of the dotted line type, spaced so that the
+  share of paper they cover matches the dither's (`dot_field`). The API has
+  no `GetLineAttributes` (error 2002), so the dotted line's period is taken
+  as 1.2 mm, as `_line_fills` already takes it; a project whose dotted line
+  differs draws its grounds a little lighter or darker, not wrong.
+- *Bitmaps.* A crescent's dots are one small hexagon fill each, kept by a
+  4×4 Bayer dither (`_dither`) -- the only way to vary density along a
+  shape. That is many fills: the sample's Kingfisher site sheet makes about
+  20,000 for the sun and 7,000 for the winds. The colour comes in five steps
+  so the sheet's pens are not spent on a gradient.
+- *A white contour.* Lines always lie over fills, so the contour is a white
+  fill grown round the shape and laid under it, with every line beneath it
+  cut away (`_cut_under`).
+- *Opacity* is the colour blended toward white, as everywhere else (D139).
+
+**A site across two zones** is now cut out of each (`_less`). It was cut
+only out of the zone holding its middle; the sample's site spans two, and
+the other's hatch ran over its photograph.
+
+
 ### D228 — The renovation filter is chosen in the Model section, and Proposed can have its own
 
 Asked on 9 December 2026, looking at the Shadow diagram panel: "what if proposed
@@ -8294,3 +8395,435 @@ unverified: that `SetActualRenovationFilter` with the 3D window in front sets
 that window's filter, and that the rebuild then takes it in. The first run that
 sets a filter should compare the export's element count with that filter shown
 by hand in the 3D window.
+
+
+### D229 — A shadow drawing's scale can be chosen
+
+Asked 9 December 2026: *"loriini kind of tends to pick wrong scale
+sometimes. for example in darlinghurst it picked 1:1000 scale instead much
+better 1:500. maybe add option to select the scale for drawings"*.
+
+The shadow diagram is fitted (D143): the largest standard scale at which
+everything the plans show fits a cell of the sheet. Everything includes the
+survey's terrain and the modelled neighbours, so at Darlinghurst it was
+1:1000 where the office reads its shadow sheets at 1:500. The fit stays the
+default; now it can be overruled wherever the person draws from.
+
+**The window.** The Shadow diagram panel and the Every hour panel each have
+a **Scale** row: *Fit the sheet*, or a standard scale from 1:200 to 1:2500.
+*Fit the sheet* sends nothing. A scale is sent as its denominator: the
+diagram's as `--scale`; the every-hour drawing's as `--drawing-scale` to
+`shadows`, or as `--every-hour-scale` when the drawing is read out of the
+diagram's documents. Both are saved with the settings, and the sheets panel
+shows the chosen scale.
+
+**The command.** `shadow-plans --every-hour-scale` is new; the every-hour
+drawing read out of the documents was always fitted. `--scale` and
+`shadows --drawing-scale` were already there.
+
+**The agent.** `shadow_every_hour` takes `scale`, and `site_analysis` takes
+`site_scale` beside the context sheet's `scale`. The shadow diagram's
+`scale` already existed; its description now says what the fit takes in, so
+the agent asks for a scale when the person has one.
+
+A drawing at a closer scale than the fit is cut to its cell around the
+middle of what the plans show, as the sun views are (D143). What the fit
+measures is unchanged: fitting to the site or to the shadows instead is
+another decision.
+
+
+### D230 — The site analysis asks site-analyst.com's copies first
+
+Asked 10 December 2026: *"we save quite significant amount of data on our
+server. it would be good to fetch the data directly from our server"*.
+
+The server behind site-analyst.com keeps its own copy of every register the
+sheets are drawn from, refreshed on a schedule: the 104 ArcGIS layers its
+sheets read (the cadastre, addresses, roads, contours, every planning control,
+the heritage registers, the City of Sydney's contours and trees), an Overpass
+holding all of New South Wales, a Valhalla built from the same extract, and
+Overture's buildings for the state. On 10 December that was 21 million
+features, all copied. Loriini asked the publishers' own services for the same
+things, one at a time, through their bad hours. Now it asks the server first
+(`sun_study.site.ours`), and the publishers only for what the server does not
+hold.
+
+**Who may ask.** The person chose the Loriini licence: every request carries
+the computer's lease (D125) as `Authorization: Loriini-Lease <lease>`, and the
+server checks its Ed25519 signature against the public key Loriini pins, under
+the lease's own domain tag. No new account, nothing to type. A computer with
+no lease, a refused one, or one out of force asks nothing and reads the public
+services as before. The lease names a licence and a hashed computer, nothing
+about a project.
+
+**What is asked, and where it lands.** The contract (v1) has five addresses
+under `https://site-analyst.com/api/data`:
+
+- `GET /api/data` -- what the server holds: its layers with the day each was
+  copied, and whether it has Overpass, Valhalla and which Overture release.
+  Asked once and believed for an hour. A layer it does not list is asked
+  about once all the same: the server declines at once and notes the layer
+  for its copier, so a layer only Loriini reads is copied too. Every later
+  question about it goes straight to its service.
+- `POST /layer` -- one ArcGIS question (`arcgis.py`'s four: by extent, by
+  point, by points in degrees, by clause), answered from the copy. The answer
+  is put into the shapes the service's Esri answer is read into -- every ring
+  in one `Polygon`, every path in one `MultiLineString` -- so nothing
+  downstream can tell which answered.
+- `POST /overpass` -- an Overpass query, to the server's own Overpass, before
+  `OVERPASS_LOCAL` and the mirrors; cached and checked for a cut-short answer
+  as the mirrors' are.
+- `GET /isochrone` -- the walking catchments, from the server's Valhalla.
+- `GET /buildings` -- Overture's buildings in a box, from the server's copy of
+  the release. DuckDB is not needed for this, so a packaged Loriini without it
+  now gets Overture's footprints and heights when the server answers.
+
+The aerial stays on SIX Maps: the server does not copy imagery.
+
+**When the server says no.** It never asks a public service on Loriini's
+behalf; it answers or it says why not. A 404 that says *declined* -- no copy
+that can answer this question: a box outside its extract or wider than it
+answers, a clause its copy cannot read, too many features, a catchment too
+small to trust -- sends that one question to the publisher, and so does a
+400. A 503 means that kind of copy is down or not set up (its Overpass
+rebuilding), so that kind goes to the public services for ten minutes. A
+401, a 429, a 404 or 405 that declines nothing (an address this server does
+not have: one older or newer than this Loriini), any other error or no answer
+at all leaves the whole server alone for ten minutes (or as long as a 429
+asks), said once in the run's log. A dead server costs one ten-second wait for
+the first question, not one per layer. Four requests go at once at most: a run
+fetches eight at a time and the server allows six per licence.
+
+**What is not sent.** The server lists its layers' addresses with the host in
+lower case and no trailing slash or query; Loriini compares them the same way
+(and in one case throughout, since services spell paths in either). It also
+says its limits, and a question it would decline is not asked: an Overpass
+query naming no box or a box wider than `overpassSide`, a buildings box wider
+than `buildingsSide`.
+
+**What the log says.** Each run starts with one line: *data: site-analyst.com's
+copies first (104 layers, as of 7 Dec 2026 to 10 Dec 2026 and OSM, walking
+catchments, Overture buildings); the public services for anything it lacks*,
+or why the public services are used. A site analysis is three runs in a row,
+so the line is said again only when it changes.
+
+**Credits** are unchanged: a copy is its publisher's data, and the sheet
+credits the publisher (`sources`). site-analyst.com is owed nothing for
+holding it, and stays in `NOT_A_SOURCE`. The Valhalla credit still names
+FOSSGIS's server, which answers whenever the server's own cannot; it now
+over-credits a run the server answered, which costs nobody anything.
+
+**Beyond the contract.** The breaker rests for ten minutes rather than for
+the rest of the process, because the window is one process all day.
+`LORIINI_DATA_SERVER` names another server (a test one, or the office's) or
+turns this off with `off`. The tests turn it off for every test but their
+own (`tests/conftest.py`), since a developer's computer holds a real lease.
+
+Not yet tried against the live server: the endpoints were built the same day
+in au-site-analysis, to the same contract.
+
+### D231 — Overture's release is asked of the bucket, not pinned
+
+10 December 2026. A test run in the TEST project for 183 Victoria Rd,
+Marrickville, found no Overture buildings: the pinned release, 2026-09-23.1,
+was gone from the bucket ("No files found"), and the Azure mirror refused the
+handshake on this computer. The run went on with OpenStreetMap's, as it is
+meant to, but every Loriini had lost Overture's footprints without a word
+beyond that line. Overture keeps only its last two releases or so; a pinned
+name goes stale within a few months.
+
+Now `overture.release()` asks the bucket's own listing which releases it holds
+and reads the newest, as au-site-analysis's copier does
+(`src/py/overture_copy.py`). The answer is kept for a day beside the cached
+buildings. A scan that finds no files asks again at once and reads the newer
+release when there is one. `OVERTURE_RELEASE` still names one outright; when
+the listing cannot be read, the last release asked is read, however old, and
+only then `RELEASE`, now 2026-11-18.0. Cached buildings are keyed by the
+release they came from, as before.
+
+DuckDB's progress bar is turned off: it wrote a few hundred lines of bars into
+the run's log.
+
+Tried live: the Marrickville box gave 169 buildings, 124 with a height, from
+2026-11-18.0 in 78 s. Not changed: the Azure mirror's certificate failure,
+which is DuckDB's own curl on this computer, not the release.
+
+### D232 — A fill cut to the window loses its spikes, and a refused fill is named
+
+Met 10 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the office's test project in every style: each context sheet said `Archicad
+refused 1 fills; they are left out of the sheet.`, as the sample project's
+had on 9 December, and nothing said which.
+
+**The cause.** Replaying the saved Flamingo and Kingfisher bundles offline,
+and checking every fill as Archicad would, found one fault in each: the same
+fill, the SP2 Infrastructure zone, nine vertices and 900 m². Its outline ran
+up the window's right edge to the window's top corner and straight back down
+the same edge, so the corner was the tip of a spike of no width. Cutting a
+long zone that leaves the window and comes back makes such spikes
+(Sutherland–Hodgman runs the cut along the window's edge), and `_loops` is
+there to split them off: `_pinched` snaps a vertex lying on an edge onto it,
+and the ring is split at the snap. But it took one near-touch at a time,
+starting again from the top, and gave up after eight. The SP2 zone was cut
+to a ring of several hundred vertices with more than eight, and the spike's
+was never reached.
+
+**The repair.** `_pinched` walks the ring taking every near-touch in order,
+and walks again until a walk finds none. Then `_polygons`, which every fill
+goes through on its way to Archicad, takes any spike off what is left
+(`_despiked`): a vertex whose two neighbours lie the same way from it, the
+nearer within `SPIKE_M`, a tenth of a millimetre, of the line to the
+farther. A vertex the outline passes straight through stays. The 3D model's
+rings are not touched.
+
+Replayed with the old code and the new, the SP2 fill is the only one that
+changed on either style's context sheet (2,947 and 2,964 fills): it lost its
+spike's tip and kept its area. Every fill of both site sheets (446 and
+28,383) came out the same.
+
+**The note.** A refused fill was counted and no more. Now each is described
+(`_refusal`): its ID, its layer, its vertices, its outline's area, and the
+first line of Archicad's answer. The note names the first two, as `Archicad
+refused 1 fill; they are left out of the sheet: 'SA INFRASTRUCTURE FACILITY
+(SP2)' on Land Use, 9 vertices, 899.7 m2: …`. A fill refused on a layout,
+in the legend or a table, was passed over without a word; it goes in the
+run's notes the same way.
+
+### D233 — The sheets read on the screen as the web's do on paper
+
+Asked for (10 Dec 2026), after the four styles were drawn into a test file
+for 183 Victoria Rd, Marrickville and laid beside site-analyst.com's own
+sheets for the same address: *"Flamingo looks too patchy. a lot of lines
+hatching over each other. ease up on that. thickness for some lines is not
+right. the solar path appears too thin. the kingfisher is too patchy. simply
+can't read in that. building fills are missing and outlines. the heron site
+analysis has issue. the sun symbol is overlaid in map. it should not. also
+the trees should be black, not green. canary is ok, just the sunpaths are too
+thin"*.
+
+D227 took the generator's numbers. What it could not take is how a browser
+draws them: a line a fifth of a millimetre wide is thinned to a grey there,
+and Archicad draws every line a full pixel in its full ink, and a pen's
+weight only with True Line Weight on. So the same numbers gave a heavier
+sheet with thinner marks.
+
+**Heavy lines are fills.** `Drawing.stroke` draws a line as the fills that
+make it its width: whole, in dashes that run on round a corner, or in round
+dots. Flamingo's sun paths are the generator's 1.3 mm dashes (7 and 3.5) and
+1.6 mm dots every 3, and the winds' ring the same 1.3 mm; they were 0.5 mm
+polylines. Canary's ring is 0.7 mm and its two paths 1.0 mm, a little over
+the generator's 0.6 and 0.7, which is what was asked. The discs' paths
+(0.9 mm) are fills too.
+
+**The marks cover the map.** Every line drawn before the suns, the winds and
+the paths is cut where it runs under one of their shapes, as lines are cut
+under a roof (D155): Heron's white crowns had the zones' hatches drawn
+through them. Not under Kingfisher's bitmaps, which the map is meant to show
+between.
+
+**Kingfisher's grounds are flat.** The generator dithers each ground into
+dots; here they were rows of a dotted line, 33,000 on one sheet, and read as
+stripes. The pale tint the dots stand for is laid instead
+(`ground_dots_mm` unset; a theme that sets it still gets dots). **Its
+buildings are filled** in the strong colour of the ground they stand on,
+inside a 0.4 mm white edge, as the generator's are (`buildings="colour"`);
+they were white in a white line on a white ground, which is nothing.
+
+**Flamingo is eased.** A building's hairline is the ink of its own ground
+(an institution's parcel before the zone) at 0.6 (`ROOF_EDGE_STRENGTH`),
+not the cadastre's grey on every ground. The faint cadastre is the generator's: its ink at half
+(`LOT_STRENGTH`). A texture's ink is laid at 0.4 toward its own tint
+(`TEXTURE_STRENGTH`; the generator's 0.8 is under a browser's thinning). A
+zone's texture is cut under an institution's ground on every paper sheet,
+not only a dotted one.
+
+**A white road has a border** (asked for the same evening: *"roads should
+have some visible outline in all styles. in kingfisher the road is only
+fill"*). On the paper context sheets each road's strip is outlined in the
+rule grey at 0.85 (Kingfisher's road ink is too pale to see), a hand's width outside the white, and the outline is cut
+wherever it runs inside another road's strip, so junctions stay open. The
+aerial sheets draw no roads: the photograph shows them.
+
+**Canary's sun is larger and heavier** (*"the canary has very small sun. the
+line of the canary sun should be thicker"*): a 3.6 mm disc for the
+generator's 2.4, its edge and its rays 1 mm, in fills.
+
+**Heron's trees are black**: a grey canopy, black edge and trunk. The
+generator draws them teal in every style, Heron too, so this is the one
+place the sheet now differs from the web's on purpose.
+
+Not done: the other fine lines keep their pens' weights, so with True Line
+Weight off a building's outline or a site boundary is still a hairline on
+the screen and its weight on paper.
+
+### D234 — The summary of controls stands in the middle of its sheet
+
+Asked for (10 Dec 2026): *"the summary of controls could sit better there.
+its very close to borders ... give it more space"*.
+
+The table hung 15 mm in from the top-left corner of the sheet's usable
+area, against the border, its rules sitting on its words. It now stands in
+the middle of the usable area up and down, 50 mm or more clear of the edges
+where the sheet allows, and a little left of the middle across (*"just
+shift it to the left a little"*): 36% of the room beside it is on its left.
+
+**Its rows are taller**: 13 mm at the least for 7.6, a section's 15 for 9.6,
+the words 8 mm under the rule above them, lines of one row 5.6 mm apart.
+
+**Its text is the size it was** (3.9 mm). A first try enlarged the whole
+table to fill the sheet, to 1.6 times; on an A1 that was 5.7 mm text, and
+the answer was *"this is too much i think. also font could be smaller. but
+the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
+1 for whoever wants it larger. On a sheet too small for the margin the
+margin gives way, then the table shrinks, to half at the least.
+
+### D235 — Cancelling never depends on loriini.app
+
+Asked 5 December 2026, five days before the vendor's own A$75 subscription
+renewed and after trying to cancel it from Link: *"subscribers must be able
+to cancel without loriini.app"*, and as the goal, *"A subscriber can always
+cancel, or change the card or seats, through Stripe's hosted customer
+portal, which keeps working when loriini.app or the licence service is down.
+Every surface points at it: the site, the emails, the licence messages and
+Stripe's own emails."*
+
+**What was there.** Nothing a subscriber could reach. Link (app.link.com >
+Recurring) offers *Manage at Loriini.app* and *Contact business* and no
+cancel button, because these are ordinary Stripe subscriptions and not ones
+sold through Link: cancelling is the merchant's to provide. Sign in on the
+front went to the prices, the fourth placeholder of D166, never filled.
+The prices and clause 3 of the terms both said seats, the card and
+cancelling are "in the customer portal", linked from nowhere. The key's
+email said nothing of it. So the only way out was to write to
+hi@loriini.app, and after that a chargeback: the terms promised something
+the site did not deliver.
+
+**The portal is Stripe's, and is named by Stripe's own address.** The
+customer portal's login link (`https://billing.stripe.com/p/login/...`) is
+on Stripe's servers: a subscriber signs in with an email address and a code
+Stripe sends, and cancels, with nothing of ours running. Everything that
+can be read while the site is down names that address outright: the key's
+email (`licence_issue.email`, to a licence Stripe bills and not to a trial,
+a complimentary licence or one paid by invoice, which have no account
+there), the service's `portal` setting, which the lapsed and failed-payment
+sentences carry into the program (`decide`), and Stripe's own receipts,
+which carry the link once it is active. Going through `loriini.app/account`
+in any of these would put our site back between a subscriber and the cancel
+button.
+
+**On the site, the same address, and `/account` beside it.** Sign in, a
+line under the prices ("Already subscribed?") and the clause in the terms
+link the portal directly. `loriini.app/account`, with `/manage` and
+`/cancel`, goes on to it with a 302, not a 301, which a browser would keep
+after the address changed. That one is for Stripe's public details, where a
+business gives a website and Link's *Manage at Loriini.app* may take its
+address from, and for anything printed: an address of our own that can be
+pointed elsewhere in one line.
+
+**Cancelling is at the period's end.** The portal is set to cancel at the
+end of the period paid, as the terms say. Stripe then sends
+`customer.subscription.updated` with `cancel_at_period_end`, the service
+drops the licence's grace, every lease in the last fortnight says the day
+it ends, and it lapses on that day.
+
+**Held to it.** `tests/unit/test_site_portal.py`: Sign in is a Stripe login
+link, no page sends Sign in to the prices, the portal is linked where it is
+named, nginx redirects `/account` with a 302, and the four files name one
+address. The *Website* workflow will not put up a site whose link is still
+the placeholder, checks after a deploy that `/account` goes on to Stripe,
+and gives the service the same address as its `portal` setting, so the
+admin token need be on no computer for it.
+
+**Not done: Stripe Managed Payments ("Sold through Link").** That would put
+a cancel button in Link itself. It also makes Link the merchant of record,
+which changes who charges the tax, the fees, and whose terms the sale is
+under. It is the vendor's to decide and nothing here builds towards it.
+
+*What this does not change:* what a cancellation does to a licence, which
+the service already did; the payment links; and a licence paid by invoice,
+which is still ended by writing to hi@loriini.app.
+
+### D236 — The lease goes to site-analyst.com and nowhere a redirect points
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+`urllib` follows a redirect with every header of the request, `Authorization`
+included, to whatever host and scheme the redirect names. A request to
+site-analyst.com carries the computer's licence lease (D230), so a redirect
+from it, for whatever reason, would have sent the lease on as well.
+
+`http.fetch` takes `follow_redirects`, true as before for every public
+service, and `ours` asks with it false. A redirect is then a refusal with its
+3xx status, and the server is left alone for ten minutes like any other
+unexpected answer, so the run reads the public services. The server answers
+its own address directly today (a 401 without a lease, checked live), so
+nothing changes for a run that works.
+
+To reverse: drop `follow_redirects=False` from `ours._ask`.
+
+### D237 — Only a dated Overture release is taken for the newest
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+D231 read the newest name the bucket lists under `release/`, by sorting the
+names as text. A name of another shape -- a beta, as Overture published in
+2024 (`2024-04-16-beta.0`) -- sorts after an older full release of an earlier
+day, and so did `.10` before `.9`. Only names shaped `YYYY-MM-DD.N` are now
+read, ordered by day and then by the number as a number.
+
+To reverse: the pattern and `_release_order` in `overture._listed`.
+
+### D238 — The earlier output is not renamed onto names already in use
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+Keeping the earlier output (D223) renames it under a second prefix, proposed
+free or typed by the person. A typed one was checked only against the run's
+own prefix, so a name already in the project -- `Shadow 2 |` from a run named
+afresh, or last month's `Shadow old |` -- was accepted. The views and layouts
+would have been renamed into that set, and the attributes, refused for their
+duplicate names, left behind: two sets mixed, and a later run under that
+prefix building over both.
+
+A typed name that the project already uses is now replaced by the proposed
+one, which is free, and the run says so, as it already did for a name that
+would still be found. Naming this run's output afresh already warned of the
+same thing and builds over it on purpose; that is unchanged.
+
+To reverse: the check after `_other_prefix` in `cli._settle_existing`.
+
+### D239 — Every practice pays from 1 April 2027
+
+15 December 2026. Asked: *"after a new year i want to change terms ... 3 months
+after new year will be loriini charged for every company"*, and the firm the
+tool began in is no longer named anywhere in the app, the repository or the
+website.
+
+**The source licence.** LICENSE clause 1 no longer grants free internal use
+to one named firm. Loriini may be used only under a paid licence: a
+subscription from loriini.app on its terms, a trial key, or a licence agreed
+in writing. Clause 2 ends any no-charge use given before 2027, under the
+earlier LICENSE or otherwise, at the end of 31 March 2027. Modifying the
+source now needs written permission too, since the internal-use grant that
+allowed it is gone. The MIT clause for versions before 25 August 2026 is
+unchanged.
+
+**What the window says.** The keyless build's short licence (`SUMMARY`) says
+a paid licence is needed and that earlier no-charge use ends on the day the
+full licence names. It still names no date: the summary's silence about
+2027 (`test_licence`) is kept.
+
+**Complimentary licences.** `--complimentary` still issues an online licence
+that is never refused for payment, but it is now given a last day with
+`scripts/licence.py paid <number> --to 2027-03-31`. After that and its grace
+the service refuses it as a lapsed subscription, and the practice buys a
+subscription at loriini.app like any other.
+
+**The name.** Test fixtures and examples use *Example Architects* and
+`office@practice.example`; the office's manual and legend are called that.
+Earlier entries here are reworded to match. The name stays in git history.
+
+*What this does not change:* the subscription terms at loriini.app/terms.html,
+prices, keys, leases or the build's own term.
+
+To reverse: LICENSE clauses 1 and 2, `licence.SUMMARY`.

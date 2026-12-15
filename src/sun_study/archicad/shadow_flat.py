@@ -251,12 +251,14 @@ class EveryHour:
     row's own shadow at every hour, as fills on the floor plan.
 
     ``only`` makes that drawing and no diagram; ``colour`` is red or blue;
-    ``storey`` is the storey whose plan it is drawn on.
+    ``storey`` is the storey whose plan it is drawn on; ``scale``, its
+    drawing's scale, or None to fit its shadows to the sheet (D229).
     """
 
     only: bool = False
     colour: str = "red"
     storey: int = 0
+    scale: float | None = None
 
 
 # -- geometry: nothing here asks Archicad anything ---------------------------

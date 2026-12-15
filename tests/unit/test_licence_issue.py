@@ -128,7 +128,7 @@ def _key_lines(text: str) -> str:
 
 def _order_and_key() -> tuple[licence_key.LicenceKey, str]:
     return licence_issue.issue(
-        licence_issue.Order(email="office@fuse.example", holder="Fuse Architects", seats=12),
+        licence_issue.Order(email="office@practice.example", holder="Example Architects", seats=12),
         bytes(range(32)),
         serial=42,
         today=dt.date(2026, 9, 29),
@@ -140,10 +140,10 @@ def test_the_email_carries_the_key_whole_and_says_how_to_install_it() -> None:
 
     message = licence_issue.email(issued, text, sender="sami@example.com")
 
-    assert message["To"] == "office@fuse.example"
+    assert message["To"] == "office@practice.example"
     assert message["Subject"] == "Your Loriini licence key (licence 0042)"
     body = message.get_content()
-    assert "Hello Fuse Architects," in body
+    assert "Hello Example Architects," in body
     assert "licence 0042, for 12 people, and it works until 5 October 2027" in body
     assert "a new key comes by email before this" in body
     assert "Loriini.exe licence <the key>" in body
@@ -160,7 +160,7 @@ def test_the_draft_opens_as_an_unsent_message() -> None:
     reopened = email.message_from_bytes(raw, policy=policy.default)
 
     assert reopened["X-Unsent"] == "1"
-    assert reopened["To"] == "office@fuse.example"
+    assert reopened["To"] == "office@practice.example"
     assert "X-Unsent" not in message, "the message itself is left as it was"
 
 
@@ -219,9 +219,9 @@ def test_keygen_then_issue_makes_a_key_the_build_accepts(
             "--signing-key",
             str(private),
             "--email",
-            "office@fuse.example",
+            "office@practice.example",
             "--holder",
-            "Fuse Architects",
+            "Example Architects",
             "--seats",
             "12",
             "--eml",
@@ -233,7 +233,7 @@ def test_keygen_then_issue_makes_a_key_the_build_accepts(
     said = capsys.readouterr().out
 
     assert code == 0, said
-    assert "Issued licence 0001, Fuse Architects (office@fuse.example), 12 seats" in said
+    assert "Issued licence 0001, Example Architects (office@practice.example), 12 seats" in said
     assert (private.parent / "licences.csv").is_file()
     assert b"X-Unsent: 1" in draft.read_bytes()
 
@@ -245,7 +245,7 @@ def test_keygen_then_issue_makes_a_key_the_build_accepts(
     monkeypatch.setenv("APPDATA", str(tmp_path / "buyer"))
     installed = licence.install(_key_lines(content.get_content()))
     assert installed.serial == 1
-    assert installed.holder == "Fuse Architects"
+    assert installed.holder == "Example Architects"
     # And the next order gets the next number.
     assert licence_issue.next_serial(private.parent / "licences.csv") == 2
 
@@ -276,7 +276,7 @@ def test_show_says_what_a_key_is_for_support(
     _issued, text = _order_and_key()
 
     assert script.main(["show", *licence_key.lines(text)]) == 0
-    assert "licence 0042, Fuse Architects" in capsys.readouterr().out
+    assert "licence 0042, Example Architects" in capsys.readouterr().out
     assert script.main(["show", text[:-5]]) == 1
     assert "not the whole key" in capsys.readouterr().out
 
@@ -312,7 +312,7 @@ def test_each_kind_of_key_ends_where_its_kind_says(
 
 def test_an_online_keys_email_says_there_is_no_new_key_to_come() -> None:
     issued, text = licence_issue.issue(
-        licence_issue.Order(email="office@fuse.example", holder="Fuse", online=True),
+        licence_issue.Order(email="office@practice.example", holder="Example", online=True),
         bytes(range(32)),
         serial=5,
         today=dt.date(2026, 9, 29),
@@ -321,6 +321,36 @@ def test_an_online_keys_email_says_there_is_no_new_key_to_come() -> None:
     assert "for as long as the subscription runs" in body
     assert "there is no new key" in body
     assert "a new key comes by email" not in body
+
+
+def test_the_email_says_where_to_cancel_to_a_subscriber_and_to_nobody_else() -> None:
+    """D235: Stripe's portal, for a subscription; left out for a trial, for a
+    licence that never lapses, and when there is no portal to name."""
+    portal = "https://billing.stripe.com/p/login/test_abc123"
+
+    def body(*, portal: str = portal, **order: Any) -> str:
+        issued, text = licence_issue.issue(
+            licence_issue.Order(email="office@practice.example", holder="Example", **order),
+            bytes(range(32)),
+            serial=5,
+            today=dt.date(2026, 9, 29),
+        )
+        said = licence_issue.email(issued, text, sender="sami@example.com", portal=portal)
+        return str(said.get_content())
+
+    for subscribed in (body(online=True), body()):
+        assert "To change the card or the number of seats, or to cancel" in subscribed
+        # On a line of its own, so that no full stop is taken into the link.
+        assert f"\n    {portal}\n" in subscribed
+        assert subscribed.index(portal) < subscribed.index("Keep this email")
+    for other in (
+        body(online=True, portal=""),
+        body(online=True, portal="  "),
+        body(trial=True),
+        body(online=True, complimentary=True),
+    ):
+        assert "billing.stripe.com" not in other
+        assert "customer portal" not in other
 
 
 def _vendor(monkeypatch: pytest.MonkeyPatch, running: Any, *arguments: str) -> tuple[int, str, str]:
@@ -358,9 +388,9 @@ def test_the_vendor_issues_through_the_service_and_looks_it_up(
         served,
         "issue",
         "--email",
-        "office@fuse.example",
+        "office@practice.example",
         "--holder",
-        "Fuse Architects",
+        "Example Architects",
         "--seats",
         "12",
         "--online",
@@ -372,7 +402,7 @@ def test_the_vendor_issues_through_the_service_and_looks_it_up(
     )
     assert code == 0, err
     assert (
-        "Issued licence 0001, Fuse Architects (office@fuse.example), 12 seats, renewed online."
+        "Issued licence 0001, Example Architects (office@practice.example), 12 seats, renewed online."
         in out
     )
     assert "Emailed by the service." in out
@@ -381,7 +411,7 @@ def test_the_vendor_issues_through_the_service_and_looks_it_up(
 
     code, out, _err = _vendor(monkeypatch, served, "status")
     assert code == 0
-    assert out.startswith("0001  Fuse Architects")
+    assert out.startswith("0001  Example Architects")
     assert "12 seats" in out and f"paid to {paid_to.isoformat()}" in out
 
     code, out, _err = _vendor(monkeypatch, served, "status", "1")

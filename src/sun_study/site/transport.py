@@ -2,8 +2,10 @@
 
 TfNSW is authoritative for stops but needs a free key from
 opendata.transport.nsw.gov.au in ``TFNSW_API_KEY``; without one the OSM stops
-that came with the route query stand in. Valhalla's public server is shared
-infrastructure: one request per run, generous timeout.
+that came with the route query stand in. The isochrones come from
+site-analyst.com's own Valhalla when it holds New South Wales (``ours``, D230),
+and otherwise from Valhalla's public server, which is shared infrastructure:
+one request per run, generous timeout.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Any
 
+from sun_study.site import ours
 from sun_study.site.geo import Extent, Point, mercator_to_lonlat
 from sun_study.site.http import fetch, get_json
 from sun_study.site.osm import Stop, cluster_stops
@@ -95,13 +98,15 @@ def isochrones(lon: float, lat: float, minutes: tuple[int, ...] = (5, 10)) -> li
         "contours": [{"time": m} for m in minutes],
         "polygons": True,
     }
-    body = fetch(
-        f"{VALHALLA}?json={urllib.parse.quote(json.dumps(request))}",
-        attempts=4,
-        timeout=60.0,
-        label="isochrones",
-    )
-    data = json.loads(body.decode("utf-8"))
+    data = ours.isochrone(request)
+    if not data or not data.get("features"):
+        body = fetch(
+            f"{VALHALLA}?json={urllib.parse.quote(json.dumps(request))}",
+            attempts=4,
+            timeout=60.0,
+            label="isochrones",
+        )
+        data = json.loads(body.decode("utf-8"))
     found: list[Isochrone] = []
     for feature in data.get("features") or []:
         geometry = feature.get("geometry") or {}

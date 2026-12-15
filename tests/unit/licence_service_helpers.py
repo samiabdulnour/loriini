@@ -55,8 +55,8 @@ class Running:
 
     def issue(self, **order: Any) -> Licence:
         """A licence issued by the service, as the vendor's script would."""
-        order.setdefault("email", "office@fuse.example")
-        order.setdefault("holder", "Fuse Architects")
+        order.setdefault("email", "office@practice.example")
+        order.setdefault("holder", "Example Architects")
         order.setdefault("online", True)
         return self.service.issue(licence_issue.Order(**order))
 

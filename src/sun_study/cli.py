@@ -4811,6 +4811,15 @@ def _settle_existing(connection: ArchicadConnection) -> None:
         raise typer.Exit(code=asking.CANCELLED_EXIT)
     if mode == "rename-old":
         target = _other_prefix(prefix, typed, old)
+        if target != old and any(existing.carries(name, target) for name in found.names):
+            # Renamed onto names already in use, the earlier set would be
+            # mixed into another one (D238): the proposed name is free.
+            typer.secho(
+                f"  '{target} ...' is in the project already, and the earlier output "
+                f"would be mixed into it; using {old!r}",
+                fg=typer.colors.YELLOW,
+            )
+            target = old
         done = existing.rename_aside(connection, found, target)
         typer.echo(f"  set the earlier output aside: {done.done} of {total} renamed '{target} ...'")
         if done.failed:
@@ -5232,7 +5241,7 @@ def _report_zone_layers(connection: ArchicadConnection, found: Sequence[Archicad
     """How many zones sit on each layer, most populated first.
 
     This is what tells a person what to pass to ``--apartment-zone-layer``,
-    and it is the only cheap way to catch the duplication trap. A FUSE-manual
+    and it is the only cheap way to catch the duplication trap. An office-manual
     project carries the apartments on ``06 | Zone.SEPP 65`` and a *duplicate*
     set on ``06 | Zone.Units``; it also carries GFA, NLA and storage zones on
     ``10 | Calc.*``. Counting them side by side shows at a glance which layers
@@ -8841,6 +8850,16 @@ def shadow_plan_documents(
             "--every-hour-storey", help="The storey whose plan the every-hour drawing is on."
         ),
     ] = 0,
+    every_hour_scale: Annotated[
+        float | None,
+        typer.Option(
+            "--every-hour-scale",
+            help=(
+                "The every-hour drawing's scale, e.g. 500 for 1:500. Left out, the largest "
+                "standard scale its shadows fit the sheet at."
+            ),
+        ),
+    ] = None,
     flat: Annotated[
         bool,
         typer.Option(
@@ -9174,7 +9193,10 @@ def shadow_plan_documents(
             ),
             hatches=_row_filters(scenario_fill or [], legend, flag="--scenario-fill", what="FILL"),
             every_hour=shadow_flat.EveryHour(
-                only=every_hour_only, colour=every_hour_colour, storey=every_hour_storey
+                only=every_hour_only,
+                colour=every_hour_colour,
+                storey=every_hour_storey,
+                scale=every_hour_scale,
             )
             if every_hour or every_hour_only
             else None,
@@ -9980,6 +10002,7 @@ def _every_hour_from_documents(
         all_hours=True,
         only_all_hours=True,
         all_hours_extents=dict(drawn.all_hours_extents),
+        all_hours_scale=every_hour.scale,
     )
     typer.echo(built.describe())
     typer.echo(clock.said(f"drew every hour of {designed} on the floor plan"))
@@ -10641,9 +10664,9 @@ def site_analysis(
         typer.Option(
             "--theme",
             help=(
-                "The context sheet's house style: flamingo (paper and four tints), kingfisher "
-                "(the masterplan palette), heron (the office sheet over a grey aerial) or canary "
-                "(heron in the ePlanning zone colours): site-analyst.com's four."
+                "The context sheet's house style: flamingo (paper and four tints), kingfisher (the "
+                "masterplan palette in colour), heron (the office sheet over a grey aerial) or "
+                "canary (heron in the ePlanning zone colours): site-analyst.com's four."
             ),
         ),
     ] = site_theme.DEFAULT_THEME,
@@ -10652,9 +10675,10 @@ def site_analysis(
         typer.Option(
             "--site-theme",
             help=(
-                "The site sheet's house style: heron (grey aerial, crown suns), kingfisher "
-                "(paper, crescent sun paths), flamingo (paper, the office's drawn marks), "
-                "or canary (the classic sheet, one climate circle): site-analyst.com's four."
+                "The site sheet's house style: heron (black and one colour over a grey aerial, "
+                "crown suns), kingfisher (paper, sun paths in dots), flamingo (paper, the office's "
+                "drawn marks), or canary (the classic sheet, one climate circle): "
+                "site-analyst.com's four."
             ),
         ),
     ] = site_theme.DEFAULT_SITE_THEME,

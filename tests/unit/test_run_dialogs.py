@@ -275,3 +275,18 @@ def test_a_notice_offers_stop(root: Any) -> None:
     )
     box._stop()
     assert stopped == [True]
+
+
+@pytest.mark.usefixtures("shadow_run")
+def test_a_name_already_in_use_is_not_where_the_old_set_goes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # ``Shadow 2 |`` is in the project already (D238): renamed onto it, the
+    # earlier set would be mixed into that one.
+    _answered(monkeypatch, tmp_path, Answer("rename-old", "Shadow 2 |"))
+    project = Project()
+    cli._settle_existing(project)  # type: ignore[arg-type]
+    assert "is in the project already" in capsys.readouterr().out
+    names = {p["name"] for c, p in project.calls if c == "RenameDatabase"}
+    assert "Shadow old | 21 Jun" in names
+    assert not any(name.startswith("Shadow 2 |") for name in names)
