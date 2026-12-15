@@ -5578,11 +5578,11 @@ draws the traffic arrows white in every theme, which on the paper themes is
 white on the white road; they are white over the photograph here and stay
 the road grey on paper, where they can be seen.
 
-**Oatley is called FUSE.** Asked the same day: *"call oatley FUSE"*. The
+**Oatley is renamed after the office.** Asked the same day to rename it. The
 theme is the office's own legend, still read off its Oatley (2546) sheet,
 which is where the old name came from. `oatley` and `office` still resolve
 to it on the command line, and a preset saved with "Oatley" in a style row
-draws FUSE.
+draws the office legend.
 
 *What this does not change:* what a sheet shows, or any fill's colour.
 
@@ -6050,20 +6050,20 @@ like the others; or the lemon theme around the mark.
 
 ### D152 — Site-analyst.com's four styles, and only those
 
-Asked 25 October 2026: *"remove fuse theme from site and context analysis.
+Asked 25 October 2026: *"remove [the office] theme from site and context analysis.
 its gonna be only those four. give a link on site-analyst.com in explanation
 and in about"*.
 
-**FUSE goes.** The context and site sheets are drawn in Flamingo,
+**The office legend goes.** The context and site sheets are drawn in Flamingo,
 Kingfisher, Heron or Canary -- site-analyst.com's four -- and nothing else.
-FUSE, the office's own legend over the colour aerial that the sheets were
+The office's own legend over the colour aerial that the sheets were
 drawn in before the themes, kept since as a fifth so a saved run would draw
 what it drew, is out of both style rows, both lists in
 `sun_study.site.theme`, the CLI's `--theme` / `--site-theme`, and the MCP
 tool's choices; its retired names `office` and `oatley` go with it. A preset
 that chose it names nothing now and is drawn in the default (Flamingo,
 Heron), and the CLI says so on the way, as it does for any name it does not
-know. The fields' defaults in `Theme` and `SiteLook` were FUSE's values and
+know. The fields' defaults in `Theme` and `SiteLook` were the office legend's values and
 stay as they are -- every theme sets what it draws differently, and the
 drawing code is not touched.
 
@@ -6076,10 +6076,10 @@ of its own, *The sheets' styles*, saying the sheets are drawn in its four,
 ported colour for colour and named as it names them, with the address under
 it as the registers' terms are.
 
-**Tests.** The drawing tests that read their colours off FUSE now read them
+**Tests.** The drawing tests that read their colours off the office legend now read them
 off Heron's palette (the context sheet, the worksheet through the add-on,
 the site's dimensions) or Kingfisher's (the neighbours as fills); the tests
-of FUSE alone -- the names on the map, the zigzag on the road's own line --
+of the office legend alone -- the names on the map, the zigzag on the road's own line --
 are gone.
 
 *What this does not change:* the four styles, their colours or defaults, or
@@ -7718,7 +7718,7 @@ APPLICATION > SHADOW DIAGRAMS`.
 
 **What was wrong.** Three things. The subset was found by its name, and
 the first of a name won: that book has a `UNIT TYPES` under the DA and
-another under Marketing, and two `TEMPLATE`s under `FUSE TEMPLATE`. The
+another under Marketing, and two `TEMPLATE`s under the office's `TEMPLATE` subset. The
 window listed the names sorted, so it could not say which. The sun views,
 the site and the yield made sheets and filed none of them, whatever General
 said. And `MoveNavigatorItem` was sent without a neighbour, which puts a
@@ -8594,3 +8594,39 @@ would still be found. Naming this run's output afresh already warned of the
 same thing and builds over it on purpose; that is unchanged.
 
 To reverse: the check after `_other_prefix` in `cli._settle_existing`.
+
+### D239 — Every practice pays from 1 April 2027
+
+15 December 2026. Asked: *"after a new year i want to change terms ... 3 months
+after new year will be loriini charged for every company"*, and the firm the
+tool began in is no longer named anywhere in the app, the repository or the
+website.
+
+**The source licence.** LICENSE clause 1 no longer grants free internal use
+to one named firm. Loriini may be used only under a paid licence: a
+subscription from loriini.app on its terms, a trial key, or a licence agreed
+in writing. Clause 2 ends any no-charge use given before 2027, under the
+earlier LICENSE or otherwise, at the end of 31 March 2027. Modifying the
+source now needs written permission too, since the internal-use grant that
+allowed it is gone. The MIT clause for versions before 25 August 2026 is
+unchanged.
+
+**What the window says.** The keyless build's short licence (`SUMMARY`) says
+a paid licence is needed and that earlier no-charge use ends on the day the
+full licence names. It still names no date: the summary's silence about
+2027 (`test_licence`) is kept.
+
+**Complimentary licences.** `--complimentary` still issues an online licence
+that is never refused for payment, but it is now given a last day with
+`scripts/licence.py paid <number> --to 2027-03-31`. After that and its grace
+the service refuses it as a lapsed subscription, and the practice buys a
+subscription at loriini.app like any other.
+
+**The name.** Test fixtures and examples use *Example Architects* and
+`office@practice.example`; the office's manual and legend are called that.
+Earlier entries here are reworded to match. The name stays in git history.
+
+*What this does not change:* the subscription terms at loriini.app/terms.html,
+prices, keys, leases or the build's own term.
+
+To reverse: LICENSE clauses 1 and 2, `licence.SUMMARY`.

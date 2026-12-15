@@ -42,12 +42,12 @@ argument, so that it stays out of the shell's history::
     service https://licence.example.com.au     the build's service, once
     issue --email ... --online --send          an online key, through the service
     issue --email ... --trial --send           a fortnight's trial
-    issue --email ... --complimentary          never lapses (the first practice)
+    issue --email ... --complimentary          no charge, until dated
     status [0042]                              every licence, or one in full
     paid 0042 --to 2026-10-31                  a payment by invoice
     seats 0042 12
     withdraw 0042 --reason "refunded"          and restore 0042
-    free 0042 "jsmith on FUSE-PC-07"           a seat, from the vendor's side
+    free 0042 "jsmith on STUDIO-PC-07"         a seat, from the vendor's side
     send 0042                                  the key's email, again
     recall --below 1.2.1 --reason "..."        and recall --clear
     notice "..."                               said on every lease; --clear

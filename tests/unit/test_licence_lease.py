@@ -97,8 +97,8 @@ def test_a_licence_key_cannot_be_passed_off_as_a_lease() -> None:
     key = licence_key.make(
         licence_key.LicenceKey(
             serial=42,
-            email="office@fuse.example",
-            holder="Fuse",
+            email="office@practice.example",
+            holder="Example",
             seats=1,
             issued=GIVEN,
             expires=GIVEN,

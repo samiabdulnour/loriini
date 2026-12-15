@@ -174,7 +174,8 @@ class Order:
     """A trial, online, for ``days`` days."""
     days: int = TRIAL_DAYS
     complimentary: bool = False
-    """Online and never lapsing: the first practice's grant (LICENSE clause 1)."""
+    """Online and never lapsing until the vendor dates it: a licence given at no
+    charge. None given before 2027 runs past 31 March 2027 (LICENSE clause 2)."""
 
 
 def term_end(start: dt.date, months: int) -> dt.date:

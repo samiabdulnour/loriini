@@ -159,7 +159,7 @@ class LicenceKey:
 
     @property
     def whose(self) -> str:
-        """``Fuse Architects (office@fuse.com.au)``, or the email alone."""
+        """``Example Architects (office@practice.example)``, or the email alone."""
         return f"{self.holder} ({self.email})" if self.holder else self.email
 
     def good_on(self, day: dt.date) -> bool:

@@ -656,7 +656,7 @@ def test_each_layer_reports_the_zone_names_on_it() -> None:
 
 
 def test_two_zone_layers_with_equal_counts_are_flagged_as_duplicates() -> None:
-    """The FUSE manual's trap: '06 | Zone.Units' duplicates the SEPP 65 zones,
+    """The office manual's trap: '06 | Zone.Units' duplicates the SEPP 65 zones,
     so assessing both counts every apartment twice."""
     import typer.testing
 
