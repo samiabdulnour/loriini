@@ -666,6 +666,40 @@ def test_a_checkout_makes_a_licence_and_emails_its_key(tmp_path: Path) -> None:
     assert len(asked.service.store.licences()) == 1
 
 
+def test_a_subscribers_key_email_says_where_to_cancel(tmp_path: Path) -> None:
+    """D235: the portal is Stripe's own address, said to whoever Stripe bills."""
+    portal = "https://billing.stripe.com/p/login/test_abc123"
+    asked = Asked(tmp_path, mail=True)
+
+    # No portal set yet: the email says nothing about one.
+    stripe(asked, event("checkout.session.completed", CHECKOUT))
+    [(first, _how)] = asked.sent
+    assert "customer portal" not in first.get_content()
+
+    assert asked("POST", "/v1/admin/settings", {"portal": portal})[0] == 200
+    stripe(
+        asked,
+        event("checkout.session.completed", CHECKOUT | {"id": "cs_2", "subscription": "sub_2"}),
+    )
+    body = asked.sent[-1][0].get_content()
+    assert "or to cancel the subscription" in body
+    assert f"    {portal}\n" in body
+
+    # The key sent again says it too, now that there is a portal to name.
+    assert asked("POST", "/v1/admin/licences/1/send")[1] == {"sent": True}
+    assert portal in asked.sent[-1][0].get_content()
+
+    # A trial has nothing to cancel, and a licence paid by invoice has no
+    # account at Stripe to sign in to.
+    for order in (
+        {"email": "try@practice.example", "trial": True, "send": True},
+        {"email": "invoice@practice.example", "send": True},
+        {"email": "office@fuse.example", "complimentary": True, "send": True},
+    ):
+        assert asked("POST", "/v1/admin/licences", order)[0] == 200
+        assert "billing.stripe.com" not in asked.sent[-1][0].get_content()
+
+
 def test_a_payment_moves_the_licence_on_and_forgets_a_failed_one(asked: Asked) -> None:
     stripe(asked, event("checkout.session.completed", CHECKOUT))
     stripe(asked, event("invoice.payment_failed", {"id": "in_2", "subscription": "sub_1"}))

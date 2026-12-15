@@ -22,10 +22,11 @@
     <a href="works.html">How it works</a>
     <a href="price.html">Plans</a>
     <!-- Sign in is the Stripe customer portal, where a subscriber changes the
-         card and the seats. Its login link is made in the Stripe dashboard
-         (Settings > Customer portal); until it is pasted here, the tab goes
-         to Plans, where the portal is explained. -->
-    <a href="price.html">Sign in</a>
+         card and the seats, or cancels (D235). The address is Stripe's own
+         login link (Settings > Billing > Customer portal), the same one in
+         price.html, terms.html and deploy/site/default.conf: change all four
+         together; tests/unit/test_site_portal.py holds them to it. -->
+    <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">Sign in</a>
   </nav>
 </header>
 
