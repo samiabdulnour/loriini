@@ -8607,3 +8607,33 @@ The communal sheet with one drawing (A510) is right. Still wrong on Archicad
   further; suspect the magnification set on an Archicad 26 drawing.
 - On the sheets drawn on paper over the plans (the apartments' hours and
   bands, shrunk to 25-50%), the patches and labels sit off their plans.
+
+### D242 — A whole category of zones is one tick, and the list has Select all
+
+Asked for on 16 Dec 2026, from the apartment zones chooser on the promo
+sample: "select all button would be beneficial ... maybe selecting a whole
+zone type?". That project names each apartment after its unit -- A212, C304
+-- so the chooser listed 139 names, each one flat, and the only thing that
+says which are flats is the Zone Category written beside each, 'GEN GROSS
+AREA'. Taking them, or taking them all but the balconies, was a tick per
+name or Clear all and nothing in between.
+
+Three ways to take many at once, all in `LayerChooser`:
+- Select all, beside Clear all. It ticks what the Find box shows, and says
+  so once a search has narrowed the list ("Select the 2 shown"): a word
+  typed first is how somebody says which, and ticking what it hid would undo
+  the search. Clear all still clears everything, as it says.
+- Find reads a row as it is written, category and size included, so typing
+  'gross' or 'balcony' finds the zones by what they are and not only by
+  their code (`matching`'s `read_as`).
+- The categories the read found are offered above the list, each with its
+  count, and a tick takes every name of it in or out, whatever the search
+  hides. A category somebody thinned by hand shows part-ticked rather than
+  ticked, so it does not read as all in; a click on it takes all of it.
+  Offered only where a category gathers more than one name: where every
+  name is its own category the second list says nothing the first does not.
+  A name with no category is in none.
+
+Layers are not grouped; the categories come only with the zone rows, from
+`ZoneKind.category`, which the read already had. Tested in test_app.py (the
+D242 block); seen rendered with 139 units, two balcony names and a store.
