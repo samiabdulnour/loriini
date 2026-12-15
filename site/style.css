@@ -1,10 +1,9 @@
 /* Loriini's site. One stylesheet, no framework.
 
-   Inter, self-hosted, in two weights (400, 600) and three sizes (--s, --m,
-   --l), and the system's monospace in small capitals for tabs, chips and
-   labels. The lorikeet's colours loud (D240): a black front, the tabs in
-   boxes, chips with a coloured pixel, lime buttons with a hard shadow that
-   press in, and a stripe of the colours along the top of every page. */
+   One typeface, Inter, self-hosted: two weights (400, 600) and three sizes
+   (--s, --m, --l), and the front's name larger still. Thin 1px lines, flat
+   buttons, a white page, and the lorikeet's colours only where there are
+   pixels. */
 
 @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url(fonts/inter-latin-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url(fonts/inter-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -29,13 +28,6 @@
   --orange: #ff8a1f;
   --red: #f0301e;
   --purple: #6a1fb0;
-  --pink: #ff5fa2;
-  --magenta: #ff4fd8;
-  --violet: #8b5cff;
-  --acid: #c6ff3d;
-  --black: #0b0b0c;
-
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
   --s: .875rem;
   --m: 1.125rem;
@@ -55,18 +47,8 @@ body {
 }
 a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a:hover { color: var(--blue); }
-
-/* The lorikeet's colours in a stripe of pixels along the top of every
-   page, sliding by slowly. */
-body::before {
-  content: ""; display: block; height: 6px;
-  background: linear-gradient(90deg, var(--pink) 0 12.5%, var(--orange) 0 25%, var(--yellow) 0 37.5%, var(--acid) 0 50%, var(--green) 0 62.5%, var(--cyan) 0 75%, var(--blue) 0 87.5%, var(--violet) 0) 0 0 / 384px 100% repeat-x;
-  animation: stripe 9s linear infinite;
-}
-@keyframes stripe { to { background-position: 384px 0; } }
-::selection { background: var(--acid); color: var(--black); }
 h1, h2, h3 { margin: 0 0 .5em; }
-h1 { font-size: var(--l); font-weight: 600; line-height: 1; letter-spacing: -.045em; }
+h1 { font-size: var(--l); font-weight: 400; line-height: 1.02; letter-spacing: -.035em; }
 h2, h3 { font-size: var(--m); font-weight: 600; line-height: 1.3; }
 p { margin: 0 0 1em; }
 strong { font-weight: 600; }
@@ -95,113 +77,36 @@ header.top.front nav.main { padding-top: .7rem; }
 .home:hover { color: inherit; }
 .home.mark { width: auto; min-width: 0; padding: 0; }      /* the wordmark small, where a page's bar wrote the name */
 .home.mark img { height: 1.3rem; width: auto; }
-/* The tabs in a box, in small monospace capitals; under the pointer a tab
-   takes one of the lorikeet's colours, the current one is underlined. */
-nav.main { display: flex; flex-wrap: wrap; gap: 0; font: 400 .8125rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; background: #fff; color: var(--black); border: 2px solid var(--black); }
-nav.main a { text-decoration: none; padding: .7rem .95rem; transition: background-color .15s, color .15s; }
-nav.main a:hover { color: var(--black); background: var(--px, var(--acid)); }
-nav.main a:nth-child(4n+1) { --px: var(--acid); }
-nav.main a:nth-child(4n+2) { --px: var(--pink); }
-nav.main a:nth-child(4n+3) { --px: var(--cyan); }
-nav.main a:nth-child(4n+4) { --px: var(--yellow); }
-nav.main a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+nav.main { display: flex; gap: .5rem clamp(1.25rem, 4vw, 3.5rem); flex-wrap: wrap; font-size: var(--s); text-transform: uppercase; letter-spacing: .02em; }
+nav.main a { text-decoration: none; padding: .15rem 0; }
+nav.main a[aria-current="page"] { box-shadow: 0 1px 0 currentColor; }
 
-/* ---- The front (D240): black, the picture the width of the window and
-   most of its height, the tabs in boxes over its top, the wordmark large
-   over its foot in white, in difference with the colours under it, and
-   the chips of what it makes under the wordmark. On a narrow screen the
-   wordmark and the chips go under the picture. The birds are pixel art
-   and stay so when scaled. ---- */
-body.dark { background: var(--black); color: #f4f4ef; }
-body.dark a:hover { color: var(--acid); }
-.front { padding: 0; }
-.hero { position: relative; }
-header.top.over { position: absolute; z-index: 3; top: 0; left: 0; right: 0; padding: clamp(14px, 2.2vw, 28px) max(14px, 3vw); display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; pointer-events: none; }
-header.top.over > * { pointer-events: auto; }
-.picture { position: relative; height: clamp(420px, 78svh, 62vw); background: #3a5bff; overflow: hidden; }
-.picture svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: crosshair; }
+/* ---- The front: the picture the width of the page, under the wordmark.
+   The picture keeps the mock-up's proportion; on a
+   narrow screen it keeps a height and shows its left end, where a bird is.
+   The birds are pixel art and stay so when scaled. ---- */
+main.front { padding-top: 1.6rem; padding-bottom: 5rem; }
+.picture { position: relative; aspect-ratio: 1582 / 583; min-height: 260px; background: #6bb9e7; overflow: hidden; }
+.picture svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
 .picture image { image-rendering: pixelated; }
-#skyline .b path:first-child { fill: var(--c); stroke: var(--black); stroke-width: 4; paint-order: stroke; transition: filter .2s; }
-#skyline .b.on path:first-child { filter: brightness(1.18) saturate(1.2); }
-#skyline .win { fill: rgba(11, 11, 12, .28); opacity: 0; transition: opacity .4s; }
-#skyline .b.up .win { opacity: 1; }
-#skyline .lit { fill: #fff3a0; opacity: var(--night, 0); transition: opacity .3s; }
-#skyline .b.on .lit { opacity: 1; fill: #fff; }
-#sparks rect, .picture clipPath rect { shape-rendering: crispEdges; pointer-events: none; }
-
-.hero-copy { position: absolute; z-index: 2; left: max(14px, 3vw); right: max(14px, 3vw); bottom: clamp(18px, 3vw, 40px); pointer-events: none; }
-.hero-copy .mark { width: min(46vw, 760px); margin: .6rem 0 1rem; min-width: 0; }
-.hero-copy .mark img { filter: invert(1) drop-shadow(6px 6px 0 var(--black)); }
-.hero-copy .mark, .hero-copy .lead-chip, .hero-copy .chips li { animation: rise .6s steps(6) both; }
-.hero-copy .mark { animation-delay: 1.6s; }
-.hero-copy .lead-chip { animation-delay: 1.3s; }
-.hero-copy .chips li:nth-child(1) { animation-delay: 2s; }
-.hero-copy .chips li:nth-child(2) { animation-delay: 2.1s; }
-.hero-copy .chips li:nth-child(3) { animation-delay: 2.2s; }
-.hero-copy .chips li:nth-child(4) { animation-delay: 2.3s; }
-@keyframes rise { from { clip-path: inset(100% 0 0 0); translate: 0 24px; } to { clip-path: inset(0 0 0 0); translate: 0 0; } }
-.hero-copy .chips, .hero-copy > .chip { pointer-events: auto; }
-.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
-.chip { display: inline-flex; align-items: center; gap: .55rem; margin: 0; padding: .45rem .7rem; font: 400 .75rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .05em; text-decoration: none; background: var(--black); color: #fff; border: 2px solid #fff; transition: transform .12s, background-color .15s, color .15s; }
-.chip i { width: 8px; height: 8px; background: var(--c, var(--acid)); flex: none; }
-a.chip:hover { background: var(--c, var(--acid)); color: var(--black); transform: translateY(-3px); }
-a.chip:hover i { background: var(--black); }
-.chips li:nth-child(1) a { --c: var(--orange); }
-.chips li:nth-child(2) a { --c: var(--cyan); }
-.chips li:nth-child(3) a { --c: var(--pink); }
-.chips li:nth-child(4) a { --c: var(--yellow); }
-.hint { position: absolute; z-index: 3; right: max(14px, 3vw); bottom: clamp(18px, 3vw, 40px); margin: 0; display: flex; align-items: center; font: 400 .6875rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #fff; }
-.hint > span { background: var(--black); padding: .45rem .6rem; }
-@media (hover: hover) and (pointer: fine) { .picture svg { cursor: none; } }
-
-/* What it makes, running by in a lime band. */
-.ticker { display: flex; overflow: hidden; white-space: nowrap; background: var(--acid); color: var(--black); text-decoration: none; border-block: 2px solid var(--black); font: 400 clamp(.9rem, 1.6vw, 1.25rem)/1 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
-.ticker span { flex: none; padding: 1rem 0; animation: tick 38s linear infinite; }
-.ticker:hover { color: var(--black); background: var(--yellow); }
-.ticker:hover span { animation-play-state: paused; }
-@keyframes tick { to { transform: translateX(-100%); } }
-body.dark footer.slim { color: #9a9c95; }
-body.dark footer.slim a { color: #f4f4ef; }
-
-@media (max-width: 760px) {
-  .picture { height: clamp(320px, 62svh, 520px); }
-  .picture svg { cursor: default; }
-  header.top.over { flex-direction: row; }
-  nav.main a { padding: .6rem .7rem; }
-  .hero-copy { position: static; padding: 1.4rem max(14px, 3vw) 1.6rem; }
-  .hero-copy .mark { width: 100%; mix-blend-mode: normal; margin-top: .8rem; }
-  .hint { bottom: auto; top: calc(clamp(320px, 62svh, 520px) - 3.2rem); }
-  .hint > span { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  body::before, .ticker span { animation: none; }
-  .ticker span[aria-hidden] { display: none; }
-  .button, .chip, .card, nav.main a { transition: none; }
-  .card:hover h3::before { animation: none; }
-  .hero-copy .mark, .hero-copy .lead-chip, .hero-copy .chips li { animation: none; }
-}
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* A tab's page. */
 .page { padding: 3rem 16px 4rem; }
 .page h1 { max-width: 15em; }
 .lead { color: var(--muted); max-width: 40rem; }
 
-.kicker { display: inline-flex; align-items: center; gap: .6rem; font: 400 .8125rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; border: 2px solid var(--ink); padding: .45rem .7rem; margin-bottom: 1.4rem; }
-.kicker::before { content: ""; width: 8px; height: 8px; background: var(--orange); box-shadow: 9px 0 0 var(--yellow), 18px 0 0 var(--blue); margin-right: 18px; }
+.kicker { display: flex; align-items: center; gap: .5rem; font-size: var(--s); font-weight: 600; margin-bottom: 1.2rem; }
+.kicker::before { content: ""; width: 8px; height: 8px; background: var(--orange); box-shadow: 9px 0 0 var(--yellow), 18px 0 0 var(--blue); margin-right: 20px; }
 
-/* A button: acid lime, black type, a hard black shadow; it rises under
-   the pointer and presses in when pressed. */
 .button {
-  display: inline-block; padding: .75rem 1.15rem;
-  font: 400 .8125rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; text-decoration: none; text-align: center;
-  background: var(--acid); color: var(--black); border: 2px solid var(--black);
-  box-shadow: 4px 4px 0 var(--black);
-  transition: transform .12s, box-shadow .12s, background-color .15s;
+  display: inline-block; padding: .7rem 1.15rem;
+  font-size: var(--s); font-weight: 600; line-height: 1.2; text-decoration: none; text-align: center;
+  background: var(--ink); color: var(--bg); border: 1px solid var(--ink);
 }
-.button:hover { color: var(--black); background: var(--yellow); transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--black); }
-.button:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--black); }
-.button.ghost { background: #fff; color: var(--black); }
-.button.ghost:hover { background: var(--pink); color: var(--black); }
+.button:hover { background: var(--blue); border-color: var(--blue); color: #fff; }
+.button.ghost { background: transparent; color: var(--ink); }
+.button.ghost:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .actions { display: flex; gap: .6rem; flex-wrap: wrap; }
 
 /* A thin grid: cells sharing 1px lines. Cards, prices and the like sit in it. */
@@ -216,10 +121,6 @@ body.dark footer.slim a { color: #f4f4ef; }
 .card:nth-child(7n+6) { --px: var(--cyan); }
 .card:nth-child(7n+7) { --px: var(--red); }
 .card p:last-child { margin-bottom: 0; }
-.card { transition: background-color .2s, box-shadow .2s; }
-.card:hover { box-shadow: inset 0 6px 0 var(--px, var(--orange)); background: color-mix(in srgb, var(--px, var(--orange)) 8%, #fff); }
-.card:hover h3::before { animation: hop .5s steps(2) infinite alternate; }
-@keyframes hop { to { transform: translateY(-4px); } }
 .tag { font-size: var(--s); color: var(--muted); }
 
 /* The demo videos (docs/website.md): the width of the page's measure, a
@@ -234,11 +135,9 @@ video.demo { display: block; width: 100%; height: auto; max-width: 64rem; margin
 .steps li::before {
   counter-increment: step; content: counter(step);
   position: absolute; left: 0; top: .1rem; width: 2rem; height: 2rem;
-  background: var(--px, var(--yellow)); color: #1f1f1d; font: 600 var(--s)/1 var(--mono);
-  display: grid; place-items: center; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  background: var(--yellow); color: #1f1f1d; font-size: var(--s); font-weight: 600;
+  display: grid; place-items: center;
 }
-.steps li:nth-child(3n+2) { --px: var(--pink); }
-.steps li:nth-child(3n+3) { --px: var(--cyan); }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.5rem; margin-top: 2rem; }
 
 .price { display: flex; flex-direction: column; gap: .7rem; }
@@ -246,8 +145,7 @@ video.demo { display: block; width: 100%; height: auto; max-width: 64rem; margin
 .price .amount small { letter-spacing: 0; color: var(--muted); }
 .price .fine { color: var(--muted); font-size: var(--s); }
 .price .button { align-self: flex-start; margin-top: auto; }
-.price.featured { background: var(--acid); }
-.price.featured .fine, .price.featured .amount small { color: var(--ink); }
+.price.featured { background: var(--tint); }
 
 .wrap > header.top { padding-left: 0; padding-right: 0; }
 
@@ -273,22 +171,12 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .legal li { margin-bottom: .4rem; }
 .draft { display: inline-block; background: var(--notice); border: 1px solid var(--line); padding: .2rem .6rem; font-size: var(--s); font-weight: 600; color: var(--red); margin-bottom: 1rem; }
 
-/* The flock (D240): the lorikeet in its colourways, a button each; one
-   hops under the pointer, and the one picked stands on an acid block. */
-.flock { padding: clamp(2.5rem, 6vw, 5rem) max(14px, 3vw) clamp(2rem, 5vw, 4rem); }
-.flock .birds { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .75rem; margin-top: 1.4rem; }
-.lory { appearance: none; background: #16161a; border: 2px solid #2a2a30; color: #f4f4ef; padding: 1.2rem .5rem .8rem; display: flex; flex-direction: column; align-items: center; gap: .8rem; cursor: pointer; font: 400 .6875rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; transition: border-color .15s, background-color .15s, transform .12s; }
-.lory .sprite { width: 80px; height: 106px; background: url(lorikeet-sheet.png) 0 0 / 3216px 130px no-repeat; image-rendering: pixelated; }
-.lory.back .sprite { transform: scaleX(-1); }
-.lory:hover { border-color: var(--acid); transform: translateY(-3px); }
-.lory:hover .sprite { animation: perch-hop .36s steps(2) infinite alternate; }
-.lory[aria-pressed="true"] { background: var(--acid); color: var(--black); border-color: var(--black); box-shadow: 4px 4px 0 #fff; }
-.lory:focus-visible, .chip:focus-visible, .button:focus-visible, nav.main a:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
-@keyframes perch-hop { to { translate: 0 -8px; } }
-#rebuild { cursor: pointer; font: inherit; margin-left: .6rem; }
-@media (prefers-reduced-motion: reduce) { .lory:hover .sprite { animation: none; } #rebuild { display: none; } }
-@media (max-width: 560px) {
-  .flock .birds { grid-template-columns: repeat(4, 1fr); gap: .4rem; }
-  .lory { padding: .8rem .2rem .6rem; gap: .5rem; font-size: .5625rem; }
-  .lory .sprite { width: 40px; height: 53px; background-size: 1608px 65px; }
-}
+/* The front's picture since D240: a residential building in pixels on
+   black, lit by the pointer (index.html). The canvas is a few screen
+   pixels a pixel and scaled up whole. */
+.picture:has(canvas.building) { background: #0b0b0c; aspect-ratio: auto; height: max(300px, calc((100vw - 2 * max(16px, 5.6vw)) * 583 / 1582)); }
+.picture canvas.building { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: pan-y; cursor: grab; }
+.picture canvas.building:active { cursor: grabbing; }
+.picture .hint { position: absolute; right: 12px; bottom: 10px; margin: 0; font-size: var(--s); color: #f4f4ef; opacity: .7; pointer-events: none; }
+.picture .hint .coarse { display: none; }
+@media (hover: none), (pointer: coarse) { .picture .hint .fine { display: none; } .picture .hint .coarse { display: inline; } }
