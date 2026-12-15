@@ -8630,3 +8630,42 @@ Earlier entries here are reworded to match. The name stays in git history.
 prices, keys, leases or the build's own term.
 
 To reverse: LICENSE clauses 1 and 2, `licence.SUMMARY`.
+
+### D240 — The site goes loud: the city builds itself and the cursor is the sun
+
+15 December 2026. Asked: *"update the websites of loriini, especially the
+first animation. I want it to be more colourful and responsive"*, in the
+manner of the portfolio site and fal.ai, *"imagine same style building
+constructing, reconstructing and the cursor is the sun"*, and *"think of the
+loriini motive ... some alternation"*.
+
+**The front** is black, the picture full width and most of the window's
+height, the wordmark white over its foot, the tabs and Sign in in boxes
+over its top, chips of what Loriini makes, a lime ticker. Each building of
+the skyline takes one of the lorikeet's colours and a grid of windows; the
+sky is a stepped, dithered gradient through a pink sunrise, an electric noon
+and a magenta sunset, with a short starry night between days.
+
+**Building and rebuilding.** The city builds itself brick by brick on
+arrival, and a building at a time comes down and goes up again in a new
+colour every few seconds, or when tapped. The sun-hours map on the ground is
+worked out again as each building stands, so it grows with the city.
+
+**The cursor is the sun.** The pointer is hidden over the picture and the
+sun follows it closely, at night too. It trails pixels; a tap throws a
+burst and sends a bird to the nearest roof. Birds keep to roofs that are
+standing and on the screen.
+
+**The motif in colourways.** *The flock*: eight colourways of the artist's
+lorikeet, made by filters from the one sheet, so no new artwork. The
+picture's birds take one as they land, or the one picked.
+
+**The other pages** keep the white page (D176) and their content, and take
+the stripe, the boxed tabs, the chip kickers, the lime buttons and coloured
+cards.
+
+*What this does not change:* the sheet of poses and the flights (D166,
+D170), the skyline's outlines, the shadows' geometry, Sign in's address
+(D235), no third-party requests or fonts, reduced motion respected.
+
+To reverse: `site/index.html` and `site/style.css` before this entry.
