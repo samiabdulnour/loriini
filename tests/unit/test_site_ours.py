@@ -696,3 +696,56 @@ def test_an_out_of_area_overpass_answer_goes_to_the_mirrors_without_resting(
     assert http.overpass(QUERY.replace("25", "26"), cache_dir=tmp_path)["elements"] == [{"id": 3}]
     assert server.paths().count("/overpass") == 2
     assert len(mirrors) == 2
+
+
+def test_a_redirect_is_not_followed_with_the_lease(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The lease is for this server alone (D236): ``ours`` asks ``fetch`` not
+    # to follow a redirect, and a redirect is a failure like any other.
+    told: list[Any] = []
+
+    def fetching(url: str, **kwargs: Any) -> bytes:
+        told.append(kwargs.get("follow_redirects", True))
+        return server(url, **kwargs)
+
+    monkeypatch.setattr(ours, "fetch", fetching)
+    ours.holdings()
+    assert told == [False]
+
+
+def test_fetch_can_leave_a_redirect_unfollowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    reached: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            reached.append(self.path)
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"followed")
+
+        def log_message(self, *_args: Any) -> None:
+            pass
+
+    monkeypatch.setenv("no_proxy", "*")
+    monkeypatch.setenv("NO_PROXY", "*")
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        root = f"http://127.0.0.1:{httpd.server_port}"
+        with pytest.raises(FetchError) as refused:
+            http.fetch(f"{root}/start", attempts=1, timeout=5.0, follow_redirects=False)
+        assert refused.value.status == 302
+        assert reached == ["/start"]
+        assert http.fetch(f"{root}/start", attempts=1, timeout=5.0) == b"followed"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

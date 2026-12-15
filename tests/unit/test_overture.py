@@ -153,3 +153,20 @@ def test_a_withdrawn_release_is_asked_again_and_the_newest_read(
 
 def _never(*_args: object, **_kwargs: object) -> bytes:
     raise AssertionError("not to be asked")
+
+
+def test_only_a_dated_release_is_taken_for_the_newest(
+    kept: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A beta of a later day, or a name of another shape, is not a release to
+    # read (D237); and ``.10`` comes after ``.9``.
+    listing = (
+        b"<ListBucketResult>"
+        b"<CommonPrefixes><Prefix>release/2026-11-18.9/</Prefix></CommonPrefixes>"
+        b"<CommonPrefixes><Prefix>release/2026-11-18.10/</Prefix></CommonPrefixes>"
+        b"<CommonPrefixes><Prefix>release/2026-12-17-beta.0/</Prefix></CommonPrefixes>"
+        b"<CommonPrefixes><Prefix>release/latest/</Prefix></CommonPrefixes>"
+        b"</ListBucketResult>"
+    )
+    monkeypatch.setattr(overture, "fetch", lambda _url, **_kwargs: listing)
+    assert overture.release() == "2026-11-18.10"

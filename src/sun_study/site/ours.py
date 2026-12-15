@@ -268,6 +268,9 @@ def _ask(
                 attempts=1,
                 timeout=timeout,
                 label=_NAME,
+                # The lease is for this server only: a redirect is not followed
+                # with it (D236), and is an answer of the wrong kind.
+                follow_redirects=False,
             )
         except FetchError as error:
             status = error.status
