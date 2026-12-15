@@ -5117,7 +5117,7 @@ def _report_zone_layers(connection: ArchicadConnection, found: Sequence[Archicad
     """How many zones sit on each layer, most populated first.
 
     This is what tells a person what to pass to ``--apartment-zone-layer``,
-    and it is the only cheap way to catch the duplication trap. A FUSE-manual
+    and it is the only cheap way to catch the duplication trap. An office-manual
     project carries the apartments on ``06 | Zone.SEPP 65`` and a *duplicate*
     set on ``06 | Zone.Units``; it also carries GFA, NLA and storage zones on
     ``10 | Calc.*``. Counting them side by side shows at a glance which layers

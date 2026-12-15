@@ -79,8 +79,8 @@ def test_themes_resolve_by_id_and_by_their_former_names() -> None:
     assert theme.theme("Kingfisher").id == "kingfisher"
     assert theme.theme("conure").id == "canary"
     assert theme.theme("flamingo-2").id == "kingfisher"
-    assert not theme.is_theme("fuse") and not theme.is_site_theme("fuse"), "gone (D152)"
-    assert theme.theme("fuse").id == "flamingo" and theme.site_theme("oatley").id == "heron"
+    assert not theme.is_theme("office") and not theme.is_site_theme("office"), "gone (D152)"
+    assert theme.theme("office").id == "flamingo" and theme.site_theme("oatley").id == "heron"
     assert theme.theme(None).id == theme.DEFAULT_THEME == "flamingo"
     assert theme.theme("no such bird").id == "flamingo"
     assert theme.site_theme("dove").id == "heron"
@@ -1095,9 +1095,9 @@ def test_a_preset_saved_under_a_former_style_name_still_draws_that_style() -> No
     assert list(CONTEXT_STYLES) == ["Flamingo", "Kingfisher", "Heron", "Canary"]
     assert list(SITE_STYLES) == list(CONTEXT_STYLES), "in the context sheet's order"
     assert _style_id("Conure", site=False) == "canary", "a preset saved before the rename"
-    # FUSE is gone (D152): a preset that chose it names nothing, and the
+    # The office legend is gone (D152): a preset that chose it names nothing, and the
     # sheet is drawn in the default.
-    assert _style_id("FUSE", site=False) == "" and _style_id("Oatley", site=True) == ""
+    assert _style_id("Office", site=False) == "" and _style_id("Oatley", site=True) == ""
     assert _style_id("Heron", site=True) == "heron"
     assert _style_id("nonsense", site=False) == ""
 

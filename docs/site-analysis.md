@@ -89,7 +89,7 @@ the same in every theme. They are the four of
 [site-analyst.com](https://site-analyst.com), ported colour for colour from
 the generator's `src/render/template.ts` into `sun_study.site.theme`, and
 named as it names them; the window and the info box link to it. A fifth,
-FUSE, the office's own legend the sheets were first drawn in, was dropped in
+the office's own legend the sheets were first drawn in, was dropped in
 D152: a run or a preset that still names it gets the default, and the CLI
 says so. The context sheet takes
 `--theme`, the site sheet `--site-theme`; the window's Site analysis page

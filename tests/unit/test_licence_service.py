@@ -35,8 +35,8 @@ THERE = bytes(range(1, MACHINE_BYTES + 1))
 
 LICENCE = Licence(
     serial=42,
-    email="office@fuse.example",
-    holder="Fuse Architects",
+    email="office@practice.example",
+    holder="Example Architects",
     seats=2,
     paid_to=dt.date(2026, 10, 31),
     grace_days=14,
@@ -245,7 +245,7 @@ def test_a_backup_is_the_whole_database(tmp_path: Path) -> None:
     store.save(LICENCE)
     store.backup(tmp_path / "copy.sqlite3")
     copy = sqlite3.connect(tmp_path / "copy.sqlite3")
-    assert copy.execute("SELECT email FROM licences").fetchall() == [("office@fuse.example",)]
+    assert copy.execute("SELECT email FROM licences").fetchall() == [("office@practice.example",)]
     copy.close()
     store.close()
 
@@ -303,8 +303,8 @@ class Asked:
             return status, answer
 
     def issue(self, **order: Any) -> Licence:
-        order.setdefault("email", "office@fuse.example")
-        order.setdefault("holder", "Fuse Architects")
+        order.setdefault("email", "office@practice.example")
+        order.setdefault("holder", "Example Architects")
         order.setdefault("online", True)
         return self.service.issue(licence_issue.Order(**order))
 
@@ -429,8 +429,8 @@ def test_the_vendor_issues_looks_up_changes_and_frees(tmp_path: Path) -> None:
         "POST",
         "/v1/admin/licences",
         {
-            "email": "office@fuse.example",
-            "holder": "Fuse Architects",
+            "email": "office@practice.example",
+            "holder": "Example Architects",
             "seats": 12,
             "paid_to": "2026-10-31",
             "send": True,
@@ -442,7 +442,7 @@ def test_the_vendor_issues_looks_up_changes_and_frees(tmp_path: Path) -> None:
     key = licence_key.read(answer["key"], PUBLIC)
     assert key.online and key.expires == dt.date(2026, 10, 31)
     [(message, how)] = asked.sent
-    assert message["To"] == "office@fuse.example"
+    assert message["To"] == "office@practice.example"
     assert "there is no new key" in message.get_content()
     assert how["host"] == "smtp.example.com"
 
@@ -490,7 +490,7 @@ def test_trials_and_complimentary_licences_are_issued_as_such(asked: Asked) -> N
     free = asked(
         "POST",
         "/v1/admin/licences",
-        {"email": "office@fuse.example", "complimentary": True, "seats": 50},
+        {"email": "office@practice.example", "complimentary": True, "seats": 50},
     )[1]
     assert free["licence"]["paid_to"] is None
     assert free["licence"]["good_to"] is None
@@ -599,8 +599,8 @@ CHECKOUT = {
     "mode": "subscription",
     "subscription": "sub_1",
     "customer": "cus_1",
-    "customer_details": {"email": "office@fuse.example", "name": "Amy Architect"},
-    "custom_fields": [{"key": "practice", "text": {"value": "Fuse Architects"}}],
+    "customer_details": {"email": "office@practice.example", "name": "Amy Architect"},
+    "custom_fields": [{"key": "practice", "text": {"value": "Example Architects"}}],
 }
 
 
@@ -646,19 +646,19 @@ def test_a_checkout_makes_a_licence_and_emails_its_key(tmp_path: Path) -> None:
     )
     status, answer = stripe(asked, event("checkout.session.completed", CHECKOUT))
     assert status == 200
-    assert answer["said"] == "checkout: licence 0001 for office@fuse.example"
+    assert answer["said"] == "checkout: licence 0001 for office@practice.example"
     made = asked.service.store.by_subscription("sub_1")
     assert made is not None
     assert (made.holder, made.seats, made.paid_to, made.customer) == (
-        "Fuse Architects",
+        "Example Architects",
         5,
         dt.date(2026, 10, 29),
         "cus_1",
     )
     key = licence_key.read(made.key, PUBLIC)
-    assert key.online and key.holder == "Fuse Architects"
+    assert key.online and key.holder == "Example Architects"
     [(message, _how)] = asked.sent
-    assert message["To"] == "office@fuse.example"
+    assert message["To"] == "office@practice.example"
 
     # Stripe sends an event again when it is not sure the first arrived.
     again = stripe(asked, event("checkout.session.completed", CHECKOUT))[1]
@@ -694,7 +694,7 @@ def test_a_subscribers_key_email_says_where_to_cancel(tmp_path: Path) -> None:
     for order in (
         {"email": "try@practice.example", "trial": True, "send": True},
         {"email": "invoice@practice.example", "send": True},
-        {"email": "office@fuse.example", "complimentary": True, "send": True},
+        {"email": "office@practice.example", "complimentary": True, "send": True},
     ):
         assert asked("POST", "/v1/admin/licences", order)[0] == 200
         assert "billing.stripe.com" not in asked.sent[-1][0].get_content()

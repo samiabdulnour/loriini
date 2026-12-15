@@ -164,9 +164,11 @@ card, the key arriving by email, installed on a computer, and the licence under
 - **Take in the keys issued before it**, so their licence numbers are known and
   never issued again:
   `scripts/licence.py register --ledger D:\Private\licences.csv`
-- **The first practice's licence** under LICENSE clause 1, complimentary:
-  `scripts/licence.py issue --email ... --holder "Fuse Architects" --seats 50
-  --complimentary --send`
+- **A licence at no charge**, where one is agreed, complimentary until dated:
+  `scripts/licence.py issue --email ... --holder "..." --seats 50
+  --complimentary --send`. Give it its last day with
+  `scripts/licence.py paid <number> --to YYYY-MM-DD`; none given before 2027
+  runs past 31 March 2027 (LICENSE clause 2).
 - **The download address**, for a recall's sentence, once there is one:
   `scripts/licence.py set download=<where the current build is>`. R6 will
   serve the program from the service itself.

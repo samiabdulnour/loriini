@@ -46,7 +46,7 @@ in `%APPDATA%\Loriini\licence.key`, and the lease beside it in `licence.lease`.
 
 **The About box** says whose licence it is and what the service last said:
 
-> Licensed: licence 0042, Fuse Architects (office@fuse.example), 12 seats,
+> Licensed: licence 0042, Example Architects (office@practice.example), 12 seats,
 > renewed online. Paid to 31 October 2026; 4 of 12 seats in use; checked with
 > the licence service on 29 September 2026.
 
@@ -97,7 +97,7 @@ door, before connecting to Archicad, with the sentence that says what to do.
 - a one-way hash of the computer, made from Windows' machine GUID and the
   user's name with the product's name mixed in, so the raw values never leave
   the computer;
-- the user's and computer's names (`jsmith on FUSE-PC-07`), so a practice can
+- the user's and computer's names (`jsmith on STUDIO-PC-07`), so a practice can
   tell its seats apart;
 - the version of Loriini.
 
@@ -161,15 +161,15 @@ Nothing is done by hand.
 With `LORIINI_ADMIN_TOKEN` set to the service's admin token:
 
 ```
-scripts/licence.py issue --email office@fuse.example --holder "Fuse Architects" ^
+scripts/licence.py issue --email office@practice.example --holder "Example Architects" ^
     --seats 12 --online --paid-to 2026-10-31 --send      a practice paying by invoice
 scripts/licence.py issue --email ... --trial --send      a fortnight's trial, 1 seat
-scripts/licence.py issue --email ... --complimentary     never lapses (LICENSE clause 1)
+scripts/licence.py issue --email ... --complimentary     no charge, until dated (LICENSE clause 2)
 scripts/licence.py paid 0042 --to 2026-11-30             their next invoice, paid
 scripts/licence.py status [0042]                         every licence, or one in full
 scripts/licence.py seats 0042 14
 scripts/licence.py withdraw 0042 --reason "refunded"     and restore 0042
-scripts/licence.py free 0042 "jsmith on FUSE-PC-07"      a seat, from the vendor's side
+scripts/licence.py free 0042 "jsmith on STUDIO-PC-07"      a seat, from the vendor's side
 scripts/licence.py send 0042                             the key's email, again
 scripts/licence.py recall --below 1.2.1 --reason "..."   stop a wrong version; --clear
 scripts/licence.py notice "Loriini 1.3 is out."          said on every lease; --clear
