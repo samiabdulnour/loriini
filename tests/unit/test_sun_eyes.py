@@ -463,3 +463,119 @@ def test_the_sun_date_follows_archicads_clock_when_known() -> None:
     # 09:00 AEST is 08:00 in a project that keeps UTC+9.
     assert (sent["hour"], sent["summerTime"]) == (8, False)
     assert eye.label == "21 Jun 09:00"
+
+
+def _frame(bearing_deg: float, altitude_deg: float) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """The add-on's right and up, built the way Projection.cpp builds them."""
+    b, a = math.radians(bearing_deg), math.radians(altitude_deg)
+    eye = (math.cos(a) * math.sin(b), math.cos(a) * math.cos(b), math.sin(a))
+    cross = (-eye[1], eye[0], 0.0)  # world up x eye
+    length = math.hypot(cross[0], cross[1])
+    right = (cross[0] / length, cross[1] / length, 0.0)
+    up = (
+        eye[1] * right[2] - eye[2] * right[1],
+        eye[2] * right[0] - eye[0] * right[2],
+        eye[0] * right[1] - eye[1] * right[0],
+    )
+    return right, up
+
+
+@pytest.mark.parametrize(("bearing", "altitude"), [(97.6, 18.92), (54.22, 32.69), (311.3, 7.5)])
+def test_a_point_lands_where_the_add_ons_own_matrix_puts_it(
+    bearing: float, altitude: float
+) -> None:
+    """D241: the sheets centre a cell on the site by projecting it as the
+    add-on's view matrix does -- rows right and up, no translation -- so the
+    arithmetic here is checked against that matrix built step by step."""
+    from sun_study.archicad.sun_eyes import drawn_at
+
+    right, up = _frame(bearing, altitude)
+    point = (416.0, 465.0, 12.5)
+    across, high = drawn_at(bearing, altitude, point)
+    assert across == pytest.approx(sum(r * p for r, p in zip(right, point, strict=True)))
+    assert high == pytest.approx(sum(u * p for u, p in zip(up, point, strict=True)))
+    assert drawn_at(bearing, altitude, (0.0, 0.0, 0.0)) == (0.0, 0.0)
+
+
+def test_a_point_on_the_line_of_sight_lands_on_the_origin() -> None:
+    from sun_study.archicad.sun_eyes import drawn_at
+
+    b, a = math.radians(97.6), math.radians(18.92)
+    toward_sun = (50 * math.cos(a) * math.sin(b), 50 * math.cos(a) * math.cos(b), 50 * math.sin(a))
+    assert drawn_at(97.6, 18.92, toward_sun) == pytest.approx((0.0, 0.0), abs=1e-9)
+
+
+def test_straight_overhead_puts_north_at_the_top() -> None:
+    from sun_study.archicad.sun_eyes import drawn_at
+
+    assert drawn_at(123.0, 90.0, (3.0, 4.0, 9.0)) == pytest.approx((3.0, 4.0))
+
+
+def test_each_drawing_is_moved_by_its_own_offset() -> None:
+    from sun_study.archicad.sun_eyes import arrange_drawings
+
+    sent: list[dict[str, object]] = []
+
+    class Connection:
+        def run_loriini(self, command: str, parameters: dict[str, object]) -> dict[str, object]:
+            sent.append(parameters)
+            return {"success": True, "arranged": 2}
+
+    cells = [("D1", (0.0, 0.0, 0.2, 0.2)), ("D2", (0.2, 0.0, 0.4, 0.2))]
+    arrange_drawings(
+        Connection(),  # type: ignore[arg-type]
+        "L",
+        cells,
+        offset=(0.01, 0.0),
+        offsets=[(-1.0, 0.5), (0.0, 0.0)],
+    )
+    drawings = sent[0]["drawings"]
+    assert isinstance(drawings, list)
+    assert (drawings[0]["x"], drawings[0]["y"]) == pytest.approx((0.1 + 0.01 - 1.0, 0.1 + 0.5))
+    assert (drawings[1]["x"], drawings[1]["y"]) == pytest.approx((0.3 + 0.01, 0.1))
+    assert drawings[0]["frame"] == {"xMin": 0.0, "yMin": 0.0, "xMax": 0.2, "yMax": 0.2}
+    with pytest.raises(ValueError):
+        arrange_drawings(Connection(), "L", cells, offsets=[(0.0, 0.0)])  # type: ignore[arg-type]
+
+
+def test_the_sheets_centre_every_hour_on_the_site(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D241: on the promo sample the building is 450 m from the project origin
+    and every cell showed the neighbours by the origin. Given the site's
+    centre, each drawing is moved by that point as its own hour projects it."""
+    from sun_study.archicad import sun_eyes as module
+    from sun_study.archicad.sun_eyes import SunEye, drawn_at, make_sun_eye_sheets
+
+    given: dict[str, object] = {}
+
+    def place(_connection: object, groups: object, **kwargs: object) -> list[object]:
+        given.update(kwargs)
+        return []
+
+    monkeypatch.setattr(module, "remove_stale_layouts", lambda *a, **k: [])
+    monkeypatch.setattr(module, "place_on_sheets", place)
+    tz = dt.timezone(dt.timedelta(hours=10))
+    made = [
+        (
+            SunEye(
+                when=dt.datetime(2026, 6, 21, hour, tzinfo=tz),
+                true_bearing_deg=bearing,
+                project_bearing_deg=bearing,
+                altitude_deg=altitude,
+            ),
+            StoreyView(storey_index=0, name=f"Sun View {hour}", navigator_id=f"N{hour}"),
+            False,
+        )
+        for hour, bearing, altitude in ((9, 97.6, 18.92), (12, 54.22, 32.69))
+    ]
+    make_sun_eye_sheets(object(), made, scale=500.0, centre=(416.0, 465.0, 0.0))  # type: ignore[arg-type]
+
+    offsets = given["offsets"]
+    assert isinstance(offsets, dict)
+    for eye, view, _ in made:
+        across, up = drawn_at(eye.project_bearing_deg, eye.altitude_deg, (416.0, 465.0, 0.0))
+        assert offsets[view.name] == pytest.approx((-across / 500.0, -up / 500.0))
+    assert offsets["Sun View 9"] != pytest.approx(offsets["Sun View 12"])
+
+    given.clear()
+    make_sun_eye_sheets(object(), made, scale=500.0)  # type: ignore[arg-type]
+    assert given["offsets"] == {}
