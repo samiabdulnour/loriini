@@ -23,7 +23,11 @@ def main() -> None:
     # settings need no environment variable to make it so.
     asked_for_cli = os.environ.get("SUN_STUDY_RUN_CLI") == "1" or sys.argv[1:2] == ["mcp"]
     if asked_for_cli and getattr(sys, "frozen", False):
+        from sun_study import utf8_for_the_window
         from sun_study.cli import app
+
+        # Before a word is printed: the window reads what follows as UTF-8.
+        utf8_for_the_window()
 
         # The child of a window run. ``cli.main`` is not what starts it, so
         # the check is made here instead, and reported the way a child is

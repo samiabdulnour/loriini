@@ -459,6 +459,44 @@ def test_output_survives_a_character_the_console_cannot_encode() -> None:
     assert legacy.errors == "replace", "main() must relax the stream's error handling"
 
 
+def test_a_run_the_window_started_writes_what_the_window_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pipe gets the legacy code page, where ² is one byte that is no
+    UTF-8 at all: every area in the window's log read "m\N{REPLACEMENT CHARACTER}"."""
+    import io
+    import sys
+
+    from sun_study import RUN_CLI_VAR, utf8_for_the_window
+
+    piped = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
+    monkeypatch.setattr(sys, "stdout", piped)
+    monkeypatch.setenv(RUN_CLI_VAR, "1")
+
+    utf8_for_the_window()
+    piped.write("23,765.88 m²")
+    piped.flush()
+
+    assert piped.buffer.getvalue().decode("utf-8") == "23,765.88 m²"  # type: ignore[attr-defined]
+
+
+def test_a_run_at_a_terminal_keeps_the_terminals_encoding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import sys
+
+    from sun_study import RUN_CLI_VAR, utf8_for_the_window
+
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
+    monkeypatch.setattr(sys, "stdout", console)
+    monkeypatch.delenv(RUN_CLI_VAR, raising=False)
+
+    utf8_for_the_window()
+
+    assert console.encoding == "cp1252"
+
+
 def test_a_pen_override_replaces_only_the_named_band() -> None:
     from sun_study.cli import band_styles
 

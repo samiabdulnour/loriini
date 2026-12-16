@@ -8829,3 +8829,14 @@ a row shows its description in place of its name, and the levels'
 description held only where the level is. Each level row now reads its
 name first, as a zone's does -- "Level 03 — 3 above the ground" -- so the
 name a tick puts on the chip is the one the row showed.
+
+**Every m² in the window's log read "m�".** The window reads a run's
+output as UTF-8, and the run wrote to the pipe in the Windows code page,
+where ² is the byte 0xB2 -- no UTF-8 character, so the window put the
+replacement character in its place, in the log file as well.
+`PYTHONIOENCODING` in the child's environment would mend a Python run and
+not the packaged one, whose interpreter ignores the environment, so a run
+that knows the window started it (`RUN_CLI_VAR`) sets its own streams to
+UTF-8 before it prints (`utf8_for_the_window`), from both doors: the
+packaged program's and `cli.main`. A run at a terminal keeps the
+terminal's encoding.

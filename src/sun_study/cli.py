@@ -30,7 +30,15 @@ import numpy as np
 import numpy.typing as npt
 import typer
 
-from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, asking, licence
+from sun_study import (
+    AUTHOR,
+    PRODUCT,
+    STOP_FILE_VAR,
+    __version__,
+    asking,
+    licence,
+    utf8_for_the_window,
+)
 from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
@@ -12586,6 +12594,8 @@ def main() -> None:
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:  # pragma: no branch - always present on 3.11+
             reconfigure(errors="replace")
+    # And in the window's encoding when the window started it.
+    utf8_for_the_window()
 
     # A master layout nobody named is asked for, where there is somebody to
     # ask. The window runs this with no terminal and asks before it starts;
