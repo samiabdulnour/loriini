@@ -499,7 +499,7 @@ def views_for_storeys(
     # a view that quietly kept the storey's rotation is the 279.9 degrees the
     # sheets arrived at, and a per-item error here is the difference between
     # a wrong sheet and a run that says which view refused. With no graphic
-    # override, or the plan's in front paints over the study's fills (D241).
+    # override, or the plan's in front paints over the study's fills (D242).
     _check(set_plain_view_settings(connection, identifiers, settings), "SetViewSettings")
     if zoom is None:
         # Archicad turns a view to its saved rotation only when the view

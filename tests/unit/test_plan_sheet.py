@@ -116,7 +116,7 @@ def test_the_window_is_the_model_on_the_layers_the_combinations_show() -> None:
 
 
 def test_a_shadow_reaches_the_height_over_the_tangent_of_the_lowest_sun() -> None:
-    """D239: 24 m at the winter solstice's 9 am sun (18.9 degrees) is 70 m;
+    """D240: 24 m at the winter solstice's 9 am sun (18.9 degrees) is 70 m;
     the lowest of the day's suns decides; nothing tall or no sun casts
     nothing; and a sun on the horizon is taken at the floor, not forever."""
     assert shadow_reach(24.0, [32.7, 18.9, 26.3]) == pytest.approx(70.1, abs=0.1)
@@ -162,7 +162,7 @@ def _reach_project(boxes: list[dict[str, float]]) -> Project:
 
 
 def test_the_reach_window_is_the_proposal_grown_by_its_longest_shadow() -> None:
-    """D239, the promo sample: a 500 m context made the plans 1:10000. The
+    """D240, the promo sample: a 500 m context made the plans 1:10000. The
     window is now the proposal's own plan, from its 3D boxes, grown on every
     side by its height over the tangent of the lowest sun and a margin --
     and only the proposal's layers are measured, not the neighbours'."""
@@ -194,7 +194,7 @@ def test_the_reach_window_takes_the_site_in_and_is_none_for_an_empty_proposal() 
 
 
 def test_the_outline_is_read_from_tapirs_polylines_too() -> None:
-    """D239: Archicad 26's whole-model list leaves 2D elements out, and the
+    """D240: Archicad 26's whole-model list leaves 2D elements out, and the
     promo sample's lot is a polyline; Tapir's own list of polylines holds it."""
     project = Project(
         {

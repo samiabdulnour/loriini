@@ -668,7 +668,7 @@ def matching(
     ``read_as`` is what a row reads as, where that says more than its name:
     a zone named ``A212`` is found by typing the category written beside it,
     ``gross``, which is how somebody takes every apartment of a project that
-    names each one after its unit (D242).
+    names each one after its unit (D243).
     """
     words = [_letters_and_digits(word) for word in query.split()]
     wanted = [word for word in words if word]
@@ -742,7 +742,7 @@ class LayerChooser(tk.Toplevel):
         are offered above the list, one tick for every name of that kind. A
         project that names each apartment after its unit lists a hundred and
         forty names; ticking them one by one, or unticking the balconies among
-        them, is the slow way to say "the apartments" (D242).
+        them, is the slow way to say "the apartments" (D243).
         """
         super().__init__(parent)
         self.title(title)

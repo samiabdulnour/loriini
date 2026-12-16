@@ -238,7 +238,7 @@ def connect(responses: dict[str, Any]) -> tuple[ArchicadConnection, FakeTranspor
             # which every scripted run here is, so an hour goes over unchanged.
             "GetPlace": {"success": True, "timeZoneInMinutes": 600, "summerTime": False},
             # An add-on that cannot say which database is current, unless a
-            # test scripts one that can: the window and a read decide (D241).
+            # test scripts one that can: the window and a read decide (D242).
             "GetCurrentDatabase": NO_CURRENT_DATABASE,
             **responses,
         }
@@ -4960,7 +4960,7 @@ def test_a_strayed_database_under_a_floor_plan_is_moved_without_the_window() -> 
 
 
 def test_a_layout_left_current_under_the_floor_plan_is_left_for_the_plan() -> None:
-    """D241. The sheet just made is the current database and the plan is the
+    """D242. The sheet just made is the current database and the plan is the
     window in front. A layout has elements of its own -- its drawings, their
     titles -- so the window and a read both said "floor plan", the run read
     the sheet for Zones and paired none. The add-on says which database is
@@ -5006,7 +5006,7 @@ def test_a_layout_left_current_under_the_floor_plan_is_left_for_the_plan() -> No
 
 
 def test_a_floor_plan_the_add_on_names_is_believed_without_a_read() -> None:
-    """D241. When the add-on says a floor plan is current nothing is read and
+    """D242. When the add-on says a floor plan is current nothing is read and
     nothing is moved."""
     from sun_study.archicad.series import ensure_model_database
 
@@ -5027,7 +5027,7 @@ def test_a_floor_plan_the_add_on_names_is_believed_without_a_read() -> None:
 
 
 def test_a_studys_views_are_pinned_to_no_graphic_override() -> None:
-    """D241. A view takes the override of the window in front, and the
+    """D242. A view takes the override of the window in front, and the
     sample's '05 Sketch / Marketing' printed every fill of a solar analysis
     black."""
     from sun_study.archicad.layout import NO_OVERRIDES, set_plain_view_settings
@@ -5045,7 +5045,7 @@ def test_a_studys_views_are_pinned_to_no_graphic_override() -> None:
 
 def test_a_project_without_no_overrides_gets_the_settings_without_it() -> None:
     """Archicad in another language calls the empty combination something
-    else. The view is still given its scale and zoom, as before D241."""
+    else. The view is still given its scale and zoom, as before D242."""
     from sun_study.archicad.layout import set_plain_view_settings
 
     connection, transport = connect(
@@ -5064,7 +5064,7 @@ def test_a_project_without_no_overrides_gets_the_settings_without_it() -> None:
 
 
 def test_a_clones_saved_zoom_is_used() -> None:
-    """D241. A clone comes with "ignore saved zoom" on, so the extent pinned
+    """D242. A clone comes with "ignore saved zoom" on, so the extent pinned
     on it was saved and never used: each drawing of the apartments sheet was
     the whole storey, out to the site context."""
     from sun_study.archicad.layout import _pin_view

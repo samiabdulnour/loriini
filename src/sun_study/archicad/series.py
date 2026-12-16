@@ -516,7 +516,7 @@ def ensure_model_database(connection: ArchicadConnection) -> str | None:
     # drawings and their titles, so with the floor plan in front and the
     # sheet just made still current both said "floor plan". The run went on
     # reading the sheet, found no Zones on it, and refused the apartments'
-    # floor patch: "Only 0 apartment(s) could be paired" (D241).
+    # floor patch: "Only 0 apartment(s) could be paired" (D242).
     known = _current_database(connection)
     if known is not None and known[1] == "FloorPlan":
         connection.note_model_database(known[0])

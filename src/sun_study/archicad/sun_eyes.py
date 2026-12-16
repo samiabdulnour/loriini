@@ -360,7 +360,7 @@ def _view_settings(connection: ArchicadConnection) -> list[dict[str, Any]]:
 def drawn_at(
     bearing_deg: float, altitude_deg: float, point: tuple[float, float, float]
 ) -> tuple[float, float]:
-    """Where a model point lands on a sun view's drawing, in model metres (D240).
+    """Where a model point lands on a sun view's drawing, in model metres (D241).
 
     The add-on aims every view by a matrix of its own with no translation
     (``Projection.cpp``): the drawing's x runs along the view's right, its y
@@ -772,7 +772,7 @@ def arrange_drawings(
     pen table, since a drawing of a 3D Document otherwise prints in the
     model's active one whatever its view pins (D143); sent only when given.
     ``offsets``, one per placement, moves each drawing further still: a sun
-    view's point of interest lands somewhere else on every hour's (D240).
+    view's point of interest lands somewhere else on every hour's (D241).
 
     The origin rather than the centre of the content, and a clip rather than a
     free frame, because of what a drawing of a 3D Document is: the whole site
@@ -858,7 +858,7 @@ def make_sun_eye_sheets(
     georeferenced away from it (the promo sample's building is 450 m off)
     the cells showed the neighbours by the origin and no building at all.
     Each drawing is moved by that point as its own view projects it
-    (``drawn_at``), since every hour looks from a different side (D240).
+    (``drawn_at``), since every hour looks from a different side (D241).
     ``None`` keeps the origin in the middle, as before.
     """
     groups = sheet_groups(made, sheets=sheets)
@@ -903,7 +903,7 @@ def place_on_sheets(
     sheet has, so every sheet of a set shares one grid. Shared by the sun
     views and the shadow plans, which are both 3D Documents dealt by hour.
     ``offsets`` moves a drawing, by its name, further off its cell's centre
-    than the shared ``offset``, in layout metres (D240).
+    than the shared ``offset``, in layout metres (D241).
     """
     reports: list[LayoutReport] = []
     for name, views in groups:

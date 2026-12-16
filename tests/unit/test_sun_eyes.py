@@ -484,7 +484,7 @@ def _frame(bearing_deg: float, altitude_deg: float) -> tuple[tuple[float, ...], 
 def test_a_point_lands_where_the_add_ons_own_matrix_puts_it(
     bearing: float, altitude: float
 ) -> None:
-    """D240: the sheets centre a cell on the site by projecting it as the
+    """D241: the sheets centre a cell on the site by projecting it as the
     add-on's view matrix does -- rows right and up, no translation -- so the
     arithmetic here is checked against that matrix built step by step."""
     from sun_study.archicad.sun_eyes import drawn_at
@@ -539,7 +539,7 @@ def test_each_drawing_is_moved_by_its_own_offset() -> None:
 
 
 def test_the_sheets_centre_every_hour_on_the_site(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D240: on the promo sample the building is 450 m from the project origin
+    """D241: on the promo sample the building is 450 m from the project origin
     and every cell showed the neighbours by the origin. Given the site's
     centre, each drawing is moved by that point as its own hour projects it."""
     from sun_study.archicad import sun_eyes as module

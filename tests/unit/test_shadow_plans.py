@@ -1476,7 +1476,7 @@ def test_a_live_design_lies_between_the_options_fills_and_the_contexts(
 def test_archicad_26_keeps_every_row_live_since_its_drawings_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D239: before Archicad 27 a document's drawing is drawn only when its
+    """D240: before Archicad 27 a document's drawing is drawn only when its
     layout is opened, so the documents read off the working layout as
     nothing -- the promo sample's EXISTING row read 0 pieces every hour and
     the sheet had no neighbours' shadow. The run keeps every row live there,

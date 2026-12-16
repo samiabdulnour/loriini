@@ -621,7 +621,7 @@ def set_plain_view_settings(
     A view is made with the graphic override combination of the window in
     front, and a study's fills print in their own pens only under none. With
     '05 Sketch / Marketing' on the plan when the run began, every patch and
-    every apartment fill of a solar analysis came out black (D241). The site
+    every apartment fill of a solar analysis came out black (D242). The site
     analysis met the same thing first and pins the same thing.
 
     A project that calls the empty combination something else -- Archicad in
@@ -687,7 +687,7 @@ def _pin_view(
         # above is saved and never used: the drawing is the whole storey,
         # out to the last line of the site context, and on the sample
         # project the sheet pass shrank five plans to a row of specks along
-        # a line 300 m long (D241).
+        # a line 300 m long (D242).
         settings["ignoreSavedZoom"] = False
     try:
         set_plain_view_settings(connection, views, settings)

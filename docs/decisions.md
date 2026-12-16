@@ -8480,7 +8480,7 @@ the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
 1 for whoever wants it larger. On a sheet too small for the margin the
 margin gives way, then the table shrinks, to half at the least.
 
-### D239 — The shadow diagram frames the proposal's shadow, and Archicad 26 keeps its rows live
+### D240 — The shadow diagram frames the proposal's shadow, and Archicad 26 keeps its rows live
 
 Met on 14 Dec 2026, recording the promo video on the sample project (Archicad
 26, a 500 m context model from the site analysis, the lot a polyline on
@@ -8527,9 +8527,9 @@ nothing of the project was lost). `remove_stale_layouts` does the same for a
 run's stale sheets, so a sheet left open when its run is renamed may do the
 same; not changed here.
 
-### D240 — The sun views centre each cell on the site
+### D241 — The sun views centre each cell on the site
 
-Met on 14 Dec 2026 on the promo sample, the run after D239. The sun views
+Met on 14 Dec 2026 on the promo sample, the run after D240. The sun views
 ran clean and every cell showed a corner of a neighbouring block and no
 building. A drawing of a sun view's 3D Document is placed by its origin, the
 project origin as the view projects it -- the building, on a site modelled
@@ -8544,7 +8544,7 @@ known exactly: along the view's right, `(-cos b, sin b, 0)`, and its up,
 `(-sin a sin b, -sin a cos b, cos a)`, for the view's bearing b in the
 project frame and the sun's altitude a; straight overhead, north up
 (`sun_eyes.drawn_at`). The run reads the site outline first, while the plan
-is still in front -- the same read as D239's, which on Archicad 26 needs
+is still in front -- the same read as D240's, which on Archicad 26 needs
 Tapir's polyline list and the plan window -- and each drawing is moved so the
 site's centre, at the project's zero, sits in the middle of its cell
 (`arrange_drawings`'s new `offsets`, one per drawing, since every hour looks
@@ -8557,9 +8557,9 @@ little above the middle of its cell (half its height, foreshortened: about
 20 mm at 1:500 for the sample's 25 m). Its own mid-height would need the 3D
 boxes of what stands on the site.
 
-### D241 — The solar analysis plans print in their own colours, and find the Zones after a sheet
+### D242 — The solar analysis plans print in their own colours, and find the Zones after a sheet
 
-Met on 14 Dec 2026 on the promo sample, Archicad 26, the run after D240: the
+Met on 14 Dec 2026 on the promo sample, Archicad 26, the run after D241: the
 apartments and the communal open space together, from the window. Both
 finished; neither sheet could be shown. Three faults, each fixed where it
 was.
@@ -8608,7 +8608,7 @@ The communal sheet with one drawing (A510) is right. Still wrong on Archicad
 - On the sheets drawn on paper over the plans (the apartments' hours and
   bands, shrunk to 25-50%), the patches and labels sit off their plans.
 
-### D242 — A whole category of zones is one tick, and the list has Select all
+### D243 — A whole category of zones is one tick, and the list has Select all
 
 Asked for on 16 Dec 2026, from the apartment zones chooser on the promo
 sample: "select all button would be beneficial ... maybe selecting a whole
@@ -8636,4 +8636,4 @@ Three ways to take many at once, all in `LayerChooser`:
 
 Layers are not grouped; the categories come only with the zone rows, from
 `ZoneKind.category`, which the read already had. Tested in test_app.py (the
-D242 block); seen rendered with 139 units, two balcony names and a store.
+D243 block); seen rendered with 139 units, two balcony names and a store.

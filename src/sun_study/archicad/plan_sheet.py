@@ -13,7 +13,7 @@ combinations show -- and chooses the largest standard scale at which that
 window fits a cell (``fitted_scale``); and each drawing's origin is put where
 the window's centre lands in the middle of the cell, not the model origin.
 
-**The site was a speck (D239).** Everything the rows show is the context
+**The site was a speck (D240).** Everything the rows show is the context
 model too, and a context fetched 500 m round the site is a square kilometre
 and more: on the promo sample the window was 1793 x 1396 m and the plans came
 out at 1:10000, the building a thumbnail in each cell. What a shadow diagram
@@ -104,7 +104,7 @@ STANDARD_SCALES: tuple[int, ...] = (
 CELL_FILL = 0.92
 
 #: Kept round the tip of the proposal's longest shadow, in project metres: the
-#: tip itself and a little of what it falls on beyond (D239).
+#: tip itself and a little of what it falls on beyond (D240).
 REACH_MARGIN_M = 15.0
 
 #: The lowest sun a shadow's length is worked out for, in degrees. Nearer the
@@ -296,7 +296,7 @@ def reach_window(
 ) -> ReachWindow | None:
     """The plan of the model elements on these layers -- the proposal --
     grown on every side by the reach of the longest shadow they cast at
-    these sun altitudes, and by ``margin_m`` beyond its tip (D239).
+    these sun altitudes, and by ``margin_m`` beyond its tip (D240).
 
     The height is the elements' own, from their 3D boxes: the top of the
     highest less the foot of the lowest. Every side, not only the side away
@@ -459,7 +459,7 @@ def boundary_rings(
 
     The whole model's list leaves 2D elements out in Archicad 26 -- the
     promo sample's lot, a polyline on ``Site Boundary``, was not in it, and
-    the run said there was no site (D239) -- so the polylines and fills of
+    the run said there was no site (D240) -- so the polylines and fills of
     Tapir's own lists are read as well. Those answer for the window in front,
     which is why the stacked run reads the outline first, while the plan the
     person left in front still is.

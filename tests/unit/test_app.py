@@ -2015,7 +2015,7 @@ def test_the_chosen_come_back_in_the_projects_order(hidden_window: Any) -> None:
     chooser.destroy()
 
 
-# -- ticking many at once (D242) --------------------------------------------
+# -- ticking many at once (D243) --------------------------------------------
 
 #: A project that names each apartment after its unit: one name per flat, the
 #: Zone Category the only thing that says which are flats.
@@ -3181,7 +3181,7 @@ def test_the_balcony_add_opens_the_same_way(hidden_window: Any, recorded: type[_
 def test_the_zone_add_offers_each_names_category(
     hidden_window: Any, recorded: type[_Recorded]
 ) -> None:
-    """So the chooser can take a whole category at a tick (D242)."""
+    """So the chooser can take a whole category at a tick (D243)."""
     hidden_window.options = replace(
         hidden_window.options,
         zone_kinds=(

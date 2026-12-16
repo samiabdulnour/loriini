@@ -798,7 +798,7 @@ def report_layout(
 
     Filed under ``subset`` like the run's other sheets. It was the one sheet
     of a solar analysis left at the book root, numbered 0, with its own
-    statistics sheet filed and numbered beside the rest (D241).
+    statistics sheet filed and numbered beside the rest (D242).
     """
     try:
         placed = layout_results(
@@ -8266,7 +8266,7 @@ def sun_eye_views(
     # plan the person left in front still is -- Tapir's lists of polylines
     # and fills answer only for the window in front, and the views below
     # bring the 3D window forward. Without it a cell is centred on the
-    # project origin, which on a georeferenced site is somewhere else (D240).
+    # project origin, which on a georeferenced site is somewhere else (D241).
     centre: tuple[float, float, float] | None = None
     if layout:
         try:
@@ -9388,7 +9388,7 @@ def _plan_fit(
     The master is settled here, before anything is made, since its page is
     what a cell is cut from; the window is everything the combinations show,
     or with ``reach_layers`` -- the proposal's -- the part of it the
-    proposal's shadow reaches, with the ``site`` taken in (D239); and with no
+    proposal's shadow reaches, with the ``site`` taken in (D240); and with no
     ``--scale`` the scale is the largest standard one the window fits a cell
     at. A window or a page that cannot be read leaves the scale at 1:1000 and
     the drawings around the model's origin, as before, and the run says so.
@@ -9510,7 +9510,7 @@ def _stacked_shadow_plans(
     # layout is opened, and nothing a run can ask redraws it (UpdateDrawings
     # is 27's), so a document read off the working layout reads as nothing:
     # on the promo sample every EXISTING hour read 0 pieces and the sheet
-    # had no neighbours' shadow at all (D239).
+    # had no neighbours' shadow at all (D240).
     version = connection.archicad_version
     unreadable = version is not None and version < 27
     if flat and unreadable:
@@ -9623,7 +9623,7 @@ def _stacked_shadow_plans(
         members = [member for member in members if member.label == designed]
     # The site outline first, while the plan the person left in front still
     # is: Tapir's lists of polylines and fills answer for the window in front,
-    # and the outline is part of what the drawings frame (D239).
+    # and the outline is part of what the drawings frame (D240).
     boundary = context_model.boundary_layer(connection, "auto") if layout else None
     rings: list[list[tuple[float, float]]] = (
         boundary_rings(connection, boundary) if boundary else []
