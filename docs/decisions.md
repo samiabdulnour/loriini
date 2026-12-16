@@ -8802,7 +8802,7 @@ Filmed on the sample the same day, with the installed build, two faults:
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
 
-### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write
 
 Found filming the Yield page on the promo sample, 16 Dec 2026, with the
 installed build; neither is new.
@@ -8871,3 +8871,31 @@ whatever escapes is printed on the child's stderr, which the window streams,
 and becomes exit code 1 (a stop that escapes, 130); `SystemExit` passes as
 it is. The box stays on for the window itself: somebody who double-clicked
 a window that fails should see why.
+
+**Loriini's own IFC could not be written by the packaged program.** With
+the folder mended, the export filled the model, wrote its four spreadsheets
+and the totals, and stopped on its first space: "Couldn't find express file
+'ifc4.exp' in the current folder: 'C:\Program Files\Graphisoft'". Placing a
+space in its storey, ifcopenshell asks the space `hasattr(space,
+"ContainedInStructure")`; an IfcSpace has no such attribute, so the lookup
+goes on to the schema's derived attributes, which ifcopenshell imports by
+name from `ifcopenshell.express.rules.IFC4` -- and, failing, looks for the
+schema's EXPRESS file in the working directory and raises something
+`hasattr` does not catch. The spec has trimmed the whole of
+`ifcopenshell.express` since September (78cb42a), and every test passed,
+having the whole package. The rules for the schemas a file here can be in
+(IFC4, which Loriini writes; IFC2X3 and IFC4X3, which Archicad's
+translators write) ride in the build again, with the parser source that
+package reads as a file; and a hidden `self-check` command writes and opens
+a one-space IFC the way the export does, which the installer's build runs
+on the program before it hands it over, beside the rulesets. Its first run
+on a build with the rules found the next one: filling a group on a space
+(`pset.edit_pset`) opens the schema's property set templates to see whether
+the group is a standard one, QA_UNIT included, and those were trimmed with
+`util/schema`; the IFC4 file rides too, 3 MB of the 10 that folder weighs.
+
+**A study's switch was titled "—" in the band.** The switch at the head of
+a study's panel draws no words, its name having moved to the label beside
+it (`_head`), and the band takes a control's title from its own text, so
+pointing at any study's switch -- on camera, the IFC export's -- headed the
+card with a dash. The switch is titled with the study's name.

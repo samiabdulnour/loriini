@@ -342,6 +342,10 @@ class Tooltip:
 
     #: Where the sentences go. Set once, by the window that owns the band.
     band: ClassVar[InfoBand | None] = None
+    #: The names of widgets that draw none, by Tk path: a study's switch,
+    #: whose words `Window._head` moved to a label beside it. Without it the
+    #: band titled every switch "—".
+    names: ClassVar[dict[str, str]] = {}
 
     def __init__(
         self,
@@ -374,9 +378,10 @@ class Tooltip:
         if self.title:
             return self.title
         try:
-            return str(self.widget.cget("text")) or "—"
+            own = str(self.widget.cget("text"))
         except tk.TclError:
-            return "—"
+            own = ""
+        return own or Tooltip.names.get(str(self.widget), "") or "—"
 
     def _show(self, _event: object = None) -> None:
         self.visible = True
@@ -7398,6 +7403,7 @@ class Window:
         """
         head = theme.PANEL_HEAD
         name = str(tick.cget("text"))
+        Tooltip.names[str(tick)] = name
         tick.configure(text="", image="", style="SwitchHeadOff.TCheckbutton")
         tick.place(bordermode="outside", relx=1.0, x=-12, y=2, height=head - 3, anchor="ne")
         says = ttk.Label(box, text="", style="PanelSaysOff.TLabel")

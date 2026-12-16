@@ -6399,3 +6399,16 @@ def test_from_archicad_27_the_proposed_row_takes_a_design_option(
 
     assert flag(job.args, "--scenario-option") == ["PROPOSED=Option B"]
     assert "--scenario-filter" not in job.args
+
+
+def test_a_studys_switch_is_named_in_the_band(hidden_window: Any) -> None:
+    """A study's switch draws no words -- its name is the label beside it --
+    and the band titled it "—" when the pointer reached it (D244). It is
+    titled with the study's name, as the label beside it reads."""
+    from sun_study.app.window import Tooltip
+
+    assert hidden_window.study_bars
+    for job, tick in hidden_window.study_bars.items():
+        name = hidden_window.study_titles[job].cget("text")
+        assert name and name != "—"
+        assert Tooltip(tick, "what it does")._named() == name, job

@@ -539,6 +539,46 @@ def list_rulesets() -> None:
         typer.echo("")
 
 
+@app.command("self-check", hidden=True)
+def self_check() -> None:
+    """Do, offline, what the packaged program can only fail at when it is done.
+
+    PyInstaller's scan sees what the code imports by name, not what a library
+    imports for itself when it is asked something: ifcopenshell looks up a
+    derived attribute in `ifcopenshell.express.rules.IFC4` only once an
+    entity is asked for one it does not have, and the build trimmed that
+    corner out, so Loriini's own IFC died on the sample's first space (D244)
+    while every test passed against the whole package. This writes and opens
+    a one-space IFC the way the IFC export does, and the build's check runs
+    it on the folder it is about to hand over (archicad-addon.yml).
+    """
+    from sun_study.archicad.qa_export import QaZone, Storeys
+    from sun_study.archicad.qa_ifc import check_ifc, write_qa_ifc
+
+    zone = QaZone(
+        guid="self-check",
+        name="Self check",
+        number="01",
+        storey_index=0,
+        storey="Ground",
+        layer="Zones",
+        area_m2=16.0,
+        outline=((0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)),
+    )
+    with tempfile.TemporaryDirectory(prefix="loriini-self-check-") as folder:
+        path = write_qa_ifc(
+            Path(folder) / "self-check.ifc",
+            project="self-check",
+            storeys=Storeys(names={0: "Ground"}, levels={0: 0.0}),
+            spaces=[(zone, "QA_UNIT", {"Unit No": "01"})],
+        )
+        report = check_ifc(path, ["QA_UNIT"], "QA_UNIT", ["Unit No"])
+    if report.spaces != 1 or report.with_groups.get("QA_UNIT") != 1:
+        typer.secho(f"IFC: wrote one space, read back {report.lines()}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo("IFC: wrote and read back a space in its storey, with its group")
+
+
 @app.command()
 def run(
     ifc: Annotated[Path, typer.Argument(help="IFC file exported from Archicad.")],

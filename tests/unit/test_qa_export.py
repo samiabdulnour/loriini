@@ -341,3 +341,48 @@ def test_a_folder_that_cannot_be_made_stops_the_run_saying_so(
     assert stopped.value.exit_code == 1
     assert "could not write the QA tables" in said and "The values are in the model." in said
     assert "tables folder" in said
+
+
+def test_the_self_check_writes_and_reads_back_a_space(tmp_path: Path) -> None:
+    """The check the build runs on the packaged program (D244): it passes here,
+    with the whole of ifcopenshell, and fails in a build that trimmed what the
+    IFC export needs."""
+    from typer.testing import CliRunner
+
+    from sun_study.cli import app
+
+    result = CliRunner().invoke(app, ["self-check"])
+    assert result.exit_code == 0, result.output
+    assert "wrote and read back a space in its storey" in result.output
+
+
+def test_the_build_keeps_what_ifcopenshell_asks_of_a_space() -> None:
+    """Loriini.spec trims ifcopenshell's express package and its schema
+    data, all but what writing a space with its group asks for (D244): the
+    rules and the parser source an entity's missing attribute is looked up
+    in, without which `hasattr(space, ...)` raises, and the IFC4 property
+    set templates a group is checked against."""
+    spec = (Path(__file__).resolve().parents[2] / "Loriini.spec").read_text(encoding="utf-8")
+    assert "'ifcopenshell.express.rules'" in spec
+    for schema in ("'IFC2X3'", "'IFC4'", "'IFC4X3'"):
+        assert schema in spec, f"the {schema} rules must ride in the build"
+    assert "express_parser.py" in spec
+    assert "'Pset_IFC4_ADD2.ifc'" in spec
+
+
+def test_the_self_check_fails_where_the_ifc4_rules_are_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the packaged program met on the sample: no rules module, and
+    ifcopenshell looking for `ifc4.exp` in the folder it was started in."""
+    import sys
+
+    from typer.testing import CliRunner
+
+    from sun_study.cli import app
+
+    monkeypatch.setitem(sys.modules, "ifcopenshell.express.rules.IFC4", None)
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(app, ["self-check"])
+    assert result.exit_code != 0
+    assert "ifc4.exp" in str(result.exception)
