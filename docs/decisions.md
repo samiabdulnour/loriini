@@ -8789,7 +8789,173 @@ Layers are not grouped; the categories come only with the zone rows, from
 `ZoneKind.category`, which the read already had. Tested in test_app.py (the
 D243 block); seen rendered with 139 units, two balcony names and a store.
 
-### D244 — The front's picture is a residential building lit by the pointer
+Filmed on the sample the same day, with the installed build, two faults:
+- Find ran each row's text together, as it does a layer name, so "A2"
+  found the "2 Bed" type through "AREA (28 x". The text beside a name is
+  now matched a word at a time; the name itself still runs together.
+- The category's part-tick did not show: Loriini's own tick has two
+  pictures, ticked and empty, and a thinned category looked empty. The
+  category rows wear a style of their own (`theme.PART_TICK`) with a third
+  picture, a dash in the filled box (`tick_part`, from make_icons.py). Not
+  on the plain tick: ttk marks any checkbutton whose variable holds the
+  empty string as part-ticked, and those would have shown it too. Only the
+  six new pictures were written: regenerating every icon changed 21 others
+  that are not this change's to change.
+
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write, an every-hour drawing Archicad 26 cannot give, a list too narrow to read, a master asked of the IFC export, an every-hour sheet printed grey
+
+Found filming the Yield page on the promo sample, 16 Dec 2026, with the
+installed build; neither is new.
+
+**The view beside the table.** It was pinned by its own origin to the
+middle of its frame, as the sun views' 3D Documents are (D240), where the
+origin is the projected model origin. A 3D *view*'s drawing has its origin
+at the picture's lower-left corner instead: the add-on read the White
+model's content box as 0,0 to 78.74 x 41.95 m. So the picture hung from the
+frame's middle into its top-right quarter, the building cut by the frame's
+top edge and the rest of the frame stray site lines -- and at the 1:100 it
+was placed at, 787 x 419 mm against a frame of 436 x 534, it would not
+have fitted anyway. The run now reads the drawing's content box and scale
+(`GetDrawings`), sets the drawing's ratio so the picture fits the frame,
+and puts the picture's middle at the frame's middle (`fitted_view`): the
+whole view as the office framed it, as big as the page allows. Tried by
+hand on the sample's sheet before it was written: the White model sat
+whole and centred beside the table. A view whose size the add-on cannot
+read keeps the old placing, and one whose ratio is refused is centred and
+cropped; the run says which.
+
+**The Commercial levels chooser** read "3 above the ground." with no name:
+a row shows its description in place of its name, and the levels'
+description held only where the level is. Each level row now reads its
+name first, as a zone's does -- "Level 03 — 3 above the ground" -- so the
+name a tick puts on the chip is the one the row showed.
+
+**Every m² in the window's log read "m�".** The window reads a run's
+output as UTF-8, and the run wrote to the pipe in the Windows code page,
+where ² is the byte 0xB2 -- no UTF-8 character, so the window put the
+replacement character in its place, in the log file as well.
+`PYTHONIOENCODING` in the child's environment would mend a Python run and
+not the packaged one, whose interpreter ignores the environment, so a run
+that knows the window started it (`RUN_CLI_VAR`) sets its own streams to
+UTF-8 before it prints (`utf8_for_the_window`), from both doors: the
+packaged program's and `cli.main`. A run at a terminal keeps the
+terminal's encoding.
+
+**The IFC export's files went to the working directory.** With no tables
+folder named in General the window passes no `--out`, and the export took
+`QA` under the working directory -- which, for a window opened from
+Archicad's menu, is Archicad's own folder under Program Files. The sample's
+export wrote its 402 values into the model and then died making
+`C:\Program Files\Graphisoft\QA`, with a traceback and no tables or IFC.
+The default is now `Documents\Loriini\QA\<project>`, beside where site
+analysis keeps what it fetches, and a folder that cannot be made stops the
+run with a sentence: where it could not write, that the values are already
+in the model, and to name a folder.
+
+**The IFC export asked about a solar study's sheets.** Every command that
+connects settles the earlier output under the layer prefix (D223), and the
+export connected the same way, so from the window it asked what to do with
+the sample's 65 "Solar | ..." items -- answered "Keep them, renamed", it
+would have renamed a whole solar study for a run that makes nothing under
+the prefix. Its groups are QA_ and its output is files; it connects
+without the question now.
+
+**A run that crashed never ended.** The export's traceback reached the
+window's log, and then the window showed Stop for a quarter of an hour: the
+exception had escaped to the packaged program's bootloader, which -- the
+build being windowed, with its traceback box left on -- put up "Unhandled
+exception in script" and waited for a Close that nobody could see, the box
+sitting behind the Loriini window. Every crash of a run from the window did
+this. The packaged program's command-line door now runs the command so that
+whatever escapes is printed on the child's stderr, which the window streams,
+and becomes exit code 1 (a stop that escapes, 130); `SystemExit` passes as
+it is. The box stays on for the window itself: somebody who double-clicked
+a window that fails should see why.
+
+**Loriini's own IFC could not be written by the packaged program.** With
+the folder mended, the export filled the model, wrote its four spreadsheets
+and the totals, and stopped on its first space: "Couldn't find express file
+'ifc4.exp' in the current folder: 'C:\Program Files\Graphisoft'". Placing a
+space in its storey, ifcopenshell asks the space `hasattr(space,
+"ContainedInStructure")`; an IfcSpace has no such attribute, so the lookup
+goes on to the schema's derived attributes, which ifcopenshell imports by
+name from `ifcopenshell.express.rules.IFC4` -- and, failing, looks for the
+schema's EXPRESS file in the working directory and raises something
+`hasattr` does not catch. The spec has trimmed the whole of
+`ifcopenshell.express` since September (78cb42a), and every test passed,
+having the whole package. The rules for the schemas a file here can be in
+(IFC4, which Loriini writes; IFC2X3 and IFC4X3, which Archicad's
+translators write) ride in the build again, with the parser source that
+package reads as a file; and a hidden `self-check` command writes and opens
+a one-space IFC the way the export does, which the installer's build runs
+on the program before it hands it over, beside the rulesets. Its first run
+on a build with the rules found the next one: filling a group on a space
+(`pset.edit_pset`) opens the schema's property set templates to see whether
+the group is a standard one, QA_UNIT included, and those were trimmed with
+`util/schema`; the IFC4 file rides too, 3 MB of the 10 that folder weighs.
+Its first run on the build's own machine was refused for want of a licence
+key, which that machine has never had; touching no project, it is one of
+the commands a start without a key runs (`FREE_COMMANDS`).
+
+**A study's switch was titled "—" in the band.** The switch at the head of
+a study's panel draws no words, its name having moved to the label beside
+it (`_head`), and the band takes a control's title from its own text, so
+pointing at any study's switch -- on camera, the IFC export's -- headed the
+card with a dash. The switch is titled with the study's name.
+
+**The every-hour drawing on Archicad 26.** With a design in the legend the
+window sends the every-hour drawing to the run of the 3D Documents, which
+reads the design's shadow out of them -- and before Archicad 27 a document
+draws nothing until somebody opens its layout (D240), so on the sample the
+run could only stop. It stopped late: after it had asked about the earlier
+"Shadow |" output and made its ground's layer combination, which it left in
+the project ('Shadow Hourly | Shadow Plans Terrain', the prefix answered for
+that run). Two changes. The window sends the same legend to Loriini's own
+cast (`shadows`) before Archicad 27, the route it already took with no
+design in the legend, and a diagram ticked beside it runs without the
+drawing (`documents_readable`). And an every-hour-only run of the documents
+that this Archicad cannot make stops as soon as it knows the version, before
+the question about the earlier output is asked -- an answer of "Keep them,
+renamed" would have renamed a shadow study for a run that then made
+nothing -- and before anything is made.
+
+**The Layout Book subsets could not be told apart.** Tk drops a
+combobox's list exactly as wide as its field, and the sample's subsets
+below the first are "DESIGN DEVELOPMENT / CONSTRUCTION DOCUMENTATION > ...":
+nine rows reading "DESIGN DEVELOPMENT / CONSTRUCTION DC", the part that
+tells "> Shadow Plans" from "> Sections" cut off in every one, and in the
+field once picked. Filming, the right one was found by counting rows down
+the Layout Book and pressing End in the field. Every list the project
+fills (`_fill`) now drops as wide as its longest name (`widen_popdown`, by
+the style's `postoffset` on a style of the box's own), and as wide as its
+field when the names are short.
+
+**The IFC export asked which master its sheets go on.** It makes no sheet,
+but Run asked for a master layout whenever none was chosen, whatever was
+ticked, and filming the IFC export alone the answer was given to a
+question about nothing. A run asks for a master only when the panel's own
+plan of its sheets has one with paper (`planned`).
+
+**The every-hour sheet printed grey.** Loriini's own cast drew the
+design's every hour in red on the plan, and its sheet, A515 on the sample,
+showed it in greys. Neither the view nor the pen was the cause: the view
+prints in "00 Black with Coloured Fills" and pen 20 is red in every table.
+A drawing put on a layout prints in the layout's pen set -- the sample's
+is "01 Black and White" -- unless it is told otherwise, which the
+documents' sheets (D143) and the sun views already were and these were
+not; set by hand to its view's pen set in the drawing's settings, the red
+came back. Every drawing of the shadow sheets is now told to print in the
+pen table their views do (`print_drawings_in`, by `ArrangeDrawings`
+`penTableIndex`, each given back its own place since that command asks
+where it goes; checked on A515 both ways with nothing moved): the pen set
+the run is given, or the model's active one, the one a view made from the
+plan keeps (`sheet_pen_table`). The every-hour pen is picked from that same
+table, since the same index can be another colour in another, and
+`shadows` takes the window's pen set (`--pen-set`), which its views pin.
+The documents' every-hour drawing, from Archicad 27, is built by the same
+call and is covered by it.
+
+### D245 — The front's picture is a residential building lit by the pointer
 
 15 December 2026. Asked for the first animation to be more colourful and
 responsive, after the entrance of Sami's portfolio site (a pixel-rendered

@@ -423,12 +423,14 @@ def views_for_storeys(
     zoom: tuple[float, float, float, float] | None = None,
     folder: str | None = None,
     prefix: str | None = None,
+    pen_set: str | None = None,
 ) -> list[StoreyView]:
     """One independent View per storey, pinned to a layer combination.
 
     Independent rather than a clone: a clone follows its Project Map source,
     including its layer combination, so pinning one would either fail or drag
-    every other view of that storey with it.
+    every other view of that storey with it. ``pen_set`` is the pen set the
+    view prints in, by name; none leaves the view's own (D244).
     """
     if not storeys:
         return []
@@ -493,6 +495,8 @@ def views_for_storeys(
         x_min, y_min, x_max, y_max = zoom
         settings["zoom"] = {"xMin": x_min, "yMin": y_min, "xMax": x_max, "yMax": y_max}
         settings["saveZoom"] = True
+    if pen_set:
+        settings["penSetName"] = pen_set
 
     # Checked, like every other write here. This one call decides the layer
     # combination, the scale and the rotation of every drawing on the sheet --

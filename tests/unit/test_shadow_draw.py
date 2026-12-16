@@ -13,7 +13,7 @@ reads as the exchange it expects.
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -776,6 +776,90 @@ def test_the_every_hour_sheet_is_fitted_to_its_shadows_and_centred(
     assert placed[0][1]["offset"] == pytest.approx((-25.0 / 500, 50.0 / 500))
 
 
+def test_the_shadow_sheets_views_print_in_the_pen_set_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D244: every view the sheets are made from is given the run's pen set,
+    the hours' and the every-hour drawing's alike."""
+    from sun_study.archicad import shadows as module
+    from sun_study.archicad.layout import LayoutReport, NavigatorItem
+    from sun_study.archicad.views import StoreyView
+
+    viewed: list[dict[str, Any]] = []
+
+    def views(_c: object, _storeys: Any, **kwargs: Any) -> list[Any]:
+        viewed.append(kwargs)
+        return [StoreyView(0, kwargs["suffix"], "VIEW")]
+
+    def place(_c: object, groups: Any, **kwargs: Any) -> list[Any]:
+        return [
+            LayoutReport(name, 1, (), kwargs["scale"], (), database_id="DB") for name, _ in groups
+        ]
+
+    storey = NavigatorItem("STOREY", "Ground Floor", "StoryItem", "0")
+    monkeypatch.setattr(module, "storey_items", lambda _c, _i: ({0: storey}, []))
+    monkeypatch.setattr(module, "views_for_storeys", views)
+    monkeypatch.setattr(module, "place_on_sheets", place)
+    monkeypatch.setattr(
+        module, "layout_from_views", lambda *_a, **_k: place(None, [("S", [])], scale=1000)[0]
+    )
+    monkeypatch.setattr(module, "remove_stale_layouts", lambda *_a: [])
+    monkeypatch.setattr(module, "_every_hour_scale", lambda _c, _w, _m: 1500)
+
+    printed: list[tuple[str, int]] = []
+    monkeypatch.setattr(module, "sheet_pen_table", lambda _c, name: ("G", name, 1))
+
+    def print_in(_c: object, database: str, index: int) -> int:
+        printed.append((database, index))
+        return 1
+
+    monkeypatch.setattr(module, "print_drawings_in", print_in)
+
+    built = module.build_shadow_sheets(
+        ArchicadConnection(ShadowTransport(["9AM"], 0)),
+        series(["9AM"]),
+        all_hours=True,
+        all_hours_extents={"JUNE 21": (-80.0, -120.0, 130.0, 20.0)},
+        pen_set="00 Black with Coloured Fills",
+    )
+    assert len(viewed) == 2, "the hour's view and the every-hour view"
+    assert {one["pen_set"] for one in viewed} == {"00 Black with Coloured Fills"}
+    # A drawing prints in the layout's pen set, not its view's: each sheet's
+    # drawings are set to the view's, or the every-hour red printed grey.
+    assert printed == [("DB", 1), ("DB", 1)], "the hour's sheet and the every-hour sheet"
+    assert "'00 Black with Coloured Fills'" in built.describe()
+
+
+def test_a_drawing_is_set_to_its_pen_table_where_it_stands() -> None:
+    """D244: ArrangeDrawings asks where each drawing goes, so each is given
+    back its own place: by its origin, or by its middle; one anchored by a
+    corner or turned is let be, since the add-on would move it."""
+    from sun_study.archicad.shadows import print_drawings_in
+
+    rows = [
+        {"guid": "O", "pos": {"x": -0.4, "y": -0.5}, "useOwnOrigoAsAnchor": True, "angle": 0},
+        {"guid": "M", "pos": {"x": 0.3, "y": 0.2}, "useOwnOrigoAsAnchor": False, "anchor": "MM"},
+        {"guid": "L", "pos": {"x": 0.1, "y": 0.1}, "useOwnOrigoAsAnchor": False, "anchor": "LL"},
+        {"guid": "T", "pos": {"x": 0.1, "y": 0.1}, "useOwnOrigoAsAnchor": True, "angle": 0.5},
+    ]
+    sent: list[dict[str, Any]] = []
+
+    class Layout:
+        def run_loriini(self, command: str, parameters: dict[str, Any]) -> dict[str, Any]:
+            if command == "GetDrawings":
+                assert parameters == {"layoutDatabaseId": {"guid": "DB"}}
+                return {"drawings": rows}
+            sent.append(parameters)
+            return {"success": True}
+
+    assert print_drawings_in(cast(Any, Layout()), "DB", 3) == 2
+    assert [(one["anchor"], one["drawings"]) for one in sent] == [
+        ("origin", [{"guid": "O", "x": -0.4, "y": -0.5, "penTableIndex": 3}]),
+        ("centre", [{"guid": "M", "x": 0.3, "y": 0.2, "penTableIndex": 3}]),
+    ]
+    assert all(one["layoutDatabaseId"] == {"guid": "DB"} for one in sent)
+
+
 def test_only_the_every_hour_drawing_needs_a_designed_building() -> None:
     connection, _ = connect(["9AM"])
     with pytest.raises(ArchicadError, match="no designed building"):
@@ -848,6 +932,28 @@ def test_the_every_hour_drawing_is_red_or_blue_in_the_nearest_pen(
     connection, _ = connect(labels)
     with pytest.raises(ArchicadError, match="red or blue"):
         draw_shadow_series(connection, drawn, all_hours=key, all_hours_colour="green")
+
+    # D244: with a pen set the sheet prints in, the pen is that table's red,
+    # since pen 45 can be another colour there.
+    asked: list[str] = []
+
+    def pinned(_c: object, *, table: str) -> tuple[Pen, ...]:
+        asked.append(table)
+        return (Pen(1, (0, 0, 0)), Pen(45, (40, 40, 40)), Pen(20, (255, 0, 0)))
+
+    monkeypatch.setattr(module, "pen_table", pinned)
+    monkeypatch.setattr(module, "sheet_pen_table", lambda _c, name: ("GUID-" + name, name, 1))
+    connection, transport = connect(labels)
+    transport.layers.append(("all-hours", module.all_hours_layer_name("JUNE 21"), 300, False))
+    draw_shadow_series(connection, drawn, all_hours=key, pen_set="00 Coloured")
+    fills = [
+        fill
+        for call in transport.all_parameters_for("CreateFills")
+        for fill in call["fills"]
+        if fill["layerIndex"] == 300
+    ]
+    assert asked == ["GUID-00 Coloured"]
+    assert fills and all(fill["fillPen"] == 20 for fill in fills)
 
 
 def test_the_designed_building_is_proposed_or_else_the_last_scenario() -> None:

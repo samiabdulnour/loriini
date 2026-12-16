@@ -30,7 +30,15 @@ import numpy as np
 import numpy.typing as npt
 import typer
 
-from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, asking, licence
+from sun_study import (
+    AUTHOR,
+    PRODUCT,
+    STOP_FILE_VAR,
+    __version__,
+    asking,
+    licence,
+    utf8_for_the_window,
+)
 from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
@@ -529,6 +537,46 @@ def list_rulesets() -> None:
         for key, area in rules.areas.items():
             typer.echo(f"  area {key}: {area.minimum_sunlight_minutes:g} min -- {area.label}")
         typer.echo("")
+
+
+@app.command("self-check", hidden=True)
+def self_check() -> None:
+    """Do, offline, what the packaged program can only fail at when it is done.
+
+    PyInstaller's scan sees what the code imports by name, not what a library
+    imports for itself when it is asked something: ifcopenshell looks up a
+    derived attribute in `ifcopenshell.express.rules.IFC4` only once an
+    entity is asked for one it does not have, and the build trimmed that
+    corner out, so Loriini's own IFC died on the sample's first space (D244)
+    while every test passed against the whole package. This writes and opens
+    a one-space IFC the way the IFC export does, and the build's check runs
+    it on the folder it is about to hand over (archicad-addon.yml).
+    """
+    from sun_study.archicad.qa_export import QaZone, Storeys
+    from sun_study.archicad.qa_ifc import check_ifc, write_qa_ifc
+
+    zone = QaZone(
+        guid="self-check",
+        name="Self check",
+        number="01",
+        storey_index=0,
+        storey="Ground",
+        layer="Zones",
+        area_m2=16.0,
+        outline=((0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)),
+    )
+    with tempfile.TemporaryDirectory(prefix="loriini-self-check-") as folder:
+        path = write_qa_ifc(
+            Path(folder) / "self-check.ifc",
+            project="self-check",
+            storeys=Storeys(names={0: "Ground"}, levels={0: 0.0}),
+            spaces=[(zone, "QA_UNIT", {"Unit No": "01"})],
+        )
+        report = check_ifc(path, ["QA_UNIT"], "QA_UNIT", ["Unit No"])
+    if report.spaces != 1 or report.with_groups.get("QA_UNIT") != 1:
+        typer.secho(f"IFC: wrote one space, read back {report.lines()}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo("IFC: wrote and read back a space in its storey, with its group")
 
 
 @app.command()
@@ -4712,12 +4760,46 @@ _settled_prefixes: set[str] = set()
 
 
 def _connect(
-    port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
+    port: int,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    *,
+    switch_database: bool = True,
+    before_settling: Callable[[ArchicadConnection], None] | None = None,
 ) -> ArchicadConnection:
-    """A connection to Archicad, with the run's earlier output settled (D223)."""
+    """A connection to Archicad, with the run's earlier output settled (D223).
+
+    ``before_settling`` is asked of the connection first: a run that this
+    Archicad cannot make stops there, before it asks about -- or renames --
+    what an earlier run left (D244).
+    """
     connection = _open_connection(port, timeout, switch_database=switch_database)
+    if before_settling is not None:
+        before_settling(connection)
     _settle_existing(connection)
     return connection
+
+
+def _every_hour_is_drawable(connection: ArchicadConnection) -> None:
+    """Stop an every-hour-only run that this Archicad cannot make, having made
+    nothing (D244).
+
+    The drawing is read out of the 3D Documents, which before Archicad 27
+    draw nothing until their layout is opened (D240). The run used to find
+    that out halfway: after it had asked about the earlier output and made
+    its ground's layer combination, which it then left in the project.
+    """
+    version = connection.archicad_version
+    if shadow_flat.documents_readable(version):
+        return
+    typer.secho(
+        f"  the every-hour drawing is read out of the documents, which Archicad {version} "
+        f"does not draw until their layout is opened: it needs Archicad "
+        f"{shadow_flat.DOCUMENTS_READ_FROM} or later, or the `shadows` command, which casts "
+        "the shadow itself. Nothing was made.",
+        fg=typer.colors.RED,
+        err=True,
+    )
+    raise typer.Exit(code=2)
 
 
 def _settle_existing(connection: ArchicadConnection) -> None:
@@ -7509,6 +7591,14 @@ def shadows(
         ),
     ] = None,
     master_layout: Annotated[str | None, typer.Option("--master-layout")] = None,
+    pen_set: Annotated[
+        str | None,
+        typer.Option(
+            "--pen-set",
+            help="The pen set the sheets' views pin and their drawings print in, by name. "
+            "Left out, the model's active one.",
+        ),
+    ] = None,
     shadow_subset: Annotated[
         str | None,
         typer.Option(
@@ -7623,6 +7713,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=False,
@@ -7660,6 +7751,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=False,
@@ -7751,6 +7843,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=True,
@@ -7780,6 +7873,7 @@ def _shadow_report(
     edge_tolerance: float,
     drawing_scale: float | None,
     master_layout: str | None,
+    pen_set: str | None = None,
     shadow_subset: str | None,
     layout_after: str = AT_END,
     check_georeferencing: bool,
@@ -8036,6 +8130,7 @@ def _shadow_report(
             all_hours=outlined,
             only_all_hours=only_all_hours and outlined is not None,
             all_hours_colour=all_hours_colour,
+            pen_set=pen_set,
         )
         typer.echo("")
         typer.echo(drawn.describe())
@@ -8054,6 +8149,7 @@ def _shadow_report(
                 only_all_hours=only_all_hours and outlined is not None,
                 all_hours_extents=dict(drawn.all_hours_extents),
                 all_hours_scale=drawing_scale,
+                pen_set=pen_set,
             )
             typer.echo("")
             typer.echo(built.describe())
@@ -8949,7 +9045,12 @@ def shadow_plan_documents(
     if not moments:
         typer.secho("No instants to draw.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
-    connection = _connect(port, timeout, switch_database=False)
+    connection = _connect(
+        port,
+        timeout,
+        switch_database=False,
+        before_settling=_every_hour_is_drawable if every_hour_only and legend else None,
+    )
 
     # A floor plan in front, as for the sun views: documents are made from
     # the 3D window's state, and the database must not be moved under it.
@@ -9521,7 +9622,7 @@ def _stacked_shadow_plans(
     # on the promo sample every EXISTING hour read 0 pieces and the sheet
     # had no neighbours' shadow at all (D240).
     version = connection.archicad_version
-    unreadable = version is not None and version < 27
+    unreadable = not shadow_flat.documents_readable(version)
     if flat and unreadable:
         typer.secho(
             f"  Archicad {version} draws a document's drawing only when its layout is opened, "
@@ -9928,6 +10029,7 @@ def _every_hour_from_documents(
     layout_after: str = AT_END,
     sheets: str,
     clock: Stopwatch,
+    pen_set: str | None = None,
 ) -> None:
     """The every-hour drawing from the documents: the designed row's own
     shadow at every hour, Archicad's, as dotted fills on the floor plan with
@@ -9947,6 +10049,7 @@ def _every_hour_from_documents(
         all_hours=designed,
         only_all_hours=True,
         all_hours_colour=every_hour.colour,
+        pen_set=pen_set,
     )
     # The report's table is by source, and this series has none: the
     # design's own area an hour is said instead.
@@ -9967,6 +10070,7 @@ def _every_hour_from_documents(
         only_all_hours=True,
         all_hours_extents=dict(drawn.all_hours_extents),
         all_hours_scale=every_hour.scale,
+        pen_set=pen_set,
     )
     typer.echo(built.describe())
     typer.echo(clock.said(f"drew every hour of {designed} on the floor plan"))
@@ -10148,6 +10252,7 @@ def _flat_shadow_plans(
                 layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
+                pen_set=settings.pen_set,
             )
             return
         # The linework: what stands and the last row that might be built,
@@ -10298,6 +10403,7 @@ def _flat_shadow_plans(
                 layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
+                pen_set=settings.pen_set,
             )
         placed, removed, notes = shadow_flat.make_flat_sheets(
             connection,
@@ -10362,13 +10468,48 @@ def _site_rings_of(
     )
 
 
+def _documents_root() -> Path:
+    """The person's Documents, or their home folder where there is none."""
+    documents = Path.home() / "Documents"
+    return documents if documents.is_dir() else Path.home()
+
+
 def _site_out_dir(address: str, out: Path | None) -> Path:
     """Where a run keeps what it fetched: under Documents, by address, unless told."""
     if out is not None:
         return out
-    documents = Path.home() / "Documents"
-    root = documents if documents.is_dir() else Path.home()
-    return root / "Loriini" / "site-analysis" / site_pipeline.slug(address)
+    return _documents_root() / "Loriini" / "site-analysis" / site_pipeline.slug(address)
+
+
+def _qa_out_dir(project: str, out: Path | None) -> Path:
+    """Where the QA files go: under Documents, by project, unless told (D244).
+
+    Not the working directory, which it was. A run the window starts from
+    Archicad's menu works in Archicad's own folder under Program Files, where
+    nobody may write, and the sample's export died making its folder there,
+    after it had written its values into the model.
+    """
+    if out is not None:
+        return out.expanduser().resolve()
+    return _documents_root() / "Loriini" / "QA" / (site_pipeline.slug(project) or "project")
+
+
+def _writable_folder(folder: Path, *, what: str, already: str = "") -> None:
+    """Make the folder, or stop the run saying where it could not write and
+    what to do -- rather than a traceback, at the end of a run that may have
+    done half its work. ``already`` says what that half was."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        typer.secho(
+            f"could not write {what} to {folder}: {error.strerror or error}. "
+            + (f"{already} " if already else "")
+            + "Name a folder that can be written to -- --out, or the tables folder "
+            "in General -- and run again.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from error
 
 
 def _say_which_worksheets_are_missing(
@@ -12062,12 +12203,16 @@ def ifc_export(
         typer.secho("--unit-no is name or number.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
 
-    connection = _connect(port, timeout)
+    # Not ``_connect``: the export makes nothing under the layer prefix -- its
+    # groups are QA_ and its output is files -- so it has no business asking
+    # what to do with a solar study's sheets. From the window it asked, and
+    # its "Keep them, renamed" would have renamed the whole study (D244).
+    connection = _open_connection(port, timeout)
     try:
         ensure_model_database(connection)
         project = project_name(connection.run_tapir("GetProjectInfo", {}) or {}) or "Project"
         stem = (name or project.replace(" ", "_").split("_")[0] or "Project").strip()
-        folder = (out or Path.cwd() / "QA").expanduser().resolve()
+        folder = _qa_out_dir(project, out)
         storeys = qa.read_storeys(connection)
         within = storeys.between(from_storey, to_storey)
         every = read_zones(connection)
@@ -12304,7 +12449,11 @@ def ifc_export(
         totals = qa.summary(rows, area_zones, spaces, first_nine=set(order[:9]))
         today = dt.date.today()
         source = f"{project}, read from the model on {today:%d %B %Y} by Loriini"
-        folder.mkdir(parents=True, exist_ok=True)
+        _writable_folder(
+            folder,
+            what="the QA tables and the IFC",
+            already="The values are in the model." if fill else "",
+        )
         if xlsx:
             for path in (
                 qa_workbook.write_units(folder, rows),
@@ -12586,6 +12735,8 @@ def main() -> None:
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:  # pragma: no branch - always present on 3.11+
             reconfigure(errors="replace")
+    # And in the window's encoding when the window started it.
+    utf8_for_the_window()
 
     # A master layout nobody named is asked for, where there is somebody to
     # ask. The window runs this with no terminal and asks before it starts;

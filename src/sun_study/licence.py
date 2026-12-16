@@ -239,8 +239,11 @@ KEY_FILE = "licence.key"
 
 #: The commands a start without a usable key still runs: the ones that only
 #: say something, and the one that installs a key. Everything else touches a
-#: project, and is the work a licence is for.
-FREE_COMMANDS = frozenset({"licence", "rulesets", "info"})
+#: project, and is the work a licence is for. `self-check` writes a one-space
+#: IFC into a temporary folder and touches no project: the installer's build
+#: runs it on the program it is about to hand over, on a machine that has no
+#: key (D244).
+FREE_COMMANDS = frozenset({"licence", "rulesets", "info", "self-check"})
 
 #: What a start with no key at all says, before how to give it one.
 NO_KEY = "Loriini needs a licence key, and none is installed."

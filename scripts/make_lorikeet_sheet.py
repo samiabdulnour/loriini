@@ -130,7 +130,7 @@ def main() -> int:
         r"  var CELL = \{\n.*?\n  \};", lambda _match: table, page, flags=re.DOTALL
     )
     if found != 1:
-        # The front has not shown the birds since D244: the sheet is written,
+        # The front has not shown the birds since D245: the sheet is written,
         # and there is no table on the page to rewrite.
         print(f"no CELL table in {PAGE}; wrote the sheet only")
         return 0
