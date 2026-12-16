@@ -5578,11 +5578,11 @@ draws the traffic arrows white in every theme, which on the paper themes is
 white on the white road; they are white over the photograph here and stay
 the road grey on paper, where they can be seen.
 
-**Oatley is called FUSE.** Asked the same day: *"call oatley FUSE"*. The
+**Oatley is renamed after the office.** Asked the same day to rename it. The
 theme is the office's own legend, still read off its Oatley (2546) sheet,
 which is where the old name came from. `oatley` and `office` still resolve
 to it on the command line, and a preset saved with "Oatley" in a style row
-draws FUSE.
+draws the office legend.
 
 *What this does not change:* what a sheet shows, or any fill's colour.
 
@@ -6050,20 +6050,20 @@ like the others; or the lemon theme around the mark.
 
 ### D152 — Site-analyst.com's four styles, and only those
 
-Asked 25 October 2026: *"remove fuse theme from site and context analysis.
+Asked 25 October 2026: *"remove [the office] theme from site and context analysis.
 its gonna be only those four. give a link on site-analyst.com in explanation
 and in about"*.
 
-**FUSE goes.** The context and site sheets are drawn in Flamingo,
+**The office legend goes.** The context and site sheets are drawn in Flamingo,
 Kingfisher, Heron or Canary -- site-analyst.com's four -- and nothing else.
-FUSE, the office's own legend over the colour aerial that the sheets were
+The office's own legend over the colour aerial that the sheets were
 drawn in before the themes, kept since as a fifth so a saved run would draw
 what it drew, is out of both style rows, both lists in
 `sun_study.site.theme`, the CLI's `--theme` / `--site-theme`, and the MCP
 tool's choices; its retired names `office` and `oatley` go with it. A preset
 that chose it names nothing now and is drawn in the default (Flamingo,
 Heron), and the CLI says so on the way, as it does for any name it does not
-know. The fields' defaults in `Theme` and `SiteLook` were FUSE's values and
+know. The fields' defaults in `Theme` and `SiteLook` were the office legend's values and
 stay as they are -- every theme sets what it draws differently, and the
 drawing code is not touched.
 
@@ -6076,10 +6076,10 @@ of its own, *The sheets' styles*, saying the sheets are drawn in its four,
 ported colour for colour and named as it names them, with the address under
 it as the registers' terms are.
 
-**Tests.** The drawing tests that read their colours off FUSE now read them
+**Tests.** The drawing tests that read their colours off the office legend now read them
 off Heron's palette (the context sheet, the worksheet through the add-on,
 the site's dimensions) or Kingfisher's (the neighbours as fills); the tests
-of FUSE alone -- the names on the map, the zigzag on the road's own line --
+of the office legend alone -- the names on the map, the zigzag on the road's own line --
 are gone.
 
 *What this does not change:* the four styles, their colours or defaults, or
@@ -7718,7 +7718,7 @@ APPLICATION > SHADOW DIAGRAMS`.
 
 **What was wrong.** Three things. The subset was found by its name, and
 the first of a name won: that book has a `UNIT TYPES` under the DA and
-another under Marketing, and two `TEMPLATE`s under `FUSE TEMPLATE`. The
+another under Marketing, and two `TEMPLATE`s under the office's `TEMPLATE` subset. The
 window listed the names sorted, so it could not say which. The sun views,
 the site and the yield made sheets and filed none of them, whatever General
 said. And `MoveNavigatorItem` was sent without a neighbour, which puts a
@@ -8479,6 +8479,157 @@ the answer was *"this is too much i think. also font could be smaller. but
 the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
 1 for whoever wants it larger. On a sheet too small for the margin the
 margin gives way, then the table shrinks, to half at the least.
+
+### D235 — Cancelling never depends on loriini.app
+
+Asked 5 December 2026, five days before the vendor's own A$75 subscription
+renewed and after trying to cancel it from Link: *"subscribers must be able
+to cancel without loriini.app"*, and as the goal, *"A subscriber can always
+cancel, or change the card or seats, through Stripe's hosted customer
+portal, which keeps working when loriini.app or the licence service is down.
+Every surface points at it: the site, the emails, the licence messages and
+Stripe's own emails."*
+
+**What was there.** Nothing a subscriber could reach. Link (app.link.com >
+Recurring) offers *Manage at Loriini.app* and *Contact business* and no
+cancel button, because these are ordinary Stripe subscriptions and not ones
+sold through Link: cancelling is the merchant's to provide. Sign in on the
+front went to the prices, the fourth placeholder of D166, never filled.
+The prices and clause 3 of the terms both said seats, the card and
+cancelling are "in the customer portal", linked from nowhere. The key's
+email said nothing of it. So the only way out was to write to
+hi@loriini.app, and after that a chargeback: the terms promised something
+the site did not deliver.
+
+**The portal is Stripe's, and is named by Stripe's own address.** The
+customer portal's login link (`https://billing.stripe.com/p/login/...`) is
+on Stripe's servers: a subscriber signs in with an email address and a code
+Stripe sends, and cancels, with nothing of ours running. Everything that
+can be read while the site is down names that address outright: the key's
+email (`licence_issue.email`, to a licence Stripe bills and not to a trial,
+a complimentary licence or one paid by invoice, which have no account
+there), the service's `portal` setting, which the lapsed and failed-payment
+sentences carry into the program (`decide`), and Stripe's own receipts,
+which carry the link once it is active. Going through `loriini.app/account`
+in any of these would put our site back between a subscriber and the cancel
+button.
+
+**On the site, the same address, and `/account` beside it.** Sign in, a
+line under the prices ("Already subscribed?") and the clause in the terms
+link the portal directly. `loriini.app/account`, with `/manage` and
+`/cancel`, goes on to it with a 302, not a 301, which a browser would keep
+after the address changed. That one is for Stripe's public details, where a
+business gives a website and Link's *Manage at Loriini.app* may take its
+address from, and for anything printed: an address of our own that can be
+pointed elsewhere in one line.
+
+**Cancelling is at the period's end.** The portal is set to cancel at the
+end of the period paid, as the terms say. Stripe then sends
+`customer.subscription.updated` with `cancel_at_period_end`, the service
+drops the licence's grace, every lease in the last fortnight says the day
+it ends, and it lapses on that day.
+
+**Held to it.** `tests/unit/test_site_portal.py`: Sign in is a Stripe login
+link, no page sends Sign in to the prices, the portal is linked where it is
+named, nginx redirects `/account` with a 302, and the four files name one
+address. The *Website* workflow will not put up a site whose link is still
+the placeholder, checks after a deploy that `/account` goes on to Stripe,
+and gives the service the same address as its `portal` setting, so the
+admin token need be on no computer for it.
+
+**Not done: Stripe Managed Payments ("Sold through Link").** That would put
+a cancel button in Link itself. It also makes Link the merchant of record,
+which changes who charges the tax, the fees, and whose terms the sale is
+under. It is the vendor's to decide and nothing here builds towards it.
+
+*What this does not change:* what a cancellation does to a licence, which
+the service already did; the payment links; and a licence paid by invoice,
+which is still ended by writing to hi@loriini.app.
+
+### D236 — The lease goes to site-analyst.com and nowhere a redirect points
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+`urllib` follows a redirect with every header of the request, `Authorization`
+included, to whatever host and scheme the redirect names. A request to
+site-analyst.com carries the computer's licence lease (D230), so a redirect
+from it, for whatever reason, would have sent the lease on as well.
+
+`http.fetch` takes `follow_redirects`, true as before for every public
+service, and `ours` asks with it false. A redirect is then a refusal with its
+3xx status, and the server is left alone for ten minutes like any other
+unexpected answer, so the run reads the public services. The server answers
+its own address directly today (a 401 without a lease, checked live), so
+nothing changes for a run that works.
+
+To reverse: drop `follow_redirects=False` from `ours._ask`.
+
+### D237 — Only a dated Overture release is taken for the newest
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+D231 read the newest name the bucket lists under `release/`, by sorting the
+names as text. A name of another shape -- a beta, as Overture published in
+2024 (`2024-04-16-beta.0`) -- sorts after an older full release of an earlier
+day, and so did `.10` before `.9`. Only names shaped `YYYY-MM-DD.N` are now
+read, ordered by day and then by the number as a number.
+
+To reverse: the pattern and `_release_order` in `overture._listed`.
+
+### D238 — The earlier output is not renamed onto names already in use
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+Keeping the earlier output (D223) renames it under a second prefix, proposed
+free or typed by the person. A typed one was checked only against the run's
+own prefix, so a name already in the project -- `Shadow 2 |` from a run named
+afresh, or last month's `Shadow old |` -- was accepted. The views and layouts
+would have been renamed into that set, and the attributes, refused for their
+duplicate names, left behind: two sets mixed, and a later run under that
+prefix building over both.
+
+A typed name that the project already uses is now replaced by the proposed
+one, which is free, and the run says so, as it already did for a name that
+would still be found. Naming this run's output afresh already warned of the
+same thing and builds over it on purpose; that is unchanged.
+
+To reverse: the check after `_other_prefix` in `cli._settle_existing`.
+
+### D239 — Every practice pays from 1 April 2027
+
+15 December 2026. Asked: *"after a new year i want to change terms ... 3 months
+after new year will be loriini charged for every company"*, and the firm the
+tool began in is no longer named anywhere in the app, the repository or the
+website.
+
+**The source licence.** LICENSE clause 1 no longer grants free internal use
+to one named firm. Loriini may be used only under a paid licence: a
+subscription from loriini.app on its terms, a trial key, or a licence agreed
+in writing. Clause 2 ends any no-charge use given before 2027, under the
+earlier LICENSE or otherwise, at the end of 31 March 2027. Modifying the
+source now needs written permission too, since the internal-use grant that
+allowed it is gone. The MIT clause for versions before 25 August 2026 is
+unchanged.
+
+**What the window says.** The keyless build's short licence (`SUMMARY`) says
+a paid licence is needed and that earlier no-charge use ends on the day the
+full licence names. It still names no date: the summary's silence about
+2027 (`test_licence`) is kept.
+
+**Complimentary licences.** `--complimentary` still issues an online licence
+that is never refused for payment, but it is now given a last day with
+`scripts/licence.py paid <number> --to 2027-03-31`. After that and its grace
+the service refuses it as a lapsed subscription, and the practice buys a
+subscription at loriini.app like any other.
+
+**The name.** Test fixtures and examples use *Example Architects* and
+`office@practice.example`; the office's manual and legend are called that.
+Earlier entries here are reworded to match. The name stays in git history.
+
+*What this does not change:* the subscription terms at loriini.app/terms.html,
+prices, keys, leases or the build's own term.
+
+To reverse: LICENSE clauses 1 and 2, `licence.SUMMARY`.
 
 ### D240 — The shadow diagram frames the proposal's shadow, and Archicad 26 keeps its rows live
 

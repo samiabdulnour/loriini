@@ -70,7 +70,7 @@ def test_an_online_key_is_kept_and_then_checked_with_the_service(service: Runnin
     assert after.lease is not None and after.lease.granted
     said = after.describe()
     assert said.startswith(
-        "Licensed: licence 0001, Fuse Architects (office@fuse.example), 5 seats, renewed online."
+        "Licensed: licence 0001, Example Architects (office@practice.example), 5 seats, renewed online."
     )
     assert "1 of 5 seats in use" in said
     assert licence_online.lease_path().is_file()
@@ -303,8 +303,8 @@ def test_the_licensee_is_what_the_results_record(service: Running) -> None:
     assert licence.licensee() == ""
     installed(service)
     licence.renew()
-    assert licence.licensee() == "licence 0001, Fuse Architects"
-    assert licence.credential().endswith("· licensed to Fuse Architects")
+    assert licence.licensee() == "licence 0001, Example Architects"
+    assert licence.credential().endswith("· licensed to Example Architects")
     trial = service.issue(trial=True, holder="Tryer Studio")
     licence.install(trial.key)
     licence.renew()

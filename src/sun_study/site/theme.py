@@ -15,7 +15,7 @@ sheet in black, white and one yellow-orange, its zones told apart by their
 hatches alone; Kingfisher's sheets in fine lines, its site in terracotta and
 its grounds and climate in dots.
 The office's own legend the sheets were drawn in before the themes was a
-fifth, FUSE, until then; the fields' defaults below are still its values,
+fifth until then; the fields' defaults below are still its values,
 and every theme sets what it draws differently.
 
 The generator prints to a PDF, where a tint has an opacity and a texture is a

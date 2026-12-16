@@ -85,10 +85,9 @@ a *recall* -- stopping a build that is known to be wrong -- is worth more than
 revocation. It also makes the terms of use, meaning what the numbers may be relied on
 for, part of the licence model rather than an afterthought.
 
-**The first practice already has a grant.** LICENSE clause 1 gives Fuse Architects
-internal use at no charge. Whatever is built must carry a complimentary licence that
-never lapses. Selling needs terms of its own, since today's LICENSE grants nothing to
-anybody else.
+**Every practice pays from 1 April 2027.** LICENSE clause 1 allows use only under a paid
+licence, and clause 2 ends any no-charge use given before 2027 on 31 March 2027 (D239).
+A complimentary licence can still be issued, but it is given an end date.
 
 **R5 is already built.** It has keys signed with Ed25519 and checked offline, installed
 from the email, recorded in a ledger, with the box in the window (PR #12). The model
@@ -378,9 +377,9 @@ but name, at the price of replacing R5's keys with Keygen's.
 
 ## 7. Around the edges
 
-- **The first practice.** Fuse Architects gets a complimentary licence under LICENSE
-  clause 1: online, so that it receives recalls and notices, but never refused for
-  payment, and with more seats than the practice has desks.
+- **No-charge licences.** A complimentary licence is online, so that it receives recalls
+  and notices, and is given a last day. None given before 2027 runs past 31 March 2027
+  (LICENSE clause 2, D239).
 - **Trials.** Fourteen days, three seats, online, with outputs stamped. They are issued
   by hand at first, and later from a Stripe payment link with a free trial. A trial is
   tied to an email address and a computer, so a second trial on the same computer is
@@ -500,7 +499,7 @@ Each with what this note recommends:
    continuity promise in them, and a lawyer's hour on both.
 10. **The order.** *Recommended:*
     1. merge PR #12;
-    2. R5's second half: the service, leases, seats and recall, with Fuse and the
+    2. R5's second half: the service, leases, seats and recall, with the
        first practices moved to online keys by hand;
     3. Stripe. A website was decided against on 29 September: Stripe's hosted
        checkout sells, and R6 delivers the program;

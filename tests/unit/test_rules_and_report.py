@@ -440,10 +440,10 @@ def test_the_header_names_the_licence_a_result_was_made_under(
         scene_provenance=header["provenance"],
         scene_config_description=header["scene"],
         generated_at=header["generated_at"],
-        licensee="licence 0042, Fuse Architects",
+        licensee="licence 0042, Example Architects",
     )
-    assert licensed["licence"] == "licence 0042, Fuse Architects"
-    assert "# licence: licence 0042, Fuse Architects" in render_csv(assessment, licensed)
+    assert licensed["licence"] == "licence 0042, Example Architects"
+    assert "# licence: licence 0042, Example Architects" in render_csv(assessment, licensed)
 
 
 def test_a_sunless_flat_the_sun_never_reaches_is_marked_apart(adg: Ruleset) -> None:

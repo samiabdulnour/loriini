@@ -183,7 +183,7 @@ SITE_STYLES: dict[str, str] = {
 def _style_id(label: str, *, site: bool) -> str:
     """The theme a style row names, by its label or by a name it had before:
     a preset saved when Canary was Conure still says "Conure". A style that
-    is gone, FUSE (D152), names nothing, and the sheet is drawn in the
+    is gone (D152) names nothing, and the sheet is drawn in the
     default."""
     styles = SITE_STYLES if site else CONTEXT_STYLES
     if label in styles:

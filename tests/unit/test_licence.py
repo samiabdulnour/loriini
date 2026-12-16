@@ -252,7 +252,7 @@ def test_the_summary_says_what_somebody_may_actually_do_with_it() -> None:
     said = " ".join(licence.SUMMARY).lower()
 
     assert "source-available" in said
-    assert "fuse architects" in said
+    assert "paid licence" in said
     assert "written permission" in said
     assert "no warranty" in said
 
@@ -284,8 +284,8 @@ def test_a_build_that_takes_keys_shows_the_terms_it_was_sold_under(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A keyed build was bought. Its user agreed to the terms at the checkout,
-    not to the source licence written for the firm the tool began in, and the
-    box must not tell them otherwise."""
+    not to the licence on the source, and the box must not tell them
+    otherwise."""
     monkeypatch.setattr(licence_public_key, "PUBLIC_KEY", "ab" * 32)
 
     said = " ".join(licence.summary()).lower()
@@ -294,7 +294,7 @@ def test_a_build_that_takes_keys_shows_the_terms_it_was_sold_under(
     assert "fourteen days" in said
     assert "not validated for submission" in said
     assert "czech republic" in said
-    for gone in ("fuse architects", "source-available", "written permission"):
+    for gone in ("paid licence", "source-available", "written permission"):
         assert gone not in said, f"{gone!r} is the source licence"
     assert "mit" not in said.replace(",", " ").replace(".", " ").split()
 

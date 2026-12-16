@@ -4776,6 +4776,15 @@ def _settle_existing(connection: ArchicadConnection) -> None:
         raise typer.Exit(code=asking.CANCELLED_EXIT)
     if mode == "rename-old":
         target = _other_prefix(prefix, typed, old)
+        if target != old and any(existing.carries(name, target) for name in found.names):
+            # Renamed onto names already in use, the earlier set would be
+            # mixed into another one (D238): the proposed name is free.
+            typer.secho(
+                f"  '{target} ...' is in the project already, and the earlier output "
+                f"would be mixed into it; using {old!r}",
+                fg=typer.colors.YELLOW,
+            )
+            target = old
         done = existing.rename_aside(connection, found, target)
         typer.echo(f"  set the earlier output aside: {done.done} of {total} renamed '{target} ...'")
         if done.failed:
@@ -5124,7 +5133,7 @@ def _report_zone_layers(connection: ArchicadConnection, found: Sequence[Archicad
     """How many zones sit on each layer, most populated first.
 
     This is what tells a person what to pass to ``--apartment-zone-layer``,
-    and it is the only cheap way to catch the duplication trap. A FUSE-manual
+    and it is the only cheap way to catch the duplication trap. An office-manual
     project carries the apartments on ``06 | Zone.SEPP 65`` and a *duplicate*
     set on ``06 | Zone.Units``; it also carries GFA, NLA and storage zones on
     ``10 | Calc.*``. Counting them side by side shows at a glance which layers

@@ -104,6 +104,19 @@ def _trust() -> ssl.SSLContext:
 TRUST = _trust()
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect left as the answer it is: an ``HTTPError`` with its 3xx."""
+
+    def redirect_request(self, *_args: Any, **_kwargs: Any) -> None:
+        return None
+
+
+#: An opener that follows no redirect (D236). ``urllib`` sends every header of
+#: a request on to wherever a redirect points -- another host, or plain HTTP --
+#: and a request carrying a credential must not go anywhere it was not sent.
+_STAY = urllib.request.build_opener(urllib.request.HTTPSHandler(context=TRUST), _NoRedirect())
+
+
 def fetch(
     url: str,
     *,
@@ -113,11 +126,14 @@ def fetch(
     timeout: float = 60.0,
     base_delay: float = 1.5,
     label: str | None = None,
+    follow_redirects: bool = True,
 ) -> bytes:
     """GET (or POST, with ``data``) and return the body, retrying the transient.
 
     ``label`` names the service in the error rather than the whole URL, which
     for an ArcGIS query is several hundred characters of envelope.
+    ``follow_redirects=False`` makes a redirect a refusal with its 3xx status:
+    for a request whose headers carry a credential (D236).
     """
     last: Exception | None = None
     for attempt in range(attempts):
@@ -128,7 +144,11 @@ def fetch(
         for name, value in (headers or {}).items():
             request.add_header(name, value)
         try:
-            with urllib.request.urlopen(request, timeout=timeout, context=TRUST) as response:
+            if follow_redirects:
+                opened = urllib.request.urlopen(request, timeout=timeout, context=TRUST)
+            else:
+                opened = _STAY.open(request, timeout=timeout)
+            with opened as response:
                 return bytes(response.read())
         except urllib.error.HTTPError as error:
             if error.code not in TRANSIENT:
