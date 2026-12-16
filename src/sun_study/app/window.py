@@ -10587,6 +10587,10 @@ class Window:
             args += self._band_args()
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
+            # The pen set the documents' run prints in, for this sheet too:
+            # its view pins it and its drawing prints in it (D244).
+            if self.shadow_plan_pen_set.get().strip():
+                args += ["--pen-set", self.shadow_plan_pen_set.get().strip()]
             if self.shadow_study_subset.get():
                 args += ["--shadow-subset", self.shadow_study_subset.get()]
                 args += self._place_args()
@@ -11070,7 +11074,10 @@ class Window:
         if site_on and not self.site_address.get().strip():
             self._write("Site analysis is ticked but has no address. Type one in its section.")
             return
-        if any(tick.get() for _name, tick, _section in self._studies()) and not self._have_master():
+        # A master only for a run that makes a sheet: the IFC export makes
+        # none, and asked which master its sheets go on it was asking about
+        # nothing (D244). The sheets are the panel's own plan of them.
+        if any(sheet.paper for sheet in self.planned()) and not self._have_master():
             return
         # The documents show the terrain and the legend rows and nothing else
         # (D218): with no row nothing casts, and with no terrain the shadows

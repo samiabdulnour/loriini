@@ -8802,7 +8802,7 @@ Filmed on the sample the same day, with the installed build, two faults:
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
 
-### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write, an every-hour drawing Archicad 26 cannot give, a list too narrow to read
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write, an every-hour drawing Archicad 26 cannot give, a list too narrow to read, a master asked of the IFC export, an every-hour sheet printed grey
 
 Found filming the Yield page on the promo sample, 16 Dec 2026, with the
 installed build; neither is new.
@@ -8929,3 +8929,28 @@ the Layout Book and pressing End in the field. Every list the project
 fills (`_fill`) now drops as wide as its longest name (`widen_popdown`, by
 the style's `postoffset` on a style of the box's own), and as wide as its
 field when the names are short.
+
+**The IFC export asked which master its sheets go on.** It makes no sheet,
+but Run asked for a master layout whenever none was chosen, whatever was
+ticked, and filming the IFC export alone the answer was given to a
+question about nothing. A run asks for a master only when the panel's own
+plan of its sheets has one with paper (`planned`).
+
+**The every-hour sheet printed grey.** Loriini's own cast drew the
+design's every hour in red on the plan, and its sheet, A515 on the sample,
+showed it in greys. Neither the view nor the pen was the cause: the view
+prints in "00 Black with Coloured Fills" and pen 20 is red in every table.
+A drawing put on a layout prints in the layout's pen set -- the sample's
+is "01 Black and White" -- unless it is told otherwise, which the
+documents' sheets (D143) and the sun views already were and these were
+not; set by hand to its view's pen set in the drawing's settings, the red
+came back. Every drawing of the shadow sheets is now told to print in the
+pen table their views do (`print_drawings_in`, by `ArrangeDrawings`
+`penTableIndex`, each given back its own place since that command asks
+where it goes; checked on A515 both ways with nothing moved): the pen set
+the run is given, or the model's active one, the one a view made from the
+plan keeps (`sheet_pen_table`). The every-hour pen is picked from that same
+table, since the same index can be another colour in another, and
+`shadows` takes the window's pen set (`--pen-set`), which its views pin.
+The documents' every-hour drawing, from Archicad 27, is built by the same
+call and is covered by it.

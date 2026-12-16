@@ -6432,6 +6432,11 @@ def test_before_archicad_27_every_hour_is_cast_by_loriini(
     assert job.args[0] == "shadows"
     assert "--shadow-all-hours-only" in job.args
     assert "--shadow-scenario" in job.args, "the same legend says what the design is"
+    assert "--pen-set" not in job.args, "no pen set chosen, none sent"
+    hidden_window.shadow_plan_pen_set.set("00 Black with Coloured Fills")
+    (job,) = hidden_window.jobs()
+    at = job.args.index("--pen-set")
+    assert job.args[at + 1] == "00 Black with Coloured Fills", "its red prints red"
     hidden_window.do_shadows.set(True)
     diagram, hours = hidden_window.jobs()
     assert diagram.args[0] == "shadow-plans"
@@ -6458,3 +6463,30 @@ def test_a_dropped_list_shows_its_longest_name_whole(hidden_window: Any) -> None
     assert offset[:2] == [0, 0] and offset[2] > 0 and offset[3] == 0
     hidden_window._fill(box, ("A", "B"), (), guess=False)
     assert not str(box.cget("style")).startswith("Wide"), "short names drop as wide as the field"
+
+
+def test_a_run_that_makes_no_sheet_asks_for_no_master(
+    hidden_window: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D244: with General's master blank, Run asked the IFC export -- a run
+    of spreadsheets and an IFC, "0 sheets" on its own panel -- which master
+    its sheets should go on. A master is asked for only when a sheet is
+    made."""
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.master.set("")
+    asked: list[str] = []
+    monkeypatch.setattr(hidden_window, "_have_master", lambda: asked.append("master") or False)
+    monkeypatch.setattr(hidden_window, "_next", lambda: None)
+    monkeypatch.setattr(hidden_window, "_start_log", lambda _studies: None)
+
+    hidden_window.do_qa.set(True)
+    assert not any(sheet.paper for sheet in hidden_window.planned())
+    hidden_window._start()
+    assert asked == [], "the IFC export makes no sheet"
+
+    hidden_window.do_qa.set(False)
+    hidden_window.do_yield.set(True)
+    assert any(sheet.paper for sheet in hidden_window.planned())
+    hidden_window._start()
+    assert asked == ["master"], "the yield's sheet needs one"

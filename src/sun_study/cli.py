@@ -7591,6 +7591,14 @@ def shadows(
         ),
     ] = None,
     master_layout: Annotated[str | None, typer.Option("--master-layout")] = None,
+    pen_set: Annotated[
+        str | None,
+        typer.Option(
+            "--pen-set",
+            help="The pen set the sheets' views pin and their drawings print in, by name. "
+            "Left out, the model's active one.",
+        ),
+    ] = None,
     shadow_subset: Annotated[
         str | None,
         typer.Option(
@@ -7705,6 +7713,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=False,
@@ -7742,6 +7751,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=False,
@@ -7833,6 +7843,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=True,
@@ -7862,6 +7873,7 @@ def _shadow_report(
     edge_tolerance: float,
     drawing_scale: float | None,
     master_layout: str | None,
+    pen_set: str | None = None,
     shadow_subset: str | None,
     layout_after: str = AT_END,
     check_georeferencing: bool,
@@ -8118,6 +8130,7 @@ def _shadow_report(
             all_hours=outlined,
             only_all_hours=only_all_hours and outlined is not None,
             all_hours_colour=all_hours_colour,
+            pen_set=pen_set,
         )
         typer.echo("")
         typer.echo(drawn.describe())
@@ -8136,6 +8149,7 @@ def _shadow_report(
                 only_all_hours=only_all_hours and outlined is not None,
                 all_hours_extents=dict(drawn.all_hours_extents),
                 all_hours_scale=drawing_scale,
+                pen_set=pen_set,
             )
             typer.echo("")
             typer.echo(built.describe())
@@ -10015,6 +10029,7 @@ def _every_hour_from_documents(
     layout_after: str = AT_END,
     sheets: str,
     clock: Stopwatch,
+    pen_set: str | None = None,
 ) -> None:
     """The every-hour drawing from the documents: the designed row's own
     shadow at every hour, Archicad's, as dotted fills on the floor plan with
@@ -10034,6 +10049,7 @@ def _every_hour_from_documents(
         all_hours=designed,
         only_all_hours=True,
         all_hours_colour=every_hour.colour,
+        pen_set=pen_set,
     )
     # The report's table is by source, and this series has none: the
     # design's own area an hour is said instead.
@@ -10054,6 +10070,7 @@ def _every_hour_from_documents(
         only_all_hours=True,
         all_hours_extents=dict(drawn.all_hours_extents),
         all_hours_scale=every_hour.scale,
+        pen_set=pen_set,
     )
     typer.echo(built.describe())
     typer.echo(clock.said(f"drew every hour of {designed} on the floor plan"))
@@ -10235,6 +10252,7 @@ def _flat_shadow_plans(
                 layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
+                pen_set=settings.pen_set,
             )
             return
         # The linework: what stands and the last row that might be built,
@@ -10385,6 +10403,7 @@ def _flat_shadow_plans(
                 layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
+                pen_set=settings.pen_set,
             )
         placed, removed, notes = shadow_flat.make_flat_sheets(
             connection,
