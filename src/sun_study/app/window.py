@@ -101,6 +101,7 @@ from sun_study.archicad.design_options import uses_design_options
 from sun_study.archicad.existing import other_prefix_problem
 from sun_study.archicad.layout import AT_START, subset_matches
 from sun_study.archicad.plan_sheet import STANDARD_SCALES
+from sun_study.archicad.shadow_flat import documents_readable
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
 from sun_study.cli import DEFAULT_SHADOW_HOURS
@@ -316,6 +317,39 @@ CHIPS: dict[str, tuple[str, str]] = {
     YIELD_JOB: ("Yield", "yield"),
     QA_JOB: ("IFC export", "subset"),
 }
+
+
+#: Beside the longest name in a dropped list: its scroll bar and the
+#: listbox's own margins, in pixels.
+POPDOWN_ROOM = 30
+
+
+def widen_popdown(box: ttk.Combobox, values: Sequence[str]) -> None:
+    """Drop ``box``'s list wide enough to show its longest name whole (D244).
+
+    Tk drops a combobox's list exactly as wide as the field, so a name longer
+    than the field is cut where the field ends -- and the sample's Layout
+    Book subsets were nine rows of "DESIGN DEVELOPMENT / CONSTRUCTION DC",
+    the part that tells "> Shadow Plans" from "> Sections" cut off every
+    one. The list is widened by the style's ``postoffset``, on a style of
+    the box's own that inherits everything else from the one it had.
+    """
+    try:
+        popdown = str(box.tk.call("ttk::combobox::PopdownWindow", str(box)))
+        font = tkfont.Font(root=box, font=box.tk.call(f"{popdown}.f.l", "cget", "-font"))
+    except tk.TclError:
+        return
+    style = str(box.cget("style")) or box.winfo_class()
+    if style.startswith("Wide") and "." in style:
+        style = style.split(".", 1)[1]
+    longest = max((font.measure(value) for value in values), default=0)
+    extra = longest + POPDOWN_ROOM - box.winfo_reqwidth()
+    if extra <= 0:
+        box.configure(style=style)
+        return
+    wide = f"Wide{extra}.{style}"
+    ttk.Style(box).configure(wide, postoffset=(0, 0, extra, 0))
+    box.configure(style=wide)
 
 
 class Tooltip:
@@ -9102,6 +9136,7 @@ class Window:
         offers them and picks nothing even then.
         """
         box.config(values=list(values))
+        widen_popdown(box, values)
         if not values or box.get() in values:
             return
         if guess:
@@ -10455,8 +10490,13 @@ class Window:
         # run, whose documents it shares; alone, the same command makes it
         # and nothing else. Without legend rows there is no document of the
         # design to read, and Loriini's own cast draws it as it always has.
+        # Nor before Archicad 27, whose documents draw nothing until their
+        # layout is opened: the run of the documents could only stop, so
+        # the same legend goes to Loriini's own cast (D244).
         hours_from_documents = (
-            self.do_shadow_hours.get() and "--shadow-scenario" in self._legend_args()
+            self.do_shadow_hours.get()
+            and "--shadow-scenario" in self._legend_args()
+            and documents_readable(self.archicad_version)
         )
         if self.do_shadows.get() or hours_from_documents:
             # The shadow diagram: the documents, on the diagram's own days

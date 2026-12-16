@@ -6412,3 +6412,49 @@ def test_a_studys_switch_is_named_in_the_band(hidden_window: Any) -> None:
         name = hidden_window.study_titles[job].cget("text")
         assert name and name != "—"
         assert Tooltip(tick, "what it does")._named() == name, job
+
+
+def test_before_archicad_27_every_hour_is_cast_by_loriini(
+    hidden_window: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D244: Archicad 26 draws a 3D Document only when its layout is opened,
+    so the every-hour drawing read out of the documents could only stop --
+    on the promo sample it did, having left a layer combination behind. The
+    window sends the same legend to Loriini's own cast there instead, and a
+    diagram ticked beside it runs without it."""
+    monkeypatch.setattr(hidden_window, "archicad_version", 26)
+    hidden_window.do_facade.set(False)
+    hidden_window._legend_args = lambda: ["--shadow-scenario", "PROPOSED=Massing"]
+    hidden_window.do_shadows.set(False)
+    hidden_window.do_shadow_hours.set(True)
+    (job,) = hidden_window.jobs()
+    assert job.label == window.SHADOW_HOURS_JOB
+    assert job.args[0] == "shadows"
+    assert "--shadow-all-hours-only" in job.args
+    assert "--shadow-scenario" in job.args, "the same legend says what the design is"
+    hidden_window.do_shadows.set(True)
+    diagram, hours = hidden_window.jobs()
+    assert diagram.args[0] == "shadow-plans"
+    assert not {"--every-hour", "--every-hour-only"} & set(diagram.args)
+    assert hours.args[0] == "shadows"
+
+
+def test_a_dropped_list_shows_its_longest_name_whole(hidden_window: Any) -> None:
+    """D244: Tk drops a combobox's list as wide as the field, and the
+    sample's subsets all read "DESIGN DEVELOPMENT / CONSTRUCTION DC" with
+    what tells them apart cut off. The list is widened to its longest name,
+    and narrows again when the names are short."""
+    from tkinter import ttk
+
+    box = hidden_window.subset
+    long = tuple(
+        f"DESIGN DEVELOPMENT / CONSTRUCTION DOCUMENTATION > {leaf}"
+        for leaf in ("Sections", "Shadow Plans")
+    )
+    hidden_window._fill(box, long, (), guess=False)
+    style = str(box.cget("style"))
+    assert style.startswith("Wide")
+    offset = [int(float(n)) for n in str(ttk.Style(box).lookup(style, "postoffset")).split()]
+    assert offset[:2] == [0, 0] and offset[2] > 0 and offset[3] == 0
+    hidden_window._fill(box, ("A", "B"), (), guess=False)
+    assert not str(box.cget("style")).startswith("Wide"), "short names drop as wide as the field"

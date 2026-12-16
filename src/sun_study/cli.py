@@ -4760,12 +4760,46 @@ _settled_prefixes: set[str] = set()
 
 
 def _connect(
-    port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
+    port: int,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    *,
+    switch_database: bool = True,
+    before_settling: Callable[[ArchicadConnection], None] | None = None,
 ) -> ArchicadConnection:
-    """A connection to Archicad, with the run's earlier output settled (D223)."""
+    """A connection to Archicad, with the run's earlier output settled (D223).
+
+    ``before_settling`` is asked of the connection first: a run that this
+    Archicad cannot make stops there, before it asks about -- or renames --
+    what an earlier run left (D244).
+    """
     connection = _open_connection(port, timeout, switch_database=switch_database)
+    if before_settling is not None:
+        before_settling(connection)
     _settle_existing(connection)
     return connection
+
+
+def _every_hour_is_drawable(connection: ArchicadConnection) -> None:
+    """Stop an every-hour-only run that this Archicad cannot make, having made
+    nothing (D244).
+
+    The drawing is read out of the 3D Documents, which before Archicad 27
+    draw nothing until their layout is opened (D240). The run used to find
+    that out halfway: after it had asked about the earlier output and made
+    its ground's layer combination, which it then left in the project.
+    """
+    version = connection.archicad_version
+    if shadow_flat.documents_readable(version):
+        return
+    typer.secho(
+        f"  the every-hour drawing is read out of the documents, which Archicad {version} "
+        f"does not draw until their layout is opened: it needs Archicad "
+        f"{shadow_flat.DOCUMENTS_READ_FROM} or later, or the `shadows` command, which casts "
+        "the shadow itself. Nothing was made.",
+        fg=typer.colors.RED,
+        err=True,
+    )
+    raise typer.Exit(code=2)
 
 
 def _settle_existing(connection: ArchicadConnection) -> None:
@@ -8997,7 +9031,12 @@ def shadow_plan_documents(
     if not moments:
         typer.secho("No instants to draw.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
-    connection = _connect(port, timeout, switch_database=False)
+    connection = _connect(
+        port,
+        timeout,
+        switch_database=False,
+        before_settling=_every_hour_is_drawable if every_hour_only and legend else None,
+    )
 
     # A floor plan in front, as for the sun views: documents are made from
     # the 3D window's state, and the database must not be moved under it.
@@ -9569,7 +9608,7 @@ def _stacked_shadow_plans(
     # on the promo sample every EXISTING hour read 0 pieces and the sheet
     # had no neighbours' shadow at all (D240).
     version = connection.archicad_version
-    unreadable = version is not None and version < 27
+    unreadable = not shadow_flat.documents_readable(version)
     if flat and unreadable:
         typer.secho(
             f"  Archicad {version} draws a document's drawing only when its layout is opened, "

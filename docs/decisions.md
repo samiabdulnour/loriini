@@ -8802,7 +8802,7 @@ Filmed on the sample the same day, with the installed build, two faults:
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
 
-### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write, an every-hour drawing Archicad 26 cannot give, a list too narrow to read
 
 Found filming the Yield page on the promo sample, 16 Dec 2026, with the
 installed build; neither is new.
@@ -8893,9 +8893,39 @@ on a build with the rules found the next one: filling a group on a space
 (`pset.edit_pset`) opens the schema's property set templates to see whether
 the group is a standard one, QA_UNIT included, and those were trimmed with
 `util/schema`; the IFC4 file rides too, 3 MB of the 10 that folder weighs.
+Its first run on the build's own machine was refused for want of a licence
+key, which that machine has never had; touching no project, it is one of
+the commands a start without a key runs (`FREE_COMMANDS`).
 
 **A study's switch was titled "—" in the band.** The switch at the head of
 a study's panel draws no words, its name having moved to the label beside
 it (`_head`), and the band takes a control's title from its own text, so
 pointing at any study's switch -- on camera, the IFC export's -- headed the
 card with a dash. The switch is titled with the study's name.
+
+**The every-hour drawing on Archicad 26.** With a design in the legend the
+window sends the every-hour drawing to the run of the 3D Documents, which
+reads the design's shadow out of them -- and before Archicad 27 a document
+draws nothing until somebody opens its layout (D240), so on the sample the
+run could only stop. It stopped late: after it had asked about the earlier
+"Shadow |" output and made its ground's layer combination, which it left in
+the project ('Shadow Hourly | Shadow Plans Terrain', the prefix answered for
+that run). Two changes. The window sends the same legend to Loriini's own
+cast (`shadows`) before Archicad 27, the route it already took with no
+design in the legend, and a diagram ticked beside it runs without the
+drawing (`documents_readable`). And an every-hour-only run of the documents
+that this Archicad cannot make stops as soon as it knows the version, before
+the question about the earlier output is asked -- an answer of "Keep them,
+renamed" would have renamed a shadow study for a run that then made
+nothing -- and before anything is made.
+
+**The Layout Book subsets could not be told apart.** Tk drops a
+combobox's list exactly as wide as its field, and the sample's subsets
+below the first are "DESIGN DEVELOPMENT / CONSTRUCTION DOCUMENTATION > ...":
+nine rows reading "DESIGN DEVELOPMENT / CONSTRUCTION DC", the part that
+tells "> Shadow Plans" from "> Sections" cut off in every one, and in the
+field once picked. Filming, the right one was found by counting rows down
+the Layout Book and pressing End in the field. Every list the project
+fills (`_fill`) now drops as wide as its longest name (`widen_popdown`, by
+the style's `postoffset` on a style of the box's own), and as wide as its
+field when the names are short.
