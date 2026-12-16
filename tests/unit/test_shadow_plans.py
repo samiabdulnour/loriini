@@ -1522,10 +1522,17 @@ def test_archicad_26_stops_an_every_hour_only_run_before_it_makes_anything(
         cli, "_open_connection", lambda *a, **k: ArchicadConnection(PlanTransport())
     )
     monkeypatch.setattr(cli, "_settle_existing", lambda _c: made.append("asked"))
-    monkeypatch.setattr(cli, "ground_combination", lambda *a, **k: made.append("ground") or "G")
-    monkeypatch.setattr(
-        cli, "ensure_layer_combination", lambda *a, **k: made.append("combination") or "C"
-    )
+
+    def ground(*_a: object, **_k: object) -> str:
+        made.append("ground")
+        return "G"
+
+    def combination(*_a: object, **_k: object) -> str:
+        made.append("combination")
+        return "C"
+
+    monkeypatch.setattr(cli, "ground_combination", ground)
+    monkeypatch.setattr(cli, "ensure_layer_combination", combination)
 
     result = CliRunner().invoke(
         cli.app,

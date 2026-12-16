@@ -6476,7 +6476,12 @@ def test_a_run_that_makes_no_sheet_asks_for_no_master(
         tick.set(False)
     hidden_window.master.set("")
     asked: list[str] = []
-    monkeypatch.setattr(hidden_window, "_have_master", lambda: asked.append("master") or False)
+
+    def have_master() -> bool:
+        asked.append("master")
+        return False
+
+    monkeypatch.setattr(hidden_window, "_have_master", have_master)
     monkeypatch.setattr(hidden_window, "_next", lambda: None)
     monkeypatch.setattr(hidden_window, "_start_log", lambda _studies: None)
 

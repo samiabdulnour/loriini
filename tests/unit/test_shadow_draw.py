@@ -808,9 +808,12 @@ def test_the_shadow_sheets_views_print_in_the_pen_set_given(
 
     printed: list[tuple[str, int]] = []
     monkeypatch.setattr(module, "sheet_pen_table", lambda _c, name: ("G", name, 1))
-    monkeypatch.setattr(
-        module, "print_drawings_in", lambda _c, db, index: printed.append((db, index)) or 1
-    )
+
+    def print_in(_c: object, database: str, index: int) -> int:
+        printed.append((database, index))
+        return 1
+
+    monkeypatch.setattr(module, "print_drawings_in", print_in)
 
     built = module.build_shadow_sheets(
         ArchicadConnection(ShadowTransport(["9AM"], 0)),

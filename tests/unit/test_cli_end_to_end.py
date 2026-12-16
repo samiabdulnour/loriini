@@ -477,7 +477,7 @@ def test_a_run_the_window_started_writes_what_the_window_reads(
     piped.write("23,765.88 m²")
     piped.flush()
 
-    assert piped.buffer.getvalue().decode("utf-8") == "23,765.88 m²"  # type: ignore[attr-defined]
+    assert piped.buffer.getvalue().decode("utf-8") == "23,765.88 m²"
 
 
 def test_a_run_at_a_terminal_keeps_the_terminals_encoding(
