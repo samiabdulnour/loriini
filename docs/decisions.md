@@ -8788,3 +8788,16 @@ Three ways to take many at once, all in `LayerChooser`:
 Layers are not grouped; the categories come only with the zone rows, from
 `ZoneKind.category`, which the read already had. Tested in test_app.py (the
 D243 block); seen rendered with 139 units, two balcony names and a store.
+
+Filmed on the sample the same day, with the installed build, two faults:
+- Find ran each row's text together, as it does a layer name, so "A2"
+  found the "2 Bed" type through "AREA (28 x". The text beside a name is
+  now matched a word at a time; the name itself still runs together.
+- The category's part-tick did not show: Loriini's own tick has two
+  pictures, ticked and empty, and a thinned category looked empty. The
+  category rows wear a style of their own (`theme.PART_TICK`) with a third
+  picture, a dash in the filled box (`tick_part`, from make_icons.py). Not
+  on the plain tick: ttk marks any checkbutton whose variable holds the
+  empty string as part-ticked, and those would have shown it too. Only the
+  six new pictures were written: regenerating every icon changed 21 others
+  that are not this change's to change.

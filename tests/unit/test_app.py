@@ -2080,6 +2080,31 @@ def test_find_reads_the_category_beside_the_name(hidden_window: Any) -> None:
     chooser.destroy()
 
 
+def test_find_does_not_match_across_the_words_beside_a_name() -> None:
+    """Run together, "AREA (28 x" holds "a2", and a search for the A2 units
+    brought the two-bedroom type in with them -- seen on the promo sample."""
+    from sun_study.app.window import matching
+
+    read_as = {
+        "A212": "A212 — GEN GROSS AREA (1 x 88 m2)",
+        "2 Bed": "2 Bed — GEN GROSS AREA (28 x 71 m2)",
+    }
+
+    assert matching(list(read_as), "A2", read_as) == ["A212"]
+    assert matching(list(read_as), "gross area", read_as) == ["A212", "2 Bed"]
+    assert matching(list(read_as), "2bed", read_as) == ["2 Bed"], "the name still runs together"
+
+
+def test_a_category_tick_wears_the_style_that_can_show_part(hidden_window: Any) -> None:
+    from sun_study.app import theme
+
+    chooser = _units(hidden_window.root)
+    _state, box = chooser._kinds["GEN GROSS AREA"]
+
+    assert str(box.cget("style")) == theme.PART_TICK
+    chooser.destroy()
+
+
 def test_a_category_is_one_tick_for_all_of_its_names(hidden_window: Any) -> None:
     chooser = _units(hidden_window.root)
     assert list(chooser._kinds) == ["GEN GROSS AREA", "Balcony"], "a blank category is no kind"

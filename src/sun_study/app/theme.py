@@ -1333,6 +1333,61 @@ def _own_tick(style: ttk.Style) -> None:
         return
     # The drawn box carries its own margin, so clam's is no longer wanted.
     style.configure("TCheckbutton", indicatormargin=(0, 0, 6, 0))
+    _part_tick(style, off, on)
+
+
+#: The style of a tick that can also say "some of these": the zone chooser's
+#: category rows (D243).
+PART_TICK = "Part.TCheckbutton"
+
+
+def _part_tick(style: ttk.Style, off: tk.PhotoImage, on: tk.PhotoImage) -> None:
+    """A tick box that shows a dash when it is part-ticked.
+
+    A style of its own rather than a third picture on every tick: ttk marks a
+    checkbutton ``alternate`` whenever its variable holds the empty string,
+    so a plain tick whose variable was never set would start showing a dash
+    nobody asked for. Only a caller that sets ``alternate`` on purpose wears
+    this one. Without the picture it is the plain tick, as it was.
+    """
+    from sun_study.app import icons
+
+    part = icons.named("tick_part", 16)
+    if part is None:
+        return
+    element = "Loriini.Checkbutton.part"
+    try:
+        style.element_create(
+            element, "image", off, ("alternate", part), ("selected", on), sticky="", border=0
+        )
+    except tk.TclError:
+        pass  # made already: ``apply`` called twice on this interpreter
+    try:
+        style.layout(
+            PART_TICK,
+            [
+                (
+                    "Checkbutton.padding",
+                    {
+                        "sticky": "nswe",
+                        "children": [
+                            (element, {"side": "left", "sticky": ""}),
+                            (
+                                "Checkbutton.focus",
+                                {
+                                    "side": "left",
+                                    "sticky": "w",
+                                    "children": [("Checkbutton.label", {"sticky": "nswe"})],
+                                },
+                            ),
+                        ],
+                    },
+                )
+            ],
+        )
+    except tk.TclError:  # pragma: no cover - a Tk that will not take a layout
+        return
+    style.configure(PART_TICK, indicatormargin=(0, 0, 6, 0))
 
 
 def _switches(style: ttk.Style) -> None:

@@ -668,18 +668,23 @@ def matching(
     ``read_as`` is what a row reads as, where that says more than its name:
     a zone named ``A212`` is found by typing the category written beside it,
     ``gross``, which is how somebody takes every apartment of a project that
-    names each one after its unit (D243).
+    names each one after its unit (D243). That text is matched a word at a
+    time, not run together as the name is: run together, ``2 Bed -- GEN
+    GROSS AREA (28 x 71 m2)`` holds ``a2`` across "AREA (28", and a search
+    for the A2 units brought the two-bedroom type in with them.
     """
     words = [_letters_and_digits(word) for word in query.split()]
     wanted = [word for word in words if word]
     if not wanted:
         return list(names)
     seen = read_as or {}
-    return [
-        name
-        for name in names
-        if all(word in _letters_and_digits(seen.get(name, name)) for word in wanted)
-    ]
+
+    def found(name: str) -> bool:
+        whole = _letters_and_digits(name)
+        parts = [_letters_and_digits(part) for part in seen.get(name, "").split()]
+        return all(word in whole or any(word in part for part in parts) for word in wanted)
+
+    return [name for name in names if found(name)]
 
 
 #: Where the layer chooser was when it was last closed, as a Tk geometry
@@ -805,6 +810,9 @@ class LayerChooser(tk.Toplevel):
                     text=f"{kind} ({len(names)})",
                     variable=state,
                     command=lambda k=kind: self._toggle_kind(k),  # type: ignore[misc]
+                    # The style with a dash for part-ticked: the plain tick
+                    # has none, and showed a thinned category as empty.
+                    style=theme.PART_TICK,
                 )
                 # Two to a row: a category is the office's own words, often
                 # three or four of them, and three to a row runs off a dialog
