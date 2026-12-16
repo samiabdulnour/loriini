@@ -252,6 +252,7 @@ def test_only_the_commands_that_touch_a_project_need_a_key() -> None:
     assert not licence.needs_key([])
     assert not licence.needs_key(["--help"])
     assert not licence.needs_key(["rulesets"])
+    assert not licence.needs_key(["self-check"]), "the build runs it with no key (D244)"
     assert not licence.needs_key(["info", "--help"])
     assert not licence.needs_key(["licence", "LORIINI-ABCDE"])
     assert licence.needs_key(["shadows", "--port", "19723"])

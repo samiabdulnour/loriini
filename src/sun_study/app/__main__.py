@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import os
 import sys
+import traceback
+from collections.abc import Callable
 
-from sun_study import WINDOW_CHILD_VAR
+from sun_study import RUN_CLI_VAR
 
 #: The commands a person is told to type after the packaged program's name,
 #: in either spelling. Everything else it is started with is the window's:
@@ -26,7 +28,7 @@ def main() -> None:
     # An MCP client starts the executable with ``mcp`` as its one argument;
     # that is the command line too, without the marker, so that a client's
     # settings need no environment variable to make it so.
-    asked_for_cli = os.environ.get(WINDOW_CHILD_VAR) == "1" or sys.argv[1:2] == ["mcp"]
+    asked_for_cli = os.environ.get(RUN_CLI_VAR) == "1" or sys.argv[1:2] == ["mcp"]
     if asked_for_cli and getattr(sys, "frozen", False):
         # The child of a window run, through the same door as a run typed at
         # a terminal. It used to make the licence check here and call the
@@ -38,7 +40,7 @@ def main() -> None:
         # lacks ended the run. One door, so the two cannot drift apart again.
         from sun_study.cli import main as command_line
 
-        command_line()
+        _run_heard(command_line)
         return
 
     # ``Loriini.exe licence --remove`` is what a seat refusal, the key email
@@ -103,6 +105,32 @@ def _typed_command() -> None:
     refused = code not in (0, None)
     _say(said.getvalue().strip() or ("That did not work." if refused else "Done."), error=refused)
     raise SystemExit(code)
+
+
+def _run_heard(command: Callable[[], object]) -> None:
+    """Run the command line so that whatever goes wrong is heard and ends it.
+
+    An exception that escapes a packaged, windowed program is caught by its
+    bootloader, which puts up "Unhandled exception in script" and waits for
+    somebody to press Close. A run the window starts has no window of its
+    own to put that in front of: the sample's IFC export died on a folder it
+    could not make and sat behind the Loriini window for a quarter of an
+    hour, the window showing Stop the whole time (D244). So everything that
+    escapes is printed where the window is listening -- the child's stderr,
+    which it streams -- and becomes an exit code the window can report. A
+    stop that escapes is said as one; ``SystemExit`` is already an ending.
+    """
+    try:
+        command()
+    except SystemExit:
+        raise
+    except KeyboardInterrupt as stopped:
+        print("stopped.", file=sys.stderr)
+        raise SystemExit(130) from stopped
+    except BaseException as crashed:
+        traceback.print_exc(file=sys.stderr)
+        sys.stderr.flush()
+        raise SystemExit(1) from crashed
 
 
 def _say_and_stop(message: str) -> None:

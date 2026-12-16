@@ -84,6 +84,7 @@ __all__ = [
     "DEFAULT_SHEET",
     "LAYOUT_MINIMUM_TAPIR_VERSION",
     "MM_PER_M",
+    "NO_OVERRIDES",
     "SUBSET_PATH",
     "BookEntry",
     "Filing",
@@ -101,6 +102,7 @@ __all__ = [
     "layout_sheet",
     "master_layouts",
     "project_map",
+    "set_plain_view_settings",
     "sheet_positions",
     "storey_items",
     "subset_matches",
@@ -604,6 +606,52 @@ def layout_results(
     return replace(placed, storeys=tuple(ordered), missing_storeys=missing)
 
 
+#: Archicad's built-in graphic override combination, the one that overrides
+#: nothing.
+NO_OVERRIDES = "No Overrides"
+
+
+def set_plain_view_settings(
+    connection: ArchicadConnection,
+    identifiers: Sequence[str],
+    settings: dict[str, Any],
+) -> Any:
+    """``SetViewSettings`` on every view, with no graphic override in force.
+
+    A view is made with the graphic override combination of the window in
+    front, and a study's fills print in their own pens only under none. With
+    '05 Sketch / Marketing' on the plan when the run began, every patch and
+    every apartment fill of a solar analysis came out black (D242). The site
+    analysis met the same thing first and pins the same thing.
+
+    A project that calls the empty combination something else -- Archicad in
+    another language -- refuses the name; the settings then go without it,
+    as they did before. Returns the answer of whichever call was kept, for
+    the caller to check as it always has.
+    """
+
+    def send(extra: dict[str, Any]) -> Any:
+        return connection.run_tapir(
+            "SetViewSettings",
+            {
+                "navigatorItemIdsWithViewSettings": [
+                    {"navigatorItemId": {"guid": guid}, "viewSettings": {**settings, **extra}}
+                    for guid in identifiers
+                ]
+            },
+        )
+
+    try:
+        answer = send({"graphicOverrideCombination": NO_OVERRIDES})
+    except ArchicadError:
+        return send({})
+    results = answer.get("executionResults") if isinstance(answer, dict) else None
+    refused = isinstance(results, list) and any(
+        isinstance(one, dict) and ("error" in one or one.get("success") is False) for one in results
+    )
+    return send({}) if refused else answer
+
+
 def _pin_view(
     connection: ArchicadConnection,
     views: Sequence[str],
@@ -635,15 +683,14 @@ def _pin_view(
         x_min, y_min, x_max, y_max = zoom
         settings["zoom"] = {"xMin": x_min, "yMin": y_min, "xMax": x_max, "yMax": y_max}
         settings["saveZoom"] = True
+        # A clone comes with "ignore saved zoom" on, and with it on the zoom
+        # above is saved and never used: the drawing is the whole storey,
+        # out to the last line of the site context, and on the sample
+        # project the sheet pass shrank five plans to a row of specks along
+        # a line 300 m long (D242).
+        settings["ignoreSavedZoom"] = False
     try:
-        connection.run_tapir(
-            "SetViewSettings",
-            {
-                "navigatorItemIdsWithViewSettings": [
-                    {"navigatorItemId": {"guid": view}, "viewSettings": settings} for view in views
-                ]
-            },
-        )
+        set_plain_view_settings(connection, views, settings)
     except ArchicadError:
         return
 

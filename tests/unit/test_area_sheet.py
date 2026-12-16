@@ -29,6 +29,7 @@ from sun_study.archicad.area_sheet import (
     AREA_WORD,
     area_drawing,
     draw_area_sheet,
+    fitted_view,
     sheet_word,
     view_frame,
 )
@@ -225,7 +226,17 @@ def test_the_sheet_is_drawn_straight_onto_a_layout_of_its_own() -> None:
     assert "CreateDrawings" not in transport.commands(), "no view was asked for"
 
 
-def test_a_named_view_is_placed_beside_the_table_and_framed() -> None:
+#: The sample's White model as the add-on read it on the sheet: a picture
+#: 78.74 by 41.95 model metres from its own lower-left corner, at 1:100.
+WHITE_MODEL = {
+    "guid": "d1",
+    "name": "Yield Axo",
+    "drawingScale": 0.01,
+    "contentBox": {"xMin": 0.0, "yMin": 0.0, "xMax": 78.74, "yMax": 41.945},
+}
+
+
+def placing_a_view(**overrides: Any) -> tuple[Any, Any]:
     axo = {
         "navigatorItem": {
             "type": "AxonometryItem",
@@ -234,7 +245,7 @@ def test_a_named_view_is_placed_beside_the_table_and_framed() -> None:
             "children": [],
         }
     }
-    connection, transport = connect(
+    return connect(
         {
             "GetNavigatorItemTree": layout_book(axo),
             "CreateLayout": {"databases": [{"databaseId": {"guid": "LAY"}}]},
@@ -252,9 +263,16 @@ def test_a_named_view_is_placed_beside_the_table_and_framed() -> None:
             "GetPenTables": {"penTables": []},
             "CreatePolylines": {"elements": [{"elementId": {"guid": "P"}}]},
             "CreateTexts": {"success": True, "elements": [{"guid": "T"}]},
+            "GetDrawings": {"success": True, "drawings": [WHITE_MODEL]},
+            "SetDetailsOfElements": {"executionResults": [{"success": True}]},
             "ArrangeDrawings": {"success": True, "arranged": 1},
+            **overrides,
         }
     )
+
+
+def test_a_named_view_is_placed_beside_the_table_and_framed() -> None:
+    connection, transport = placing_a_view()
     report = draw_area_sheet(
         connection, template(), view=" yield axo ", master_layout="A1 no scale"
     )
@@ -263,6 +281,55 @@ def test_a_named_view_is_placed_beside_the_table_and_framed() -> None:
     frame = arranged["drawings"][0]["frame"]
     assert arranged["drawings"][0]["guid"] == "D1"
     assert frame["xMin"] == pytest.approx(0.24) and frame["xMax"] == pytest.approx(0.701)
+
+
+def test_the_view_is_scaled_to_its_frame_with_its_middle_in_the_middle() -> None:
+    """Pinned by its origin, a 3D view's picture hung from the frame's middle
+    into its top-right quarter, cut by the frame (the sample, 16 December)."""
+    connection, transport = placing_a_view()
+    report = draw_area_sheet(connection, template(), view="Yield Axo")
+
+    assert report.view == "Yield Axo"
+    assert not any("view" in note for note in report.notes), report.notes
+    sized = transport.parameters_for("SetDetailsOfElements")["elementsWithDetails"][0]
+    ratio = sized["details"]["typeSpecificDetails"]["ratio"]
+    assert sized["elementId"]["guid"] == "D1"
+    assert ratio == pytest.approx(0.461 / 0.7874, abs=1e-3), "as wide as the frame"
+    placed = transport.parameters_for("ArrangeDrawings")["drawings"][0]
+    k = 0.01 * ratio
+    assert placed["x"] + 39.37 * k == pytest.approx((0.24 + 0.701) / 2)
+    assert placed["y"] + 20.9725 * k == pytest.approx((0.025 + 0.569) / 2)
+
+
+def test_a_view_whose_size_cannot_be_read_keeps_its_origin_in_the_middle() -> None:
+    connection, transport = placing_a_view(
+        GetDrawings={"error": {"code": 4010, "message": "no such command GetDrawings"}}
+    )
+    report = draw_area_sheet(connection, template(), view="Yield Axo")
+
+    assert report.view == "Yield Axo"
+    assert any("not fitted" in note for note in report.notes), report.notes
+    placed = transport.parameters_for("ArrangeDrawings")["drawings"][0]
+    assert (placed["x"], placed["y"]) == pytest.approx(((0.24 + 0.701) / 2, 0.297))
+    assert "SetDetailsOfElements" not in transport.commands()
+
+
+def test_a_view_that_will_not_scale_is_still_centred_and_cropped() -> None:
+    connection, transport = placing_a_view(
+        SetDetailsOfElements={"error": {"code": 1, "message": "refused"}}
+    )
+    report = draw_area_sheet(connection, template(), view="Yield Axo")
+
+    assert any("cropped" in note for note in report.notes), report.notes
+    placed = transport.parameters_for("ArrangeDrawings")["drawings"][0]
+    assert placed["x"] + 39.37 * 0.01 == pytest.approx((0.24 + 0.701) / 2)
+
+
+def test_a_tall_view_is_fitted_by_its_height() -> None:
+    ratio, (dx, dy) = fitted_view((0.0, 0.0, 10.0, 40.0), 0.01, (0.0, 0.0, 0.4, 0.2))
+    assert ratio == pytest.approx(0.5)
+    assert (dx, dy) == pytest.approx((-0.025, -0.1)), "the middle, not the corner, centred"
+    assert fitted_view((0.0, 0.0, 0.0, 5.0), 0.01, (0.0, 0.0, 0.4, 0.2)) == (1.0, (0.0, 0.0))
 
 
 def test_a_view_nobody_has_costs_the_picture_and_not_the_sheet() -> None:

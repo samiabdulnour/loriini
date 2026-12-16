@@ -1471,3 +1471,85 @@ def test_a_live_design_lies_between_the_options_fills_and_the_contexts(
         ("BASE-VIEW", "JUNE 21 -9AM"),
     ]
     assert sorted(scaled) == ["VIEW-TOP", "VIEW-UNDER"], "both worksheets' views get the scale"
+
+
+def test_archicad_26_keeps_every_row_live_since_its_drawings_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D240: before Archicad 27 a document's drawing is drawn only when its
+    layout is opened, so the documents read off the working layout as
+    nothing -- the promo sample's EXISTING row read 0 pieces every hour and
+    the sheet had no neighbours' shadow. The run keeps every row live there,
+    stacked, and says why."""
+    from sun_study.archicad.connection import ArchicadConnection
+
+    monkeypatch.setattr(ArchicadConnection, "archicad_version", property(lambda _self: 26))
+    result, _transport, _combinations, sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "PROPOSED=20 | Massing.Envelope",
+        "--flat",
+        "--live",
+        "PROPOSED",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "cannot be read out as fills: every row is kept live" in " ".join(result.output.split())
+    assert sheets, "the documents are stacked on the sheets"
+
+
+def test_archicad_26_stops_an_every_hour_only_run_before_it_makes_anything(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D244: the every-hour drawing is read out of the documents, which
+    Archicad 26 does not draw until their layout is opened. On the promo
+    sample the run found that out after asking about the earlier output and
+    making its ground's layer combination, and left the combination behind.
+    It stops now as soon as it knows the version: nothing asked, nothing
+    made."""
+    from typer.testing import CliRunner
+
+    from sun_study import cli
+    from sun_study.archicad.connection import ArchicadConnection
+
+    made: list[str] = []
+    # The command names its prefix before it connects; put it back after.
+    monkeypatch.setattr(naming, "_prefix", naming.prefix())
+    monkeypatch.setattr(ArchicadConnection, "archicad_version", property(lambda _self: 26))
+    monkeypatch.setattr(
+        cli, "_open_connection", lambda *a, **k: ArchicadConnection(PlanTransport())
+    )
+    monkeypatch.setattr(cli, "_settle_existing", lambda _c: made.append("asked"))
+
+    def ground(*_a: object, **_k: object) -> str:
+        made.append("ground")
+        return "G"
+
+    def combination(*_a: object, **_k: object) -> str:
+        made.append("combination")
+        return "C"
+
+    monkeypatch.setattr(cli, "ground_combination", ground)
+    monkeypatch.setattr(cli, "ensure_layer_combination", combination)
+
+    result = CliRunner().invoke(
+        cli.app,
+        [
+            "shadow-plans",
+            "--shadow-date",
+            "06-21",
+            "--shadow-hour",
+            "9,12",
+            "--terrain",
+            "03 | Site Context.Terrain",
+            "--shadow-scenario",
+            "PROPOSED=20 | Massing.Envelope",
+            "--every-hour-only",
+        ],
+    )
+
+    assert result.exit_code == 2, result.output
+    assert "needs Archicad 27 or later" in " ".join(result.output.split())
+    assert made == [], "nothing asked about the earlier output, and nothing made"

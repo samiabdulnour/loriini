@@ -826,6 +826,19 @@ def furniture() -> list[Icon]:
                 Line(((10.5, 16.5), (14.5, 21), (22, 11)), fill=INK, width=3.0),
             ],
         ),
+        # Some of a kind ticked and some not: the zone chooser's category
+        # rows (D243). A dash in the filled box, the way every checklist says
+        # "part of this", so a category thinned by hand does not read as
+        # wholly in -- which an empty box, all the tick had without it, did
+        # not say either.
+        Icon(
+            "tick_part",
+            "a box filled with the accent, a dash in ink across it",
+            [
+                Round(5, 5, 22, 22, 5.5, fill=ACCENT, outline=ACCENT_EDGE, width=1.7),
+                Line(((10.5, 16), (21.5, 16)), fill=INK, width=3.0),
+            ],
+        ),
     ]
 
 
