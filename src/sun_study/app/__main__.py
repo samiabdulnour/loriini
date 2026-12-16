@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 import sys
+import traceback
+from collections.abc import Callable
 
 
 def main() -> None:
@@ -41,7 +43,7 @@ def main() -> None:
             print(str(unlicensed), file=sys.stderr)
             raise SystemExit(5) from unlicensed
 
-        app()
+        _run_heard(app)
         return
 
     # The build's own term only: a missing licence key is asked for by the
@@ -59,6 +61,32 @@ def main() -> None:
     # window so that the one place this program decides which half it is has
     # both answers in front of it.
     launch(wanted_study(sys.argv[1:]))
+
+
+def _run_heard(command: Callable[[], object]) -> None:
+    """Run the command line so that whatever goes wrong is heard and ends it.
+
+    An exception that escapes a packaged, windowed program is caught by its
+    bootloader, which puts up "Unhandled exception in script" and waits for
+    somebody to press Close. A run the window starts has no window of its
+    own to put that in front of: the sample's IFC export died on a folder it
+    could not make and sat behind the Loriini window for a quarter of an
+    hour, the window showing Stop the whole time (D244). So everything that
+    escapes is printed where the window is listening -- the child's stderr,
+    which it streams -- and becomes an exit code the window can report. A
+    stop that escapes is said as one; ``SystemExit`` is already an ending.
+    """
+    try:
+        command()
+    except SystemExit:
+        raise
+    except KeyboardInterrupt as stopped:
+        print("stopped.", file=sys.stderr)
+        raise SystemExit(130) from stopped
+    except BaseException as crashed:
+        traceback.print_exc(file=sys.stderr)
+        sys.stderr.flush()
+        raise SystemExit(1) from crashed
 
 
 def _say_and_stop(message: str) -> None:

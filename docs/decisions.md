@@ -8802,7 +8802,7 @@ Filmed on the sample the same day, with the installed build, two faults:
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
 
-### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended
 
 Found filming the Yield page on the promo sample, 16 Dec 2026, with the
 installed build; neither is new.
@@ -8859,3 +8859,15 @@ the sample's 65 "Solar | ..." items -- answered "Keep them, renamed", it
 would have renamed a whole solar study for a run that makes nothing under
 the prefix. Its groups are QA_ and its output is files; it connects
 without the question now.
+
+**A run that crashed never ended.** The export's traceback reached the
+window's log, and then the window showed Stop for a quarter of an hour: the
+exception had escaped to the packaged program's bootloader, which -- the
+build being windowed, with its traceback box left on -- put up "Unhandled
+exception in script" and waited for a Close that nobody could see, the box
+sitting behind the Loriini window. Every crash of a run from the window did
+this. The packaged program's command-line door now runs the command so that
+whatever escapes is printed on the child's stderr, which the window streams,
+and becomes exit code 1 (a stop that escapes, 130); `SystemExit` passes as
+it is. The box stays on for the window itself: somebody who double-clicked
+a window that fails should see why.
