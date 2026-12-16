@@ -10370,13 +10370,48 @@ def _site_rings_of(
     )
 
 
+def _documents_root() -> Path:
+    """The person's Documents, or their home folder where there is none."""
+    documents = Path.home() / "Documents"
+    return documents if documents.is_dir() else Path.home()
+
+
 def _site_out_dir(address: str, out: Path | None) -> Path:
     """Where a run keeps what it fetched: under Documents, by address, unless told."""
     if out is not None:
         return out
-    documents = Path.home() / "Documents"
-    root = documents if documents.is_dir() else Path.home()
-    return root / "Loriini" / "site-analysis" / site_pipeline.slug(address)
+    return _documents_root() / "Loriini" / "site-analysis" / site_pipeline.slug(address)
+
+
+def _qa_out_dir(project: str, out: Path | None) -> Path:
+    """Where the QA files go: under Documents, by project, unless told (D244).
+
+    Not the working directory, which it was. A run the window starts from
+    Archicad's menu works in Archicad's own folder under Program Files, where
+    nobody may write, and the sample's export died making its folder there,
+    after it had written its values into the model.
+    """
+    if out is not None:
+        return out.expanduser().resolve()
+    return _documents_root() / "Loriini" / "QA" / (site_pipeline.slug(project) or "project")
+
+
+def _writable_folder(folder: Path, *, what: str, already: str = "") -> None:
+    """Make the folder, or stop the run saying where it could not write and
+    what to do -- rather than a traceback, at the end of a run that may have
+    done half its work. ``already`` says what that half was."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        typer.secho(
+            f"could not write {what} to {folder}: {error.strerror or error}. "
+            + (f"{already} " if already else "")
+            + "Name a folder that can be written to -- --out, or the tables folder "
+            "in General -- and run again.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from error
 
 
 def _say_which_worksheets_are_missing(
@@ -12070,12 +12105,16 @@ def ifc_export(
         typer.secho("--unit-no is name or number.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
 
-    connection = _connect(port, timeout)
+    # Not ``_connect``: the export makes nothing under the layer prefix -- its
+    # groups are QA_ and its output is files -- so it has no business asking
+    # what to do with a solar study's sheets. From the window it asked, and
+    # its "Keep them, renamed" would have renamed the whole study (D244).
+    connection = _open_connection(port, timeout)
     try:
         ensure_model_database(connection)
         project = project_name(connection.run_tapir("GetProjectInfo", {}) or {}) or "Project"
         stem = (name or project.replace(" ", "_").split("_")[0] or "Project").strip()
-        folder = (out or Path.cwd() / "QA").expanduser().resolve()
+        folder = _qa_out_dir(project, out)
         storeys = qa.read_storeys(connection)
         within = storeys.between(from_storey, to_storey)
         every = read_zones(connection)
@@ -12312,7 +12351,11 @@ def ifc_export(
         totals = qa.summary(rows, area_zones, spaces, first_nine=set(order[:9]))
         today = dt.date.today()
         source = f"{project}, read from the model on {today:%d %B %Y} by Loriini"
-        folder.mkdir(parents=True, exist_ok=True)
+        _writable_folder(
+            folder,
+            what="the QA tables and the IFC",
+            already="The values are in the model." if fill else "",
+        )
         if xlsx:
             for path in (
                 qa_workbook.write_units(folder, rows),

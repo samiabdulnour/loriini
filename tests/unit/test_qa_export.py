@@ -301,3 +301,43 @@ def test_the_kept_verdicts_are_read_back_from_the_project() -> None:
     assert transport.parameters_for("GetProjectData") == {"name": "solar"}
     nothing, _ = connect({"GetProjectData": {"success": True, "found": False}})
     assert stored_assessment(nothing) == ("", [])
+
+
+# -- where the files go (D244) ------------------------------------------------------
+
+
+def test_the_files_go_under_documents_by_project_when_no_folder_is_named(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Not the working directory: a run started from Archicad's menu works in
+    Archicad's folder under Program Files, and the sample's export died there."""
+    from sun_study import cli
+
+    (tmp_path / "Documents").mkdir()
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    folder = cli._qa_out_dir("000_LORINI SAMPLE", None)
+
+    assert folder == tmp_path / "Documents" / "Loriini" / "QA" / "000-lorini-sample"
+    assert cli._qa_out_dir("Anything", tmp_path / "mine") == (tmp_path / "mine").resolve()
+
+
+def test_a_folder_that_cannot_be_made_stops_the_run_saying_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import typer
+
+    from sun_study import cli
+
+    blocked = tmp_path / "a file"
+    blocked.write_text("not a folder")
+
+    with pytest.raises(typer.Exit) as stopped:
+        cli._writable_folder(
+            blocked / "QA", what="the QA tables", already="The values are in the model."
+        )
+
+    said = capsys.readouterr().err
+    assert stopped.value.exit_code == 1
+    assert "could not write the QA tables" in said and "The values are in the model." in said
+    assert "tables folder" in said

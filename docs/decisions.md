@@ -8802,7 +8802,7 @@ Filmed on the sample the same day, with the installed build, two faults:
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
 
-### D244 — The yield's view is fitted to its frame, and a level's row reads its name
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question
 
 Found filming the Yield page on the promo sample, 16 Dec 2026, with the
 installed build; neither is new.
@@ -8840,3 +8840,22 @@ that knows the window started it (`RUN_CLI_VAR`) sets its own streams to
 UTF-8 before it prints (`utf8_for_the_window`), from both doors: the
 packaged program's and `cli.main`. A run at a terminal keeps the
 terminal's encoding.
+
+**The IFC export's files went to the working directory.** With no tables
+folder named in General the window passes no `--out`, and the export took
+`QA` under the working directory -- which, for a window opened from
+Archicad's menu, is Archicad's own folder under Program Files. The sample's
+export wrote its 402 values into the model and then died making
+`C:\Program Files\Graphisoft\QA`, with a traceback and no tables or IFC.
+The default is now `Documents\Loriini\QA\<project>`, beside where site
+analysis keeps what it fetches, and a folder that cannot be made stops the
+run with a sentence: where it could not write, that the values are already
+in the model, and to name a folder.
+
+**The IFC export asked about a solar study's sheets.** Every command that
+connects settles the earlier output under the layer prefix (D223), and the
+export connected the same way, so from the window it asked what to do with
+the sample's 65 "Solar | ..." items -- answered "Keep them, renamed", it
+would have renamed a whole solar study for a run that makes nothing under
+the prefix. Its groups are QA_ and its output is files; it connects
+without the question now.
