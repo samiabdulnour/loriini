@@ -8802,9 +8802,30 @@ Filmed on the sample the same day, with the installed build, two faults:
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
 
-Filming the Yield page the same afternoon showed a third fault, older than
-this one: the Commercial levels chooser read "3 above the ground." with no
-name, since a row shows its description in place of its name and the
-levels' description held only where the level is. Each level row now reads
-its name first, as a zone's does -- "Level 03 — 3 above the ground" -- so
-the name a tick puts on the chip is the one the row showed.
+### D244 — The yield's view is fitted to its frame, and a level's row reads its name
+
+Found filming the Yield page on the promo sample, 16 Dec 2026, with the
+installed build; neither is new.
+
+**The view beside the table.** It was pinned by its own origin to the
+middle of its frame, as the sun views' 3D Documents are (D240), where the
+origin is the projected model origin. A 3D *view*'s drawing has its origin
+at the picture's lower-left corner instead: the add-on read the White
+model's content box as 0,0 to 78.74 x 41.95 m. So the picture hung from the
+frame's middle into its top-right quarter, the building cut by the frame's
+top edge and the rest of the frame stray site lines -- and at the 1:100 it
+was placed at, 787 x 419 mm against a frame of 436 x 534, it would not
+have fitted anyway. The run now reads the drawing's content box and scale
+(`GetDrawings`), sets the drawing's ratio so the picture fits the frame,
+and puts the picture's middle at the frame's middle (`fitted_view`): the
+whole view as the office framed it, as big as the page allows. Tried by
+hand on the sample's sheet before it was written: the White model sat
+whole and centred beside the table. A view whose size the add-on cannot
+read keeps the old placing, and one whose ratio is refused is centred and
+cropped; the run says which.
+
+**The Commercial levels chooser** read "3 above the ground." with no name:
+a row shows its description in place of its name, and the levels'
+description held only where the level is. Each level row now reads its
+name first, as a zone's does -- "Level 03 — 3 above the ground" -- so the
+name a tick puts on the chip is the one the row showed.
