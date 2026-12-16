@@ -33,7 +33,7 @@ from typing import Any
 from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError, CommandFailedError
 from sun_study.archicad.layers import combination_states, read_layers
-from sun_study.archicad.layout import NavigatorItem, _walk
+from sun_study.archicad.layout import NavigatorItem, _walk, set_plain_view_settings
 from sun_study.archicad.series import ensure_model_database
 
 __all__ = [
@@ -423,12 +423,14 @@ def views_for_storeys(
     zoom: tuple[float, float, float, float] | None = None,
     folder: str | None = None,
     prefix: str | None = None,
+    pen_set: str | None = None,
 ) -> list[StoreyView]:
     """One independent View per storey, pinned to a layer combination.
 
     Independent rather than a clone: a clone follows its Project Map source,
     including its layer combination, so pinning one would either fail or drag
-    every other view of that storey with it.
+    every other view of that storey with it. ``pen_set`` is the pen set the
+    view prints in, by name; none leaves the view's own (D244).
     """
     if not storeys:
         return []
@@ -493,24 +495,16 @@ def views_for_storeys(
         x_min, y_min, x_max, y_max = zoom
         settings["zoom"] = {"xMin": x_min, "yMin": y_min, "xMax": x_max, "yMax": y_max}
         settings["saveZoom"] = True
+    if pen_set:
+        settings["penSetName"] = pen_set
 
     # Checked, like every other write here. This one call decides the layer
     # combination, the scale and the rotation of every drawing on the sheet --
     # a view that quietly kept the storey's rotation is the 279.9 degrees the
     # sheets arrived at, and a per-item error here is the difference between
-    # a wrong sheet and a run that says which view refused.
-    _check(
-        connection.run_tapir(
-            "SetViewSettings",
-            {
-                "navigatorItemIdsWithViewSettings": [
-                    {"navigatorItemId": {"guid": identifier}, "viewSettings": settings}
-                    for identifier in identifiers
-                ]
-            },
-        ),
-        "SetViewSettings",
-    )
+    # a wrong sheet and a run that says which view refused. With no graphic
+    # override, or the plan's in front paints over the study's fills (D242).
+    _check(set_plain_view_settings(connection, identifiers, settings), "SetViewSettings")
     if zoom is None:
         # Archicad turns a view to its saved rotation only when the view
         # saves a zoom as well. Without one the zero above is kept and

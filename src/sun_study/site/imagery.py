@@ -168,11 +168,13 @@ def toned(
     grey: bool,
     veil: float,
     keep: Sequence[Sequence[tuple[float, float]]] = (),
+    keep_grey: bool = False,
 ) -> Path:
     """The tile toned for a theme: in greyscale where ``grey``, washed back
     toward white by ``veil`` (0 leaves it, 1 is white), with the polygons in
     ``keep`` -- the site, in pixel coordinates of the tile -- left in their
-    own colours.
+    own colours; or, with ``keep_grey``, left unveiled but grey, as Heron's
+    black-and-white sheet has its site (D227).
 
     Written beside the source as ``<name>-<tone>.jpg`` and reused on the next
     run while the source is no newer; the source itself is never touched, so
@@ -181,6 +183,8 @@ def toned(
     its photo.
     """
     tone = f"{'grey' if grey else 'colour'}{round(veil * 100):02d}"
+    if keep_grey and keep:
+        tone = f"mono{round(veil * 100):02d}"
     if not grey and veil <= 0.0:
         return source
     target = source.with_name(f"{source.stem}-{tone}{source.suffix}")
@@ -202,7 +206,8 @@ def toned(
                 points = [(float(x), float(y)) for x, y in ring]
                 if len(points) >= 3:
                     draw.polygon(points, fill=255)
-            toned_image = Image.composite(image, toned_image, mask)
+            kept = image.convert("L").convert("RGB") if keep_grey else image
+            toned_image = Image.composite(kept, toned_image, mask)
         toned_image.save(target, "JPEG", quality=88)
     except Exception:  # any failure keeps the photo as it is
         return source

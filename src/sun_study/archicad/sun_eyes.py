@@ -38,7 +38,7 @@ from __future__ import annotations
 import collections
 import datetime as dt
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -82,6 +82,7 @@ __all__ = [
     "SunEye",
     "SunEyeSettings",
     "aim",
+    "drawn_at",
     "make_sun_eye_documents",
     "make_sun_eye_sheets",
     "make_sun_eye_views",
@@ -103,6 +104,11 @@ __all__ = [
 #: the scale looked like the reason; with each clipped to its cell the
 #: practice asked for 1:500 back, which shows the street around the building.
 DOCUMENT_SCALE = 500.0
+
+#: How close to straight overhead the add-on counts as overhead, as the sine
+#: of the altitude's complement: ``OVERHEAD_TOLERANCE`` in its Projection.cpp,
+#: which ``drawn_at`` has to agree with to the letter.
+OVERHEAD_TOLERANCE = 1.7e-4
 
 #: How the hours are dealt onto sheets. Two puts 9am to noon on one and the
 #: afternoon on the next, which reads as a morning and an afternoon; the
@@ -349,6 +355,38 @@ def _view_settings(connection: ArchicadConnection) -> list[dict[str, Any]]:
             if isinstance(entry, dict):
                 found.append(entry)
     return found
+
+
+def drawn_at(
+    bearing_deg: float, altitude_deg: float, point: tuple[float, float, float]
+) -> tuple[float, float]:
+    """Where a model point lands on a sun view's drawing, in model metres (D241).
+
+    The add-on aims every view by a matrix of its own with no translation
+    (``Projection.cpp``): the drawing's x runs along the view's right, its y
+    along its up, and the project origin is the drawing's origin. The right
+    is the world's up crossed with the eye -- the unit vector from the model
+    toward the camera at ``bearing_deg`` in the project frame and
+    ``altitude_deg`` -- and the up is the eye crossed with the right, so for
+    a bearing b and an altitude a::
+
+        right = (-cos b, sin b, 0)
+        up    = (-sin a sin b, -sin a cos b, cos a)
+
+    Straight overhead the bearing fixes nothing and the add-on puts north at
+    the top: right is +x, up is +y.
+    """
+    bearing = math.radians(bearing_deg)
+    altitude = math.radians(altitude_deg)
+    x, y, z = point
+    if abs(math.sin(altitude)) > 1.0 - OVERHEAD_TOLERANCE:
+        return x, (y if altitude > 0 else -y)
+    right = -math.cos(bearing) * x + math.sin(bearing) * y
+    up = (
+        -math.sin(altitude) * (math.sin(bearing) * x + math.cos(bearing) * y)
+        + math.cos(altitude) * z
+    )
+    return right, up
 
 
 def aim(connection: ArchicadConnection, eye: SunEye) -> None:
@@ -716,6 +754,7 @@ def arrange_drawings(
     transparent: Sequence[bool] | None = None,
     offset: tuple[float, float] = (0.0, 0.0),
     pen_table_index: int | None = None,
+    offsets: Sequence[tuple[float, float]] | None = None,
 ) -> int:
     """Put each drawing's origin at the centre of a cell and clip it to the cell.
 
@@ -732,6 +771,8 @@ def arrange_drawings(
     the clip stays the cell. ``pen_table_index`` prints every drawing in that
     pen table, since a drawing of a 3D Document otherwise prints in the
     model's active one whatever its view pins (D143); sent only when given.
+    ``offsets``, one per placement, moves each drawing further still: a sun
+    view's point of interest lands somewhere else on every hour's (D241).
 
     The origin rather than the centre of the content, and a clip rather than a
     free frame, because of what a drawing of a 3D Document is: the whole site
@@ -744,15 +785,18 @@ def arrange_drawings(
         return 0
     if transparent is not None and len(transparent) != len(placements):
         raise ValueError(f"{len(transparent)} transparency flags for {len(placements)} drawings")
+    if offsets is not None and len(offsets) != len(placements):
+        raise ValueError(f"{len(offsets)} offsets for {len(placements)} drawings")
     dx, dy = offset
+    own = list(offsets) if offsets is not None else [(0.0, 0.0)] * len(placements)
     drawings: list[dict[str, Any]] = [
         {
             "guid": guid,
-            "x": (x0 + x1) / 2.0 + dx,
-            "y": (y0 + y1) / 2.0 + dy,
+            "x": (x0 + x1) / 2.0 + dx + ox,
+            "y": (y0 + y1) / 2.0 + dy + oy,
             "frame": {"xMin": x0, "yMin": y0, "xMax": x1, "yMax": y1},
         }
-        for guid, (x0, y0, x1, y1) in placements
+        for (guid, (x0, y0, x1, y1)), (ox, oy) in zip(placements, own, strict=True)
     ]
     if transparent is not None:
         for drawing, clear in zip(drawings, transparent, strict=True):
@@ -791,6 +835,7 @@ def make_sun_eye_sheets(
     sheets: str = DEFAULT_SHEETS,
     master_layout: str | None = None,
     title_block_mm: float = TITLE_BLOCK_MM,
+    centre: tuple[float, float, float] | None = None,
 ) -> tuple[list[LayoutReport], list[str]]:
     """The documents on sheets, and any earlier sun eye sheet removed.
 
@@ -806,8 +851,22 @@ def make_sun_eye_sheets(
     frees the frame, anchors each by its centre and puts it at the centre of
     its cell. Without the add-on the sheet is still made, and said to be the
     rough one.
+
+    ``centre`` is the model point each cell is centred on -- the site's,
+    in project metres. A drawing's origin is the project origin projected,
+    which is the building only on a site modelled around it; on one
+    georeferenced away from it (the promo sample's building is 450 m off)
+    the cells showed the neighbours by the origin and no building at all.
+    Each drawing is moved by that point as its own view projects it
+    (``drawn_at``), since every hour looks from a different side (D241).
+    ``None`` keeps the origin in the middle, as before.
     """
     groups = sheet_groups(made, sheets=sheets)
+    offsets: dict[str, tuple[float, float]] = {}
+    if centre is not None:
+        for eye, view, _ in made:
+            across, up = drawn_at(eye.project_bearing_deg, eye.altitude_deg, centre)
+            offsets[view.name] = (-across / scale, -up / scale)
     cells = cells_for(sheet_chunks(len(made), sheets))
     wanted = {name for name, _ in groups}
     stem = naming.named(SET_WORD)
@@ -820,6 +879,7 @@ def make_sun_eye_sheets(
         scale=scale,
         master_layout=master_layout,
         title_block_mm=title_block_mm,
+        offsets=offsets,
     )
     return reports, removed
 
@@ -834,6 +894,7 @@ def place_on_sheets(
     title_block_mm: float = TITLE_BLOCK_MM,
     offset: tuple[float, float] = (0.0, 0.0),
     aspect: float | None = None,
+    offsets: Mapping[str, tuple[float, float]] | None = None,
 ) -> list[LayoutReport]:
     """Each group of document views onto its layout, one to a cell.
 
@@ -841,6 +902,8 @@ def place_on_sheets(
     ``sheet_groups`` deals them; ``cells`` is how many cells the fullest
     sheet has, so every sheet of a set shares one grid. Shared by the sun
     views and the shadow plans, which are both 3D Documents dealt by hour.
+    ``offsets`` moves a drawing, by its name, further off its cell's centre
+    than the shared ``offset``, in layout metres (D241).
     """
     reports: list[LayoutReport] = []
     for name, views in groups:
@@ -863,7 +926,16 @@ def place_on_sheets(
             for (_, drawing_name), cell in zip(views, grid, strict=True)
             if drawing_name in placed
         ]
-        arrange_drawings(connection, report.database_id, placements, offset=offset)
+        own = (
+            [
+                (offsets or {}).get(drawing_name, (0.0, 0.0))
+                for (_, drawing_name), _ in zip(views, grid, strict=True)
+                if drawing_name in placed
+            ]
+            if offsets
+            else None
+        )
+        arrange_drawings(connection, report.database_id, placements, offset=offset, offsets=own)
     return reports
 
 

@@ -199,6 +199,56 @@ def test_the_window_child_process_refuses_too() -> None:
     assert "exit 4" in finished.stdout
 
 
+def test_a_window_run_that_crashes_says_so_and_ends(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Escaped, the exception reached the packaged bootloader, which put up a
+    box nobody could see and kept the run -- and the window's Stop -- alive
+    behind it (the sample's IFC export, D244)."""
+    from sun_study import cli
+    from sun_study.app import __main__ as entry
+
+    def crash() -> None:
+        raise PermissionError(5, "Access is denied", r"C:\Program Files\Graphisoft\QA")
+
+    monkeypatch.setenv("SUN_STUDY_RUN_CLI", "1")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "argv", ["Loriini.exe", "ifc-export"])
+    monkeypatch.setattr(licence, "check", lambda **_kw: None)
+    monkeypatch.setattr(cli, "app", crash)
+
+    with pytest.raises(SystemExit) as ended:
+        entry.main()
+
+    assert ended.value.code == 1
+    said = capsys.readouterr().err
+    assert "PermissionError" in said and "Access is denied" in said
+
+
+def test_a_stop_that_escapes_ends_the_run_as_a_stop(capsys: pytest.CaptureFixture[str]) -> None:
+    from sun_study.app import __main__ as entry
+
+    def stopped() -> None:
+        raise KeyboardInterrupt("stopped by signal 2")
+
+    with pytest.raises(SystemExit) as ended:
+        entry._run_heard(stopped)
+
+    assert ended.value.code == 130 and "stopped." in capsys.readouterr().err
+
+
+def test_a_run_that_ends_itself_keeps_its_own_code() -> None:
+    from sun_study.app import __main__ as entry
+
+    def partial() -> None:
+        raise SystemExit(3)
+
+    with pytest.raises(SystemExit) as ended:
+        entry._run_heard(partial)
+
+    assert ended.value.code == 3
+
+
 @needs_tk
 def test_the_window_says_it_in_a_box_and_never_opens(monkeypatch: pytest.MonkeyPatch) -> None:
     """The half a print cannot reach.
@@ -252,7 +302,7 @@ def test_the_summary_says_what_somebody_may_actually_do_with_it() -> None:
     said = " ".join(licence.SUMMARY).lower()
 
     assert "source-available" in said
-    assert "fuse architects" in said
+    assert "paid licence" in said
     assert "written permission" in said
     assert "no warranty" in said
 
@@ -284,8 +334,8 @@ def test_a_build_that_takes_keys_shows_the_terms_it_was_sold_under(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A keyed build was bought. Its user agreed to the terms at the checkout,
-    not to the source licence written for the firm the tool began in, and the
-    box must not tell them otherwise."""
+    not to the licence on the source, and the box must not tell them
+    otherwise."""
     monkeypatch.setattr(licence_public_key, "PUBLIC_KEY", "ab" * 32)
 
     said = " ".join(licence.summary()).lower()
@@ -294,7 +344,7 @@ def test_a_build_that_takes_keys_shows_the_terms_it_was_sold_under(
     assert "fourteen days" in said
     assert "not validated for submission" in said
     assert "czech republic" in said
-    for gone in ("fuse architects", "source-available", "written permission"):
+    for gone in ("paid licence", "source-available", "written permission"):
         assert gone not in said, f"{gone!r} is the source licence"
     assert "mit" not in said.replace(",", " ").replace(".", " ").split()
 

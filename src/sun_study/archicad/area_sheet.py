@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
@@ -39,6 +40,7 @@ from sun_study.archicad.site_analysis import (
     _attributes,
     _enter_layout,
     _flush_on_paper,
+    _refused_note,
     _remove_layout,
 )
 from sun_study.archicad.sun_eyes import TITLE_BLOCK_MM, arrange_drawings
@@ -52,6 +54,7 @@ __all__ = [
     "AreaSheetReport",
     "area_drawing",
     "draw_area_sheet",
+    "fitted_view",
     "sheet_word",
     "view_frame",
 ]
@@ -205,6 +208,93 @@ def view_frame(
     return (x0 / MM_PER_M, y0 / MM_PER_M, x1 / MM_PER_M, y1 / MM_PER_M)
 
 
+def fitted_view(
+    content: tuple[float, float, float, float],
+    drawing_scale: float,
+    frame: tuple[float, float, float, float],
+) -> tuple[float, tuple[float, float]]:
+    """The ratio that fits a placed view's picture in its frame, and where its
+    origin goes from the frame's centre so the picture's middle is there, in
+    layout metres.
+
+    ``content`` is the drawing's content box as the add-on reads it, in model
+    metres from the drawing's own origin; ``drawing_scale`` its scale, 0.01
+    at 1:100. A 3D view's origin is the picture's lower-left corner, not the
+    projected model origin a 3D Document's is: pinned by its origin to the
+    frame's middle, as the sun views are, the sample's White model filled the
+    frame's top-right quarter alone, its building cut by the frame's top
+    edge, and at 1:100 the picture was larger than the frame besides
+    (16 December 2026). Scaled to fit, the whole view the office framed is
+    beside the table, as big as the page allows.
+    """
+    x0, y0, x1, y1 = content
+    fx0, fy0, fx1, fy1 = frame
+    wide, tall = (x1 - x0) * drawing_scale, (y1 - y0) * drawing_scale
+    if wide <= 0 or tall <= 0:
+        return 1.0, (0.0, 0.0)
+    ratio = min((fx1 - fx0) / wide, (fy1 - fy0) / tall)
+    k = drawing_scale * ratio
+    return ratio, (-(x0 + x1) / 2.0 * k, -(y0 + y1) / 2.0 * k)
+
+
+def _fit_to_frame(
+    connection: ArchicadConnection,
+    database_id: str,
+    guid: str,
+    frame: tuple[float, float, float, float],
+    said: list[str],
+) -> tuple[float, float]:
+    """Scale the placed view to fit its frame; where its origin goes from the
+    frame's centre. ``(0, 0)`` -- the origin in the middle, as before -- when
+    the add-on cannot say how big the picture is."""
+    try:
+        answer = connection.run_loriini("GetDrawings", {"layoutDatabaseId": {"guid": database_id}})
+    except ArchicadError as error:
+        said.append(f"the view's size could not be read, so it is not fitted: {error}")
+        return (0.0, 0.0)
+    rows = answer.get("drawings") if isinstance(answer, dict) else None
+    row: dict[str, Any] = next(
+        (
+            one
+            for one in rows or []
+            if isinstance(one, dict) and str(one.get("guid", "")).upper() == guid.upper()
+        ),
+        {},
+    )
+    try:
+        box = row["contentBox"]
+        content = (
+            float(box["xMin"]),
+            float(box["yMin"]),
+            float(box["xMax"]),
+            float(box["yMax"]),
+        )
+        scale = float(row["drawingScale"])
+    except (KeyError, TypeError, ValueError):
+        said.append("the view's size could not be read, so it is not fitted.")
+        return (0.0, 0.0)
+    ratio, offset = fitted_view(content, scale, frame)
+    try:
+        connection.run_tapir(
+            "SetDetailsOfElements",
+            {
+                "elementsWithDetails": [
+                    {
+                        "elementId": {"guid": guid},
+                        "details": {"typeSpecificDetails": {"ratio": ratio}},
+                    }
+                ]
+            },
+        )
+    except ArchicadError as error:
+        # Unscaled, the middle of the picture still goes in the middle and the
+        # frame crops what does not fit.
+        said.append(f"the view could not be scaled to fit, so it is cropped: {error}")
+        x0, y0, x1, y1 = content
+        offset = (-(x0 + x1) / 2.0 * scale, -(y0 + y1) / 2.0 * scale)
+    return offset
+
+
 def _tidy(name: str) -> str:
     return " ".join(name.split()).casefold()
 
@@ -294,7 +384,9 @@ def draw_area_sheet(
     attributes = _attributes(connection)
     if not attributes.pens:
         said.append("the pen table could not be read; lines take the tool's current pen.")
-    lines, texts = _flush_on_paper(connection, drawing, attributes)
+    lines, texts, refused = _flush_on_paper(connection, drawing, attributes)
+    if refused:
+        said.append(_refused_note(refused))
     if say:
         say(f"  {texts} texts and {lines} lines on the layout")
 
@@ -308,7 +400,8 @@ def draw_area_sheet(
         else:
             try:
                 guid = str(drawings[placed]["elementId"]["guid"])
-                arrange_drawings(connection, database_id, [(guid, frame)])
+                offset = _fit_to_frame(connection, database_id, guid, frame, said)
+                arrange_drawings(connection, database_id, [(guid, frame)], offset=offset)
             except (ArchicadError, KeyError, TypeError) as error:
                 said.append(f"the view is on the sheet but could not be framed: {error}")
     return AreaSheetReport(

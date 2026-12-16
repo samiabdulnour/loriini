@@ -7,44 +7,54 @@ This software is source-available, not open source. The source may be read by
 anyone. No rights are granted beyond those stated below, and all rights not
 expressly granted are reserved by the copyright holders.
 
-1. GRANT — INTERNAL USE AT FUSE ARCHITECTS
+1. USE ONLY UNDER A PAID LICENCE
 
-   Fuse Architects and its employees and contractors may, at no charge and for
-   as long as this notice remains in place:
+   This software may be installed and used only by a practice that holds a
+   current licence for it:
 
-   a. install, run and use this software internally, including on the firm's
-      own client projects;
-   b. read and modify the source code for that internal use;
-   c. make such internal copies as (a) and (b) require.
+   a. a subscription bought at https://loriini.app, on the terms at
+      https://loriini.app/terms.html;
+   b. a trial key issued on those terms; or
+   c. a licence agreed with the copyright holders in writing.
 
-   This grant is for Fuse Architects' own architectural practice. It is not
-   transferable and may not be sublicensed.
+   The licence holder may use the software as its licence allows, for its own
+   architectural work and its clients' projects. No one else may use it, with
+   or without charge.
 
-2. NOT PERMITTED WITHOUT PRIOR WRITTEN PERMISSION
+2. NO-CHARGE USE ENDS ON 31 MARCH 2027
+
+   Any permission to use this software at no charge that was given before
+   1 January 2027, under an earlier version of this licence or otherwise, ends
+   at the end of 31 March 2027. From 1 April 2027 every practice needs a paid
+   licence under clause 1, whether or not it used the software at no charge
+   before.
+
+3. NOT PERMITTED WITHOUT PRIOR WRITTEN PERMISSION
 
    a. Redistributing this software, in source or compiled form, in whole or in
-      part, to anyone outside Fuse Architects.
+      part, to anyone outside the licence holder's practice.
    b. Selling, licensing, sublicensing, renting or leasing it.
    c. Offering it as a hosted or managed service.
    d. Using it to provide a paid service to third parties, other than as part
-      of Fuse Architects' own architectural practice under clause 1.
-   e. Removing or altering this notice, or the authorship and copyright
+      of the licence holder's own architectural practice under clause 1.
+   e. Modifying the source code, or building or running a modified version.
+   f. Removing or altering this notice, or the authorship and copyright
       statements the software displays and writes into its output.
 
-3. EARLIER VERSIONS
+4. EARLIER VERSIONS
 
    Versions of this software published before 25 August 2026 were released
    under the MIT Licence. That grant is not revoked and continues to apply to
    those versions. This licence governs the present version and all later
    ones.
 
-4. RESERVED RIGHTS
+5. RESERVED RIGHTS
 
    The copyright holders retain every right not granted above, including the
    right to license this software to any party on any terms, commercial or
    otherwise.
 
-5. NO WARRANTY
+6. NO WARRANTY
 
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -59,7 +69,7 @@ expressly granted are reserved by the copyright holders.
    accept no liability for any use of its output in a development
    application or any other regulatory process.
 
-6. CONTACT
+7. CONTACT
 
    Requests for permission, or for a licence on other terms:
    Sami Abdulnour <hi@samiabdulnour.com>

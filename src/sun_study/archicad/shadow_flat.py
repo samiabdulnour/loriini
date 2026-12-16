@@ -98,12 +98,14 @@ from sun_study.core.shadow import ShadowInstant, ShadowSeries
 
 __all__ = [
     "DEFAULT_HATCH",
+    "DOCUMENTS_READ_FROM",
     "FLAT_LABEL",
     "SOLID_FILLS",
     "EveryHour",
     "FlatReport",
     "FlatRow",
     "band_word",
+    "documents_readable",
     "draw_flat_worksheet",
     "drawable",
     "every_hour_series",
@@ -245,18 +247,37 @@ class FlatReport:
         return "\n".join(lines)
 
 
+#: The first Archicad that draws a 3D Document's drawing when a run asks it
+#: to (UpdateDrawings). Before it the drawing is drawn only when somebody
+#: opens its layout, so read off a layout nobody opened it holds nothing
+#: (D240), and the every-hour drawing, which reads the design's shadow out of
+#: the documents, cannot be made from them (D244).
+DOCUMENTS_READ_FROM = 27
+
+
+def documents_readable(version: int | None) -> bool:
+    """Whether a run can read the shadow out of a 3D Document in this Archicad.
+
+    ``None`` -- a version that would not be read -- is taken as readable,
+    which is what the runs did before they asked.
+    """
+    return version is None or version >= DOCUMENTS_READ_FROM
+
+
 @dataclass(frozen=True)
 class EveryHour:
     """The every-hour drawing asked of a run of the documents: the designed
     row's own shadow at every hour, as fills on the floor plan.
 
     ``only`` makes that drawing and no diagram; ``colour`` is red or blue;
-    ``storey`` is the storey whose plan it is drawn on.
+    ``storey`` is the storey whose plan it is drawn on; ``scale``, its
+    drawing's scale, or None to fit its shadows to the sheet (D229).
     """
 
     only: bool = False
     colour: str = "red"
     storey: int = 0
+    scale: float | None = None
 
 
 # -- geometry: nothing here asks Archicad anything ---------------------------

@@ -222,7 +222,7 @@ def _day(when: dt.date) -> str:
 
 def licensee() -> str:
     """Whose licence a run is made under, as its results record it: ``licence
-    0042, Fuse Architects``, ``trial licence 0042, ...`` -- or nothing, in a
+    0042, Example Architects``, ``trial licence 0042, ...`` -- or nothing, in a
     build that takes no keys (D125)."""
     found = standing()
     if found.key is None or not found.usable:
@@ -239,8 +239,11 @@ KEY_FILE = "licence.key"
 
 #: The commands a start without a usable key still runs: the ones that only
 #: say something, and the one that installs a key. Everything else touches a
-#: project, and is the work a licence is for.
-FREE_COMMANDS = frozenset({"licence", "rulesets", "info"})
+#: project, and is the work a licence is for. `self-check` writes a one-space
+#: IFC into a temporary folder and touches no project: the installer's build
+#: runs it on the program it is about to hand over, on a machine that has no
+#: key (D244).
+FREE_COMMANDS = frozenset({"licence", "rulesets", "info", "self-check"})
 
 #: What a start with no key at all says, before how to give it one.
 NO_KEY = "Loriini needs a licence key, and none is installed."
@@ -598,12 +601,12 @@ def explain() -> str:
 SUMMARY: tuple[str, ...] = (
     "Source-available, not open source. Anyone may read the source; every "
     "right not granted below is reserved.",
-    "Fuse Architects and its employees and contractors may install it, run it "
-    "on the firm's own client projects, and modify the source for that "
-    "internal use, at no charge.",
-    "Passing it outside the firm needs written permission -- as does selling "
-    "it, sublicensing it, hosting it as a service, or using it to provide a "
-    "paid service to third parties.",
+    "Using it needs a paid licence held by the practice: a subscription from "
+    "loriini.app, a trial key, or a licence agreed in writing. Any earlier "
+    "permission to use it at no charge ends on the day the full licence names.",
+    "Passing it outside the practice needs written permission -- as does "
+    "selling it, sublicensing it, hosting it as a service, modifying it, or "
+    "using it to provide a paid service to third parties.",
     "The authorship and copyright statements it shows, and the ones it writes "
     "onto the drawings it makes, may not be removed.",
     "Versions published before 25 August 2026 were MIT and stay MIT. This "
@@ -618,8 +621,8 @@ SUMMARY: tuple[str, ...] = (
 #: The short form a subscriber reads: the terms sold at loriini.app, clause for
 #: clause with ``site/terms.html``, which is the agreement and says so. A
 #: build that takes licence keys is a build somebody bought, and the
-#: source-available summary above -- which names the firm it was written for
-#: and the permission it needs to leave it -- is not what they agreed to.
+#: source-available summary above -- the licence on the source, and the
+#: permission it needs to leave the practice -- is not what they agreed to.
 TERMS_SUMMARY: tuple[str, ...] = (
     "Licensed by subscription, per seat, to the practice named on the key, "
     "for its own architectural work and its clients' projects.",

@@ -15,7 +15,7 @@ name, with the product's name mixed in so that the hash means nothing anywhere
 else. The raw values never leave the computer. Where there is no machine GUID
 -- a developer's Linux box, a registry that will not say -- a random
 identifier is made once and kept in the user's folder instead. With the hash
-goes the name the practice would use (``jsmith on FUSE-PC-07``), so that a
+goes the name the practice would use (``jsmith on STUDIO-PC-07``), so that a
 list of seats can be read, and the right one freed.
 
 What is sent
@@ -143,7 +143,7 @@ def machine() -> bytes:
 
 
 def machine_name() -> str:
-    """``jsmith on FUSE-PC-07``: how a practice tells its seats apart."""
+    """``jsmith on STUDIO-PC-07``: how a practice tells its seats apart."""
     computer = platform.node() or "this computer"
     user = _user()
     return f"{user} on {computer}" if user else computer

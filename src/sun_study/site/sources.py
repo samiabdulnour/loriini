@@ -64,6 +64,7 @@ EPLANNING = "nsw-eplanning"
 IMAGERY = "nsw-imagery"
 CITY_OF_SYDNEY = "cityofsydney"
 OSM = "openstreetmap"
+OVERTURE = "overture"
 VALHALLA = "valhalla"
 TFNSW = "tfnsw"
 
@@ -99,7 +100,7 @@ class Source:
     #: product. Empty where there is nothing to add.
     note: str = ""
     #: The environment variable holding this service's key, where it needs
-    #: one. Empty for the five that are open.
+    #: one. Empty for the ones that are open.
     key_var: str = ""
 
 
@@ -215,6 +216,25 @@ SOURCES: tuple[Source, ...] = (
             "the licence and should be read before it is done. The Overpass "
             "mirrors are volunteer infrastructure under a fair-use policy -- "
             "which is why answers are cached for a month rather than re-asked."
+        ),
+    ),
+    Source(
+        slug=OVERTURE,
+        name="Overture Maps buildings theme",
+        publisher="Overture Maps Foundation",
+        provides=(
+            "The footprints and heights of the neighbours in the 3D context "
+            "model, where OpenStreetMap alone leaves streets empty. Nothing on "
+            "the sheets themselves is drawn from it."
+        ),
+        licence="Open Data Commons Open Database Licence 1.0 (ODbL)",
+        terms="https://docs.overturemaps.org/attribution/",
+        credit="© OpenStreetMap contributors, Overture Maps Foundation",
+        note=(
+            "The buildings theme merges OpenStreetMap with machine-traced "
+            "footprints, and carries OpenStreetMap's share-alike licence with "
+            "it. Read from Overture's public bucket, or from site-analyst.com's "
+            "copy of the same release; the answer is cached for a month."
         ),
     ),
     Source(
