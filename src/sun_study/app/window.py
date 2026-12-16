@@ -1000,11 +1000,20 @@ LEVEL_CHOICES: tuple[str, ...] = (
 
 
 def _level_meaning(level: str) -> str:
+    """What a level's row in the chooser reads: its name, then where it is.
+
+    The name first, as a zone's row has it: the chooser shows a row's
+    description in place of its name, and a list of "3 above the ground."
+    alone left nobody able to see that they were ticking ``Level 03`` -- the
+    name the chip, the sheet and the workbook all carry afterwards.
+    """
     if level == "Ground":
-        return "The level nearest the project's ground storey; the lowest, with none named so."
-    if level.startswith("B "):
-        return f"{int(level[2:])} below the ground."
-    return f"{int(level[6:])} above the ground."
+        where = "the level nearest the project's ground storey; the lowest, with none named so"
+    elif level.startswith("B "):
+        where = f"{int(level[2:])} below the ground"
+    else:
+        where = f"{int(level[6:])} above the ground"
+    return f"{level} — {where}"
 
 
 #: The unit types the Yield page offers, with the share of the units and the

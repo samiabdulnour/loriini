@@ -3228,6 +3228,29 @@ def test_the_zone_add_offers_each_names_category(
     assert recorded.opened[0]["groups"] == {"A212": "GEN", "A312": "GEN", "BY": ""}
 
 
+def test_each_level_row_reads_its_name_before_where_it_is(
+    hidden_window: Any, recorded: type[_Recorded]
+) -> None:
+    """The rows read "3 above the ground." with the name gone, so nobody
+    could see which name a tick put on the chip -- filmed on the sample."""
+    hidden_window.yield_commercial_levels._add()
+
+    rows = recorded.opened[0]["describe"]
+    assert rows["Level 03"] == "Level 03 — 3 above the ground"
+    assert rows["B 02"] == "B 02 — 2 below the ground"
+    assert rows["Ground"].startswith("Ground — ")
+    assert all(text.startswith(f"{level} — ") for level, text in rows.items())
+
+
+def test_a_level_is_found_by_its_name_or_by_where_it_is() -> None:
+    from sun_study.app.window import LEVEL_CHOICES, _level_meaning, matching
+
+    rows = {level: _level_meaning(level) for level in LEVEL_CHOICES}
+
+    assert matching(LEVEL_CHOICES, "level 3", rows)[0] == "Level 03"
+    assert matching(LEVEL_CHOICES, "below", rows) == [f"B {n:02d}" for n in range(6, 0, -1)]
+
+
 def test_a_read_that_failed_is_named_rather_than_blamed_on_the_layer(
     hidden_window: Any, recorded: type[_Recorded]
 ) -> None:

@@ -8801,3 +8801,10 @@ Filmed on the sample the same day, with the installed build, two faults:
   empty string as part-ticked, and those would have shown it too. Only the
   six new pictures were written: regenerating every icon changed 21 others
   that are not this change's to change.
+
+Filming the Yield page the same afternoon showed a third fault, older than
+this one: the Commercial levels chooser read "3 above the ground." with no
+name, since a row shows its description in place of its name and the
+levels' description held only where the level is. Each level row now reads
+its name first, as a zone's does -- "Level 03 — 3 above the ground" -- so
+the name a tick puts on the chip is the one the row showed.
