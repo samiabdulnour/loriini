@@ -2080,6 +2080,31 @@ def test_find_reads_the_category_beside_the_name(hidden_window: Any) -> None:
     chooser.destroy()
 
 
+def test_find_does_not_match_across_the_words_beside_a_name() -> None:
+    """Run together, "AREA (28 x" holds "a2", and a search for the A2 units
+    brought the two-bedroom type in with them -- seen on the promo sample."""
+    from sun_study.app.window import matching
+
+    read_as = {
+        "A212": "A212 — GEN GROSS AREA (1 x 88 m2)",
+        "2 Bed": "2 Bed — GEN GROSS AREA (28 x 71 m2)",
+    }
+
+    assert matching(list(read_as), "A2", read_as) == ["A212"]
+    assert matching(list(read_as), "gross area", read_as) == ["A212", "2 Bed"]
+    assert matching(list(read_as), "2bed", read_as) == ["2 Bed"], "the name still runs together"
+
+
+def test_a_category_tick_wears_the_style_that_can_show_part(hidden_window: Any) -> None:
+    from sun_study.app import theme
+
+    chooser = _units(hidden_window.root)
+    _state, box = chooser._kinds["GEN GROSS AREA"]
+
+    assert str(box.cget("style")) == theme.PART_TICK
+    chooser.destroy()
+
+
 def test_a_category_is_one_tick_for_all_of_its_names(hidden_window: Any) -> None:
     chooser = _units(hidden_window.root)
     assert list(chooser._kinds) == ["GEN GROSS AREA", "Balcony"], "a blank category is no kind"
@@ -3201,6 +3226,29 @@ def test_the_zone_add_offers_each_names_category(
     )
 
     assert recorded.opened[0]["groups"] == {"A212": "GEN", "A312": "GEN", "BY": ""}
+
+
+def test_each_level_row_reads_its_name_before_where_it_is(
+    hidden_window: Any, recorded: type[_Recorded]
+) -> None:
+    """The rows read "3 above the ground." with the name gone, so nobody
+    could see which name a tick put on the chip -- filmed on the sample."""
+    hidden_window.yield_commercial_levels._add()
+
+    rows = recorded.opened[0]["describe"]
+    assert rows["Level 03"] == "Level 03 — 3 above the ground"
+    assert rows["B 02"] == "B 02 — 2 below the ground"
+    assert rows["Ground"].startswith("Ground — ")
+    assert all(text.startswith(f"{level} — ") for level, text in rows.items())
+
+
+def test_a_level_is_found_by_its_name_or_by_where_it_is() -> None:
+    from sun_study.app.window import LEVEL_CHOICES, _level_meaning, matching
+
+    rows = {level: _level_meaning(level) for level in LEVEL_CHOICES}
+
+    assert matching(LEVEL_CHOICES, "level 3", rows)[0] == "Level 03"
+    assert matching(LEVEL_CHOICES, "below", rows) == [f"B {n:02d}" for n in range(6, 0, -1)]
 
 
 def test_a_read_that_failed_is_named_rather_than_blamed_on_the_layer(
@@ -6351,3 +6399,99 @@ def test_from_archicad_27_the_proposed_row_takes_a_design_option(
 
     assert flag(job.args, "--scenario-option") == ["PROPOSED=Option B"]
     assert "--scenario-filter" not in job.args
+
+
+def test_a_studys_switch_is_named_in_the_band(hidden_window: Any) -> None:
+    """A study's switch draws no words -- its name is the label beside it --
+    and the band titled it "—" when the pointer reached it (D244). It is
+    titled with the study's name, as the label beside it reads."""
+    from sun_study.app.window import Tooltip
+
+    assert hidden_window.study_bars
+    for job, tick in hidden_window.study_bars.items():
+        name = hidden_window.study_titles[job].cget("text")
+        assert name and name != "—"
+        assert Tooltip(tick, "what it does")._named() == name, job
+
+
+def test_before_archicad_27_every_hour_is_cast_by_loriini(
+    hidden_window: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D244: Archicad 26 draws a 3D Document only when its layout is opened,
+    so the every-hour drawing read out of the documents could only stop --
+    on the promo sample it did, having left a layer combination behind. The
+    window sends the same legend to Loriini's own cast there instead, and a
+    diagram ticked beside it runs without it."""
+    monkeypatch.setattr(hidden_window, "archicad_version", 26)
+    hidden_window.do_facade.set(False)
+    hidden_window._legend_args = lambda: ["--shadow-scenario", "PROPOSED=Massing"]
+    hidden_window.do_shadows.set(False)
+    hidden_window.do_shadow_hours.set(True)
+    (job,) = hidden_window.jobs()
+    assert job.label == window.SHADOW_HOURS_JOB
+    assert job.args[0] == "shadows"
+    assert "--shadow-all-hours-only" in job.args
+    assert "--shadow-scenario" in job.args, "the same legend says what the design is"
+    assert "--pen-set" not in job.args, "no pen set chosen, none sent"
+    hidden_window.shadow_plan_pen_set.set("00 Black with Coloured Fills")
+    (job,) = hidden_window.jobs()
+    at = job.args.index("--pen-set")
+    assert job.args[at + 1] == "00 Black with Coloured Fills", "its red prints red"
+    hidden_window.do_shadows.set(True)
+    diagram, hours = hidden_window.jobs()
+    assert diagram.args[0] == "shadow-plans"
+    assert not {"--every-hour", "--every-hour-only"} & set(diagram.args)
+    assert hours.args[0] == "shadows"
+
+
+def test_a_dropped_list_shows_its_longest_name_whole(hidden_window: Any) -> None:
+    """D244: Tk drops a combobox's list as wide as the field, and the
+    sample's subsets all read "DESIGN DEVELOPMENT / CONSTRUCTION DC" with
+    what tells them apart cut off. The list is widened to its longest name,
+    and narrows again when the names are short."""
+    from tkinter import ttk
+
+    box = hidden_window.subset
+    long = tuple(
+        f"DESIGN DEVELOPMENT / CONSTRUCTION DOCUMENTATION > {leaf}"
+        for leaf in ("Sections", "Shadow Plans")
+    )
+    hidden_window._fill(box, long, (), guess=False)
+    style = str(box.cget("style"))
+    assert style.startswith("Wide")
+    offset = [int(float(n)) for n in str(ttk.Style(box).lookup(style, "postoffset")).split()]
+    assert offset[:2] == [0, 0] and offset[2] > 0 and offset[3] == 0
+    hidden_window._fill(box, ("A", "B"), (), guess=False)
+    assert not str(box.cget("style")).startswith("Wide"), "short names drop as wide as the field"
+
+
+def test_a_run_that_makes_no_sheet_asks_for_no_master(
+    hidden_window: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D244: with General's master blank, Run asked the IFC export -- a run
+    of spreadsheets and an IFC, "0 sheets" on its own panel -- which master
+    its sheets should go on. A master is asked for only when a sheet is
+    made."""
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.master.set("")
+    asked: list[str] = []
+
+    def have_master() -> bool:
+        asked.append("master")
+        return False
+
+    monkeypatch.setattr(hidden_window, "_have_master", have_master)
+    monkeypatch.setattr(hidden_window, "_next", lambda: None)
+    monkeypatch.setattr(hidden_window, "_start_log", lambda _studies: None)
+
+    hidden_window.do_qa.set(True)
+    assert not any(sheet.paper for sheet in hidden_window.planned())
+    hidden_window._start()
+    assert asked == [], "the IFC export makes no sheet"
+
+    hidden_window.do_qa.set(False)
+    hidden_window.do_yield.set(True)
+    assert any(sheet.paper for sheet in hidden_window.planned())
+    hidden_window._start()
+    assert asked == ["master"], "the yield's sheet needs one"

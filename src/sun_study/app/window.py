@@ -101,6 +101,7 @@ from sun_study.archicad.design_options import uses_design_options
 from sun_study.archicad.existing import other_prefix_problem
 from sun_study.archicad.layout import AT_START, subset_matches
 from sun_study.archicad.plan_sheet import STANDARD_SCALES
+from sun_study.archicad.shadow_flat import documents_readable
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
 from sun_study.cli import DEFAULT_SHADOW_HOURS
@@ -318,6 +319,39 @@ CHIPS: dict[str, tuple[str, str]] = {
 }
 
 
+#: Beside the longest name in a dropped list: its scroll bar and the
+#: listbox's own margins, in pixels.
+POPDOWN_ROOM = 30
+
+
+def widen_popdown(box: ttk.Combobox, values: Sequence[str]) -> None:
+    """Drop ``box``'s list wide enough to show its longest name whole (D244).
+
+    Tk drops a combobox's list exactly as wide as the field, so a name longer
+    than the field is cut where the field ends -- and the sample's Layout
+    Book subsets were nine rows of "DESIGN DEVELOPMENT / CONSTRUCTION DC",
+    the part that tells "> Shadow Plans" from "> Sections" cut off every
+    one. The list is widened by the style's ``postoffset``, on a style of
+    the box's own that inherits everything else from the one it had.
+    """
+    try:
+        popdown = str(box.tk.call("ttk::combobox::PopdownWindow", str(box)))
+        font = tkfont.Font(root=box, font=box.tk.call(f"{popdown}.f.l", "cget", "-font"))
+    except tk.TclError:
+        return
+    style = str(box.cget("style")) or box.winfo_class()
+    if style.startswith("Wide") and "." in style:
+        style = style.split(".", 1)[1]
+    longest = max((font.measure(value) for value in values), default=0)
+    extra = longest + POPDOWN_ROOM - box.winfo_reqwidth()
+    if extra <= 0:
+        box.configure(style=style)
+        return
+    wide = f"Wide{extra}.{style}"
+    ttk.Style(box).configure(wide, postoffset=(0, 0, extra, 0))
+    box.configure(style=wide)
+
+
 class Tooltip:
     """The longer explanation -- in the band at the foot of the window.
 
@@ -342,6 +376,10 @@ class Tooltip:
 
     #: Where the sentences go. Set once, by the window that owns the band.
     band: ClassVar[InfoBand | None] = None
+    #: The names of widgets that draw none, by Tk path: a study's switch,
+    #: whose words `Window._head` moved to a label beside it. Without it the
+    #: band titled every switch "—".
+    names: ClassVar[dict[str, str]] = {}
 
     def __init__(
         self,
@@ -374,9 +412,10 @@ class Tooltip:
         if self.title:
             return self.title
         try:
-            return str(self.widget.cget("text")) or "—"
+            own = str(self.widget.cget("text"))
         except tk.TclError:
-            return "—"
+            own = ""
+        return own or Tooltip.names.get(str(self.widget), "") or "—"
 
     def _show(self, _event: object = None) -> None:
         self.visible = True
@@ -668,18 +707,23 @@ def matching(
     ``read_as`` is what a row reads as, where that says more than its name:
     a zone named ``A212`` is found by typing the category written beside it,
     ``gross``, which is how somebody takes every apartment of a project that
-    names each one after its unit (D243).
+    names each one after its unit (D243). That text is matched a word at a
+    time, not run together as the name is: run together, ``2 Bed -- GEN
+    GROSS AREA (28 x 71 m2)`` holds ``a2`` across "AREA (28", and a search
+    for the A2 units brought the two-bedroom type in with them.
     """
     words = [_letters_and_digits(word) for word in query.split()]
     wanted = [word for word in words if word]
     if not wanted:
         return list(names)
     seen = read_as or {}
-    return [
-        name
-        for name in names
-        if all(word in _letters_and_digits(seen.get(name, name)) for word in wanted)
-    ]
+
+    def found(name: str) -> bool:
+        whole = _letters_and_digits(name)
+        parts = [_letters_and_digits(part) for part in seen.get(name, "").split()]
+        return all(word in whole or any(word in part for part in parts) for word in wanted)
+
+    return [name for name in names if found(name)]
 
 
 #: Where the layer chooser was when it was last closed, as a Tk geometry
@@ -805,6 +849,9 @@ class LayerChooser(tk.Toplevel):
                     text=f"{kind} ({len(names)})",
                     variable=state,
                     command=lambda k=kind: self._toggle_kind(k),  # type: ignore[misc]
+                    # The style with a dash for part-ticked: the plain tick
+                    # has none, and showed a thinned category as empty.
+                    style=theme.PART_TICK,
                 )
                 # Two to a row: a category is the office's own words, often
                 # three or four of them, and three to a row runs off a dialog
@@ -992,11 +1039,20 @@ LEVEL_CHOICES: tuple[str, ...] = (
 
 
 def _level_meaning(level: str) -> str:
+    """What a level's row in the chooser reads: its name, then where it is.
+
+    The name first, as a zone's row has it: the chooser shows a row's
+    description in place of its name, and a list of "3 above the ground."
+    alone left nobody able to see that they were ticking ``Level 03`` -- the
+    name the chip, the sheet and the workbook all carry afterwards.
+    """
     if level == "Ground":
-        return "The level nearest the project's ground storey; the lowest, with none named so."
-    if level.startswith("B "):
-        return f"{int(level[2:])} below the ground."
-    return f"{int(level[6:])} above the ground."
+        where = "the level nearest the project's ground storey; the lowest, with none named so"
+    elif level.startswith("B "):
+        where = f"{int(level[2:])} below the ground"
+    else:
+        where = f"{int(level[6:])} above the ground"
+    return f"{level} — {where}"
 
 
 #: The unit types the Yield page offers, with the share of the units and the
@@ -7381,6 +7437,7 @@ class Window:
         """
         head = theme.PANEL_HEAD
         name = str(tick.cget("text"))
+        Tooltip.names[str(tick)] = name
         tick.configure(text="", image="", style="SwitchHeadOff.TCheckbutton")
         tick.place(bordermode="outside", relx=1.0, x=-12, y=2, height=head - 3, anchor="ne")
         says = ttk.Label(box, text="", style="PanelSaysOff.TLabel")
@@ -9079,6 +9136,7 @@ class Window:
         offers them and picks nothing even then.
         """
         box.config(values=list(values))
+        widen_popdown(box, values)
         if not values or box.get() in values:
             return
         if guess:
@@ -10432,8 +10490,13 @@ class Window:
         # run, whose documents it shares; alone, the same command makes it
         # and nothing else. Without legend rows there is no document of the
         # design to read, and Loriini's own cast draws it as it always has.
+        # Nor before Archicad 27, whose documents draw nothing until their
+        # layout is opened: the run of the documents could only stop, so
+        # the same legend goes to Loriini's own cast (D244).
         hours_from_documents = (
-            self.do_shadow_hours.get() and "--shadow-scenario" in self._legend_args()
+            self.do_shadow_hours.get()
+            and "--shadow-scenario" in self._legend_args()
+            and documents_readable(self.archicad_version)
         )
         if self.do_shadows.get() or hours_from_documents:
             # The shadow diagram: the documents, on the diagram's own days
@@ -10524,6 +10587,10 @@ class Window:
             args += self._band_args()
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
+            # The pen set the documents' run prints in, for this sheet too:
+            # its view pins it and its drawing prints in it (D244).
+            if self.shadow_plan_pen_set.get().strip():
+                args += ["--pen-set", self.shadow_plan_pen_set.get().strip()]
             if self.shadow_study_subset.get():
                 args += ["--shadow-subset", self.shadow_study_subset.get()]
                 args += self._place_args()
@@ -11007,7 +11074,10 @@ class Window:
         if site_on and not self.site_address.get().strip():
             self._write("Site analysis is ticked but has no address. Type one in its section.")
             return
-        if any(tick.get() for _name, tick, _section in self._studies()) and not self._have_master():
+        # A master only for a run that makes a sheet: the IFC export makes
+        # none, and asked which master its sheets go on it was asking about
+        # nothing (D244). The sheets are the panel's own plan of them.
+        if any(sheet.paper for sheet in self.planned()) and not self._have_master():
             return
         # The documents show the terrain and the legend rows and nothing else
         # (D218): with no row nothing casts, and with no terrain the shadows

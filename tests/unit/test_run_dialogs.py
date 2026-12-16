@@ -290,3 +290,29 @@ def test_a_name_already_in_use_is_not_where_the_old_set_goes(
     names = {p["name"] for c, p in project.calls if c == "RenameDatabase"}
     assert "Shadow old | 21 Jun" in names
     assert not any(name.startswith("Shadow 2 |") for name in names)
+
+
+def test_the_ifc_export_does_not_ask_about_output_it_does_not_make(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It makes QA_ groups and files, nothing under the prefix; asked from the
+    window, its "Keep them, renamed" would have renamed a solar study (D244)."""
+    from typer.testing import CliRunner
+
+    from sun_study.archicad.connection import ArchicadError
+
+    asked: list[Any] = []
+    monkeypatch.setattr(cli, "_settle_existing", asked.append)
+
+    class NoArchicad:
+        def __getattr__(self, _name: str) -> Any:
+            def refuse(*_args: Any, **_kwargs: Any) -> Any:
+                raise ArchicadError("no Archicad here")
+
+            return refuse
+
+    monkeypatch.setattr(cli, "_open_connection", lambda *_a, **_k: NoArchicad())
+
+    CliRunner().invoke(cli.app, ["ifc-export", "--apartment-layer", "Zones - Apartments"])
+
+    assert asked == []

@@ -4213,6 +4213,37 @@ def test_a_view_carries_the_scale_and_is_pinned_square_to_the_page() -> None:
     assert [one["rotation"] for one in turned] == [0.0]
 
 
+def test_a_view_prints_in_the_pen_set_asked_and_keeps_its_own_otherwise() -> None:
+    """D244: the every-hour sheet's view kept the pen set it was made with,
+    and the drawing's red printed grey on the sample's sheet."""
+    from sun_study.archicad.views import views_for_storeys
+
+    connection, transport = connect(_view_world())
+    views_for_storeys(
+        connection,
+        [_storey()],
+        combination=f"{SS} X",
+        suffix="09:00",
+        drawing_scale=200,
+        folder=f"{SS} Solar Analysis fix 01",
+        pen_set="00 Black with Coloured Fills",
+    )
+    sent = transport.parameters_for("SetViewSettings")["navigatorItemIdsWithViewSettings"]
+    assert sent[0]["viewSettings"]["penSetName"] == "00 Black with Coloured Fills"
+
+    connection, transport = connect(_view_world())
+    views_for_storeys(
+        connection,
+        [_storey()],
+        combination=f"{SS} X",
+        suffix="09:00",
+        drawing_scale=200,
+        folder=f"{SS} Solar Analysis fix 01",
+    )
+    sent = transport.parameters_for("SetViewSettings")["navigatorItemIdsWithViewSettings"]
+    assert "penSetName" not in sent[0]["viewSettings"]
+
+
 def test_a_view_that_refuses_its_settings_is_raised_not_drawn_anyway() -> None:
     """This one call decides the layer combination, the scale and the rotation
     of every drawing on the sheet. Ignoring a per-item error here is the

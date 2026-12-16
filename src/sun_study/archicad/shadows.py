@@ -50,6 +50,7 @@ from sun_study.archicad.connection import ArchicadConnection, ArchicadError, Com
 from sun_study.archicad.draw import (
     DRAWING_MINIMUM_TAPIR_VERSION,
     BandStyle,
+    _active_pen_table,
     clear_layer,
     create_elements,
     ensure_layer,
@@ -547,6 +548,8 @@ class ShadowSheetReport:
     """Earlier sheets under the same stem this run did not remake."""
     fitted: tuple[str, ...] = ()
     """How each every-hour sheet was fitted to its shadows, as said (D149)."""
+    printed_in: str = ""
+    """What the sheets' drawings print in, as said; empty when not set (D244)."""
 
     def describe(self) -> str:
         lines = [
@@ -555,6 +558,8 @@ class ShadowSheetReport:
         ]
         lines.extend(f"  {name}" for name in self.sheets)
         lines.extend(f"  {line}" for line in self.fitted)
+        if self.printed_in:
+            lines.append(f"  {self.printed_in}")
         lines.extend(f"  removed {name!r}, a sheet of an earlier run" for name in self.removed)
         if self.filing is not None:
             lines.append("  " + self.filing.describe())
@@ -914,6 +919,7 @@ def draw_shadow_series(
     all_hours_colour: str = "red",
     label_height_mm: float = 2.5,
     only_all_hours: bool = False,
+    pen_set: str | None = None,
 ) -> ShadowDrawReport:
     """Draw every instant onto its own layer, and record a combination for each.
 
@@ -1004,7 +1010,10 @@ def draw_shadow_series(
             raise ArchicadError(
                 f"The every-hour drawing is drawn red or blue, not {all_hours_colour!r}."
             )
-        pens = pen_table(connection)
+        # From the pen set the sheet prints in (D244): the same index can
+        # be another colour in another table.
+        pinned = sheet_pen_table(connection, pen_set)[0] if pen_set else ""
+        pens = pen_table(connection, table=pinned) if pinned else pen_table(connection)
         all_hours_pen = min(
             pens,
             key=lambda pen: sum((a - b) ** 2 for a, b in zip(pen.rgb, wanted_rgb, strict=True)),
@@ -1279,8 +1288,13 @@ def build_shadow_sheets(
     only_all_hours: bool = False,
     all_hours_extents: Mapping[str, tuple[float, float, float, float]] | None = None,
     all_hours_scale: float | None = None,
+    pen_set: str | None = None,
 ) -> ShadowSheetReport:
     """One View per hour, then the day's Layouts as ``sheets`` says, filed.
+
+    ``pen_set`` is the pen set every view pins and every drawing on the
+    sheets prints in, by name; none, the model's active one. Left to the
+    layout's, the every-hour drawing's red printed grey on the sample (D244).
 
     ``all_hours`` adds, per day, a View of that day's every-hour drawing (see
     ``draw_shadow_series``) and a sheet of its own carrying it;
@@ -1327,10 +1341,12 @@ def build_shadow_sheets(
             suffix=f"Shadow {instant.label}",
             drawing_scale=drawing_scale,
             zoom=zoom,
+            pen_set=pen_set,
         )
         made.extend((view.navigator_id, instant.caption) for view in views)
 
     names: list[str] = []
+    databases: list[str] = []
     placed = 0
     position = 0
     for date_label, instants in (_by_date(series) if hourly else {}).items():
@@ -1352,6 +1368,8 @@ def build_shadow_sheets(
             )
             names.append(name)
             placed += report.drawings_placed
+            if report.database_id:
+                databases.append(report.database_id)
 
     fitted: list[str] = []
     extents = all_hours_extents or {}
@@ -1369,6 +1387,7 @@ def build_shadow_sheets(
             suffix=f"Shadow {caption}",
             drawing_scale=scale,
             zoom=_corners(window) if window is not None else zoom,
+            pen_set=pen_set,
         )
         made.extend((view.navigator_id, caption) for view in views)
         name = naming.named(f"{naming.SHADOW_WORD}s - {caption}")
@@ -1400,7 +1419,26 @@ def build_shadow_sheets(
             )
         names.append(name)
         placed += report.drawings_placed
+        if report.database_id:
+            databases.append(report.database_id)
 
+    # Each drawing prints in the pen set its view does. A drawing put on a
+    # layout prints in the layout's pen set, which on the sample is "01 Black
+    # and White": the every-hour drawing, red on the plan, printed grey (D244).
+    printed_in = ""
+    if databases:
+        try:
+            _, name, index = sheet_pen_table(connection, pen_set)
+            if index is not None:
+                for database in databases:
+                    print_drawings_in(connection, database, index)
+                printed_in = f"the drawings print in the pen set {name!r}"
+        except ArchicadError as error:
+            # Best effort: the sheets are made either way, and say why their
+            # colours may print as the layout's.
+            printed_in = (
+                f"the drawings' pen set could not be set, so they print in the layout's: {error}"
+            )
     # The sheets an earlier run made under another mode -- ``(1 of 2)``
     # beside a new ``JUNE 21`` -- would otherwise stand looking as current.
     removed = remove_stale_layouts(connection, naming.named(f"{naming.SHADOW_WORD}s - "), names)
@@ -1412,7 +1450,87 @@ def build_shadow_sheets(
         filing=filing,
         removed=tuple(removed),
         fitted=tuple(fitted),
+        printed_in=printed_in,
     )
+
+
+def sheet_pen_table(
+    connection: ArchicadConnection, pen_set: str | None
+) -> tuple[str, str, int | None]:
+    """The pen table the shadow sheets print in: the pen set named or, with
+    none or none by that name, the model's active one, which is the one a
+    view made from the plan keeps. Its guid, name and attribute index; with
+    no pen table listed, empty and ``None``."""
+    response = connection.run_tapir("GetAttributesByType", {"attributeType": "PenTable"})
+    tables: list[tuple[str, str, int | None]] = []
+    for entry in (response or {}).get("attributes") or []:
+        if not isinstance(entry, dict):
+            continue
+        guid = str((entry.get("attributeId") or {}).get("guid", ""))
+        index = entry.get("index")
+        if guid:
+            tables.append(
+                (
+                    guid,
+                    str(entry.get("name", "")),
+                    int(index) if isinstance(index, int | float) else None,
+                )
+            )
+    if not tables:
+        return ("", "", None)
+    if pen_set:
+        for table in tables:
+            if table[1].casefold() == pen_set.casefold():
+                return table
+    active = _active_pen_table(connection, [guid for guid, _, _ in tables])
+    return next((table for table in tables if table[0] == active), tables[0])
+
+
+def print_drawings_in(
+    connection: ArchicadConnection, layout_database_id: str, pen_table_index: int
+) -> int:
+    """Every drawing on one layout printed in one pen table, left where it is.
+
+    ``ArrangeDrawings`` asks where each drawing goes, so each is given back
+    its own place: its origin when it is anchored by it, else its middle.
+    One anchored by another point or turned is let be, since the add-on
+    would set it square and by its middle. How many were set.
+    """
+    answer = connection.run_loriini(
+        "GetDrawings", {"layoutDatabaseId": {"guid": layout_database_id}}
+    )
+    rows = [
+        row
+        for row in (answer or {}).get("drawings") or []
+        if isinstance(row, dict) and row.get("guid") and isinstance(row.get("pos"), dict)
+    ]
+    done = 0
+    for anchor, by_origin in (("origin", True), ("centre", False)):
+        drawings = [
+            {
+                "guid": str(row["guid"]),
+                "x": float(row["pos"].get("x", 0.0)),
+                "y": float(row["pos"].get("y", 0.0)),
+                "penTableIndex": int(pen_table_index),
+            }
+            for row in rows
+            if bool(row.get("useOwnOrigoAsAnchor")) is by_origin
+            and abs(float(row.get("angle") or 0.0)) < 1e-9
+            and (by_origin or row.get("anchor", "MM") == "MM")
+        ]
+        if not drawings:
+            continue
+        connection.run_loriini(
+            "ArrangeDrawings",
+            {
+                "layoutDatabaseId": {"guid": layout_database_id},
+                "drawings": drawings,
+                "anchor": anchor,
+                "autoUpdate": True,
+            },
+        )
+        done += len(drawings)
+    return done
 
 
 #: Kept round an every-hour drawing's shadows on its sheet, in project metres:
