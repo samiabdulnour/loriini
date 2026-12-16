@@ -650,7 +650,9 @@ def _letters_and_digits(text: str) -> str:
     return "".join(character for character in text.casefold() if character.isalnum())
 
 
-def matching(names: Sequence[str], query: str) -> list[str]:
+def matching(
+    names: Sequence[str], query: str, read_as: Mapping[str, str] | None = None
+) -> list[str]:
     """Layers matching a search box, in the order the project lists them.
 
     Every word has to appear, in any order and anywhere in the name, so
@@ -662,12 +664,22 @@ def matching(names: Sequence[str], query: str) -> list[str]:
     part of a name a person is least likely to type the way it was written --
     ``1| core``, ``01|core`` and ``core`` all have to find ``01 | Core`` or
     the picker is slower than scrolling.
+
+    ``read_as`` is what a row reads as, where that says more than its name:
+    a zone named ``A212`` is found by typing the category written beside it,
+    ``gross``, which is how somebody takes every apartment of a project that
+    names each one after its unit (D243).
     """
     words = [_letters_and_digits(word) for word in query.split()]
     wanted = [word for word in words if word]
     if not wanted:
         return list(names)
-    return [name for name in names if all(word in _letters_and_digits(name) for word in wanted)]
+    seen = read_as or {}
+    return [
+        name
+        for name in names
+        if all(word in _letters_and_digits(seen.get(name, name)) for word in wanted)
+    ]
 
 
 #: Where the layer chooser was when it was last closed, as a Tk geometry
@@ -706,6 +718,7 @@ class LayerChooser(tk.Toplevel):
         describe: Mapping[str, str] | None = None,
         typed: bool = False,
         empty: str = "",
+        groups: Mapping[str, str] | None = None,
     ) -> None:
         """``describe`` is what a row *reads* as, where the name alone does not
         say enough -- a zone name means little without its size, and ``BY``
@@ -724,6 +737,12 @@ class LayerChooser(tk.Toplevel):
 
         ``empty`` is what the list says when there is nothing in it, so the
         dialog explains itself instead of opening onto a blank pane.
+
+        ``groups`` puts a name in a kind -- a zone's category -- and the kinds
+        are offered above the list, one tick for every name of that kind. A
+        project that names each apartment after its unit lists a hundred and
+        forty names; ticking them one by one, or unticking the balconies among
+        them, is the slow way to say "the apartments" (D243).
         """
         super().__init__(parent)
         self.title(title)
@@ -746,11 +765,23 @@ class LayerChooser(tk.Toplevel):
         #: quietly untick what has scrolled out of sight.
         self._ticked: set[str] = {name for name in chosen if name in set(self._available)}
         self._boxes: dict[str, tk.BooleanVar] = {}
+        #: Each kind's names, in the list's order. Only kinds that gather more
+        #: than one name between them are worth a tick of their own: where
+        #: every name is its own kind, a second list says nothing the first
+        #: does not.
+        self._members: dict[str, list[str]] = {}
+        for name in self._available:
+            kind = (groups or {}).get(name, "").strip()
+            if kind:
+                self._members.setdefault(kind, []).append(name)
+        if len(self._members) >= sum(len(names) for names in self._members.values()):
+            self._members = {}
+        self._kinds: dict[str, tuple[tk.BooleanVar, ttk.Checkbutton]] = {}
 
         outer = ttk.Frame(self, padding=PAD)
         outer.pack(fill="both", expand=True)
         outer.columnconfigure(0, weight=1)
-        outer.rowconfigure(2, weight=1)
+        outer.rowconfigure(3, weight=1)
 
         ttk.Label(outer, text=hint, foreground=HINT, wraplength=470).grid(
             row=0, column=0, sticky="w", pady=(0, 6)
@@ -764,22 +795,39 @@ class LayerChooser(tk.Toplevel):
         self.query.grid(row=0, column=1, sticky="ew")
         self.query.bind("<KeyRelease>", lambda _event: self._repaint())
 
+        if self._members:
+            kinds = ttk.LabelFrame(outer, text="Every zone of a category", padding=(8, 4))
+            kinds.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+            for index, (kind, names) in enumerate(self._members.items()):
+                state = tk.BooleanVar(value=False)
+                box = ttk.Checkbutton(
+                    kinds,
+                    text=f"{kind} ({len(names)})",
+                    variable=state,
+                    command=lambda k=kind: self._toggle_kind(k),  # type: ignore[misc]
+                )
+                # Two to a row: a category is the office's own words, often
+                # three or four of them, and three to a row runs off a dialog
+                # the width this one opens at.
+                box.grid(row=index // 2, column=index % 2, sticky="w", padx=(0, 16))
+                self._kinds[kind] = (state, box)
+
         # The same pane the main form scrolls in, so the wheel behaves the
         # same way over both. It also replaces a ``bind_all`` this dialog
         # used to leave behind it: the binding outlived the window, and every
         # turn of the wheel afterwards went to a canvas that no longer existed.
         scroller = Scroller(outer)
-        scroller.grid(row=2, column=0, columnspan=2, sticky="nsew", pady=6)
+        scroller.grid(row=3, column=0, columnspan=2, sticky="nsew", pady=6)
         self._list = scroller.content
 
         self.count = ttk.Label(outer, text="", foreground=HINT)
-        self.count.grid(row=3, column=0, sticky="w")
+        self.count.grid(row=4, column=0, sticky="w")
 
         #: The box for a name the list does not hold; ``None`` for layers.
         self.typed: ttk.Entry | None = None
         if typed:
             own = ttk.Frame(outer)
-            own.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+            own.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(6, 0))
             own.columnconfigure(1, weight=1)
             ttk.Label(own, text="Not listed").grid(row=0, column=0, padx=(0, 6))
             self.typed = ttk.Entry(own)
@@ -790,9 +838,15 @@ class LayerChooser(tk.Toplevel):
             )
 
         buttons = ttk.Frame(outer)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        buttons.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         buttons.columnconfigure(0, weight=1)
-        ttk.Button(buttons, text="Clear all", command=self._clear).grid(row=0, column=0, sticky="w")
+        either = ttk.Frame(buttons)
+        either.grid(row=0, column=0, sticky="w")
+        #: Says how many it will tick once the Find box narrows the list, so
+        #: nobody presses it expecting the whole list and gets twelve.
+        self.select = ttk.Button(either, text="Select all", command=self._select_shown)
+        self.select.grid(row=0, column=0, padx=(0, 6))
+        ttk.Button(either, text="Clear all", command=self._clear).grid(row=0, column=1)
         ttk.Button(buttons, text="Cancel", command=self._close).grid(row=0, column=1, padx=6)
         ttk.Button(buttons, text="Use these", command=self._accept).grid(row=0, column=2)
 
@@ -813,7 +867,8 @@ class LayerChooser(tk.Toplevel):
             ttk.Label(self._list, text=self._empty, foreground=HINT, wraplength=460).grid(
                 row=0, column=0, sticky="w"
             )
-        for index, name in enumerate(matching(self._available, self.query.get())):
+        shown = matching(self._available, self.query.get(), self._describe)
+        for index, name in enumerate(shown):
             state = tk.BooleanVar(value=name in self._ticked)
             self._boxes[name] = state
             ttk.Checkbutton(
@@ -822,14 +877,53 @@ class LayerChooser(tk.Toplevel):
                 variable=state,
                 command=lambda n=name: self._toggle(n),  # type: ignore[misc]
             ).grid(row=index, column=0, sticky="w")
+        narrowed = len(shown) < len(self._available)
+        self.select.config(text=f"Select the {len(shown)} shown" if narrowed else "Select all")
+        self._tally()
+
+    def _tally(self) -> None:
+        """The count, and each kind's tick: full when every name of it is
+        ticked, empty when none is, and part-ticked in between, so a kind
+        somebody thinned by hand does not look as if it were all in."""
+        for kind, (state, box) in self._kinds.items():
+            names = self._members[kind]
+            have = sum(name in self._ticked for name in names)
+            state.set(have == len(names))
+            box.state(["alternate" if 0 < have < len(names) else "!alternate"])
         self.count.config(text=f"{len(self._ticked)} of {len(self._available)} chosen")
+
+    def _show_ticks(self) -> None:
+        """The rows on show, brought up to what is ticked, without building
+        them again -- which a kind's tick would otherwise do a hundred times."""
+        for name, state in self._boxes.items():
+            state.set(name in self._ticked)
+        self._tally()
 
     def _toggle(self, name: str) -> None:
         if self._boxes[name].get():
             self._ticked.add(name)
         else:
             self._ticked.discard(name)
-        self.count.config(text=f"{len(self._ticked)} of {len(self._available)} chosen")
+        self._tally()
+
+    def _toggle_kind(self, kind: str) -> None:
+        """Every name of one kind, in or out, shown or not: the kind is the
+        whole of what was asked for, whatever the Find box hides. A click on a
+        part-ticked kind takes all of it, as a click on an empty one does."""
+        state, _box = self._kinds[kind]
+        names = self._members[kind]
+        if state.get():
+            self._ticked.update(names)
+        else:
+            self._ticked.difference_update(names)
+        self._show_ticks()
+
+    def _select_shown(self) -> None:
+        """Tick every row the Find box leaves on show. Only those: a word
+        typed first is how somebody says which, and ticking what it hid
+        would undo the search that was the point of typing it."""
+        self._ticked.update(self._boxes)
+        self._show_ticks()
 
     def _clear(self) -> None:
         self._ticked.clear()
@@ -7578,6 +7672,7 @@ class Window:
             {kind.label: kind.described() for kind in kinds},
             typed=True,
             empty=empty,
+            groups={kind.label: kind.category for kind in kinds},
         )
 
     def _have_master(self) -> bool:
@@ -7624,12 +7719,14 @@ class Window:
         *,
         typed: bool = False,
         empty: str = "",
+        groups: Mapping[str, str] | None = None,
     ) -> None:
         """Tick names into an entry. Leaves it alone if nothing was chosen.
 
         ``available`` defaults to the project's layers, which is what most of
         these are; a zone row passes the names its layer carries instead,
-        and ``typed`` so a name the read did not find can still be given.
+        ``typed`` so a name the read did not find can still be given, and
+        ``groups``, each name's Zone Category, so a whole category is one tick.
         """
         offered = list(available) if available is not None else pickable(self.options.layers)
         if not offered and not typed:
@@ -7648,6 +7745,7 @@ class Window:
             describe=describe,
             typed=typed,
             empty=empty,
+            groups=groups,
         )
         self.root.wait_window(dialog)
         if dialog.result is None:

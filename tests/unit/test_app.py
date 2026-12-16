@@ -2015,6 +2015,134 @@ def test_the_chosen_come_back_in_the_projects_order(hidden_window: Any) -> None:
     chooser.destroy()
 
 
+# -- ticking many at once (D243) --------------------------------------------
+
+#: A project that names each apartment after its unit: one name per flat, the
+#: Zone Category the only thing that says which are flats.
+UNITS = ["A212", "A312", "B204", "B1", "B2", "STORE"]
+UNIT_KINDS = {
+    "A212": "GEN GROSS AREA",
+    "A312": "GEN GROSS AREA",
+    "B204": "GEN GROSS AREA",
+    "B1": "Balcony",
+    "B2": "Balcony",
+    "STORE": "",
+}
+
+
+def _units(root: Any, chosen: list[str] | None = None) -> Any:
+    from sun_study.app.window import LayerChooser
+
+    return LayerChooser(
+        root,
+        title="Apartment zones",
+        hint="",
+        available=UNITS,
+        chosen=chosen or [],
+        describe={name: f"{name} — {kind}" for name, kind in UNIT_KINDS.items()},
+        typed=True,
+        groups=UNIT_KINDS,
+    )
+
+
+def test_select_all_ticks_the_whole_list(hidden_window: Any) -> None:
+    chooser = _units(hidden_window.root)
+    assert chooser.select.cget("text") == "Select all"
+
+    chooser._select_shown()
+    chooser._accept()
+
+    assert chooser.result == UNITS
+
+
+def test_select_all_after_a_search_ticks_only_what_it_found(hidden_window: Any) -> None:
+    """The word typed first is how somebody says which. Ticking what it hid
+    would undo the search -- and the button says how many it will take."""
+    chooser = _units(hidden_window.root, chosen=["STORE"])
+    chooser.query.insert(0, "balcony")
+    chooser._repaint()
+    assert chooser.select.cget("text") == "Select the 2 shown"
+
+    chooser._select_shown()
+    chooser._accept()
+
+    assert chooser.result == ["B1", "B2", "STORE"], "the store stays as it was"
+
+
+def test_find_reads_the_category_beside_the_name(hidden_window: Any) -> None:
+    """``A212`` says nothing; ``GEN GROSS AREA`` beside it is what somebody
+    types to find the flats."""
+    chooser = _units(hidden_window.root)
+    chooser.query.insert(0, "gross")
+    chooser._repaint()
+
+    assert list(chooser._boxes) == ["A212", "A312", "B204"]
+    chooser.destroy()
+
+
+def test_a_category_is_one_tick_for_all_of_its_names(hidden_window: Any) -> None:
+    chooser = _units(hidden_window.root)
+    assert list(chooser._kinds) == ["GEN GROSS AREA", "Balcony"], "a blank category is no kind"
+
+    flats, _box = chooser._kinds["GEN GROSS AREA"]
+    flats.set(True)
+    chooser._toggle_kind("GEN GROSS AREA")
+    assert chooser._boxes["A312"].get(), "the rows show the tick"
+    chooser._accept()
+
+    assert chooser.result == ["A212", "A312", "B204"]
+
+
+def test_a_category_takes_its_names_whatever_the_search_hides(hidden_window: Any) -> None:
+    chooser = _units(hidden_window.root)
+    chooser.query.insert(0, "A212")
+    chooser._repaint()
+
+    flats, _box = chooser._kinds["GEN GROSS AREA"]
+    flats.set(True)
+    chooser._toggle_kind("GEN GROSS AREA")
+    chooser._accept()
+
+    assert chooser.result == ["A212", "A312", "B204"]
+
+
+def test_a_category_thinned_by_hand_reads_as_part_ticked(hidden_window: Any) -> None:
+    """So it does not look as if all of it were in. And unticking it takes
+    every name of it out, the hand-picked ones too."""
+    chooser = _units(hidden_window.root, chosen=["A212", "B1"])
+    flats, box = chooser._kinds["GEN GROSS AREA"]
+    assert box.instate(["alternate"]) and not flats.get()
+
+    chooser._boxes["A312"].set(True)
+    chooser._toggle("A312")
+    chooser._boxes["B204"].set(True)
+    chooser._toggle("B204")
+    assert flats.get() and not box.instate(["alternate"]), "every flat ticked by hand"
+
+    flats.set(False)
+    chooser._toggle_kind("GEN GROSS AREA")
+    chooser._accept()
+
+    assert chooser.result == ["B1"]
+
+
+def test_names_that_are_each_their_own_category_offer_no_categories(hidden_window: Any) -> None:
+    """A second list saying what the first already says is only clutter."""
+    from sun_study.app.window import LayerChooser
+
+    chooser = LayerChooser(
+        hidden_window.root,
+        title="Apartment zones",
+        hint="",
+        available=["G08", "BY"],
+        chosen=[],
+        groups={"G08": "Apartment", "BY": "Balcony"},
+    )
+
+    assert chooser._kinds == {}
+    chooser.destroy()
+
+
 def test_a_project_that_will_not_answer_is_reported_not_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3048,6 +3176,31 @@ def test_the_balcony_add_opens_the_same_way(hidden_window: Any, recorded: type[_
     assert "BY" in opened["available"], "the zones the read did find are offered"
     assert opened["empty"] == "", "nothing to apologise for when the list is full"
     assert hidden_window._listed(hidden_window.balcony_names) == ["BY"]
+
+
+def test_the_zone_add_offers_each_names_category(
+    hidden_window: Any, recorded: type[_Recorded]
+) -> None:
+    """So the chooser can take a whole category at a tick (D243)."""
+    hidden_window.options = replace(
+        hidden_window.options,
+        zone_kinds=(
+            probe.ZoneKind(
+                layer="06 | Zone.Units", label="A212", count=1, area_m2=88.0, category="GEN"
+            ),
+            probe.ZoneKind(
+                layer="06 | Zone.Units", label="A312", count=1, area_m2=88.0, category="GEN"
+            ),
+            probe.ZoneKind(layer="06 | Zone.Units", label="BY", count=20, area_m2=11.0),
+        ),
+    )
+    hidden_window.apartments.set("06 | Zone.Units")
+
+    hidden_window._choose_zone_names(
+        hidden_window.apartment_names, hidden_window.apartments, "Apartment zones"
+    )
+
+    assert recorded.opened[0]["groups"] == {"A212": "GEN", "A312": "GEN", "BY": ""}
 
 
 def test_a_read_that_failed_is_named_rather_than_blamed_on_the_layer(

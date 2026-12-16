@@ -8631,7 +8631,165 @@ prices, keys, leases or the build's own term.
 
 To reverse: LICENSE clauses 1 and 2, `licence.SUMMARY`.
 
-### D240 — The front's picture is a residential building lit by the pointer
+### D240 — The shadow diagram frames the proposal's shadow, and Archicad 26 keeps its rows live
+
+Met on 14 Dec 2026, recording the promo video on the sample project (Archicad
+26, a 500 m context model from the site analysis, the lot a polyline on
+`Site Boundary`). The window's shadow diagram ran clean and made two sheets
+that were no use:
+
+**A speck at 1:10000.** The window of the plan was everything the rows show
+-- the terrain, the roads and 412 neighbours fetched 500 m round the site,
+and two site meshes a kilometre off -- 1793 x 1396 m, so the largest
+standard scale a 253 mm cell held it at was 1:10000. The building was a
+thumbnail and the shadows unreadable. A shadow diagram is about the proposal
+and the ground its shadow reaches, so where the stack has a proposal (a
+scenario row) the window is now the proposal's own plan, from the 3D boxes
+of the elements on its layers, grown on every side by the longest shadow it
+casts in the hours drawn -- its height over the tangent of the lowest sun,
+never taken below 5 degrees -- and 15 m beyond the tip, with the site
+outline taken in, and kept within what the rows show
+(`plan_sheet.reach_window`, `overlap`). On the sample: the proposal 123 x 94
+m and 25 m tall, its 9 am shadow 75 m, the window 303 x 274 m, and the
+plans at 1:1500. Every side rather than only the side away from the sun, so
+the proposal stays in the middle of its cell through the day. A stack with
+no proposal keeps the whole of what it shows, as before.
+
+**No site.** "no site outline: no layer named for a boundary holds a slab, a
+fill or a polyline", with the lot drawn on `Site Boundary`. The outline was
+read from the official whole-model list, which in Archicad 26 leaves 2D
+elements out, so a polyline lot was never seen. `boundary_rings` now reads
+Tapir's own lists of polylines and fills as well; those answer for the
+window in front, so the stacked run reads the outline first, while the plan
+the person left in front still is, and the outline is part of the window.
+
+**No neighbours' shadow.** EXISTING read 0 pieces at every hour and the
+worksheet had no fill. A drawing of a 3D Document placed on a layout is
+drawn by Archicad 26 only when somebody opens that layout, and the command
+that redraws it from a run (`UpdateDrawings`) is Archicad 27's; read off the
+working layout, which nobody opens, each drawing held its frame and nothing
+else (four polygons). So before 27 the run keeps every row live -- the
+documents stacked, which draw when the sheet is opened -- and says why; the
+every-hour drawing, read the same way, is not drawn there, and says so.
+
+Also met: deleting a layout through `DeleteNavigatorItems` while that layout
+was open in a tab closed Archicad 26 (the test's own sheets, between runs;
+nothing of the project was lost). `remove_stale_layouts` does the same for a
+run's stale sheets, so a sheet left open when its run is renamed may do the
+same; not changed here.
+
+### D241 — The sun views centre each cell on the site
+
+Met on 14 Dec 2026 on the promo sample, the run after D240. The sun views
+ran clean and every cell showed a corner of a neighbouring block and no
+building. A drawing of a sun view's 3D Document is placed by its origin, the
+project origin as the view projects it -- the building, on a site modelled
+round it, which the office's are. The sample is georeferenced: its building
+stands about 450 m from the project origin, and the context the site
+analysis fetched fills the ground between, so each cell was the street by
+the origin.
+
+The add-on aims every view by a matrix of its own with no translation
+(`Projection.cpp`), so where a model point lands on each hour's drawing is
+known exactly: along the view's right, `(-cos b, sin b, 0)`, and its up,
+`(-sin a sin b, -sin a cos b, cos a)`, for the view's bearing b in the
+project frame and the sun's altitude a; straight overhead, north up
+(`sun_eyes.drawn_at`). The run reads the site outline first, while the plan
+is still in front -- the same read as D240's, which on Archicad 26 needs
+Tapir's polyline list and the plan window -- and each drawing is moved so the
+site's centre, at the project's zero, sits in the middle of its cell
+(`arrange_drawings`'s new `offsets`, one per drawing, since every hour looks
+from a different side). With no outline the cells stay on the origin, as
+before, and the run says so. On the sample: centred at (401, 479), the
+building whole in every cell at 1:500.
+
+Not done: the point is taken at the project's zero, so a tall building sits a
+little above the middle of its cell (half its height, foreshortened: about
+20 mm at 1:500 for the sample's 25 m). Its own mid-height would need the 3D
+boxes of what stands on the site.
+
+### D242 — The solar analysis plans print in their own colours, and find the Zones after a sheet
+
+Met on 14 Dec 2026 on the promo sample, Archicad 26, the run after D241: the
+apartments and the communal open space together, from the window. Both
+finished; neither sheet could be shown. Three faults, each fixed where it
+was.
+
+The fills came out black. A view is made with the graphic override
+combination of the window in front, and the plan in front had
+'05 Sketch / Marketing', which paints every fill over. Under 'No Overrides'
+the same drawing showed its bands (measured: one view switched by hand). The
+site analysis had met this and pinned 'No Overrides' on its own views; the
+plan views of every other study now do the same, through one helper
+(`layout.set_plain_view_settings`), used by `views_for_storeys` and by the
+apartments sheet's clones. A project that calls the empty combination
+something else is sent the settings without it, as before.
+
+The apartments sheet was five specks along a 300 m line, at the book root
+numbered 0. Its views are clones of the storeys, and a clone comes with
+"ignore saved zoom" on, so the assessed extent pinned on it was saved and
+never used, and each drawing was the whole storey out to the last line of the
+site context. `_pin_view` now switches that off with the zoom. The sheet is
+also filed under the run's analysis subset, as its statistics sheet already
+was.
+
+The apartments' floor patch was refused: "Only 0 apartment(s) could be
+paired". After the sheet the run stood in the layout, and
+`ensure_model_database` decided it was on a floor plan because the plan was
+the window in front and a read found elements -- the layout's own drawings
+and titles. It read no Zones from the sheet and paired none. It now asks the
+add-on's `GetCurrentDatabase` first, which says which database is current,
+and keeps the window and the read only for an add-on without it. Measured:
+with the plan in front and the sheet's database current, the old test said
+floor plan and read 0 Zones; the new one moved and read 266.
+
+Rerun on the fixed code (14 Dec 2026, 21:46): finished without parts
+missing; the floor patch fitted from 136 apartments, 0 mm residual; every
+sheet filed (A505-A514); every view on 'No Overrides' with its zoom in use.
+The communal sheet with one drawing (A510) is right. Still wrong on Archicad
+26, and not changed here:
+- The apartments sheet (A505) is still empty. Its views are clones, and a
+  clone draws what its storey shows in the plan window -- that window's
+  override and layers -- whatever its own settings say. It wants independent
+  views pinned to a combination, as `views_for_storeys` makes.
+- Sheets whose drawings the run shrank to fit (the communal hours, 87.2%)
+  show empty drawings, though each source view shows its patch and a manual
+  Update changes nothing. The sheets placed at 100% are full. Not measured
+  further; suspect the magnification set on an Archicad 26 drawing.
+- On the sheets drawn on paper over the plans (the apartments' hours and
+  bands, shrunk to 25-50%), the patches and labels sit off their plans.
+
+### D243 — A whole category of zones is one tick, and the list has Select all
+
+Asked for on 16 Dec 2026, from the apartment zones chooser on the promo
+sample: "select all button would be beneficial ... maybe selecting a whole
+zone type?". That project names each apartment after its unit -- A212, C304
+-- so the chooser listed 139 names, each one flat, and the only thing that
+says which are flats is the Zone Category written beside each, 'GEN GROSS
+AREA'. Taking them, or taking them all but the balconies, was a tick per
+name or Clear all and nothing in between.
+
+Three ways to take many at once, all in `LayerChooser`:
+- Select all, beside Clear all. It ticks what the Find box shows, and says
+  so once a search has narrowed the list ("Select the 2 shown"): a word
+  typed first is how somebody says which, and ticking what it hid would undo
+  the search. Clear all still clears everything, as it says.
+- Find reads a row as it is written, category and size included, so typing
+  'gross' or 'balcony' finds the zones by what they are and not only by
+  their code (`matching`'s `read_as`).
+- The categories the read found are offered above the list, each with its
+  count, and a tick takes every name of it in or out, whatever the search
+  hides. A category somebody thinned by hand shows part-ticked rather than
+  ticked, so it does not read as all in; a click on it takes all of it.
+  Offered only where a category gathers more than one name: where every
+  name is its own category the second list says nothing the first does not.
+  A name with no category is in none.
+
+Layers are not grouped; the categories come only with the zone rows, from
+`ZoneKind.category`, which the read already had. Tested in test_app.py (the
+D243 block); seen rendered with 139 units, two balcony names and a store.
+
+### D244 — The front's picture is a residential building lit by the pointer
 
 15 December 2026. Asked for the first animation to be more colourful and
 responsive, after the entrance of Sami's portfolio site (a pixel-rendered
