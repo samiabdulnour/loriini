@@ -180,3 +180,28 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .picture .hint { position: absolute; right: 12px; bottom: 10px; margin: 0; font-size: var(--s); color: var(--muted); pointer-events: none; }
 .picture .hint .coarse { display: none; }
 @media (hover: none), (pointer: coarse) { .picture .hint .fine { display: none; } .picture .hint .coarse { display: inline; } }
+.picture .readout { position: absolute; left: 0; top: 0; max-width: 46%; pointer-events: none; font-size: var(--s); color: var(--ink, #1f1f1d); }
+.picture .readout p { margin: 0 0 6px; }
+.picture .readout .title { font-weight: 600; }
+.picture .readout .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); }
+.picture .readout .legend span { white-space: nowrap; }
+.picture .readout .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.picture .readout .clock b { font-variant-numeric: tabular-nums; }
+.picture .readout .schedule { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.picture .readout .schedule td { padding: 1px 16px 1px 0; color: var(--muted); }
+.picture .readout .schedule td + td { text-align: right; padding-right: 0; color: inherit; }
+.picture .readout .schedule tfoot td { border-top: 1px solid #ddd; color: inherit; font-weight: 600; }
+.picture .readout .schedule tfoot tr + tr td { border-top: 0; }
+.picture .views { position: absolute; left: 0; bottom: 8px; display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.picture .views button { font: inherit; font-size: var(--s); background: none; border: 0; padding: 2px 0; color: var(--muted); cursor: pointer; }
+.picture .views button:hover { color: inherit; }
+.picture .views button[aria-pressed="true"] { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) {
+  .picture .readout { max-width: 70%; }
+  .picture .readout .legend { display: none; }
+  .picture .hint { display: none; }
+  .picture .views { right: 0; gap: 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .picture .views { gap: 9px; }
+  .picture .views button { white-space: nowrap; font-size: 12px; }
+  .picture .readout .schedule tbody { display: none; }
+}

@@ -45,7 +45,9 @@
        sky by itself and now and then the building changes. -->
   <div class="picture">
     <canvas class="building" aria-hidden="true"></canvas>
-    <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click to rebuild</span><span class="coarse">Drag to move the sun · tap to rebuild</span></p>
+    <div class="readout" aria-hidden="true"></div>
+    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">3D plan</button><button type="button">Sun's eye</button><button type="button">Site analysis</button><button type="button">Yield</button></nav>
+    <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click for the next view</span><span class="coarse">Drag to turn · tap for the next view</span></p>
   </div>
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
 </main>
@@ -58,34 +60,37 @@
 </footer>
 
 <script>
-/* The front's picture: a residential building in pixels, lit by the pointer
-   (D245).
+/* The front's picture: what Loriini makes, in pixels, one view after
+   another (D245).
 
-   The building is a set of boxes -- walls, slabs, balconies, glass, roofs,
-   planters, trees -- drawn in software into a small canvas, a few screen
-   pixels a canvas pixel, with a depth buffer, and scaled up whole, so it
-   stays pixel art at any size. Each box's faces take the colour of their
-   material in four steps, from the face turned to the sun to the one turned
-   away, and every edge where two faces meet is a black pixel, as
-   Archicad's 3D window draws contours; on white. The materials are the
-   lorikeet's colours from style.css: orange, red, blue, cyan, yellow,
-   purple, lime and green, the slabs in Archicad's whites and greys, the
-   ground the palest grey and the shadow on it a cool grey.
+   Five views, a click apart: the solar access of a residential building,
+   its facades and the ground coloured by hours of sun on 21 June between
+   9 am and 3 pm in the program's own seven bands (draw.BANDS: 0 hours
+   navy through blue, lilac, green, yellow and orange to 5 hours and more
+   red); a 3D plan, one storey cut through, looking down into the
+   apartments, the floors in the same bands through the windows; the sun's
+   eye view, the camera riding the sun's path from 9 to 3 so that
+   everything it sees is lit; the site and its context, a piece of the
+   city with its zones, streets, cars and people; and the yield, the floors
+   going up one by one and the area schedule adding up beside them.
 
-   The sun is where the pointer is, shown only by a spark of pixels in the
-   lorikeet's colours behind the pointer, and left alone by a glint of
-   yellow pixels where it stands; the light
-   coming from it, every box throwing its shadow across the lawn away from
-   it, the shadow being the box's corners carried along the light onto the
-   ground and the hull of them filled. Left alone, the sun crosses the sky
-   by itself. A drag turns the building, a click or tap builds another kind
-   -- an apartment block, a tower on a podium, a row of terraces, a
-   courtyard block, a stepped block of terraces, a house with a pool -- the
-   old building's boxes moving to their places in the new one, the lower
-   first; idle a while, it changes by itself. On a touch screen a drag moves
-   the sun and the building turns slowly by itself.
+   Everything is boxes drawn in software into a small canvas, a few screen
+   pixels a pixel, with a depth buffer, and scaled up whole, on white with
+   a black contour wherever two faces meet, as Archicad's 3D window draws a
+   model. The colours are the lorikeet's, from style.css, and the bands.
+   The hours are worked out when a view is built: each cell of each face
+   asks, for every quarter hour from 9 to 3, whether the sun of Sydney's
+   winter solstice is in front of it and not behind another box.
 
-   With motion asked to be reduced: the building stands, nothing moves by
+   The pointer is the sun, shown only as a spark of pixels in the
+   lorikeet's colours behind it: the faces are shaded from where it is,
+   and the boxes throw their shadows on the ground away from it. Left
+   alone the sun crosses the picture by itself, a glint of yellow where it
+   stands. A click or tap goes to the next view, the boxes of one moving to
+   their places in the next; the names above the picture go straight to
+   one; a drag turns the model. Idle a while, it moves on by itself.
+
+   With motion asked to be reduced: each view stands, nothing moves by
    itself, and the pointer may still move the sun. */
 (function () {
   var canvas = document.querySelector('.picture canvas.building');
@@ -93,13 +98,12 @@
   if (!ctx || !window.requestAnimationFrame) return;
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var readout = document.querySelector('.picture .readout');
 
-  // -- the lorikeet's colours, four steps each from lit to shade --------------------------
-  // The site's own palette (style.css): orange, red, purple, blue, cyan,
-  // yellow, lime and green, on white as Archicad's 3D window is, the slabs
-  // and the ground in its whites and greys, every edge in a black contour.
+  // -- colours ---------------------------------------------------------------------------------
   function rgba(hex) { var n = parseInt(hex.slice(1), 16); return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; }
   function ramp(a) { return a.map(rgba); }
+  function flat(c) { return ramp([c, c, c, c]); }
   var M = {
     wall:  ramp(['#ffb35c', '#ff8a1f', '#e0700a', '#b85600']),   // orange
     brick: ramp(['#ff6a55', '#f0301e', '#c42414', '#961a0d']),   // red
@@ -108,18 +112,47 @@
     tile:  ramp(['#9a52e0', '#6a1fb0', '#541890', '#3e1070']),   // purple
     green: ramp(['#c8f53d', '#a8e000', '#12a84a', '#0c7a35']),   // lime to green
     slab:  ramp(['#ffffff', '#f1f2ee', '#dcded8', '#c4c8c0']),   // Archicad's white
+    white: ramp(['#ffffff', '#f1f2ee', '#dcded8', '#c4c8c0']),
     frame: ramp(['#5b7df0', '#1846d6', '#1236a8', '#0c267a']),   // blue
     earth: ramp(['#c9a27a', '#a87c52', '#865c36', '#644020']),
-    lawn:  ramp(['#f4f5f1', '#f4f5f1', '#f4f5f1', '#f4f5f1'])
+    road:  ramp(['#6b6d68', '#5a5c58', '#4a4c48', '#3c3e3a']),
+    paint: flat('#ffffff'),
+    site:  flat('#f0301e'),
+    ink:   flat('#1f1f1d'),
+    zoneR: flat('#ffe6c9'), zoneB: flat('#dbe8ff'), zoneG: flat('#e6f7c4'),
+    lawn:  flat('#f4f5f1')
   };
-  var SHADOW = rgba('#d9dde6'), INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
+  var INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
   var SPARK = ['#ff8a1f', '#f0301e', '#6a1fb0', '#1846d6', '#2fd3ff', '#ffd21e', '#a8e000', '#12a84a'].map(rgba);
   var SUNNY = ['#ffd21e', '#ff8a1f', '#ffe466'].map(rgba);
+  // The program's sun-hours bands (draw.BANDS), each in four steps of the
+  // pointer's light.
+  var BAND = [[20, 27, 112], [52, 64, 188], [133, 144, 238], [79, 154, 30], [255, 224, 74], [255, 160, 30], [255, 90, 61]];
+  var BAND_LABEL = ['0 hrs', '0–1', '1–2', '2–3', '3–4', '4–5', '5+ hrs'];
+  var SHADE = [1, .88, .76, .64];
+  var BANDS = BAND.map(function (c) {
+    return SHADE.map(function (k) { return (0xff000000 | Math.round(c[2] * k) << 16 | Math.round(c[1] * k) << 8 | Math.round(c[0] * k)) >>> 0; });
+  });
+  function bandOf(minutes) { return minutes <= 0 ? 0 : minutes < 60 ? 1 : minutes < 120 ? 2 : minutes < 180 ? 3 : minutes < 240 ? 4 : minutes < 300 ? 5 : 6; }
+  function darken(c) { return (0xff000000 | ((c >> 16 & 255) * .62) << 16 | ((c >> 8 & 255) * .62) << 8 | ((c & 255) * .62)) >>> 0; }
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function ri(a, b) { return Math.floor(rand(a, b + 1)); }
 
+  // -- the sun of 21 June in Sydney, 9 am to 3 pm --------------------------------------------
+  // North is towards the viewer (-z), east is +x; a sun's direction is the
+  // way to it. The camera looks along a sun when its yaw is the sun's
+  // azimuth and its pitch the sun's altitude.
+  var LAT = -33.87 * Math.PI / 180, DEC = 23.44 * Math.PI / 180;
+  function solar(hour) {
+    var H = (hour - 12) * 15 * Math.PI / 180;
+    var alt = Math.asin(Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(H));
+    var az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(DEC) * Math.cos(LAT)) + Math.PI;
+    return { alt: alt, az: az, d: [Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)] };
+  }
+  var SUNS = [];
+  for (var q = 0; q <= 24; q++) SUNS.push(solar(9 + q / 4).d);
   // -- the buildings: each a list of boxes {c: centre, h: half sizes, r: turn,
   //    t: tilt about the box's own x axis, m: material} on a lawn whose top is y 0 --
   var F = .16;                                     // a storey
@@ -230,34 +263,209 @@
     }
   };
   var ORDER = ['block', 'tower', 'terraces', 'courtyard', 'stepped', 'house'];
-
-  // -- the boxes, moving -------------------------------------------------------------------
-  var N = 96, LAWN = { c: [0, -.03, 0], h: [1.35, .03, 1.15], m: 'lawn', r: 0, t: 0 };
-  var slots = [];
-  for (var i = 0; i < N; i++) slots.push({ c: [0, 0, 0], h: [0, 0, 0], r: 0, t: 0, m: 'wall', tc: [0, 0, 0], th: [0, 0, 0], tr: 0, tt: 0, tm: 'wall', at: 0, pace: 3 });
-  var kind = -1;
-  function build(now, first) {
-    var next;
-    do { next = Math.floor(Math.random() * ORDER.length); } while (next === kind);
-    kind = next;
+  function building() {
     var o = { wall: pick(['wall', 'brick', 'frame', 'glass']), roof: pick(['roof', 'green', 'roof']), tile: pick(['tile', 'tile', 'roof']) };
     o.top = pick(['roof', 'slab', 'glass', 'green']);
     o.alt = o.wall === 'wall' ? pick(['brick', 'frame', 'slab']) : 'wall';
-    var boxes = KINDS[ORDER[kind]](o).slice(0, N);
-    // The new boxes in a shuffled order over the slots, so the old building
-    // comes apart and goes together as the new one; the spare slots shrink
-    // to nothing where they are.
-    var free = slots.map(function (s, k) { return k; }).sort(function () { return Math.random() - .5; });
-    slots.forEach(function (s) { s.th = [0, 0, 0]; s.tc = [s.c[0], 0, s.c[2]]; s.at = now; s.pace = rand(3, 6); });
-    boxes.forEach(function (b, k) {
-      var s = slots[free[k]];
-      s.tc = b.c; s.th = b.h; s.tr = b.r; s.tt = b.t; s.tm = b.m;
-      s.at = now + (first ? 300 : 120) + b.c[1] * (first ? 2600 : 1500) + rand(0, first ? 500 : 250);
-      s.pace = rand(2.6, 5.5);
-      if (first) { s.c = [b.c[0], 0, b.c[2]]; s.h = [b.h[0], 0, b.h[2]]; s.r = b.r; s.t = b.t; s.m = b.m; }
+    var kinds = ['block', 'tower', 'stepped'];     // the ones with facades broad enough to colour
+    // the trees well inside the lawn only: one on its edge floats in the white
+    return KINDS[pick(kinds)](o).filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
+  }
+  function lawn(m) { var b = box(0, -.03, 0, 1.35, .03, 1.15, m || 'lawn'); b.recv = true; return b; }
+
+  // -- the views -----------------------------------------------------------------------------
+  // Each gives its boxes, its ground, its camera, and what the words over
+  // the picture say. A box may be coloured by its hours of sun (sun), take
+  // the pointer's shadows (recv), show a black cut on top (cut), cast no
+  // shadow in the hours (occ false), or only cast one (hide).
+  var VIEWS = {
+    solar: {
+      name: 'Solar access',
+      title: 'Solar access · hours of sun on 21 June, 9 am to 3 pm',
+      cam: { pitch: .38, zoom: 1, pivot: .62 },
+      make: function () {
+        var out = building();
+        out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
+        var g = lawn(); g.sun = true;
+        return { boxes: out, ground: g };
+      }
+    },
+    plan: {
+      name: '3D plan',
+      title: '3D plan · one storey cut, floors in hours of sun through the windows',
+      cam: { pitch: .98, zoom: 1.12, pivot: .05 },
+      make: function () {
+        var out = [], occ = [], w = 1.02, d = .42, hw = .072, t = .014, x, k;
+        function wall(x0, z0, hx, hz, cut) {
+          var b = box(x0, hw, z0, hx, hw, hz, 'white'); b.cut = true; out.push(b);
+          var o = box(x0, F / 2, z0, hx, F / 2, hz, 'white'); o.hide = true; occ.push(o);
+        }
+        // the long facades, north and south, walls and windows by turns
+        [-d, d].forEach(function (z0, side) {
+          for (x = -w; x < w - .01;) {
+            var solid = side ? .2 : .08, gap = side ? .1 : .22;
+            wall(x + solid / 2, z0, solid / 2, t); x += solid;
+            if (x < w - .05) { var g = box(x + gap / 2, .03, z0, gap / 2, .03, .004, 'glass'); g.occ = false; out.push(g); }
+            x += gap;
+          }
+        });
+        wall(-w, 0, t, d); wall(w, 0, t, d);
+        // a corridor along the middle, the apartments either side of it
+        wall(-.2, .06, w * .78, t); wall(.2, -.06, w * .78, t);
+        for (k = -2; k <= 2; k++) { wall(k * .4 + .2, -d / 2 - .03, t, d / 2 - .09); wall(k * .4, d / 2 + .03, t, d / 2 - .09); }
+        // furniture: beds, sofas, tables and kitchens, low
+        for (k = -2; k < 3; k++) {
+          var fx = k * .4 + .02;
+          [[fx - .06, -.32, .07, .012, .05, pick(['tile', 'frame', 'brick'])], [fx + .08, -.17, .05, .02, .03, 'slab'],
+           [fx - .05, .33, .08, .014, .035, pick(['wall', 'green', 'glass'])], [fx + .1, .2, .03, .03, .06, 'slab']].forEach(function (f) {
+            if (Math.abs(f[0]) > w - .08) return;
+            var b = box(f[0], f[3], f[1], f[2], f[3], f[4], f[5]); b.occ = false; out.push(b);
+          });
+        }
+        var floor = box(0, .006, 0, w, .006, d, 'slab'); floor.sun = true; floor.recv = true; floor.occ = false; out.push(floor);
+        var ceiling = box(0, F + .01, 0, w + .02, .01, d + .02, 'white'); ceiling.hide = true; occ.push(ceiling);
+        tree(out, -w - .3, -d - .25, .2); tree(out, w + .32, d + .2, .24); tree(out, .3, -d - .35, .16);
+        var g = lawn(); g.sun = true;
+        return { boxes: out, ground: g, occ: occ };
+      }
+    },
+    suneye: {
+      name: 'Sun’s eye',
+      title: 'Sun’s eye view · riding the sun from 9 am to 3 pm',
+      cam: { pitch: .5, zoom: 1, pivot: .5, sun: true },
+      make: function () {
+        var out = building();
+        out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
+        var g = lawn(); g.sun = true;
+        return { boxes: out, ground: g };
+      }
+    },
+    site: {
+      name: 'Site analysis',
+      title: 'Site and context · zones, streets, the site in red',
+      cam: { pitch: .8, zoom: 1.08, pivot: .05 },
+      make: function () {
+        var out = [], xs = [-.94, 0, .94], zs = [-.8, 0, .8], bw = .4, bd = .33, i, j, k;
+        // the streets, their centre lines and the footpaths' kerbs
+        zs.slice(0, 2).forEach(function (z) { out.push(flatbox(0, z + .4, 1.35, .07, 'road')); for (k = -6; k <= 6; k++) out.push(flatbox(k * .2, z + .4, .05, .005, 'paint', .009)); });
+        xs.slice(0, 2).forEach(function (x) { out.push(flatbox(x + .47, 0, .07, 1.15, 'road')); });
+        for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) {
+          var x0 = xs[i], z0 = zs[j];
+          if (i === 1 && j === 1) {
+            out.push(flatbox(x0, z0, bw - .02, bd - .02, 'zoneR'));
+            [[0, -bd + .03, bw - .03, .006], [0, bd - .03, bw - .03, .006], [-bw + .03, 0, .006, bd - .03], [bw - .03, 0, .006, bd - .03]].forEach(function (l) { out.push(flatbox(x0 + l[0], z0 + l[1], l[2], l[3], 'site', .01)); });
+            var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); out.push(p);
+            out.push(box(x0, n * F + .02, z0, bw * .64, .02, bd * .57, 'roof'));
+            continue;
+          }
+          var zone = (i + j) % 3 === 0 ? 'zoneB' : (i === 2 && j === 0) || (i === 0 && j === 2) ? 'zoneG' : 'zoneR';
+          out.push(flatbox(x0, z0, bw - .02, bd - .02, zone));
+          if (zone === 'zoneG') { tree(out, x0 - .15, z0 - .1, .14); tree(out, x0 + .12, z0 + .08, .18); tree(out, x0 + .2, z0 - .15, .12); continue; }
+          var lots = ri(2, 3), lw = (bw * 2 - .08) / lots;
+          for (k = 0; k < lots; k++) {
+            var h = (zone === 'zoneB' ? ri(3, 6) : ri(1, 3)) * F, lx = x0 - bw + .04 + lw * (k + .5);
+            var b = box(lx, h / 2, z0 + rand(-.04, .04), lw / 2 - .025, h / 2, bd - rand(.06, .12), 'white'); out.push(b);
+          }
+        }
+        return { boxes: out, ground: lawn(), traffic: true };
+      }
+    },
+    yield: {
+      name: 'Yield',
+      title: 'Yield · gross floor area, level by level',
+      cam: { pitch: .42, zoom: 1, pivot: .6 },
+      make: function () {
+        var out = [], levels = [], pod = ri(2, 3), tow = ri(5, 8), pw = rand(.8, .95), pd = rand(.48, .56), tw = rand(.38, .48), td = rand(.3, .36), k;
+        var colours = ['roof', 'wall', 'brick', 'tile', 'frame', 'glass', 'green'];
+        [[0, -.75, 1.05, .006], [0, .75, 1.05, .006], [-1.05, 0, .006, .75], [1.05, 0, .006, .75]].forEach(function (l) { out.push(flatbox(l[0], l[1], l[2], l[3], 'site', .01)); });
+        for (k = 0; k < pod + tow; k++) {
+          var hx = k < pod ? pw : tw, hz = k < pod ? pd : td, b = box(k < pod ? 0 : -.2, k * F + F * .46, 0, hx, F * .46, hz, colours[k % colours.length]);
+          b.level = k; out.push(b); levels.push(b);
+          var before = out.length;
+          slab(out, k < pod ? 0 : -.2, (k + 1) * F - .006, 0, hx + .01, hz + .01);
+          for (var j = before; j < out.length; j++) out[j].level = k + .6;
+        }
+        tree(out, .95, .45, .2); tree(out, -.95, .5, .16);
+        return { boxes: out, ground: lawn(), levels: levels, site: [2.1, 1.5] };
+      }
+    }
+  };
+  var VIEW_ORDER = ['solar', 'plan', 'suneye', 'site', 'yield'];
+  function flatbox(x, z, hx, hz, m, y) { var b = box(x, y || .004, z, hx, y ? .003 : .004, hz, m); b.occ = false; b.recv = true; return b; }
+
+  // -- the hours ---------------------------------------------------------------------------------
+  // For each face of a box coloured by its sun: a grid of cells, about
+  // CELL across, each its band.
+  var CELL = .05;
+  function hit(o, d, b) {
+    var cr = Math.cos(b.r), sr = Math.sin(b.r), X = o[0] - b.c[0], Y = o[1] - b.c[1], Z = o[2] - b.c[2];
+    var ox = X * cr - Z * sr, oz = X * sr + Z * cr, dx = d[0] * cr - d[2] * sr, dz = d[0] * sr + d[2] * cr;
+    var O = [ox, Y, oz], Dd = [dx, d[1], dz], t0 = 1e-4, t1 = 1e9, a, inv, ta, tb;
+    // a point inside the box is a face hidden in it, not one it shades
+    if (Math.abs(ox) < b.h[0] && Math.abs(Y) < b.h[1] && Math.abs(oz) < b.h[2]) return false;
+    for (a = 0; a < 3; a++) {
+      if (Math.abs(Dd[a]) < 1e-9) { if (Math.abs(O[a]) > b.h[a]) return false; continue; }
+      inv = 1 / Dd[a]; ta = (-b.h[a] - O[a]) * inv; tb = (b.h[a] - O[a]) * inv;
+      if (ta > tb) { var sw = ta; ta = tb; tb = sw; }
+      if (ta > t0) t0 = ta; if (tb < t1) t1 = tb;
+      if (t0 > t1) return false;
+    }
+    return true;
+  }
+  function hours(b, occ) {
+    corners(b);
+    var cr = Math.cos(b.r), sr = Math.sin(b.r);
+    b.grids = FACES.map(function (F, fi) {
+      if (F.n[1] < 0) return null;
+      var A = F.k[0], B = F.k[1], Dk = F.k[3];
+      var a = [WX[A], WY[A], WZ[A]], u = [WX[B] - a[0], WY[B] - a[1], WZ[B] - a[2]], v = [WX[Dk] - a[0], WY[Dk] - a[1], WZ[Dk] - a[2]];
+      var nx = F.n[0] * cr + F.n[2] * sr, nz = -F.n[0] * sr + F.n[2] * cr, n = [nx, F.n[1], nz];
+      var nu = Math.max(1, Math.min(60, Math.round(Math.hypot(u[0], u[1], u[2]) / CELL)));
+      var nv = Math.max(1, Math.min(60, Math.round(Math.hypot(v[0], v[1], v[2]) / CELL)));
+      var g = new Uint8Array(nu * nv), i, j, s, k, p, lit;
+      for (j = 0; j < nv; j++) for (i = 0; i < nu; i++) {
+        p = [0, 1, 2].map(function (e) { return a[e] + u[e] * (i + .5) / nu + v[e] * (j + .5) / nv + n[e] * .002; });
+        lit = 0;
+        for (s = 0; s < SUNS.length; s++) {
+          var d = SUNS[s];
+          if (d[0] * n[0] + d[1] * n[1] + d[2] * n[2] <= .02) continue;
+          for (k = 0; k < occ.length; k++) if (occ[k] !== b && hit(p, d, occ[k])) break;
+          if (k === occ.length) lit++;
+        }
+        g[j * nu + i] = bandOf(lit * 15);
+      }
+      return { nu: nu, nv: nv, g: g };
     });
   }
-  function settle() { slots.forEach(function (s) { s.c = s.tc.slice(); s.h = s.th.slice(); s.r = s.tr; s.t = s.tt; s.m = s.tm; }); }
+
+  // -- the boxes, moving -------------------------------------------------------------------
+  var N = 150;
+  var slots = [];
+  for (var i = 0; i < N; i++) slots.push({ c: [0, 0, 0], h: [0, 0, 0], r: 0, t: 0, m: 'white', b: null, tc: [0, 0, 0], th: [0, 0, 0], tr: 0, tt: 0, tm: 'white', tb: null, at: 0, pace: 3 });
+  var view = -1, scene = null, ground = lawn(), sceneAt = 0;
+  function show(k, now, first) {
+    view = (k + VIEW_ORDER.length) % VIEW_ORDER.length;
+    var V = VIEWS[VIEW_ORDER[view]], made = V.make(), boxes = made.boxes.slice(0, N);
+    scene = { v: V, key: VIEW_ORDER[view], made: made, boxes: boxes };
+    var occ = boxes.filter(function (b) { return b.occ !== false && !b.hide; }).concat(made.occ || []);
+    boxes.forEach(function (b) { if (b.sun) hours(b, occ); });
+    if (made.ground.sun) hours(made.ground, occ);
+    ground = made.ground; sceneAt = now;
+    // The new boxes in a shuffled order over the slots, so one view comes
+    // apart and goes together as the next; spare slots shrink where they are.
+    var free = slots.map(function (s, k) { return k; }).sort(function () { return Math.random() - .5; });
+    slots.forEach(function (s) { s.th = [0, 0, 0]; s.tc = [s.c[0], 0, s.c[2]]; s.at = now; s.pace = rand(3, 6); s.tb = null; });
+    boxes.forEach(function (b, k) {
+      var s = slots[free[k]];
+      s.tc = b.c; s.th = b.h; s.tr = b.r; s.tt = b.t; s.tm = b.m; s.tb = b;
+      s.at = now + (first ? 300 : 120) + (b.level !== undefined ? b.level * 380 : b.c[1] * (first ? 2600 : 1500)) + rand(0, first ? 500 : 250);
+      s.pace = rand(2.6, 5.5);
+      if (first) { s.c = [b.c[0], 0, b.c[2]]; s.h = [b.h[0], 0, b.h[2]]; s.r = b.r; s.t = b.t; s.m = b.m; s.b = b; }
+    });
+    words(now);
+    traffic(made.traffic);
+  }
+  function settle() { slots.forEach(function (s) { s.c = s.tc.slice(); s.h = s.th.slice(); s.r = s.tr; s.t = s.tt; s.m = s.tm; s.b = s.tb; }); }
   function move(now, dt) {
     var busy = false;
     slots.forEach(function (s) {
@@ -265,16 +473,88 @@
       var f = 1 - Math.exp(-dt * s.pace), k, gap = 0;
       for (k = 0; k < 3; k++) { s.c[k] += (s.tc[k] - s.c[k]) * f; s.h[k] += (s.th[k] - s.h[k]) * f; gap += Math.abs(s.tc[k] - s.c[k]) + Math.abs(s.th[k] - s.h[k]); }
       s.r += (s.tr - s.r) * f; s.t += (s.tt - s.t) * f;
-      if (s.m !== s.tm && (s.h[1] < .02 || gap < .2)) s.m = s.tm;
+      if ((s.m !== s.tm || s.b !== s.tb) && (s.h[1] < .02 || gap < .2)) { s.m = s.tm; s.b = s.tb; }
       if (gap > .001) busy = true;
     });
     return busy;
   }
 
+  // -- the street: cars and people, in the site view -----------------------------------------
+  var CARS = [], PEOPLE = [];
+  function traffic(on) {
+    CARS = []; PEOPLE = [];
+    if (!on) return;
+    var k, col = ['brick', 'frame', 'roof', 'tile', 'wall', 'green'];
+    for (k = 0; k < 14; k++) {
+      var along = k % 2 ? 'x' : 'z', lane = k % 4 < 2 ? 1 : -1;
+      var line = along === 'x' ? pick([-.4, .4]) : pick([-.47, .47]);
+      CARS.push({ along: along, line: line + lane * .032, dir: lane, p: rand(-1.3, 1.3), v: rand(.12, .22), m: pick(col) });
+    }
+    for (k = 0; k < 26; k++) {
+      var cx0 = pick([-.94, 0, .94]), cz0 = pick([-.8, 0, .8]);
+      PEOPLE.push({ x: cx0, z: cz0, edge: ri(0, 3), p: rand(-1, 1), v: rand(.02, .05) * pick([-1, 1]), m: pick(['brick', 'frame', 'tile', 'roof']) });
+    }
+  }
+  function street(dt) {
+    var out = [];
+    CARS.forEach(function (c) {
+      if (!still) { c.p += c.v * c.dir * dt; if (c.p > 1.35) c.p = -1.35; if (c.p < -1.35) c.p = 1.35; }
+      var x = c.along === 'x' ? c.p : c.line, z = c.along === 'x' ? c.line : c.p;
+      out.push({ c: [x, .03, z], h: c.along === 'x' ? [.07, .022, .03] : [.03, .022, .07], m: c.m, r: 0, t: 0, car: true });
+      out.push({ c: [x, .062, z], h: c.along === 'x' ? [.036, .012, .026] : [.026, .012, .036], m: 'glass', r: 0, t: 0, car: true });
+    });
+    PEOPLE.forEach(function (p) {
+      if (!still) { p.p += p.v * dt; if (p.p > 1) p.p = -1; if (p.p < -1) p.p = 1; }
+      var bw = .43, bd = .36, x = p.x, z = p.z;
+      if (p.edge === 0) { x += p.p * bw; z -= bd; } else if (p.edge === 1) { x += p.p * bw; z += bd; }
+      else if (p.edge === 2) { x -= bw; z += p.p * bd; } else { x += bw; z += p.p * bd; }
+      out.push({ c: [x, .03, z], h: [.014, .03, .014], m: p.m, r: 0, t: 0, car: true });
+    });
+    return out;
+  }
+
+  // -- the words over the picture ---------------------------------------------------------
+  var tabs = document.querySelectorAll('.picture .views button');
+  function words(now) {
+    if (!readout) return;
+    Array.prototype.forEach.call(tabs, function (b, k) { b.setAttribute('aria-pressed', k === view ? 'true' : 'false'); });
+    var html = '<p class="title">' + scene.v.title + '</p>', made = scene.made;
+    if (scene.key === 'solar' || scene.key === 'plan' || scene.key === 'suneye') {
+      html += '<p class="legend">' + BAND.map(function (c, k) { return '<span><i style="background:rgb(' + c.join(',') + ')"></i>' + BAND_LABEL[k] + '</span>'; }).join('') + '</p>';
+      if (scene.key === 'suneye') html += '<p class="clock">21 June, <b>9:00</b></p>';
+    } else if (scene.key === 'site') {
+      html += '<p class="legend"><span><i style="background:#ffe6c9"></i>Residential</span><span><i style="background:#dbe8ff"></i>Business</span><span><i style="background:#e6f7c4"></i>Open space</span><span><i style="background:#f0301e"></i>Site</span></p>';
+    } else if (scene.key === 'yield') {
+      html += '<table class="schedule"><tbody></tbody><tfoot></tfoot></table>';
+    }
+    readout.innerHTML = html;
+  }
+  // The yield's schedule: one row a level as the level lands, then the sums.
+  // A picture unit is forty metres; the gross floor area is 85 per cent of
+  // the floor plate, an apartment 90 m² of it.
+  var shownLevels = -1;
+  function schedule(now) {
+    if (!scene || scene.key !== 'yield' || !readout) return;
+    var made = scene.made, landed = 0;
+    made.levels.forEach(function (b) { slots.forEach(function (s) { if (s.tb === b && s.b === b && Math.abs(s.c[1] - b.c[1]) < .02) landed++; }); });
+    if (landed === shownLevels) return;
+    shownLevels = landed;
+    var body = readout.querySelector('tbody'), foot = readout.querySelector('tfoot'), total = 0, rows = '';
+    if (!body) return;
+    made.levels.slice(0, landed).forEach(function (b, k) {
+      var gfa = Math.round(b.h[0] * 2 * 40 * b.h[2] * 2 * 40 * .85 / 5) * 5; total += gfa;
+      rows += '<tr><td>Level ' + (k + 1) + '</td><td>' + gfa.toLocaleString('en-AU') + ' m²</td></tr>';
+    });
+    body.innerHTML = rows;
+    var site = Math.round(made.site[0] * 40 * made.site[1] * 40 / 10) * 10;
+    foot.innerHTML = landed ? '<tr><td>GFA</td><td>' + total.toLocaleString('en-AU') + ' m²</td></tr><tr><td>FSR</td><td>' + (total / site).toFixed(2) + ' : 1</td></tr><tr><td>Apartments</td><td>' + Math.round(total / 90) + '</td></tr>' : '';
+  }
+
   // -- the canvas, the camera and the sun --------------------------------------------------
   var W = 0, H = 0, img, px, depth, mark, fid, soft, face = 0, faceSoft = 0, PXL = 4;
-  var yaw = .55, pitch = .38, D = 6.5, PIVOT = .62, f = 1, cx = 0, cy = 0;
-  var sun = { x: 0, y: 0 }, want = null, held = false, spin = 0, dirty = true;
+  var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
+  var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
+  var sun = { x: 0, y: 0 }, want = null, held = false, dirty = true, eye = null;
   function size() {
     var r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -283,7 +563,7 @@
     canvas.width = W; canvas.height = H;
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
-    f = Math.min(H * .4, W * .28) * D / 1.3; cx = W * .5; cy = H * .46;
+    base = Math.min(H * .4, W * .28) * D / 1.3; cx = W * .5; cy = H * .46;
     dirty = true;
   }
   function day(now) {
@@ -292,18 +572,36 @@
     return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) };
   }
   // The light, from the sun on the screen: the point under it a little in
-  // front of the building, back in the world, and the way to it from the
-  // building's middle; never below the horizon.
+  // front of the model, back in the world, and the way to it from the
+  // model's middle; never below the horizon. In the sun's eye view, the sun.
   var L = [0, 1, 0];
   function light() {
+    if (eye) { L = eye.d; return; }
     var zc = D - .7, x1 = (sun.x - cx) / f * zc, y2 = -(sun.y - cy) / f * zc, z2 = zc - D;
-    var ce = Math.cos(pitch), se = Math.sin(pitch), ct = Math.cos(yaw + spin), st = Math.sin(yaw + spin);
+    var ce = Math.cos(cam.pitch), se = Math.sin(cam.pitch), ct = Math.cos(cam.yaw), st = Math.sin(cam.yaw);
     var Y = y2 * ce - z2 * se, z1 = y2 * se + z2 * ce;
     var X = x1 * ct - z1 * st, Z = x1 * st + z1 * ct;
-    var v = [X, Y + PIVOT - .35, Z], n = Math.hypot(v[0], v[1], v[2]) || 1;
+    var v = [X, Y + cam.pivot - .35, Z], n = Math.hypot(v[0], v[1], v[2]) || 1;
     v = [v[0] / n, v[1] / n, v[2] / n];
     if (v[1] < .14) { v[1] = .14; n = Math.hypot(v[0], v[1], v[2]); v = [v[0] / n, v[1] / n, v[2] / n]; }
     L = v;
+  }
+  function aim(now, dt) {
+    // The camera eases to the view's own; in the sun's eye view it rides
+    // the sun from 9 to 3 in nine seconds, then starts again.
+    var V = scene.v.cam, ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
+    eye = null;
+    if (V.sun) {
+      var hour = still ? 12 : 9 + ((now - sceneAt) / 9000 % 1) * 6, s = solar(hour);
+      eye = s; eye.hour = hour;
+      ty = s.az > Math.PI ? s.az - 2 * Math.PI : s.az; tp = s.alt;
+      if (now - sceneAt < 1200) k = 1 - Math.exp(-dt * 3); else k = 1;
+    }
+    var moved = Math.abs(ty - cam.yaw) + Math.abs(tp - cam.pitch) + Math.abs(V.zoom - cam.zoom) + Math.abs(V.pivot - cam.pivot);
+    cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
+    cam.zoom += (V.zoom - cam.zoom) * k; cam.pivot += (V.pivot - cam.pivot) * k;
+    f = base * cam.zoom;
+    return moved > .0005;
   }
 
   // -- drawing ------------------------------------------------------------------------------------
@@ -314,12 +612,13 @@
   ];
   var WX = new Float32Array(8), WY = new Float32Array(8), WZ = new Float32Array(8);
   var SX = new Float32Array(8), SY = new Float32Array(8), SZ = new Float32Array(8), CZ = new Float32Array(8);
+  var grid = null, gstep = 0, U = [0, 0, 0], V2 = [0, 0, 0];
   function tri(x0, y0, z0, x1, y1, z1, x2, y2, z2, colour, tag, onlyTag) {
     var area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (area === 0) return;
     var minX = Math.max(0, Math.floor(Math.min(x0, x1, x2))), maxX = Math.min(W - 1, Math.ceil(Math.max(x0, x1, x2)));
     var minY = Math.max(0, Math.floor(Math.min(y0, y1, y2))), maxY = Math.min(H - 1, Math.ceil(Math.max(y0, y1, y2)));
-    var inv = 1 / area, x, y, a, b, c, z, k, qx, qy;
+    var inv = 1 / area, x, y, a, b, c, z, k, qx, qy, g = grid, uu, vv;
     for (y = minY; y <= maxY; y++) {
       qy = y + .5;
       for (x = minX; x <= maxX; x++) {
@@ -329,9 +628,16 @@
         c = 1 - a - b;
         if (a < 0 || b < 0 || c < 0) continue;
         k = y * W + x;
-        if (onlyTag) { if (mark[k] === onlyTag) px[k] = colour; continue; }
+        if (onlyTag) { if (mark[k] === onlyTag) { px[k] = darken(px[k]); mark[k] = 3; } continue; }
         z = a * z0 + b * z1 + c * z2;
-        if (z > depth[k]) { depth[k] = z; px[k] = colour; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; }
+        if (z > depth[k]) {
+          depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft;
+          if (g) {
+            uu = Math.min(g.nu - 1, Math.max(0, Math.floor((a * U[0] + b * U[1] + c * U[2]) * g.nu)));
+            vv = Math.min(g.nv - 1, Math.max(0, Math.floor((a * V2[0] + b * V2[1] + c * V2[2]) * g.nv)));
+            px[k] = BANDS[g.g[vv * g.nu + uu]][gstep];
+          } else px[k] = colour;
+        }
       }
     }
   }
@@ -344,21 +650,22 @@
     }
   }
   function project(X, Y, Z, out, k) {
-    var ct = Math.cos(yaw + spin), st = Math.sin(yaw + spin), ce = Math.cos(pitch), se = Math.sin(pitch);
-    var x1 = X * ct + Z * st, z1 = -X * st + Z * ct, y = Y - PIVOT;
+    var ct = Math.cos(cam.yaw), st = Math.sin(cam.yaw), ce = Math.cos(cam.pitch), se = Math.sin(cam.pitch);
+    var x1 = X * ct + Z * st, z1 = -X * st + Z * ct, y = Y - cam.pivot;
     var y2 = y * ce + z1 * se, z2 = -y * se + z1 * ce + D;
     out.x = cx + f * x1 / z2; out.y = cy - f * y2 / z2; out.z = 1 / z2; out.c = z2;
     if (k !== undefined) { SX[k] = out.x; SY[k] = out.y; SZ[k] = out.z; CZ[k] = z2; }
   }
   var P = {};
   function drawBox(s, tag) {
-    if (s.h[0] < .002 || s.h[1] < .002 || s.h[2] < .002) return;
+    var fl = s.b || s;
+    if (fl.hide || s.h[0] < .002 || s.h[1] < .002 || s.h[2] < .002) return;
     corners(s);
     var k, near = false;
     for (k = 0; k < 8; k++) { project(WX[k], WY[k], WZ[k], P, k); if (CZ[k] < .5) near = true; }
     if (near) return;
-    var cr = Math.cos(s.r), sr = Math.sin(s.r), ct = Math.cos(s.t), stt = Math.sin(s.t), ramp = M[s.m] || M.wall;
-    FACES.forEach(function (F) {
+    var cr = Math.cos(s.r), sr = Math.sin(s.r), ct = Math.cos(s.t), stt = Math.sin(s.t), ramp = M[s.m] || M.white;
+    FACES.forEach(function (F, fi) {
       var a = F.k[0], b = F.k[1], c = F.k[2], d = F.k[3];
       // seen from the front only
       if ((SX[b] - SX[a]) * (SY[c] - SY[a]) - (SX[c] - SX[a]) * (SY[b] - SY[a]) <= 0) return;
@@ -367,10 +674,14 @@
       var lit = wx * L[0] + ny * L[1] + wz * L[2];
       if (ny > .5) lit = Math.max(lit, .7);                        // a roof is in the sun whenever the sun is up
       var step = lit > .72 ? 0 : lit > .38 ? 1 : lit > .02 ? 2 : 3;
-      var colour = ramp[step];
-      face = (face + 1) & 0xffff || 1; faceSoft = s.m === 'slab' ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
+      var colour = fl.cut && ny > .5 ? INK : ramp[step];
+      face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
+      grid = fl.sun && fl.grids && fl.grids[fi] && !(fl.cut && ny > .5) ? fl.grids[fi] : null; gstep = Math.min(step, 2);
+      U[0] = 0; U[1] = 1; U[2] = 1; V2[0] = 0; V2[1] = 0; V2[2] = 1;
       tri(SX[a], SY[a], SZ[a], SX[b], SY[b], SZ[b], SX[c], SY[c], SZ[c], colour, tag);
+      U[0] = 0; U[1] = 1; U[2] = 0; V2[0] = 0; V2[1] = 1; V2[2] = 1;
       tri(SX[a], SY[a], SZ[a], SX[c], SY[c], SZ[c], SX[d], SY[d], SZ[d], colour, tag);
+      grid = null;
     });
   }
   function hull(pts) {
@@ -382,25 +693,28 @@
     return lo.slice(0, -1).concat(up.slice(0, -1));
   }
   function shadow(s) {
-    // The box's corners carried along the light onto the lawn, and the hull
-    // of them filled where the lawn shows.
-    if (s.h[0] < .002 || s.h[1] < .002 || s.h[2] < .002) return;
+    // The box's corners carried along the light onto the ground, and the
+    // hull of them darkening whatever takes shadow.
+    var fl = s.b || s;
+    if (fl.hide || fl.recv || s.h[0] < .002 || s.h[1] < .007 || s.h[2] < .002) return;
     corners(s);
     var pts = [], k, h, q = [];
     for (k = 0; k < 8; k++) { h = Math.max(0, WY[k]) / L[1]; pts.push([WX[k] - L[0] * h, WZ[k] - L[2] * h]); }
     pts = hull(pts);
     if (pts.length < 3) return;
     for (k = 0; k < pts.length; k++) { project(pts[k][0], 0, pts[k][1], P); q.push([P.x, P.y]); }
-    for (k = 1; k < q.length - 1; k++) tri(q[0][0], q[0][1], 0, q[k][0], q[k][1], 0, q[k + 1][0], q[k + 1][1], 0, SHADOW, 0, 1);
+    for (k = 1; k < q.length - 1; k++) tri(q[0][0], q[0][1], 0, q[k][0], q[k][1], 0, q[k + 1][0], q[k + 1][1], 0, 0, 0, 1);
   }
-  var SPARKS = [];
+  var SPARKS = [], cars = [];
   function paint() {
     if (!img) return;
     px.fill(BG); depth.fill(0); mark.fill(0); fid.fill(0); soft.fill(0); face = 0; faceSoft = 0;
     light();
-    drawBox(LAWN, 1);
-    slots.forEach(shadow);
-    slots.forEach(function (s) { drawBox(s, 2); });
+    drawBox(ground, 1);
+    slots.forEach(function (s) { if ((s.b || s).recv) drawBox(s, 1); });
+    if (!eye) { slots.forEach(shadow); cars.forEach(shadow); }
+    slots.forEach(function (s) { if (!(s.b || s).recv) drawBox(s, 2); });
+    cars.forEach(function (s) { drawBox(s, 2); });
     // The contours, as Archicad draws them: a black pixel wherever two faces
     // meet, or a face meets the ground or the white.
     var x, y, k, j;
@@ -435,42 +749,52 @@
     if (down && down.id === e.pointerId && (e.buttons || !fine)) {
       var dx = e.clientX - down.x, dy = e.clientY - down.y;
       down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
-      if (fine) { yaw += dx * .007; pitch = Math.min(1.15, Math.max(.12, pitch + dy * .004)); dirty = true; return; }
+      if (fine && !eye) { yaw += dx * .007; dirty = true; return; }
     }
     want = at(e); held = true; for (var n = 0; n < 4; n++) spark(want); dirty = true;
   });
   window.addEventListener('pointerup', function (e) {
-    if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) build(performance.now(), false);
+    if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) { show(view + 1, performance.now(), false); shownLevels = -1; }
     if (down && !fine) held = false;
     down = null; dirty = true;
   });
   canvas.addEventListener('pointerleave', function () { if (fine) held = false; });
   window.addEventListener('pointercancel', function () { down = null; if (!fine) held = false; });
+  Array.prototype.forEach.call(tabs, function (b, k) {
+    b.addEventListener('click', function () { lastUse = performance.now(); if (k !== view) { show(k, performance.now(), false); shownLevels = -1; } });
+  });
 
   // -- the frames ---------------------------------------------------------------------------
-  var last = 0, seen = true;
+  var last = 0, seen = true, lastGlint = 0, shownClock = '';
   function frame(now) {
     window.requestAnimationFrame(frame);
     var dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
     if (!seen || document.hidden) return;
     var target = held && want ? want : day(now), e = 1 - Math.exp(-dt * (held ? 14 : 3));
     if (Math.abs(target.x - sun.x) + Math.abs(target.y - sun.y) > .05) { sun.x += (target.x - sun.x) * e; sun.y += (target.y - sun.y) * e; dirty = true; }
+    if (aim(now, dt)) dirty = true;
+    if (eye) {
+      var hh = Math.floor(eye.hour), mm = Math.floor((eye.hour - hh) * 4) * 15, clock = hh + ':' + (mm < 10 ? '0' : '') + mm;
+      if (clock !== shownClock) { shownClock = clock; var b = readout && readout.querySelector('.clock b'); if (b) b.textContent = clock; }
+    }
     if (!still) {
-      if (!held && now - lastGlint > 110) { lastGlint = now; spark({ x: sun.x, y: sun.y, sunny: true }); spark({ x: sun.x, y: sun.y, sunny: true }); }
+      if (!held && !eye && now - lastGlint > 110) { lastGlint = now; spark({ x: sun.x, y: sun.y, sunny: true }); spark({ x: sun.x, y: sun.y, sunny: true }); }
       if (move(now, dt)) dirty = true;
-      if (!down) { spin += dt * .05; dirty = true; }
-      if (now - lastUse > 14000 && now - lastBuild > 14000) { build(now, false); lastBuild = now; }
+      if (!down && !eye) { spin += dt * .05; dirty = true; }
+      if (now - lastUse > 11000 && now - sceneAt > 11000) { show(view + 1, now, false); shownLevels = -1; }
       for (var j = SPARKS.length - 1; j >= 0; j--) { SPARKS[j].life -= dt; if (SPARKS[j].life <= 0) SPARKS.splice(j, 1); dirty = true; }
     }
+    cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];
+    if (cars.length) dirty = true;
+    schedule(now);
     if (dirty) { dirty = false; paint(); }
   }
-  var lastBuild = 0, lastGlint = 0;
   window.addEventListener('resize', size);
   if (window.ResizeObserver) new ResizeObserver(size).observe(canvas);
   if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(canvas);
   size();
   var start = performance.now();
-  build(start, true); lastBuild = start;
+  show(0, start, true);
   if (still) settle();
   var s0 = day(start); sun.x = s0.x; sun.y = s0.y;
   window.requestAnimationFrame(frame);

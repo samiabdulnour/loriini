@@ -8985,3 +8985,14 @@ that explicit. maybe just spark"*. The picture is on white with Archicad's
 black contours, the materials in the lorikeet's colours from the stylesheet,
 and the sun is no longer drawn: the pointer leaves a spark of coloured
 pixels, and the idle sun a glint of yellow ones.
+
+17 December 2026, revised again at Sami's ask: *"focus on actull outputs
+loriini can do? ... one click i see whole building with sun hour bands, for
+another click i see 3d plan ... sun eye view - camera moving in path of sun.
+site analysis ... cars and people moving, yeild showing calculations"*. The
+picture now cycles through five views of Loriini's work: solar access in
+sun-hour bands (21 June, 9 to 3, the bands' colours as the Archicad
+drawings use them), a 3D plan of one storey cut with its floors in bands, the
+sun's-eye view riding the sun, a site analysis with zones, streets, cars and
+people, and a yield that builds level by level beside its schedule. The yield
+numbers are illustrative, not a study. The pointer is still the sun.
