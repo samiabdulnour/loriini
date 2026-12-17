@@ -123,8 +123,8 @@
     lawn:  flat('#f4f5f1')
   };
   var INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
-  var SPARK = ['#ff8a1f', '#f0301e', '#6a1fb0', '#1846d6', '#2fd3ff', '#ffd21e', '#a8e000', '#12a84a'].map(rgba);
-  var SUNNY = ['#ffd21e', '#ff8a1f', '#ffe466'].map(rgba);
+  var SPARK = ['#ffd21e', '#ffe466', '#ffc21e', '#fff0a0'].map(rgba);   // the sun's yellows
+  var SUNNY = SPARK;
   // The program's sun-hours bands (draw.BANDS), each in four steps of the
   // pointer's light.
   var BAND = [[20, 27, 112], [52, 64, 188], [133, 144, 238], [79, 154, 30], [255, 224, 74], [255, 160, 30], [255, 90, 61]];
@@ -151,7 +151,7 @@
   }
   // -- the buildings: each a list of boxes {c: centre, h: half sizes, r: turn,
   //    t: tilt about the box's own x axis, m: material} on a lawn whose top is y 0 --
-  var F = .16;                                     // a storey
+  var F = .16, F_ = F;                                     // a storey
   function box(x, y, z, hx, hy, hz, m, r, t) { return { c: [x, y, z], h: [hx, hy, hz], m: m, r: r || 0, t: t || 0 }; }
   function slab(out, x, y, z, hx, hz, m) { out.push(box(x, y, z, hx, .012, hz, m || 'slab')); }
   function tree(out, x, z, s) {
@@ -265,7 +265,10 @@
     o.alt = o.wall === 'wall' ? pick(['brick', 'frame', 'slab']) : 'wall';
     var kinds = ['block', 'tower', 'stepped'];     // the ones with facades broad enough to colour
     // the trees well inside the lawn only: one on its edge floats in the white
-    return KINDS[pick(kinds)](o).filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
+    var out = KINDS[pick(kinds)](o).filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
+    // the walls of a storey or more take windows
+    out.forEach(function (b) { if (b.h[1] * 2 > F * .6 && ['green', 'earth', 'slab', 'white'].indexOf(b.m) < 0 && (b.m !== 'glass' || b.h[1] > F * .45) && !b.t) b.win = true; });
+    return out;
   }
   function lawn(m) { var b = box(0, -.03, 0, 1.35, .03, 1.15, m || 'lawn'); b.recv = true; return b; }
 
@@ -328,7 +331,7 @@
     suneye: {
       name: 'Sun’s eye',
       title: 'Sun’s eye view · riding the sun from 9 am to 3 pm',
-      cam: { pitch: .5, zoom: 1, pivot: .5, sun: true },
+      cam: { pitch: .5, zoom: .85, pivot: .55, sun: true },
       make: function () {
         var out = building();
         out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
@@ -350,7 +353,7 @@
           if (i === 1 && j === 1) {
             out.push(flatbox(x0, z0, bw - .02, bd - .02, 'zoneR'));
             [[0, -bd + .03, bw - .03, .006], [0, bd - .03, bw - .03, .006], [-bw + .03, 0, .006, bd - .03], [bw - .03, 0, .006, bd - .03]].forEach(function (l) { out.push(flatbox(x0 + l[0], z0 + l[1], l[2], l[3], 'site', .01)); });
-            var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); out.push(p);
+            var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); p.win = true; out.push(p);
             out.push(box(x0, n * F + .02, z0, bw * .64, .02, bd * .57, 'roof'));
             continue;
           }
@@ -360,7 +363,7 @@
           var lots = ri(2, 3), lw = (bw * 2 - .08) / lots;
           for (k = 0; k < lots; k++) {
             var h = (zone === 'zoneB' ? ri(3, 6) : ri(1, 3)) * F, lx = x0 - bw + .04 + lw * (k + .5);
-            var b = box(lx, h / 2, z0 + rand(-.04, .04), lw / 2 - .025, h / 2, bd - rand(.06, .12), 'white'); out.push(b);
+            var b = box(lx, h / 2, z0 + rand(-.04, .04), lw / 2 - .025, h / 2, bd - rand(.06, .12), 'white'); b.win = true; out.push(b);
           }
         }
         return { boxes: out, ground: lawn(), traffic: true };
@@ -369,16 +372,16 @@
     yield: {
       name: 'Yield',
       title: 'Yield · gross floor area, level by level',
-      cam: { pitch: .42, zoom: 1, pivot: .6 },
+      cam: { pitch: .38, zoom: .95, pivot: .8 },
       make: function () {
-        var out = [], levels = [], pod = ri(2, 3), tow = ri(5, 8), pw = rand(.8, .95), pd = rand(.48, .56), tw = rand(.38, .48), td = rand(.3, .36), k;
+        var out = [], levels = [], pod = ri(2, 3), tow = ri(7, 9), pw = rand(.75, .85), pd = rand(.42, .48), tw = rand(.32, .38), td = rand(.22, .26), k;
         var colours = ['roof', 'wall', 'brick', 'tile', 'frame', 'glass', 'green'];
         [[0, -.75, 1.05, .006], [0, .75, 1.05, .006], [-1.05, 0, .006, .75], [1.05, 0, .006, .75]].forEach(function (l) { out.push(flatbox(l[0], l[1], l[2], l[3], 'site', .01)); });
         for (k = 0; k < pod + tow; k++) {
-          var hx = k < pod ? pw : tw, hz = k < pod ? pd : td, b = box(k < pod ? 0 : -.2, k * F + F * .46, 0, hx, F * .46, hz, colours[k % colours.length]);
-          b.level = k; out.push(b); levels.push(b);
+          var hx = k < pod ? pw : tw, hz = k < pod ? pd : td, b = box(k < pod ? 0 : -.25, k * F + F * .46, k < pod ? 0 : -.08, hx, F * .46, hz, colours[k % colours.length]);
+          b.level = k; b.win = 'pale'; out.push(b); levels.push(b);
           var before = out.length;
-          slab(out, k < pod ? 0 : -.2, (k + 1) * F - .006, 0, hx + .01, hz + .01);
+          slab(out, k < pod ? 0 : -.25, (k + 1) * F - .006, k < pod ? 0 : -.08, hx + .01, hz + .01);
           for (var j = before; j < out.length; j++) out[j].level = k + .6;
         }
         tree(out, .95, .45, .2); tree(out, -.95, .5, .16);
@@ -508,7 +511,7 @@
   function size() {
     var r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    PXL = r.width >= 900 ? 4 : 3;
+    PXL = r.width >= 900 ? 3 : 2;
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
     canvas.width = W; canvas.height = H;
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
@@ -564,6 +567,15 @@
   ];
   var WX = new Float32Array(8), WY = new Float32Array(8), WZ = new Float32Array(8);
   var SX = new Float32Array(8), SY = new Float32Array(8), SZ = new Float32Array(8), CZ = new Float32Array(8);
+  // Windows, drawn into a wall's face: a grid of storeys and bays over the
+  // face, each cell's middle in glass. WU and WV count the cells along the
+  // face's two edges; WT is which of its two triangles is drawn.
+  var WU = 0, WV = 0, WT = 0, WVERT = 0, WINC = 0;
+  function windowAt(a, b, c) {
+    var u = WT ? b : b + c, v = WT ? b + c : c, fu = u * WU % 1, fv = v * WV % 1;
+    var fs = WVERT ? fu : fv, fb = WVERT ? fv : fu;           // across the storey, across the bay
+    return fs > .26 && fs < .8 && fb > .2 && fb < .8;
+  }
   function tri(x0, y0, z0, x1, y1, z1, x2, y2, z2, colour, tag, onlyTag) {
     var area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (area === 0) return;
@@ -583,7 +595,7 @@
         z = a * z0 + b * z1 + c * z2;
         if (z > depth[k]) {
           depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; kind[k] = rkind;
-          px[k] = colour;
+          px[k] = WU && windowAt(a, b, c) ? WINC : colour;
         }
       }
     }
@@ -624,8 +636,16 @@
       var colour = fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
       face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
       rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? 2 : 0) : 0;
-      tri(SX[a], SY[a], SZ[a], SX[b], SY[b], SZ[b], SX[c], SY[c], SZ[c], colour, tag);
-      tri(SX[a], SY[a], SZ[a], SX[c], SY[c], SZ[c], SX[d], SY[d], SZ[d], colour, tag);
+      WU = 0;
+      if (fl.win && Math.abs(ny) < .5) {
+        var lu = Math.hypot(WX[b] - WX[a], WY[b] - WY[a], WZ[b] - WZ[a]), lv = Math.hypot(WX[d] - WX[a], WY[d] - WY[a], WZ[d] - WZ[a]);
+        WVERT = Math.abs(WY[b] - WY[a]) > Math.abs(WY[d] - WY[a]) ? 1 : 0;
+        WU = Math.max(1, Math.round(lu / (WVERT ? F_ : .13))); WV = Math.max(1, Math.round(lv / (WVERT ? .13 : F_)));
+        WINC = fl.win === 'pale' ? M.white[Math.min(step, 1)] : M.glass[Math.min(step + 1, 3)];
+      }
+      WT = 0; tri(SX[a], SY[a], SZ[a], SX[b], SY[b], SZ[b], SX[c], SY[c], SZ[c], colour, tag);
+      WT = 1; tri(SX[a], SY[a], SZ[a], SX[c], SY[c], SZ[c], SX[d], SY[d], SZ[d], colour, tag);
+      WU = 0;
     });
   }
   function hull(pts) {
@@ -707,7 +727,7 @@
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
   function spark(p) {
     if (still) return;
-    SPARKS.push({ x: Math.round(p.x + rand(-9, 9)), y: Math.round(p.y + rand(-9, 9)), life: rand(.3, .9), c: pick(p.sunny ? SUNNY : SPARK) });
+    SPARKS.push({ x: Math.round(p.x + rand(-9, 9) * 4 / PXL), y: Math.round(p.y + rand(-9, 9) * 4 / PXL), life: rand(.3, .9), c: pick(p.sunny ? SUNNY : SPARK) });
     if (SPARKS.length > 220) SPARKS.shift();
   }
   canvas.addEventListener('pointerdown', function (e) {

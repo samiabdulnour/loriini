@@ -9004,3 +9004,10 @@ worked out ahead any more: faces take their band from the pointer's sun,
 the lawn's bands are the shadows of six suns either side of it, the plan's
 floor is yellow in sun and blue in shade, and the other views' shadows are
 blue.
+
+Then: *"make sparks yellow, like the sun and give the buildings and graphics
+little more clarity"*, *"this does not struct as a resi building"*, and the
+yield *"out of proportion"*. The spark is the sun's yellows; the pixels are
+finer (three screen pixels a pixel, two on a phone); walls carry windows by
+storey and bay, the city's blocks too; the yield's tower is slimmer over a
+deeper podium.

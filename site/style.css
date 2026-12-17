@@ -204,4 +204,6 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   .picture .views { gap: 9px; }
   .picture .views button { white-space: nowrap; font-size: 12px; }
   .picture .readout .schedule tbody { display: none; }
+  .picture .readout .schedule { font-size: 12px; }
+  .picture .readout .schedule td { padding-right: 8px; }
 }
