@@ -9011,3 +9011,9 @@ yield *"out of proportion"*. The spark is the sun's yellows; the pixels are
 finer (three screen pixels a pixel, two on a phone); walls carry windows by
 storey and bay, the city's blocks too; the yield's tower is slimmer over a
 deeper podium.
+
+Then: *"i was not taling about windows but building form ... does not look like
+a classic residental buildings in sydney"*. The buildings are now Sydney's
+forms: an ADG mid-rise with north balconies and a set-back top floor, a
+podium and tower, a 1960s brick walk-up with a pitched tiled roof, and a row
+of Paddington terraces.
