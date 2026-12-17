@@ -94,6 +94,7 @@ __all__ = [
     "Tiling",
     "book_entries",
     "choose_master",
+    "clear_of_title_block",
     "clone_into_view_folder",
     "file_under_subset",
     "find_subset",
@@ -109,6 +110,7 @@ __all__ = [
     "subset_paths",
     "subset_sheets",
     "tile_positions",
+    "title_block_strips",
     "update_drawings",
     "view_extents",
 ]
@@ -174,10 +176,19 @@ class LayoutSheet:
     top_mm: float = 0.0
     right_mm: float = 0.0
     bottom_mm: float = 0.0
+    title_block_measured: bool = False
+    """Whether the margins already keep clear of the master's own title block,
+    measured off the master (``clear_of_title_block``). Without that measure
+    the studies keep the right-hand strip the practice's own DA masters
+    carry, ``TITLE_BLOCK_MM``; with it, they keep nothing more."""
 
     @property
     def usable(self) -> tuple[float, float, float, float]:
-        """``(x, y, width, height)`` of the area inside the margins."""
+        """``(x, y, width, height)`` of the area inside the margins.
+
+        ``y`` is the top margin, for the callers that measure down from the
+        top. A layout's own coordinates run up from the bottom-left, so where
+        a drawing goes is measured from ``bottom_mm``."""
         width = max(self.width_mm - self.left_mm - self.right_mm, 1.0)
         height = max(self.height_mm - self.top_mm - self.bottom_mm, 1.0)
         return self.left_mm, self.top_mm, width, height
@@ -193,7 +204,8 @@ class LayoutSheet:
         """
         if count <= 0:
             return []
-        x0, y0, width, height = self.usable
+        x0, _, width, height = self.usable
+        y0 = self.bottom_mm
         columns = max(1, math.ceil(math.sqrt(count * width / height)))
         rows = max(1, math.ceil(count / columns))
         cell_w, cell_h = width / columns, height / rows
@@ -314,6 +326,136 @@ def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[Layo
     if sheet.width_mm <= 0 or sheet.height_mm <= 0:
         return DEFAULT_SHEET, True
     return sheet, False
+
+
+#: How near the edge of the drawable page a master's drawing has to stand to
+#: be taken as a strip along it -- a title block, a scale bar on it -- in mm.
+TITLE_BLOCK_EDGE_MM = 10.0
+#: What is kept between the title block and the nearest plan, in mm.
+TITLE_BLOCK_GAP_MM = 6.0
+
+
+def title_block_strips(
+    sheet: LayoutSheet, boxes: Sequence[tuple[float, float, float, float]]
+) -> tuple[float, float, float, float]:
+    """``(left, top, right, bottom)``: how far in from each margin the master's
+    own drawings reach, in mm -- the strip every sheet on it has to keep clear.
+
+    ``boxes`` are the master's drawings, ``(x_min, y_min, x_max, y_max)`` in mm
+    up from the page's bottom-left. A box across half the page or more and
+    standing on an edge is a strip along that edge: the A1 title block along
+    the foot of the sample's master, or the column down the right of the
+    practice's DA masters. A smaller box standing on a strip already found --
+    the scale bar on top of the title block -- widens it. Anything else on
+    the master, and a "strip" deeper than two fifths of the page, which is a
+    border round the whole sheet and not a title block, is not kept clear.
+    """
+    left0, right0 = sheet.left_mm, sheet.width_mm - sheet.right_mm
+    bottom0, top0 = sheet.bottom_mm, sheet.height_mm - sheet.top_mm
+    wide, high = max(right0 - left0, 1.0), max(top0 - bottom0, 1.0)
+    edge = TITLE_BLOCK_EDGE_MM
+    on_page = [
+        (x0, y0, x1, y1)
+        for x0, y0, x1, y1 in boxes
+        if x1 > left0 and x0 < right0 and y1 > bottom0 and y0 < top0 and x1 > x0 and y1 > y0
+    ]
+    left = top = right = bottom = 0.0
+    for x0, y0, x1, y1 in on_page:
+        if x1 - x0 >= 0.5 * wide:
+            if y0 - bottom0 <= edge:
+                bottom = max(bottom, y1 - bottom0)
+            elif top0 - y1 <= edge:
+                top = max(top, top0 - y0)
+        if y1 - y0 >= 0.5 * high:
+            if right0 - x1 <= edge:
+                right = max(right, right0 - x0)
+            elif x0 - left0 <= edge:
+                left = max(left, x1 - left0)
+    # What stands on a strip widens it, a few times over for a stack.
+    near = 3.0
+    for _ in range(3):
+        for x0, y0, x1, y1 in on_page:
+            small_across = x1 - x0 < 0.5 * wide
+            small_up = y1 - y0 < 0.5 * high
+            if bottom and small_across and y0 <= bottom0 + bottom + near and y1 > bottom0 + bottom:
+                bottom = y1 - bottom0
+            if top and small_across and y1 >= top0 - top - near and y0 < top0 - top:
+                top = top0 - y0
+            if right and small_up and x1 >= right0 - right - near and x0 < right0 - right:
+                right = right0 - x0
+            if left and small_up and x0 <= left0 + left + near and x1 > left0 + left:
+                left = x1 - left0
+
+    def kept(depth: float, across: float) -> float:
+        if depth <= 0.0 or depth > 0.4 * across:
+            return 0.0
+        return depth + TITLE_BLOCK_GAP_MM
+
+    return kept(left, wide), kept(top, high), kept(right, wide), kept(bottom, high)
+
+
+def clear_of_title_block(
+    connection: ArchicadConnection, sheet: LayoutSheet, master_item: str
+) -> LayoutSheet:
+    """The sheet with its margins taken in past the master's title block.
+
+    Measured, not assumed. The studies kept a 115 mm strip down the right,
+    which is where the practice's DA masters put the title block -- and on a
+    master with the block along the foot, as the A1 of the promo sample has,
+    every sheet's bottom row of plans was dealt over it (17 December 2026).
+    The master's own drawings say where it is: ``Loriini.GetDrawings`` reads
+    a master as it reads any layout.
+
+    The sheet as it was, unmarked, when the master will not say -- the add-on
+    is too old, or the title block is not a Drawing -- so the strip the
+    studies have always kept still stands.
+    """
+    if not master_item:
+        return sheet
+    try:
+        answer = connection.run_tapir(
+            "GetDatabaseIdFromNavigatorItemId",
+            {"navigatorItemIds": [{"navigatorItemId": {"guid": master_item}}]},
+        )
+        databases = answer.get("databases") if isinstance(answer, dict) else None
+        database = (
+            ((databases[0] or {}).get("databaseId") or {}).get("guid")
+            if isinstance(databases, list) and databases
+            else None
+        )
+        if not database:
+            return sheet
+        found = connection.run_loriini("GetDrawings", {"layoutDatabaseId": {"guid": database}})
+    except ArchicadError:
+        return sheet
+    rows = found.get("drawings") if isinstance(found, dict) else None
+    boxes: list[tuple[float, float, float, float]] = []
+    for row in rows if isinstance(rows, list) else ():
+        bounds = row.get("bounds") if isinstance(row, dict) else None
+        if not isinstance(bounds, dict):
+            continue
+        try:
+            boxes.append(
+                (
+                    float(bounds["xMin"]) * MM_PER_M,
+                    float(bounds["yMin"]) * MM_PER_M,
+                    float(bounds["xMax"]) * MM_PER_M,
+                    float(bounds["yMax"]) * MM_PER_M,
+                )
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+    left, top, right, bottom = title_block_strips(sheet, boxes)
+    if not (left or top or right or bottom):
+        return sheet
+    return replace(
+        sheet,
+        left_mm=sheet.left_mm + left,
+        top_mm=sheet.top_mm + top,
+        right_mm=sheet.right_mm + right,
+        bottom_mm=sheet.bottom_mm + bottom,
+        title_block_measured=True,
+    )
 
 
 def master_layouts(connection: ArchicadConnection) -> tuple[NavigatorItem, ...]:
@@ -472,8 +614,15 @@ def layout_from_views(
     master_layout: str | None = None,
     cells: int | None = None,
     keep_clear_mm: float = 0.0,
+    measure_title_block: bool = False,
 ) -> LayoutReport:
     """Put one Drawing per given View onto a new Layout.
+
+    With ``measure_title_block`` the sheet is cleared of the master's own
+    title block where the master shows it (``clear_of_title_block``), and the
+    report's ``sheet`` says so. Asked for by the sheets that place their
+    plans from that sheet afterwards -- the solar analysis's -- and left off
+    for the rest, which keep a title block strip of their own.
 
     ``views`` is ``(navigator id, drawing name)``, already made and already
     pinned to whatever layer combination the sheet is supposed to show. That
@@ -499,6 +648,8 @@ def layout_from_views(
     existing = _layout_named(connection, layout_name)
     layout = existing if existing is not None else _create_layout(connection, layout_name, master)
     sheet, assumed = layout_sheet(connection, layout)
+    if measure_title_block and not assumed:
+        sheet = clear_of_title_block(connection, sheet, master.identifier)
     dealt = replace(sheet, right_mm=sheet.right_mm + keep_clear_mm) if keep_clear_mm else sheet
 
     # The drawing's size on the sheet is its view's extent at the drawing's
@@ -794,8 +945,12 @@ def tile_positions(
     """
     if count <= 0:
         return Tiling([], 0, 0)
-    left_mm, top_mm, wide_mm, high_mm = sheet.usable
-    x0, y0 = left_mm / MM_PER_M, top_mm / MM_PER_M
+    left_mm, _, wide_mm, high_mm = sheet.usable
+    # Up from the bottom margin, as a layout's y runs. The top margin stood
+    # here, which is the same number only on a page whose two margins match:
+    # with the title block along the foot of the master taken into the bottom
+    # margin, the plans were dealt over it (the promo sample, 17 December 2026).
+    x0, y0 = left_mm / MM_PER_M, sheet.bottom_mm / MM_PER_M
     usable_w, usable_h = wide_mm / MM_PER_M, high_mm / MM_PER_M
     width, height = max(tile_m[0], 1e-6) + gap_m, max(tile_m[1], 1e-6) + gap_m
 

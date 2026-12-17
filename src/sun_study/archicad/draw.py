@@ -59,6 +59,7 @@ __all__ = [
     "COLOUR_KEY",
     "DEFAULT_BANDS",
     "INDISTINGUISHABLE_RGB",
+    "LEGEND_CLEAR_M",
     "SUN_RGB",
     "BandStyle",
     "DrawReport",
@@ -991,13 +992,25 @@ def _legend_origin(zones: Sequence[ArchicadZone]) -> tuple[float, float]:
 
     Beats a fixed coordinate, which would sit in the middle of one project and
     a kilometre off the sheet in the next.
+
+    And clear of the sheets: every study view frames the apartments with a
+    margin of 8 to 10 m, and the key 5 m off them stood half inside that
+    frame, cut off at the drawing's edge beside the table that already says
+    the same (the promo sample, 17 December 2026). ``LEGEND_CLEAR_M`` puts it
+    beyond the frame; the plan in the model keeps it.
     """
     corners = [point for zone in zones for point in zone.outline]
     if not corners:
         return (0.0, 0.0)
     right = max(x for x, _ in corners)
     top = max(y for _, y in corners)
-    return (right + 5.0, top)
+    return (right + LEGEND_CLEAR_M, top)
+
+
+#: How far right of the apartments the key in the model starts, in metres:
+#: past the widest margin a study view frames them with (``assessed_extent``,
+#: 10 m), so no sheet shows a piece of it.
+LEGEND_CLEAR_M = 12.0
 
 
 #: Where a hatch request carries the colour it should be drawn in. Not a field

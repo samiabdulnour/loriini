@@ -46,6 +46,7 @@ import numpy.typing as npt
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
 from sun_study.archicad.draw import (
     DRAWING_MINIMUM_TAPIR_VERSION,
+    LEGEND_CLEAR_M,
     SUN_RGB,
     BandStyle,
     LayerState,
@@ -693,11 +694,14 @@ def _layer_for(connection: ArchicadConnection, name: str, paper: PaperSink | Non
 
 
 def _legend_origin(zones: Any) -> tuple[float, float]:
-    """Just clear of the apartments, so the key does not land on the plan."""
+    """Clear of the apartments, so the key does not land on the plan -- and
+    clear of the sheets' frames too, which take a margin of up to 10 m round
+    them: 4 m off, the key stood half inside every communal plan on the
+    promo sample's sheets, cut at the edge (17 December 2026)."""
     outlines = [point for zone in zones for point in zone.outline]
     if not outlines:
         return (0.0, 0.0)
-    return (max(x for x, _ in outlines) + 4.0, max(y for _, y in outlines))
+    return (max(x for x, _ in outlines) + LEGEND_CLEAR_M, max(y for _, y in outlines))
 
 
 @dataclass(frozen=True)

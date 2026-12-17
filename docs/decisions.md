@@ -8954,3 +8954,74 @@ table, since the same index can be another colour in another, and
 `shadows` takes the window's pen set (`--pen-set`), which its views pin.
 The documents' every-hour drawing, from Archicad 27, is built by the same
 call and is covered by it.
+
+### D245 — The solar analysis sheets keep clear of a title block along the foot, and keep their plans in their frames when shrunk
+
+Found filming the Solar analysis on the promo sample, 17 Dec 2026, Archicad
+26, with the installed build. Its A1 master has the title block along the
+foot of the page (30–826 x 15–51 mm, a scale bar on it to 58 mm). The
+studies kept a 115 mm strip down the right, which is where the practice's
+own DA masters put it, and nothing at the foot.
+
+**The title block is measured off the master.** `clear_of_title_block`
+reads the master's own drawings (`GetDrawings` on the master's database),
+takes a box across half the page or more standing on an edge as a strip
+along that edge, widens it by what stands on it (the scale bar), and moves
+that margin in past it with a 6 mm gap. The sheet is then marked
+`title_block_measured`, and the 115 mm right strip is no longer kept as
+well. A master that will not say keeps the old strip. Read once, where the
+layout is made, and carried in `LayoutReport.sheet` to every pass after it.
+Only for the solar analysis's sheets (`measure_title_block`): the shadow
+diagram, the sun views, the site analysis and the yield keep their own
+strips, filmed and accepted as they are (D240-D244).
+
+**Plans dealt up from the bottom margin.** `tile_positions` measured the
+block from the *top* margin while a layout's y runs up from the bottom:
+the same number on a page whose margins match, and not once the bottom
+one holds the title block — every sheet's lowest row stood over it (A506,
+A508).
+
+**Plans shrunk to fit stay in their frames.** The communal hours at 1:300,
+four to a sheet, did not fit an A1 and were set to 87%. A Drawing shrinks
+about its anchor while its clip frame keeps its rectangle on the paper,
+and these were anchored by a corner of the whole storey: each frame stood
+over 60 m of empty site and the sheets printed blank (A512, A513).
+`place_by_origin`, factored out of the route that lays a study on paper
+(`lay_study_on_sheet`), places every
+plan by the project origin with its frame drawn as the zoom box at the
+size it now has, so where the building lands is known by construction and
+nothing waits on a save to be measured. Every study sheet with a known
+extent now goes this way; the save-and-measure pass is left for the rest.
+
+**The apartments sheet has views of its own.** A505 was made from clones
+of the storeys, showing whatever the plan window showed — on Archicad 26
+nothing: five empty frames, their titles strung across the page. It is now
+made as the study sheets are: a view per storey pinned to a combination
+showing the fills over the plan combination, placed by the origin, with the
+bands as a table beside them — how many apartments in each, top band
+first, the count the ADG's targets are stated in (`TableRow.count`).
+
+**Labels shrink with their plans.** On paper a label kept its 2.5 mm on a
+plan shrunk to 25%, and the 136 labels of a storey stood on each other.
+A label is now its height times the drawing's magnification, so it stays
+the size of its flat; under 0.5 mm it is left off and the report says how
+many. Ten storeys at 1:200 on an A1 come to 30%, labels to 0.75 mm.
+
+**The tables fit their column, and the summaries their page.** A table in
+the legend column shrinks its rows, swatches and spacing together until
+the widest line fits the 95 mm column, and its title on its own: at 4.5 mm
+the communal title ran 150 mm, off the page (A513). The statistics sheets
+start under the top margin and close their lines up to stay above the
+measured title block: from a fixed 240 mm up, 25 lines ran off the foot
+(A514).
+
+**The keys in the model stand clear of the sheets.** The banded plan's key
+5 m off the apartments, and the communal key 4 m off, stood half inside
+every view framed 10 m round them. Both now start 12 m off
+(`LEGEND_CLEAR_M`); the sheets carry the same key as a table.
+
+**Apartments are named by whichever Zone name tells them apart.** The
+report listed all 136 of the sample's flats as "Zone-01": it named each by
+the Zone's element ID, which the sample leaves at its default, while the
+flat's identifier is in the Zone's name. `apartment_names` uses the field
+with more distinct values among the apartments, the ID where they tie.

@@ -12,6 +12,7 @@ golden-file test does.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,7 +34,7 @@ from sun_study.core.occlusion import Occluder
 from sun_study.core.patches import Rectangle, merge_lit_cells
 from sun_study.core.sampling import SamplePoints
 from sun_study.core.solar import assessment_times, solar_position
-from sun_study.ingest.ifc import IfcModel, read_model
+from sun_study.ingest.ifc import IfcElement, IfcModel, read_model
 from sun_study.ingest.scene import (
     MassingConfig,
     MassingScene,
@@ -266,6 +267,33 @@ def _durations(
     )
 
 
+def apartment_names(
+    elements: Sequence[IfcElement], apartment_ids: Collection[str]
+) -> dict[str, str]:
+    """What each apartment is called in the report: whichever of its Zone's
+    two names tells the apartments apart.
+
+    Archicad exports a Zone's element ID as its ``Name`` and the Zone's own
+    name as its ``LongName``. Which of the two a practice keeps the flat's
+    identifier in varies: one numbers the flats in the ID, "A.401", and names
+    them by type, "2 BED"; the promo sample leaves every ID at "Zone-01" and
+    names each Zone after its flat, "A212". The ID alone listed all 136 of the
+    sample's flats as "Zone-01" (17 December 2026). So the field with more
+    distinct values among the apartments is used -- the ID where they tie, as
+    before -- and a flat with nothing in it takes the other one, then its GUID.
+    """
+    wanted = set(apartment_ids)
+    zones = [element for element in elements if element.global_id in wanted]
+    ids = [element.name.strip() for element in zones]
+    longs = [(element.long_name or "").strip() for element in zones]
+    by_long = len({one for one in longs if one}) > len({one for one in ids if one})
+    named: dict[str, str] = {}
+    for element, id_name, long_name in zip(zones, ids, longs, strict=True):
+        first, second = (long_name, id_name) if by_long else (id_name, long_name)
+        named[element.global_id] = first or second or element.global_id
+    return named
+
+
 def run_assessment(
     ifc_path: str | Path,
     *,
@@ -337,7 +365,7 @@ def run_assessment(
     living_cumulative, living_continuous = living.cumulative, living.continuous
     open_cumulative, open_continuous = open_space.cumulative, open_space.continuous
 
-    names = {element.global_id: element.name for element in model.elements}
+    names = apartment_names(model.elements, living_cumulative)
     measurements = [
         ApartmentMeasurement(
             apartment_id=apartment_id,

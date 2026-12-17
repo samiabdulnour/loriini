@@ -34,8 +34,10 @@ from sun_study.archicad.layout import LayoutSheet, Tiling, tile_positions
 from sun_study.archicad.paper import PaperFrame, StudyElements, onto_paper
 
 __all__ = [
+    "LABEL_FLOOR_MM",
     "TITLE_BLOCK_MM",
     "DrawingPlacement",
+    "OriginLayout",
     "PaperReport",
     "SheetReport",
     "TableRow",
@@ -45,6 +47,7 @@ __all__ = [
     "lay_study_on_sheet",
     "legend_place",
     "measure_drawings",
+    "place_by_origin",
     "straighten_and_tile",
 ]
 
@@ -425,6 +428,18 @@ class TableRow:
     heading: bool = False
     """A line that names the drawing the rows under it belong to, on a
     sheet carrying several drawings' figures: the label alone, no numbers."""
+    count: int | None = None
+    """How many of something the row stands for -- apartments in a band of
+    hours -- printed in place of the area, with ``share`` their share."""
+    unit: str = "apartments"
+    """What ``count`` counts."""
+
+    @property
+    def figures(self) -> str:
+        """The row's numbers as the table prints them after its label."""
+        if self.count is not None:
+            return f"{self.count:5d} {self.unit}   {self.share:6.1%}"
+        return f"{self.area_m2:9.1f} m²   {self.share:6.1%}"
 
 
 #: Archicad takes a Text's height in the database's own length unit, which on
@@ -447,6 +462,7 @@ def draw_statistics(
     step_m: float = 0.011,
     left_m: float = 0.030,
     top_m: float = 0.240,
+    sheet: LayoutSheet | None = None,
 ) -> int:
     """Write a sheet of label-and-number lines. Returns the lines written.
 
@@ -462,7 +478,23 @@ def draw_statistics(
 
     The layout is cleared first. Everything on a study sheet is this tool's
     own, and a rerun that appended would print the new numbers over the old.
+
+    Given the ``sheet``, the lines start under its top margin and keep above
+    its bottom one -- the title block, where that was measured -- closing up
+    when there are more of them than fit. From a fixed 240 mm up, the
+    communal sheet's 25 lines ran down through the title block and off the
+    foot of the page (A514 on the promo sample, 17 December 2026).
     """
+    if sheet is not None:
+        left_mm, _, _, high_mm = sheet.usable
+        left_m = (left_mm + 10.0) * MM
+        top_m = (sheet.bottom_mm + high_mm - 15.0) * MM - step_m * 2
+        floor_m = (sheet.bottom_mm + 5.0) * MM
+        lines = max(len(rows), 1)
+        if top_m - (lines - 1) * step_m < floor_m:
+            fitted = max(top_m - floor_m, 0.0) / max(lines - 1, 1)
+            height_mm *= fitted / step_m
+            step_m = fitted
     activate(connection, layout_database_id, "Layout")
     for kind in ("Text", "Hatch"):
         found = connection.run_tapir("GetElementsByType", {"elementType": kind})
@@ -543,11 +575,32 @@ def draw_table(
                 connection.run_tapir("DeleteElements", {"elements": elements})
         placements = measure_drawings(connection, layout_database_id)
 
+    title_mm = height_mm * 1.3
     if at is not None:
         # One place on every sheet, chosen by the caller from the page and not
         # from the drawings: a legend that follows the plan is somewhere else
         # on each sheet of a set, and a reader has to find it each time.
         left, top = at
+        # And inside its column. At 4.5 mm the communal title ran some 150 mm
+        # from the column's left edge, past the page's (A513 on the promo
+        # sample, 17 December 2026). The rows shrink together, swatches and
+        # spacing with them, and the title on its own.
+        room_mm = LEGEND_COLUMN_MM - LEGEND_GAP_MM
+        widest = max(
+            (
+                _text_width_mm(f"{row.label:<10} {row.figures}", height_mm) + swatch_m * 1.6 / MM
+                for row in rows
+                if not row.heading
+            ),
+            default=0.0,
+        )
+        headings = max(
+            (_text_width_mm(row.label, height_mm * 1.15) for row in rows if row.heading),
+            default=0.0,
+        )
+        shrink = min(1.0, room_mm / max(widest, headings, 1e-6))
+        height_mm, swatch_m, step_m = height_mm * shrink, swatch_m * shrink, step_m * shrink
+        title_mm = min(title_mm, room_mm / max(_text_width_mm(title, 1.0), 1e-6))
     elif not placements:
         left, top = 0.02, 0.20
     elif beside:
@@ -567,7 +620,7 @@ def draw_table(
         {
             "coordinate": {"x": left, "y": top + step_m * 1.6, "z": 0.0},
             "text": title,
-            "height": height_mm * 1.3 * MM,
+            "height": title_mm * MM,
             "justification": "Left",
         }
     ]
@@ -602,7 +655,7 @@ def draw_table(
         texts.append(
             {
                 "coordinate": {"x": left + swatch_m * 1.6, "y": bottom, "z": 0.0},
-                "text": f"{row.label:<10} {row.area_m2:9.1f} m²   {row.share:6.1%}",
+                "text": f"{row.label:<10} {row.figures}",
                 "height": height_mm * MM,
                 "justification": "Left",
             }
@@ -630,14 +683,31 @@ LEGEND_COLUMN_MM = 95.0
 LEGEND_DROP_MM = 45.0
 
 
+#: What is kept between the legend column's text and the edge of the page's
+#: drawable area, in mm.
+LEGEND_GAP_MM = 5.0
+
+#: How wide a character of the sheets' text runs, as a share of its height:
+#: Arial's capitals and figures, which is what a table holds most of.
+CHARACTER_WIDTH = 0.62
+
+
+def _text_width_mm(text: str, height_mm: float) -> float:
+    """About how wide a single line of ``text`` prints at ``height_mm``."""
+    return len(text) * CHARACTER_WIDTH * height_mm
+
+
 def legend_place(sheet: LayoutSheet, title_block_mm: float = TITLE_BLOCK_MM) -> tuple[float, float]:
     """Where the legend's top-left corner goes, in metres up from bottom-left.
 
     Top right, in the column beside the title block: the same spot on every
     sheet of every study, which is the point of choosing it from the page.
+    On a sheet whose margins were measured clear of the master's title block
+    the column is simply the right of what is left.
     """
     left, top, width, _ = sheet.usable
-    x = left + width - title_block_mm - LEGEND_COLUMN_MM
+    beside = 0.0 if sheet.title_block_measured else title_block_mm
+    x = left + width - beside - LEGEND_COLUMN_MM
     y = sheet.height_mm - top - LEGEND_DROP_MM
     return (max(x, left) / 1000.0, y / 1000.0)
 
@@ -654,6 +724,9 @@ class PaperReport:
     """Drawings the layout should hold by name and does not."""
     ratio: float = 1.0
     ratio_refused: bool = False
+    labels_left_off: int = 0
+    """Labels not drawn because, shrunk with their plans, they would print
+    under ``LABEL_FLOOR_MM``. The sheet's table carries the figures."""
 
     def describe(self) -> str:
         line = (
@@ -662,6 +735,11 @@ class PaperReport:
         )
         if self.ratio < 1.0:
             line += f"; shrunk to {self.ratio:.0%} to fit"
+        if self.labels_left_off:
+            line += (
+                f"; {self.labels_left_off} labels left off, which at that size would print "
+                f"under {LABEL_FLOOR_MM:g} mm"
+            )
         if self.ratio_refused:
             line += " -- Archicad refused the shrink, so the frames crop the plans instead"
         if self.missing:
@@ -685,24 +763,54 @@ def enter_layout(connection: ArchicadConnection, layout_database_id: str) -> Non
         raise ArchicadError(f"the layout could not be entered to draw on: {answer!r}")
 
 
-def lay_study_on_sheet(
+#: The smallest a label on a study sheet is printed, in mm. A label shrinks
+#: with its plan, so it stays the size of the flat it names and stands no
+#: more on its neighbours than it does on the plan; at their full 2.5 mm on a
+#: plan shrunk to 25% the labels stood over each other across the whole sheet
+#: (A506 on the promo sample, 17 December 2026). Ten storeys at 1:200 on an
+#: A1 shrink to 30%, and a 2.5 mm label to 0.75 mm, which reads on a PDF;
+#: below this floor one is left off and the report says how many.
+LABEL_FLOOR_MM = 0.5
+
+
+@dataclass(frozen=True)
+class OriginLayout:
+    """Where ``place_by_origin`` put the plans of one sheet."""
+
+    frames: list[tuple[str, PaperFrame]]
+    """Each drawing placed, by name, with where the model lands under it."""
+    placements: list[DrawingPlacement]
+    ratio: float = 1.0
+    refused: bool = False
+    missing: tuple[str, ...] = ()
+
+    def describe(self) -> str:
+        line = f"{len(self.frames)} drawing(s) placed by their origin"
+        if self.ratio < 1.0:
+            line += f", shrunk to {self.ratio:.0%} to fit"
+        if self.refused:
+            line += " -- Archicad refused the shrink, so the frames crop the plans instead"
+        if self.missing:
+            line += f"; not found on the layout: {', '.join(self.missing)}"
+        return line
+
+
+def place_by_origin(
     connection: ArchicadConnection,
     layout_database_id: str,
     sheet: LayoutSheet,
     *,
-    drawings: Sequence[tuple[str, StudyElements]],
+    names: Sequence[str],
     zoom: tuple[float, float, float, float],
     scale: float,
     cells: int | None = None,
     gap_m: float = 0.012,
     title_block_mm: float = TITLE_BLOCK_MM,
-) -> tuple[PaperReport, list[DrawingPlacement]]:
-    """Tile the plans on the sheet and draw each one's study over it.
+) -> OriginLayout:
+    """Tile the named plans on the sheet, each pinned by the project origin.
 
-    ``drawings`` names each placed Drawing, in reading order, with the
-    elements that belong over it -- still in project metres, exactly as the
-    floor-plan route would have created them. ``zoom`` is the project-space
-    box every plan shows and ``scale`` its denominator.
+    ``names`` are the placed Drawings, in reading order. ``zoom`` is the
+    project-space box every plan shows and ``scale`` its denominator.
 
     **Nothing here reads a drawing's size back, which is what frees the sheet
     from the save.** The old route placed the drawings, saved the project so
@@ -711,10 +819,14 @@ def lay_study_on_sheet(
     the page as often as on it. Here the size is *chosen*: every Drawing is
     pinned by its own origin -- the project origin -- with a clip frame that
     is the zoom box at scale, so where the model lands on the paper is known
-    by construction and the study is laid over it with the same arithmetic.
+    by construction.
 
-    Returns the report and where each drawing now is, which ``draw_table``
-    takes in place of measuring.
+    And the shrink stays on the plan. A Drawing shrunk to fit grows or shrinks
+    about its anchor while its clip frame stays where it was on the paper; the
+    old route's drawings were anchored by a corner of the whole storey, so at
+    87% the frame of each communal plan stood over 60 m of empty site and the
+    sheet printed blank (A512 on the promo sample, 17 December 2026). Pinned
+    by the origin, the frame is drawn for the size the drawing has.
     """
     answer = connection.run_loriini(
         "GetDrawings", {"layoutDatabaseId": {"guid": layout_database_id}}
@@ -726,12 +838,13 @@ def lay_study_on_sheet(
 
     x_min, y_min, x_max, y_max = zoom
     tile = ((x_max - x_min) / scale, (y_max - y_min) / scale)
-    room = replace(sheet, right_mm=sheet.right_mm + title_block_mm + LEGEND_COLUMN_MM)
-    tiling = tile_positions(room, max(cells or 0, len(drawings)), tile, gap_m)
+    beside = 0.0 if sheet.title_block_measured else title_block_mm
+    room = replace(sheet, right_mm=sheet.right_mm + beside + LEGEND_COLUMN_MM)
+    present = [name for name in names if name in by_name]
+    missing = tuple(name for name in names if name not in by_name)
+    tiling = tile_positions(room, max(cells or 0, len(names)), tile, gap_m)
 
     ratio, refused = 1.0, False
-    present = [(name, held) for name, held in drawings if name in by_name]
-    missing = tuple(name for name, _ in drawings if name not in by_name)
     if not tiling.fits and present:
         try:
             connection.run_tapir(
@@ -742,7 +855,7 @@ def lay_study_on_sheet(
                             "elementId": {"guid": str(by_name[name]["guid"])},
                             "details": {"typeSpecificDetails": {"ratio": tiling.fit}},
                         }
-                        for name, _ in present
+                        for name in present
                     ]
                 },
             )
@@ -750,10 +863,10 @@ def lay_study_on_sheet(
         except ArchicadError:
             refused = True
 
-    frames: list[PaperFrame] = []
+    frames: list[tuple[str, PaperFrame]] = []
     arranged: list[dict[str, Any]] = []
     placements: list[DrawingPlacement] = []
-    for (name, _), centre in zip(present, tiling.positions, strict=False):
+    for name, centre in zip(present, tiling.positions, strict=False):
         k = ratio / scale
         width, height = (x_max - x_min) * k, (y_max - y_min) * k
         left, bottom = centre[0] - width / 2.0, centre[1] - height / 2.0
@@ -769,7 +882,7 @@ def lay_study_on_sheet(
                 "xMax": centre[0] + shown[0] / 2.0,
                 "yMax": centre[1] + shown[1] / 2.0,
             }
-        frames.append(frame)
+        frames.append((name, frame))
         arranged.append(
             {
                 "guid": str(by_name[name]["guid"]),
@@ -787,6 +900,7 @@ def lay_study_on_sheet(
                 x_max=clip["xMax"],
                 y_max=clip["yMax"],
                 ratio=ratio,
+                name=name,
             )
         )
 
@@ -803,6 +917,49 @@ def lay_study_on_sheet(
         )
         if not isinstance(placed, dict) or not placed.get("success") or placed.get("failures"):
             raise ArchicadError(f"ArrangeDrawings answered {placed!r}")
+    return OriginLayout(frames, placements, ratio, refused, missing)
+
+
+def lay_study_on_sheet(
+    connection: ArchicadConnection,
+    layout_database_id: str,
+    sheet: LayoutSheet,
+    *,
+    drawings: Sequence[tuple[str, StudyElements]],
+    zoom: tuple[float, float, float, float],
+    scale: float,
+    cells: int | None = None,
+    gap_m: float = 0.012,
+    title_block_mm: float = TITLE_BLOCK_MM,
+) -> tuple[PaperReport, list[DrawingPlacement]]:
+    """Tile the plans on the sheet and draw each one's study over it.
+
+    ``drawings`` names each placed Drawing, in reading order, with the
+    elements that belong over it -- still in project metres, exactly as the
+    floor-plan route would have created them. ``zoom`` is the project-space
+    box every plan shows and ``scale`` its denominator. The plans are placed
+    by ``place_by_origin``, and the study is laid over each with the same
+    arithmetic that placed it.
+
+    A label is printed at the size it has on the plan: its height shrinks
+    with the drawing, and below ``LABEL_FLOOR_MM`` it is left off.
+
+    Returns the report and where each drawing now is, which ``draw_table``
+    takes in place of measuring.
+    """
+    held_by = dict(drawings)
+    laid = place_by_origin(
+        connection,
+        layout_database_id,
+        sheet,
+        names=[name for name, _ in drawings],
+        zoom=zoom,
+        scale=scale,
+        cells=cells,
+        gap_m=gap_m,
+        title_block_mm=title_block_mm,
+    )
+    ratio = laid.ratio
 
     # The drawers' own creators, so a fill with no contour still goes through
     # the one command that can draw it. Imported here because that module
@@ -810,8 +967,9 @@ def lay_study_on_sheet(
     from sun_study.archicad.penetration import _create, _create_fills
 
     enter_layout(connection, layout_database_id)
-    fills = polylines = texts = 0
-    for (_, held), frame in zip(present, frames, strict=True):
+    fills = polylines = texts = left_off = 0
+    for name, frame in laid.frames:
+        held = held_by[name]
         # A cell a quarter of a metre across is under a millimetre at 1:300,
         # and one that loses nodes to `paper._ring` may have no area left.
         on_paper = [
@@ -826,11 +984,32 @@ def lay_study_on_sheet(
             if len(line.get("coordinates") or ()) >= 2
         ]
         polylines += len(_create(connection, "CreatePolylines", "polylinesData", lines))
-        words = [onto_paper(one, frame) for one in held.texts]
-        made, _ = create_texts(connection, words)
+        words = [_shrunk(onto_paper(one, frame), ratio) for one in held.texts]
+        kept = [
+            word for word in words if float(word.get("height", LABEL_FLOOR_MM)) >= LABEL_FLOOR_MM
+        ]
+        left_off += len(words) - len(kept)
+        made, _ = create_texts(connection, kept)
         texts += len(made)
 
     return (
-        PaperReport(len(present), fills, polylines, texts, missing, ratio, refused),
-        placements,
+        PaperReport(
+            len(laid.frames),
+            fills,
+            polylines,
+            texts,
+            laid.missing,
+            ratio,
+            laid.refused,
+            labels_left_off=left_off,
+        ),
+        laid.placements,
     )
+
+
+def _shrunk(text: dict[str, Any], ratio: float) -> dict[str, Any]:
+    """A label at the size it has on its plan: its height times the drawing's
+    magnification, so a plan shrunk to 40% carries labels shrunk with it."""
+    if ratio >= 1.0 or "height" not in text:
+        return text
+    return {**text, "height": float(text["height"]) * ratio}

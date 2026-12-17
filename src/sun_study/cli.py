@@ -81,6 +81,7 @@ from sun_study.archicad.draw import (
     BandStyle,
     Pen,
     _active_pen_table,
+    band_for,
     closest_pen,
     default_layer_name,
     draw_assessment,
@@ -93,10 +94,12 @@ from sun_study.archicad.layers import combination_states, export_state, read_lay
 from sun_study.archicad.layout import (
     AT_END,
     DEFAULT_LAYOUT_SCALE,
+    LayoutSheet,
     NavigatorItem,
     _create_layout,
     _layout_named,
     choose_master,
+    clear_of_title_block,
     file_under_subset,
     layout_from_views,
     layout_results,
@@ -228,8 +231,10 @@ from sun_study.archicad.sheets import (
     TableRow,
     draw_statistics,
     draw_table,
+    enter_layout,
     lay_study_on_sheet,
     legend_place,
+    place_by_origin,
     straighten_and_tile,
 )
 from sun_study.archicad.site_analysis import attribute_index
@@ -836,6 +841,12 @@ def report_layout(
     zoom: tuple[float, float, float, float] | None = None,
     subset: str = "",
     layout_after: str = AT_END,
+    layer: str = "",
+    base_combination: str = "",
+    folder: str = "",
+    legend: Sequence[TableRow] = (),
+    legend_title: str = "",
+    also_hide: Sequence[str] = (),
 ) -> None:
     """Put the drawn storeys on a sheet, and say what happened.
 
@@ -847,7 +858,31 @@ def report_layout(
     Filed under ``subset`` like the run's other sheets. It was the one sheet
     of a solar analysis left at the book root, numbered 0, with its own
     statistics sheet filed and numbered beside the rest (D242).
+
+    With the fills' ``layer`` and the ``zoom`` they are framed by, the sheet
+    is made the way the study sheets are: a view per storey of its own,
+    pinned to a combination that shows the fills over ``base_combination``,
+    each drawing placed by its origin, and ``legend`` as the table beside
+    them. Made from clones of the storeys, the sheet showed whatever the plan
+    window showed -- on the promo sample, Archicad 26, nothing: five empty
+    frames with their titles strung across the page (A505, D245).
     """
+    if layer and zoom is not None:
+        _apartments_sheet(
+            connection,
+            storeys,
+            name=name,
+            master=master,
+            zoom=zoom,
+            layer=layer,
+            base_combination=base_combination,
+            folder=folder,
+            legend=legend,
+            legend_title=legend_title,
+            also_hide=also_hide,
+        )
+        _file_and_return(connection, name, subset, layout_after)
+        return
     try:
         placed = layout_results(
             connection, storeys, layout_name=name, master_layout=master, zoom=zoom
@@ -877,19 +912,151 @@ def report_layout(
             fg=typer.colors.YELLOW,
         )
     finally:
-        if subset:
-            try:
-                typer.echo(
-                    file_under_subset(connection, [name], subset, after=layout_after).describe()
-                )
-            except ArchicadError as error:
-                typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
-        # Finishing a sheet means standing in it, and a Layout has no Zones.
-        # Whatever runs next reads the database that is current, so leaving
-        # one in front makes the project look empty of apartments: the first
-        # run to do this paired 0 of 10 flats and refused every plan drawing
-        # after the sheet, several steps away from the cause.
-        ensure_model_database(connection)
+        _file_and_return(connection, name, subset, layout_after)
+
+
+def _file_and_return(
+    connection: ArchicadConnection, name: str, subset: str, layout_after: str
+) -> None:
+    """File the sheet, and stand in the floor plan again.
+
+    Finishing a sheet means standing in it, and a Layout has no Zones.
+    Whatever runs next reads the database that is current, so leaving one in
+    front makes the project look empty of apartments: the first run to do
+    this paired 0 of 10 flats and refused every plan drawing after the sheet,
+    several steps away from the cause.
+    """
+    if subset:
+        try:
+            typer.echo(file_under_subset(connection, [name], subset, after=layout_after).describe())
+        except ArchicadError as error:
+            typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
+    ensure_model_database(connection)
+
+
+def _apartments_sheet(
+    connection: ArchicadConnection,
+    storeys: Sequence[int],
+    *,
+    name: str,
+    master: str | None,
+    zoom: tuple[float, float, float, float],
+    layer: str,
+    base_combination: str,
+    folder: str,
+    legend: Sequence[TableRow],
+    legend_title: str,
+    also_hide: Sequence[str] = (),
+    scale: float = DEFAULT_LAYOUT_SCALE,
+) -> None:
+    """The apartments sheet from views of its own, placed by their origin."""
+    items = {item.storey_index: item for item in project_map(connection)}
+    wanted = [items[storey] for storey in sorted(storeys) if storey in items]
+    missing = [storey for storey in sorted(storeys) if storey not in items]
+    if not wanted:
+        typer.secho(
+            "  the fills are drawn, but no Project Map storey carries them to a sheet",
+            fg=typer.colors.YELLOW,
+        )
+        return
+    try:
+        # Every other layer of the run's hidden, the communal patches on the
+        # roof storey among them: the base combination predates them, and a
+        # layer is made visible in every combination it was not there for.
+        others = [
+            one
+            for one in tool_layers(connection, naming.prefix())
+            if one.casefold() != layer.casefold()
+        ]
+        combination = ensure_layer_combination(
+            connection,
+            naming.named("Solar Analysis Apartments"),
+            show=[layer],
+            hide=[*others, *also_hide],
+            base=base_combination,
+        )
+        views = views_for_storeys(
+            connection,
+            wanted,
+            combination=combination,
+            suffix="Apartments",
+            drawing_scale=scale,
+            zoom=zoom,
+            folder=folder or None,
+        )
+        placed = layout_from_views(
+            connection,
+            [(view.navigator_id, view.name) for view in views],
+            layout_name=name,
+            scale=scale,
+            master_layout=master,
+            measure_title_block=True,
+        )
+    except ArchicadError as error:
+        typer.secho(
+            f"  the fills are drawn, but the layout could not be made ({error})",
+            fg=typer.colors.YELLOW,
+        )
+        return
+    typer.secho(placed.describe().splitlines()[0], fg=typer.colors.GREEN, bold=True)
+    typer.echo(f"  views pinned to layer combination {combination!r}")
+    if missing:
+        typer.secho(
+            "  no Project Map storey for index "
+            + ", ".join(str(storey) for storey in missing)
+            + ", so those fills are drawn but not on the sheet",
+            fg=typer.colors.YELLOW,
+        )
+    sheet = placed.sheet or layout_sheet(connection, placed.database_id)[0]
+    try:
+        laid = place_by_origin(
+            connection,
+            placed.database_id,
+            sheet,
+            names=[view.name for view in views],
+            zoom=zoom,
+            scale=scale,
+        )
+        drawn = 0
+        if legend:
+            enter_layout(connection, placed.database_id)
+            drawn = draw_table(
+                connection,
+                placed.database_id,
+                title=legend_title or "Solar access, by apartment",
+                rows=legend,
+                height_mm=2.5,
+                placements=laid.placements,
+                at=legend_place(sheet),
+            )
+    except ArchicadError as error:
+        typer.secho(
+            f"  the sheet is made; its drawings are not placed: {error}", fg=typer.colors.YELLOW
+        )
+        return
+    typer.echo("  " + laid.describe() + (f", table of {drawn} rows on the sheet" if drawn else ""))
+
+
+def apartment_band_rows(minutes: Sequence[float], bands: Sequence[BandStyle]) -> list[TableRow]:
+    """The apartments sheet's key: each band of hours, top band first, with
+    how many apartments it holds and their share -- the count the ADG's
+    targets are stated in, beside the colour the plans are filled in."""
+    total = len(minutes)
+    counts = {band.label: 0 for band in bands}
+    for value in minutes:
+        counts[band_for(value, bands).label] += 1
+    return [
+        TableRow(
+            label=band.label,
+            area_m2=0.0,
+            share=counts[band.label] / total if total else 0.0,
+            fill_pen=band.fill_pen,
+            background_pen=band.background_pen,
+            rgb=band.colour,
+            count=counts[band.label],
+        )
+        for band in reversed(bands)
+    ]
 
 
 #: Coarser than the 200 mm assessment grid on purpose: the patch is drawn, not
@@ -2174,8 +2341,11 @@ def _zone_statistics_sheet(
         if database is None:
             database = _create_layout(connection, name, master)
             save_project(connection)
+        page = clear_of_title_block(
+            connection, layout_sheet(connection, database)[0], master.identifier
+        )
         written = draw_statistics(
-            connection, database, title="Communal open space -- areas", rows=rows
+            connection, database, title="Communal open space -- areas", rows=rows, sheet=page
         )
     except ArchicadError as error:
         typer.secho(f"  areas sheet: {error}", fg=typer.colors.YELLOW, err=True)
@@ -2942,6 +3112,9 @@ def _sheet_per_instant(
     # instants.
     finished: list[tuple[str, str, list[str], int]] = []
     sheet_views: dict[str, list[StoreyView]] = {}
+    #: Each sheet's page as the placing measured it, clear of the master's
+    #: title block where the master says where that is.
+    pages: dict[str, LayoutSheet] = {}
     if not labels:
         typer.secho(
             "  nothing was drawn, so there are no sheets to make",
@@ -3034,6 +3207,7 @@ def _sheet_per_instant(
                 master_layout=master_layout,
                 cells=cells,
                 keep_clear_mm=KEEP_CLEAR_MM if schedule is not None else 0.0,
+                measure_title_block=zoom is not None,
             )
         except ArchicadError as error:
             typer.secho(f"  {name}: {error}", fg=typer.colors.RED, err=True)
@@ -3041,9 +3215,16 @@ def _sheet_per_instant(
         typer.echo(f"  {name}: {placed.describe().splitlines()[0]}")
         finished.append((name, placed.database_id, chunk_labels, cells))
         sheet_views[name] = list(views)
+        if placed.sheet is not None:
+            pages[name] = placed.sheet
         if schedule is not None and placed.sheet is not None:
             try:
-                place_schedule(connection, placed.database_id, schedule, legend_place(placed.sheet))
+                # The schedule's own width is not known here, so it keeps the
+                # whole column it always had -- title block strip and legend
+                # column together -- on a sheet whose title block is
+                # elsewhere as much as on one whose is not.
+                wide = replace(placed.sheet, title_block_measured=False)
+                place_schedule(connection, placed.database_id, schedule, legend_place(wide))
             except ArchicadError as error:
                 typer.secho(
                     f"    {name}: {error}; the drawn table goes on instead",
@@ -3067,7 +3248,7 @@ def _sheet_per_instant(
                         "the study cannot be laid over the plan without the extent the "
                         "plans show: there is nothing to size the drawings to"
                     )
-                sheet, _ = layout_sheet(connection, database_id)
+                sheet = pages.get(name) or layout_sheet(connection, database_id)[0]
                 laid, placements = lay_study_on_sheet(
                     connection,
                     database_id,
@@ -3107,6 +3288,51 @@ def _sheet_per_instant(
                 f"    {name}: {laid.describe()}"
                 + (f", table of {drawn} rows on the sheet" if drawn else "")
             )
+    elif zoom is not None:
+        # Placed by their origin, as the study on paper is, and for the same
+        # two reasons: nothing here has to read a drawing back, so nothing
+        # waits on a save; and a plan shrunk to fit keeps its building in its
+        # frame. Measured and moved after the save, the communal hours at 87%
+        # printed four empty frames a sheet (A512 on the promo sample).
+        for label, database_id, chunk_labels, cells in finished:
+            # The legend column is kept clear by the placing itself; a
+            # schedule takes the wider column it was placed in.
+            sheet = pages.get(label) or layout_sheet(connection, database_id)[0]
+            if label in scheduled and sheet.title_block_measured:
+                sheet = replace(sheet, right_mm=sheet.right_mm + KEEP_CLEAR_MM - LEGEND_COLUMN_MM)
+            try:
+                laid_out = place_by_origin(
+                    connection,
+                    database_id,
+                    sheet,
+                    names=[view.name for view in sheet_views.get(label, [])],
+                    zoom=zoom,
+                    scale=scale,
+                    cells=cells,
+                )
+                rows, title = _sheet_table(
+                    chunk_labels, tables, titles, every_sheet_table, every_sheet_title, label
+                )
+                drawn = 0
+                if rows and label not in scheduled:
+                    enter_layout(connection, database_id)
+                    drawn = draw_table(
+                        connection,
+                        database_id,
+                        title=title,
+                        rows=rows,
+                        beside=table_beside,
+                        height_mm=max(table_height_mm, 2.5),
+                        placements=laid_out.placements,
+                        at=legend_place(sheet),
+                    )
+            except ArchicadError as error:
+                typer.secho(f"  {label}: {error}", fg=typer.colors.YELLOW, err=True)
+                continue
+            typer.echo(
+                f"    {label}: {laid_out.describe()}"
+                + (f", table of {drawn} rows on the sheet" if drawn else "")
+            )
     else:
         # Saving is what makes a layout readable, and everything below reads it:
         # a drawing's angle and size are only knowable once it exists. See D39.
@@ -3142,7 +3368,7 @@ def _sheet_per_instant(
             return
         for label, database_id, chunk_labels, cells in finished:
             try:
-                sheet, _ = layout_sheet(connection, database_id)
+                sheet = pages.get(label) or layout_sheet(connection, database_id)[0]
                 leave: tuple[str, ...] = ()
                 if label in scheduled and schedule is not None:
                     # Dealt clear of the schedule's column, and the schedule
@@ -3309,7 +3535,12 @@ def report_statistics(
         save_project(connection)
 
     rows = statistics_rows(result)
-    written = draw_statistics(connection, database, title="Solar access -- summary", rows=rows)
+    page = clear_of_title_block(
+        connection, layout_sheet(connection, database)[0], master.identifier
+    )
+    written = draw_statistics(
+        connection, database, title="Solar access -- summary", rows=rows, sheet=page
+    )
     typer.echo(f"  statistics sheet {sheet_name!r}: {written} lines on master {master.name!r}")
 
     if subset:
@@ -7028,6 +7259,16 @@ def archicad_run(
                         zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
                         subset=adg_subset or "",
                         layout_after=layout_after,
+                        layer=layer,
+                        base_combination=plan_combination or layer_combination or "",
+                        folder=view_folder,
+                        legend=apartment_band_rows(
+                            [one.governing_minutes for one in result.assessment.apartments],
+                            styles,
+                        ),
+                        legend_title=f"Solar access, {result.assessment.ruleset_identifier}: "
+                        "hours of sun per apartment",
+                        also_hide=tuple(hide_layer or ()),
                     )
 
         # Only with sheets: on the sheet is the only place that route draws,
