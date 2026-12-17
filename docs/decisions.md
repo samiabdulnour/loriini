@@ -9020,8 +9020,13 @@ measured title block: from a fixed 240 mm up, 25 lines ran off the foot
 every view framed 10 m round them. Both now start 12 m off
 (`LEGEND_CLEAR_M`); the sheets carry the same key as a table.
 
-**Apartments are named by whichever Zone name tells them apart.** The
-report listed all 136 of the sample's flats as "Zone-01": it named each by
-the Zone's element ID, which the sample leaves at its default, while the
-flat's identifier is in the Zone's name. `apartment_names` uses the field
-with more distinct values among the apartments, the ID where they tie.
+**Apartments are named as Archicad labels their Zones.** The report
+listed all 136 of the sample's flats as "Zone-01": it named each by the
+Zone's element ID, which the sample leaves at its default. The export
+carries the ID and the Zone's name -- on the sample a type, "Studio",
+"1 Bed", "2 Bed" -- and not its number, which is where the sample keeps
+the flat, "A212". So a run in a live project pairs the apartments with
+their Zones before the report and names each by the Zone's label, number
+and name (`named_by_their_zones`), repeats told apart as in every other
+list of Zones. Off a file, `apartment_names` takes whichever of ID and name
+has more distinct values among the apartments, the ID where they tie.

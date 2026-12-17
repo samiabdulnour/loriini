@@ -139,6 +139,7 @@ from sun_study.archicad.read import (
     clear_selection,
     cross_check_georeferencing,
     describe_connection,
+    disambiguated,
     elements_by_ifc_ids,
     export_ifc,
     export_model,
@@ -3763,6 +3764,40 @@ def scene_config(
     )
 
 
+def named_by_their_zones(
+    connection: ArchicadConnection, result: PipelineResult, match: ApartmentMatch
+) -> PipelineResult:
+    """The result with each apartment named as Archicad labels its Zone.
+
+    The export carries a Zone's element ID and its name, and not its number:
+    on the promo sample every ID is "Zone-01", every name a type -- "Studio",
+    "1 Bed", "2 Bed" -- and the flat itself, "A212", is the number. The
+    report listed 136 flats under three names (17 December 2026). Read from
+    the project once the apartments are paired, number and name together, the
+    way the Zone's own label reads; repeats are told apart as everywhere else
+    a list of Zones is printed. Unchanged where the Zones cannot be read.
+    """
+    try:
+        found = {zone.guid: zone for zone in read_zones(connection)}
+    except ArchicadError:
+        return result
+    labels = {
+        apartment_id: found[guid].label
+        for apartment_id, guid in match.by_apartment.items()
+        if guid in found and found[guid].label != guid
+    }
+    if not labels:
+        return result
+    labels = disambiguated(labels)
+    apartments = tuple(
+        replace(
+            apartment, apartment_name=labels.get(apartment.apartment_id, apartment.apartment_name)
+        )
+        for apartment in result.assessment.apartments
+    )
+    return replace(result, assessment=replace(result.assessment, apartments=apartments))
+
+
 def report_assessment(
     result: PipelineResult,
     *,
@@ -7120,9 +7155,6 @@ def archicad_run(
                 bold=True,
             )
         typer.echo("")
-        report_assessment(result, timezone=timezone, area=area, csv_out=csv_out, json_out=json_out)
-
-        partial = False
         if write or draw or plan_instant or plan_bands or plan_hours or plan_ground is not None:
             # One join, shared. Two independent ones would agree almost always,
             # and the time they did not would be a diagram whose colours
@@ -7132,6 +7164,11 @@ def archicad_run(
             except ArchicadError as error:
                 typer.secho(str(error), fg=typer.colors.RED, err=True)
                 raise typer.Exit(code=2) from error
+            # Before the report, so it names each flat as Archicad does.
+            result = named_by_their_zones(connection, result, match)
+        report_assessment(result, timezone=timezone, area=area, csv_out=csv_out, json_out=json_out)
+
+        partial = False
 
         if write:
             typer.echo("")

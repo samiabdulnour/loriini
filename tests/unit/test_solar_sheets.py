@@ -400,3 +400,53 @@ def test_a_summary_closes_up_to_stay_on_its_page(monkeypatch: pytest.MonkeyPatch
     ys = [text["coordinate"]["y"] for _, body in layout.created for text in body["texts"]]
     assert min(ys) >= page.bottom_mm / 1000, "above the title block"
     assert max(ys) <= (page.height_mm - page.top_mm) / 1000, "under the top margin"
+
+
+def test_the_report_names_each_flat_as_archicad_labels_its_zone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sample: IDs all "Zone-01", names "2 Bed"; the flat is the number."""
+    from dataclasses import dataclass
+
+    from sun_study import cli
+    from sun_study.archicad.read import ArchicadZone
+    from sun_study.archicad.write import ApartmentMatch
+    from sun_study.rules.assessment import ApartmentResult
+
+    def flat(apartment_id: str) -> ApartmentResult:
+        return ApartmentResult(
+            apartment_id=apartment_id,
+            apartment_name="2 Bed",
+            living_room_minutes=0.0,
+            open_space_minutes=None,
+            governing_minutes=0.0,
+            meets_minimum=False,
+            receives_no_sunlight=True,
+            counted=True,
+        )
+
+    @dataclass(frozen=True)
+    class _Assessment:
+        apartments: tuple[ApartmentResult, ...]
+
+    @dataclass(frozen=True)
+    class _Result:
+        assessment: _Assessment
+
+    zones = [
+        ArchicadZone(guid="z1", name="2 Bed", number="A212"),
+        ArchicadZone(guid="z2", name="2 Bed", number="A312"),
+        ArchicadZone(guid="z3", name="2 Bed", number=""),
+        ArchicadZone(guid="z4", name="2 Bed", number=""),
+    ]
+    monkeypatch.setattr(cli, "read_zones", lambda _connection: zones)
+    result = _Result(_Assessment(tuple(flat(one) for one in ("i1", "i2", "i3", "i4", "i5"))))
+    match = ApartmentMatch({"i1": "z1", "i2": "z2", "i3": "z3", "i4": "z4"}, ("i5",), ())
+
+    named = cli.named_by_their_zones(None, result, match)  # type: ignore[arg-type]
+
+    names = [one.apartment_name for one in named.assessment.apartments]
+    assert names[:2] == ["A212 2 Bed", "A312 2 Bed"]
+    assert names[2].startswith("2 Bed [") and names[3].startswith("2 Bed ["), "repeats told apart"
+    assert names[2] != names[3]
+    assert names[4] == "2 Bed", "an unpaired flat keeps the name it had"
