@@ -9061,6 +9061,14 @@ and which.
 Not found: which step leaks the combination. The guard holds whatever does,
 and a later step that leaks another cannot undo it.
 
+Checked live with the built exe on the same file, the plan under 110: the
+apartments run said "put 11 layer(s) of the plan back", the same eleven,
+and afterwards every field of every layer (hidden, locked, wireframe,
+intersection group) matched the combination. Archicad's status bar still
+said "Custom": it does not match a state written through the API to a
+combination's name. Choosing the combination again changes nothing but the
+label.
+
 **A range of pages says its shared words once.** The communal hours sheet
 was "Sun Study Level 6 Communal 08:00-Communal 11:00" and ran out of its
 title block (A513). `sheet_title` now drops the words the last label shares
