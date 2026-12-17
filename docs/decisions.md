@@ -8978,3 +8978,10 @@ a drag turns it.
 
 To reverse: the picture in `site/index.html` and the rules after D240's
 comment in `site/style.css`.
+
+17 December 2026, revised at Sami's ask: *"background is white. like it is in
+archicad, and colours are loriini type ... the sun maybe doesnt have to be
+that explicit. maybe just spark"*. The picture is on white with Archicad's
+black contours, the materials in the lorikeet's colours from the stylesheet,
+and the sun is no longer drawn: the pointer leaves a spark of coloured
+pixels, and the idle sun a glint of yellow ones.

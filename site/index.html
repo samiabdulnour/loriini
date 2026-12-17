@@ -33,11 +33,11 @@
 <main class="wrap wide front">
   <p class="unseen">Sun studies from Archicad, for a NSW DA.</p>
   <!-- The picture (D245): one residential building drawn in pixels on
-       black, in the Canary colours, the NSW ePlanning zone colours the
-       program's Canary sheets wear: the walls in the residential pinks
-       and reds, the glass in the business cyans, the roofs in the special
-       purpose yellows, the planting in the recreation greens, the slabs in
-       the industrial lilacs, on a lawn. The pointer is the sun: the
+       white, as Archicad's 3D window shows a model, every edge in a black
+       contour, in the lorikeet's colours the site uses: walls in orange,
+       red or blue, glass in cyan, roofs in yellow or purple, planting in
+       lime and green, the slabs white, on a pale ground. The pointer is the
+       sun, shown only as a spark of pixels where it is: the
        building is lit from where it is, a face in four steps from lit to
        shade, and throws its shadow across the lawn away from it. A drag
        turns the building; a click or a tap builds another, the old one's
@@ -47,7 +47,7 @@
     <canvas class="building" aria-hidden="true"></canvas>
     <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click to rebuild</span><span class="coarse">Drag to move the sun · tap to rebuild</span></p>
   </div>
-  <p class="unseen" role="img" aria-label="A pixel-art residential building in pink, cyan and yellow on a green lawn, lit by a pixel sun that follows the pointer, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
+  <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
 </main>
 
 <footer class="slim">
@@ -66,15 +66,15 @@
    pixels a canvas pixel, with a depth buffer, and scaled up whole, so it
    stays pixel art at any size. Each box's faces take the colour of their
    material in four steps, from the face turned to the sun to the one turned
-   away; the materials are the Canary colours, the NSW ePlanning zone fills
-   (theme.LEP_ZONE_FILL): walls in the residential pinks and reds or the
-   conservation oranges, glass in the business cyans, roofs in the special
-   purpose yellows or in terracotta, planting in the recreation greens, slabs
-   in the industrial lilacs, frames in the environmental blues; the lawn in
-   the palest recreation green, and the shadow on it in the environmental
-   violet.
+   away, and every edge where two faces meet is a black pixel, as
+   Archicad's 3D window draws contours; on white. The materials are the
+   lorikeet's colours from style.css: orange, red, blue, cyan, yellow,
+   purple, lime and green, the slabs in Archicad's whites and greys, the
+   ground the palest grey and the shadow on it a cool grey.
 
-   The sun is where the pointer is: a pixel sun drawn there, the light
+   The sun is where the pointer is, shown only by a spark of pixels in the
+   lorikeet's colours behind the pointer, and left alone by a glint of
+   yellow pixels where it stands; the light
    coming from it, every box throwing its shadow across the lawn away from
    it, the shadow being the box's corners carried along the light onto the
    ground and the hull of them filled. Left alone, the sun crosses the sky
@@ -94,22 +94,27 @@
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  // -- the Canary colours, four steps each from lit to shade -----------------------------
+  // -- the lorikeet's colours, four steps each from lit to shade --------------------------
+  // The site's own palette (style.css): orange, red, purple, blue, cyan,
+  // yellow, lime and green, on white as Archicad's 3D window is, the slabs
+  // and the ground in its whites and greys, every edge in a black contour.
   function rgba(hex) { var n = parseInt(hex.slice(1), 16); return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; }
   function ramp(a) { return a.map(rgba); }
   var M = {
-    wall:  ramp(['#ffcfff', '#ffa6a3', '#ff776e', '#ff483b']),   // R1 to R4
-    brick: ramp(['#ffda96', '#f7c568', '#f0ae3c', '#e69900']),   // C4 to C1
-    glass: ramp(['#c9fff9', '#62f0f5', '#00c2ed', '#959dc2']),   // B1 to B4
-    roof:  ramp(['#ffffa0', '#ffff70', '#ffff00', '#e6e600']),   // SP1, SP2, SP3, SP5
-    tile:  ramp(['#ffd9d9', '#d7a39e', '#cf4a2e', '#9c4a36']),   // R5, RU5, the site's red, its ink
-    green: ramp(['#d3ffbe', '#99ffdd', '#55ff00', '#00e6a9']),   // RE2, W2, RE1, W4
-    slab:  ramp(['#f3dbff', '#deb8f5', '#c595e8', '#ae73de']),   // IN2, IN1, IN3, IN4
-    frame: ramp(['#b4c6e7', '#99ccff', '#9999ff', '#9966ff']),   // E2, E1, E4, E5
-    earth: ramp(['#edd8ad', '#e6cb97', '#dec083', '#d6b46f']),   // RU1 to RU4
-    lawn:  ramp(['#d3ffbe', '#d3ffbe', '#d3ffbe', '#d3ffbe'])
+    wall:  ramp(['#ffb35c', '#ff8a1f', '#e0700a', '#b85600']),   // orange
+    brick: ramp(['#ff6a55', '#f0301e', '#c42414', '#961a0d']),   // red
+    glass: ramp(['#a6edff', '#2fd3ff', '#1a9fd6', '#1846d6']),   // cyan to blue
+    roof:  ramp(['#ffe466', '#ffd21e', '#e6b800', '#bf9500']),   // yellow
+    tile:  ramp(['#9a52e0', '#6a1fb0', '#541890', '#3e1070']),   // purple
+    green: ramp(['#c8f53d', '#a8e000', '#12a84a', '#0c7a35']),   // lime to green
+    slab:  ramp(['#ffffff', '#f1f2ee', '#dcded8', '#c4c8c0']),   // Archicad's white
+    frame: ramp(['#5b7df0', '#1846d6', '#1236a8', '#0c267a']),   // blue
+    earth: ramp(['#c9a27a', '#a87c52', '#865c36', '#644020']),
+    lawn:  ramp(['#f4f5f1', '#f4f5f1', '#f4f5f1', '#f4f5f1'])
   };
-  var SHADOW = rgba('#9966ff'), SUN = [rgba('#ffff00'), rgba('#ffff70'), rgba('#f0e4c0')], BG = rgba('#0b0b0c');
+  var SHADOW = rgba('#d9dde6'), INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
+  var SPARK = ['#ff8a1f', '#f0301e', '#6a1fb0', '#1846d6', '#2fd3ff', '#ffd21e', '#a8e000', '#12a84a'].map(rgba);
+  var SUNNY = ['#ffd21e', '#ff8a1f', '#ffe466'].map(rgba);
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -146,7 +151,7 @@
     // A tower on a podium: shops behind glass, the podium's roof planted, a
     // slender glass tower ringed by its slabs, a crown.
     tower: function (o) {
-      var out = [], p = ri(2, 3), n = ri(9, 12), w = rand(1, 1.2), d = rand(.5, .65), tw = rand(.26, .34), td = rand(.26, .34), tx = rand(-.3, .3), k;
+      var out = [], p = ri(2, 3), n = ri(7, 9), w = rand(1, 1.2), d = rand(.5, .65), tw = rand(.26, .34), td = rand(.26, .34), tx = rand(-.3, .3), k;
       out.push(box(0, F / 2, 0, w - .04, F / 2, d - .04, 'glass'));
       out.push(box(0, F + (p - 1) * F / 2, 0, w, (p - 1) * F / 2, d, o.wall));
       slab(out, 0, p * F, 0, w + .03, d + .03);
@@ -235,7 +240,7 @@
     var next;
     do { next = Math.floor(Math.random() * ORDER.length); } while (next === kind);
     kind = next;
-    var o = { wall: pick(['wall', 'wall', 'brick', 'frame']), roof: pick(['roof', 'green', 'roof']), tile: pick(['tile', 'tile', 'roof']) };
+    var o = { wall: pick(['wall', 'brick', 'frame', 'glass']), roof: pick(['roof', 'green', 'roof']), tile: pick(['tile', 'tile', 'roof']) };
     o.top = pick(['roof', 'slab', 'glass', 'green']);
     o.alt = o.wall === 'wall' ? pick(['brick', 'frame', 'slab']) : 'wall';
     var boxes = KINDS[ORDER[kind]](o).slice(0, N);
@@ -267,7 +272,7 @@
   }
 
   // -- the canvas, the camera and the sun --------------------------------------------------
-  var W = 0, H = 0, img, px, depth, mark, PXL = 4;
+  var W = 0, H = 0, img, px, depth, mark, fid, soft, face = 0, faceSoft = 0, PXL = 4;
   var yaw = .55, pitch = .38, D = 6.5, PIVOT = .62, f = 1, cx = 0, cy = 0;
   var sun = { x: 0, y: 0 }, want = null, held = false, spin = 0, dirty = true;
   function size() {
@@ -277,7 +282,7 @@
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
     canvas.width = W; canvas.height = H;
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
-    depth = new Float32Array(W * H); mark = new Uint8Array(W * H);
+    depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
     f = Math.min(H * .46, W * .28) * D / 1.3; cx = W * .5; cy = H * .5;
     dirty = true;
   }
@@ -326,7 +331,7 @@
         k = y * W + x;
         if (onlyTag) { if (mark[k] === onlyTag) px[k] = colour; continue; }
         z = a * z0 + b * z1 + c * z2;
-        if (z > depth[k]) { depth[k] = z; px[k] = colour; mark[k] = tag; }
+        if (z > depth[k]) { depth[k] = z; px[k] = colour; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; }
       }
     }
   }
@@ -363,6 +368,7 @@
       if (ny > .5) lit = Math.max(lit, .7);                        // a roof is in the sun whenever the sun is up
       var step = lit > .72 ? 0 : lit > .38 ? 1 : lit > .02 ? 2 : 3;
       var colour = ramp[step];
+      face = (face + 1) & 0xffff || 1; faceSoft = s.m === 'slab' ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
       tri(SX[a], SY[a], SZ[a], SX[b], SY[b], SZ[b], SX[c], SY[c], SZ[c], colour, tag);
       tri(SX[a], SY[a], SZ[a], SX[c], SY[c], SZ[c], SX[d], SY[d], SZ[d], colour, tag);
     });
@@ -390,25 +396,22 @@
   var SPARKS = [];
   function paint() {
     if (!img) return;
-    px.fill(BG); depth.fill(0); mark.fill(0);
+    px.fill(BG); depth.fill(0); mark.fill(0); fid.fill(0); soft.fill(0); face = 0; faceSoft = 0;
     light();
     drawBox(LAWN, 1);
     slots.forEach(shadow);
     slots.forEach(function (s) { drawBox(s, 2); });
-    // The sun, where the pointer is, behind whatever stands in front of it.
-    var r = Math.max(4, Math.round(Math.min(W, H) * .06)), x, y, d2, k, j, n = 0;
-    for (y = Math.floor(sun.y - r * 1.9); y <= sun.y + r * 1.9; y++) {
-      for (x = Math.floor(sun.x - r * 1.9); x <= sun.x + r * 1.9; x++) {
-        if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        k = y * W + x; if (mark[k]) continue;
-        d2 = Math.hypot(x + .5 - sun.x, y + .5 - sun.y);
-        if (d2 < r) px[k] = SUN[0];
-        else if (d2 < r * 1.35) px[k] = SUN[1];
-        else if (d2 < r * 1.9 && (x + y) % 2 === 0 && d2 < r * (1.5 + .4 * ((x * 7 + y * 3) % 5) / 5)) px[k] = SUN[2];
-      }
+    // The contours, as Archicad draws them: a black pixel wherever two faces
+    // meet, or a face meets the ground or the white.
+    var x, y, k, j;
+    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
+      k = y * W + x;
+      if (soft[k]) continue;
+      if ((mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2 || mark[k] !== mark[k + 1] || mark[k] !== mark[k + W]) &&
+          (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) && (mark[k] || mark[k + 1] || mark[k + W])) px[k] = INK;
     }
     for (j = 0; j < SPARKS.length; j++) {
-      var p = SPARKS[j], sz = p.life > .3 ? 2 : 1;
+      var p = SPARKS[j], sz = p.life > .25 ? 2 : 1;
       for (y = p.y; y < p.y + sz; y++) for (x = p.x; x < p.x + sz; x++) if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = p.c;
     }
     ctx.putImageData(img, 0, 0);
@@ -419,7 +422,7 @@
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
   function spark(p) {
     if (still) return;
-    SPARKS.push({ x: Math.round(p.x + rand(-6, 6)), y: Math.round(p.y + rand(-6, 6)), life: rand(.3, .7), c: pick(SUN) });
+    SPARKS.push({ x: Math.round(p.x + rand(-6, 6)), y: Math.round(p.y + rand(-6, 6)), life: rand(.25, .7), c: pick(p.sunny ? SUNNY : SPARK) });
     if (SPARKS.length > 60) SPARKS.shift();
   }
   canvas.addEventListener('pointerdown', function (e) {
@@ -453,6 +456,7 @@
     var target = held && want ? want : day(now), e = 1 - Math.exp(-dt * (held ? 14 : 3));
     if (Math.abs(target.x - sun.x) + Math.abs(target.y - sun.y) > .05) { sun.x += (target.x - sun.x) * e; sun.y += (target.y - sun.y) * e; dirty = true; }
     if (!still) {
+      if (!held && now - lastGlint > 110) { lastGlint = now; spark({ x: sun.x, y: sun.y, sunny: true }); spark({ x: sun.x, y: sun.y, sunny: true }); }
       if (move(now, dt)) dirty = true;
       if (!down) { spin += dt * .05; dirty = true; }
       if (now - lastUse > 14000 && now - lastBuild > 14000) { build(now, false); lastBuild = now; }
@@ -460,7 +464,7 @@
     }
     if (dirty) { dirty = false; paint(); }
   }
-  var lastBuild = 0;
+  var lastBuild = 0, lastGlint = 0;
   window.addEventListener('resize', size);
   if (window.ResizeObserver) new ResizeObserver(size).observe(canvas);
   if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(canvas);
