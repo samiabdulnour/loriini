@@ -7303,8 +7303,7 @@ def archicad_run(
                             [one.governing_minutes for one in result.assessment.apartments],
                             styles,
                         ),
-                        legend_title=f"Solar access, {result.assessment.ruleset_identifier}: "
-                        "hours of sun per apartment",
+                        legend_title=f"Hours of sun per apartment, {result.assessment_date:%d %B}",
                         also_hide=tuple(hide_layer or ()),
                     )
 

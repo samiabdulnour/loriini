@@ -5348,6 +5348,7 @@ def _sheet_collaborators(monkey: pytest.MonkeyPatch) -> None:
     placed = types.SimpleNamespace(
         describe=lambda: "placed 1 drawings at 1:300 on layout 'Solar Analysis Communal'",
         database_id="lay",
+        sheet=None,
     )
     monkey.setattr(cli, "project_map", lambda *_: [types.SimpleNamespace(storey_index=8)])
     monkey.setattr(cli, "tool_layers", lambda *_: [])

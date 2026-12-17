@@ -8992,6 +8992,9 @@ plan by the project origin with its frame drawn as the zoom box at the
 size it now has, so where the building lands is known by construction and
 nothing waits on a save to be measured. Every study sheet with a known
 extent now goes this way; the save-and-measure pass is left for the rest.
+And the shrink is to a standard scale: the fit itself titled every plan of
+the apartments sheet "1:580.34", where the first standard scale it allows
+is 1:600 (`standard_ratio`).
 
 **The apartments sheet has views of its own.** A505 was made from clones
 of the storeys, showing whatever the plan window showed — on Archicad 26

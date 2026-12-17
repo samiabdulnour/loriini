@@ -450,3 +450,24 @@ def test_the_report_names_each_flat_as_archicad_labels_its_zone(
     assert names[2].startswith("2 Bed [") and names[3].startswith("2 Bed ["), "repeats told apart"
     assert names[2] != names[3]
     assert names[4] == "2 Bed", "an unpaired flat keeps the name it had"
+
+
+def test_a_plan_shrunk_to_fit_is_given_a_standard_scale() -> None:
+    """34% of 1:200 titled every apartments plan "1:580.34"."""
+    from sun_study.archicad.sheets import STANDARD_SCALES, standard_ratio
+
+    assert 200 / standard_ratio(200.0, 0.3446) == pytest.approx(600)
+    assert 200 / standard_ratio(200.0, 0.26) == pytest.approx(800)
+    assert 300 / standard_ratio(300.0, 0.77) == pytest.approx(400)
+    assert standard_ratio(200.0, 1.0) == 1.0
+
+    names = [f"Communal {hour}" for hour in ("09:00", "10:00", "11:00", "12:00", "13:00")]
+    laid = place_by_origin(
+        _Layout(names),  # type: ignore[arg-type]
+        "layout-db",
+        A1,
+        names=names,
+        zoom=COMMUNAL_ZOOM,
+        scale=300.0,
+    )
+    assert round(300.0 / laid.ratio) in STANDARD_SCALES

@@ -35,6 +35,7 @@ from sun_study.archicad.paper import PaperFrame, StudyElements, onto_paper
 
 __all__ = [
     "LABEL_FLOOR_MM",
+    "STANDARD_SCALES",
     "TITLE_BLOCK_MM",
     "DrawingPlacement",
     "OriginLayout",
@@ -48,6 +49,7 @@ __all__ = [
     "legend_place",
     "measure_drawings",
     "place_by_origin",
+    "standard_ratio",
     "straighten_and_tile",
 ]
 
@@ -688,8 +690,9 @@ LEGEND_DROP_MM = 45.0
 LEGEND_GAP_MM = 5.0
 
 #: How wide a character of the sheets' text runs, as a share of its height:
-#: Arial's capitals and figures, which is what a table holds most of.
-CHARACTER_WIDTH = 0.62
+#: Arial's capitals and figures, which is what a table holds most of. 0.62
+#: let "COMMUNAL OPEN SPACE" run 3 mm past the page's margin.
+CHARACTER_WIDTH = 0.7
 
 
 def _text_width_mm(text: str, height_mm: float) -> float:
@@ -773,6 +776,26 @@ def enter_layout(connection: ArchicadConnection, layout_database_id: str) -> Non
 LABEL_FLOOR_MM = 0.5
 
 
+#: The scales a plan shrunk to fit is given. The fit itself is any number,
+#: and a drawing at 34% of 1:200 is titled "1:580.34" -- on every plan of the
+#: promo sample's apartments sheet. The next standard scale down from the
+#: fit is the one a drawing would have been made at.
+STANDARD_SCALES = (
+    100, 125, 150, 200, 250, 300, 400, 500, 600, 750, 800,
+    1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000,
+)  # fmt: skip
+
+
+def standard_ratio(scale: float, fit: float) -> float:
+    """The magnification that puts a ``scale`` drawing at the first standard
+    scale no bigger than ``fit`` allows; ``fit`` itself past the last one."""
+    wanted = scale / max(fit, 1e-9)
+    for one in STANDARD_SCALES:
+        if one >= wanted - 1e-6:
+            return min(1.0, scale / one)
+    return fit
+
+
 @dataclass(frozen=True)
 class OriginLayout:
     """Where ``place_by_origin`` put the plans of one sheet."""
@@ -846,6 +869,7 @@ def place_by_origin(
 
     ratio, refused = 1.0, False
     if not tiling.fits and present:
+        shrink = standard_ratio(scale, tiling.fit)
         try:
             connection.run_tapir(
                 "SetDetailsOfElements",
@@ -853,13 +877,13 @@ def place_by_origin(
                     "elementsWithDetails": [
                         {
                             "elementId": {"guid": str(by_name[name]["guid"])},
-                            "details": {"typeSpecificDetails": {"ratio": tiling.fit}},
+                            "details": {"typeSpecificDetails": {"ratio": shrink}},
                         }
                         for name in present
                     ]
                 },
             )
-            ratio = tiling.fit
+            ratio = shrink
         except ArchicadError:
             refused = True
 
