@@ -156,6 +156,12 @@ add-on, with an install note and the licence, as the `Loriini_Win`
 artifact on the run's page. [`docs/addon.md`](docs/addon.md#installing-it)
 says where to find it and how to ask for a fresh one.
 
+In a Teamwork project it also reserves what a run writes, as the run writes
+it: Layer Settings for the layer combinations, Pen Sets for the pen set, the
+elements a rerun rebuilds. It never takes a colleague's reservation and never
+releases or sends. `sun-study teamwork status` shows who holds what, and
+`teamwork reserve` / `teamwork release` do it by hand (D247).
+
 [`docs/addon.md`](docs/addon.md) records what was verified, how the two missing
 commands were confirmed missing, and the one convention that is still open.
 

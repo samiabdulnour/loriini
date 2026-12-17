@@ -156,6 +156,7 @@ def test_the_tools_are_listed_with_what_they_take(client: Client) -> None:
     assert set(listed) == {
         "archicad_instances",
         "project_options",
+        "teamwork_status",
         "loriini_help",
         "run_loriini",
         "site_analysis",
@@ -725,3 +726,24 @@ def test_cos_solar_names_the_schedule_with_the_hourly_plans_only() -> None:
     hourly = argv()
     assert hourly[hourly.index("--zone-schedule") + 1] == "Areas COS solar"
     assert "--zone-schedule" not in argv(hourly=False)
+
+
+def test_teamwork_status_reads_who_holds_what_through_the_command_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read-only, and the same words the command line prints (D247)."""
+    from sun_study.agent import tools
+    from sun_study.agent.protocol import ToolResult
+
+    ran: list[list[str]] = []
+
+    def run(argv: list[str], call: object) -> ToolResult:
+        ran.append(argv)
+        return ToolResult("Layer Settings: free")
+
+    monkeypatch.setattr(tools, "run_command", run)
+    result = tools.teamwork_status({"port": 19724, "sets": ["layers", "pens"]}, None)  # type: ignore[arg-type]
+    assert ran == [["teamwork", "status", "--port", "19724", "--set", "layers", "--set", "pens"]]
+    assert result.text == "Layer Settings: free"
+    listed = {tool.name: tool for tool in tools.TOOLS}
+    assert listed["teamwork_status"].read_only

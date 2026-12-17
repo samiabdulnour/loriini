@@ -8954,3 +8954,63 @@ table, since the same index can be another colour in another, and
 `shadows` takes the window's pen set (`--pen-set`), which its views pin.
 The documents' every-hour drawing, from Archicad 27, is built by the same
 call and is covered by it.
+
+### D247 — In Teamwork a run reserves what it writes, and never takes, releases or sends
+
+Asked 17 December 2026 after two refusals on Darlinghurst (Archicad 26,
+Teamwork). The ground's layer combination was refused ("Failed to modify",
+`APIERR_NOTMINE`) once the layer settings were no longer reserved, and the
+stack's pen set was made in the office's colours -- reported as "this
+Archicad cannot make a pen set (CreatePenTables needs Archicad 27)", though
+the same Archicad had made it a week before. Asked: "is there possibility for
+you to reserve what you need yourself?" -- and "give loriini as much
+versatility as possible".
+
+**The add-on reserves.** Tapir has `ReserveElements` and nothing for the
+object sets -- layers and combinations, pen sets, surfaces, properties, the
+rest. Archicad's C++ API has them all (`ACAPI_Teamwork_ReserveLockable` with
+`FindLockableObjectSet`, from 25; the same calls under
+`ACAPI_TeamworkControl_` on 26), so the add-on carries `GetTeamworkStatus`,
+`ReserveTeamwork` and `ReleaseTeamwork` (`TeamworkCommands.cpp`), the
+twenty-two object sets the kits list, 26 to 30, by Archicad's own
+identifiers. No dialog is ever shown; somebody else's reservation is
+reported, by name, and never asked for over them.
+
+**A run reserves as it writes.** `teamwork.Guard` sits on the connection
+(`before_write`) and sees every Tapir and add-on command. A command that
+writes an object set has it reserved first, once a run (`SET_WRITERS`, and
+`RenameAttributes` by the kinds it renames); one that changes or deletes
+elements has those reserved, each once (`ELEMENT_WRITERS`, the guids found
+wherever Tapir puts an `elementId`). As it writes rather than up front, so a
+run reserves exactly what it touches and nothing a colleague might want
+meanwhile. Up front it only looks: Layer Settings and Pen Sets, the two a
+drawing study nearly always writes, are read as the connection opens, and
+one somebody else holds is said before anything is drawn.
+
+**What it never does.** Take a colleague's reservation; release; send.
+Releasing an object set sends its changes to the server, and a send is the
+person's to make. What the run reserved is listed at its end, to be released
+in Archicad when colleagues need it. From the window, a set somebody holds
+is a question -- try again once they release it, go on without, or Cancel,
+which stops the run before the write. On the command line it is said and the
+run goes on, as it did before: the write meets Archicad's answer, which
+every study already lives with. A failure to reserve never stops a write.
+
+**Versatility.** `SUN_STUDY_TEAMWORK` says how a run behaves: `reserve`
+(the default), `check` -- say what is not reserved, take nothing -- or
+`off`. The window's General page has it as Teamwork > Reservations, saved
+with the rest. `sun-study teamwork status|reserve|release|send|receive`
+does it by hand: `--set` by short name (layers, pens, fills, surfaces,
+properties, location, ...), label or identifier, or `all`; `--element`;
+`--id` for any other guid, tried as a lockable; `--hotlinks`; `--json`.
+`reserve` with nothing named takes Layer Settings and Pen Sets, ahead of a
+run. The agent server has `teamwork_status`, read-only.
+
+**What it cannot do.** Views and layouts: Archicad's API has no call for
+navigator items. A run's own are the maker's; one a colleague made has to
+be reserved by hand before a run rebuilds it. `--id` lets that be tried
+on a real project rather than assumed.
+
+**Also.** A refused pen set is now put down to what Archicad said
+(`last_pen_set_refusal`): not reserved in Teamwork, not supported, or the
+error itself, rather than the version every time.
