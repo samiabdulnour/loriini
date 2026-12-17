@@ -8996,3 +8996,11 @@ drawings use them), a 3D plan of one storey cut with its floors in bands, the
 sun's-eye view riding the sun, a site analysis with zones, streets, cars and
 people, and a yield that builds level by level beside its schedule. The yield
 numbers are illustrative, not a study. The pointer is still the sun.
+
+Later the same day: *"the colours should be somehow casted by the cursor,
+not the shadow ... dont draw bands for appartment. just draw a yellow light
+and blue light ... the shadow ... should be colour, not darken"*. Nothing is
+worked out ahead any more: faces take their band from the pointer's sun,
+the lawn's bands are the shadows of six suns either side of it, the plan's
+floor is yellow in sun and blue in shade, and the other views' shadows are
+blue.
