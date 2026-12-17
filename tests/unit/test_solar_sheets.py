@@ -471,3 +471,119 @@ def test_a_plan_shrunk_to_fit_is_given_a_standard_scale() -> None:
         scale=300.0,
     )
     assert round(300.0 / laid.ratio) in STANDARD_SCALES
+
+
+class _PlanLayers:
+    """A floor plan current, with layers a run can switch (D246)."""
+
+    def __init__(self, layers: dict[str, bool], *, window: str = "FloorPlan") -> None:
+        self.layers = dict(layers)  # name -> hidden
+        self.window = window
+        self.database = None
+        self.writes: list[list[str]] = []
+
+    def note_model_database(self, guid: str | None = None) -> None:
+        return None
+
+    def run_loriini(self, command: str, parameters: dict[str, object]) -> dict[str, object]:
+        if command == "GetCurrentDatabase":
+            return {"success": True, "windowType": self.window, "databaseId": {"guid": "db"}}
+        raise ArchicadError(command)
+
+    def run_tapir(self, command: str, parameters: dict[str, object]) -> dict[str, object]:
+        if command == "GetAttributesByType":
+            return {
+                "attributes": [
+                    {"attributeId": {"guid": name}, "name": name, "index": index}
+                    for index, name in enumerate(self.layers)
+                ]
+            }
+        if command == "GetLayers":
+            return {
+                "layers": [
+                    {"layerAttribute": {"name": name, "isHidden": hidden, "isLocked": False}}
+                    for name, hidden in self.layers.items()
+                ]
+            }
+        if command == "CreateLayers":
+            rows = parameters["layerDataArray"]
+            assert isinstance(rows, list)
+            self.writes.append([row["name"] for row in rows])
+            for row in rows:
+                self.layers[row["name"]] = row["isHidden"]
+            return {}
+        raise ArchicadError(command)
+
+
+class _Closing:
+    """The two things ``_keep_plan_layers`` asks of the command's context."""
+
+    def __init__(self) -> None:
+        self.meta: dict[str, object] = {}
+        self.closers: list[object] = []
+
+    def call_on_close(self, closer: object) -> None:
+        self.closers.append(closer)
+
+    def close(self) -> None:
+        for closer in self.closers:
+            closer()  # type: ignore[operator]
+
+
+def test_a_run_puts_the_plans_layers_back_but_not_its_own() -> None:
+    """Measured on the promo sample: a solar run started under '110 - Plan -
+    Sketch' and left eleven other studies' layers showing on the plan."""
+    from sun_study import cli
+    from sun_study.archicad import naming
+
+    naming.set_prefix("Solar |")
+    plan = _PlanLayers(
+        {
+            "Site | Site Analysis.Sheet": True,
+            "Shadow Every Hour | Shadow Diagram.Legend": True,
+            "Walls - External": False,
+            "Solar | Solar Analysis.Results": True,
+        }
+    )
+    command = _Closing()
+    cli._keep_plan_layers(plan, command)  # type: ignore[arg-type]
+    cli._keep_plan_layers(plan, command)  # type: ignore[arg-type]  # a second connect holds nothing more
+    plan.layers.update(
+        {
+            "Site | Site Analysis.Sheet": False,
+            "Shadow Every Hour | Shadow Diagram.Legend": False,
+            "Solar | Solar Analysis.Results": False,
+        }
+    )
+    command.close()
+    assert plan.layers == {
+        "Site | Site Analysis.Sheet": True,
+        "Shadow Every Hour | Shadow Diagram.Legend": True,
+        "Walls - External": False,
+        "Solar | Solar Analysis.Results": False,
+    }, "the others' layers back as they were, the run's own as it left them"
+    assert [sorted(written) for written in plan.writes] == [
+        ["Shadow Every Hour | Shadow Diagram.Legend", "Site | Site Analysis.Sheet"]
+    ], "in one write"
+
+
+def test_a_layouts_layers_are_never_written_over_the_plans() -> None:
+    from sun_study import cli
+
+    on_a_layout = _PlanLayers({"Site | Site Analysis.Sheet": False}, window="Layout")
+    command = _Closing()
+    cli._keep_plan_layers(on_a_layout, command)  # type: ignore[arg-type]
+    on_a_layout.layers["Site | Site Analysis.Sheet"] = True
+    command.close()
+    assert on_a_layout.writes == []
+
+
+def test_a_range_of_pages_says_its_shared_words_once() -> None:
+    from sun_study.archicad.sheeting import sheet_title
+
+    assert sheet_title(["Communal 08:00", "Communal 09:00", "Communal 11:00"]) == (
+        "Communal 08:00-11:00"
+    )
+    assert sheet_title(["09:00", "12:00"]) == "09:00-12:00"
+    assert sheet_title(["Level 2", "Roof"]) == "Level 2-Roof"
+    assert sheet_title(["Communal 15:00"]) == "Communal 15:00"

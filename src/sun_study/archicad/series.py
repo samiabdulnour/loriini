@@ -81,6 +81,7 @@ __all__ = [
     "SeriesReport",
     "WorksheetTarget",
     "clear_database",
+    "current_database",
     "database_of",
     "draw_patch_series",
     "ensure_model_database",
@@ -584,6 +585,12 @@ def _current_database(connection: ArchicadConnection) -> tuple[str, str] | None:
     if not isinstance(kind, str) or not kind:
         return None
     return str((here.get("databaseId") or {}).get("guid", "")), kind
+
+
+def current_database(connection: ArchicadConnection) -> tuple[str, str] | None:
+    """The current database's guid and window type, or ``None`` when the
+    add-on cannot say. Public for the callers that must not guess."""
+    return _current_database(connection)
 
 
 def _anything_readable(connection: ArchicadConnection) -> bool:

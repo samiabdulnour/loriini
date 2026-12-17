@@ -90,7 +90,13 @@ from sun_study.archicad.draw import (
     match_pens,
     pen_table,
 )
-from sun_study.archicad.layers import combination_states, export_state, read_layers
+from sun_study.archicad.layers import (
+    LayerState,
+    combination_states,
+    export_state,
+    read_layers,
+    restore_layers,
+)
 from sun_study.archicad.layout import (
     AT_END,
     DEFAULT_LAYOUT_SCALE,
@@ -165,6 +171,7 @@ from sun_study.archicad.series import (
     FLOOR_STYLE,
     SUNLIT_STYLE,
     PatchRow,
+    current_database,
     database_of,
     draw_patch_series,
     ensure_model_database,
@@ -4151,6 +4158,7 @@ def _floor_lit_at(
 
 @app.command()
 def massing(
+    ctx: typer.Context,
     ifc: Annotated[
         Path | None,
         typer.Argument(
@@ -4867,6 +4875,7 @@ def massing(
     if model_bands:
         typer.echo("")
         connection = _connect(port, timeout)
+        _keep_plan_layers(connection, ctx)
         if _step_failed(
             lambda: report_model_bands(
                 connection,
@@ -4892,6 +4901,7 @@ def massing(
             )
             raise typer.Exit(code=2)
         connection = _connect(port, timeout)
+        _keep_plan_layers(connection, ctx)
         if _step_failed(
             lambda: report_zone_bands(
                 connection,
@@ -4924,6 +4934,7 @@ def massing(
     if model_views:
         typer.echo("")
         connection = _connect(port, timeout)
+        _keep_plan_layers(connection, ctx)
         if _step_failed(
             lambda: report_model_views(
                 connection,
@@ -5043,6 +5054,60 @@ def _connect(
         before_settling(connection)
     _settle_existing(connection)
     return connection
+
+
+#: Set on the command's context once its plan's layers are held (D246).
+_PLAN_LAYERS_HELD = "sun_study.plan_layers_held"
+
+
+def _keep_plan_layers(connection: ArchicadConnection, context: typer.Context) -> None:
+    """Put the floor plan's layers back as they were when the command ends.
+
+    Measured on the promo sample (D246): a solar run started on the plan
+    under '110 - Plan - Sketch' and ended with eleven more layers showing --
+    the shadow-every-hour and site layers, exactly the state of another
+    study's view -- though each export had put back every layer it touched.
+    The sheet steps visit layouts and views, and the plan came back wearing
+    one of their combinations. Whatever does it, the plan is the person's:
+    read here, with a floor plan current, and written back as the command
+    closes, after a failure or a stop as much as after success.
+
+    Only layers outside the run's own prefix, which it shows and hides on
+    purpose, and only those that changed. Held once per command, however many
+    times it connects, and not at all where no floor plan is current: a
+    layout's layers are the layout's, and would be written over the model's.
+    """
+    if context.meta.get(_PLAN_LAYERS_HELD):
+        return
+    try:
+        here = current_database(connection)
+        if here is None or here[1] != "FloorPlan":
+            return
+        before = read_layers(connection)
+    except ArchicadError:
+        return
+    context.meta[_PLAN_LAYERS_HELD] = True
+    context.call_on_close(lambda: _put_plan_layers_back(connection, before))
+
+
+def _put_plan_layers_back(connection: ArchicadConnection, before: Sequence[LayerState]) -> None:
+    """The close half of ``_keep_plan_layers``: never raises, says what it did."""
+    own = naming.prefix()
+    try:
+        ensure_model_database(connection)
+        put = restore_layers(connection, before, leave=lambda name: name.startswith(own))
+    except ArchicadError as error:
+        typer.secho(
+            f"  the plan's layers could not be put back as they were before the run: {error}",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+        return
+    if put:
+        shown = ", ".join(put[:6]) + (f" and {len(put) - 6} more" if len(put) > 6 else "")
+        typer.echo(
+            f"  put {len(put)} layer(s) of the plan back as they were before the run: {shown}"
+        )
 
 
 def _every_hour_is_drawable(connection: ArchicadConnection) -> None:
@@ -6530,6 +6595,7 @@ def _synthetic_assessment(
 
 @app.command("archicad-run")
 def archicad_run(
+    ctx: typer.Context,
     timezone: Annotated[
         str, typer.Option("--timezone", "-z", help="IANA timezone, e.g. Australia/Sydney.")
     ],
@@ -7016,6 +7082,7 @@ def archicad_run(
     rules = _ruleset_for(ruleset, date=date, min_sun_angle=min_sun_angle)
 
     connection = _connect(port, timeout)
+    _keep_plan_layers(connection, ctx)
     typer.echo(describe_connection(connection))
     # After the connection, because the names follow the prefix and a run
     # told to name its output afresh (D223) has it changed as it connects.

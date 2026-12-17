@@ -105,9 +105,18 @@ def cells_for(chunks: Sequence[tuple[int, int]]) -> int:
 
 def sheet_title(labels: Sequence[str]) -> str:
     """What a sheet is called for the drawings on it: ``09:00-12:00``, or
-    the one label when there is one."""
+    the one label when there is one.
+
+    Words the two ends share are said once: ``Communal 08:00-11:00``. Said
+    twice, the communal page was "Sun Study Level 6 Communal 08:00-Communal
+    11:00", which ran out of its title block (promo sample, 17 December 2026).
+    """
     if not labels:
         return ""
     if len(labels) == 1:
         return labels[0]
-    return f"{labels[0]}-{labels[-1]}"
+    first, last = labels[0], labels[-1]
+    head, _, tail = first.rpartition(" ")
+    if head and last.startswith(head + " "):
+        return f"{first}-{last[len(head) + 1 :]}"
+    return f"{first}-{last}"

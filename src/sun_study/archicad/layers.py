@@ -64,7 +64,7 @@ accumulates one per run is worse than one that keeps a single stale one.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -80,6 +80,7 @@ __all__ = [
     "export_combination",
     "export_state",
     "read_layers",
+    "restore_layers",
     "shown_for_export",
 ]
 
@@ -428,6 +429,33 @@ def _write(connection: ArchicadConnection, layers: Sequence[LayerState]) -> None
             "overwriteExisting": True,
         },
     )
+
+
+def restore_layers(
+    connection: ArchicadConnection,
+    before: Sequence[LayerState],
+    *,
+    leave: Callable[[str], bool] = lambda name: False,
+) -> list[str]:
+    """Write back every layer that no longer reads as it did in ``before``.
+
+    Only the layers that changed, and in one call: a run that moved three
+    layers puts three back, not the other hundred over the top of anything
+    somebody has done since. A layer made after the snapshot is not in it and
+    is left alone, and so is any ``leave`` names -- the run's own, which it
+    shows or hides on purpose. Returns the names put back, for the log.
+    """
+    now = {state.identifier: state for state in read_layers(connection)}
+    changed = [
+        state
+        for state in before
+        if state.identifier in now
+        and not leave(state.name)
+        and (now[state.identifier].hidden, now[state.identifier].locked)
+        != (state.hidden, state.locked)
+    ]
+    _write(connection, changed)
+    return sorted(state.name for state in changed)
 
 
 @contextmanager

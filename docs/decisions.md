@@ -9033,3 +9033,35 @@ their Zones before the report and names each by the Zone's label, number
 and name (`named_by_their_zones`), repeats told apart as in every other
 list of Zones. Off a file, `apartment_names` takes whichever of ID and name
 has more distinct values among the apartments, the ID where they tie.
+
+### D246 — A solar run gives the plan its layers back, and a page range says its shared words once
+
+**Measured on the promo sample, 17 December 2026.** A solar run (the
+apartments, then the communal open space) was started on the Ground Floor
+under "110 - Plan - Sketch". It ended on "Custom": eleven layers more
+showing, the shadow-every-hour and site-analysis layers, a state equal to
+one combination exactly -- another study's. Each export had put back every
+layer it touched (`borrowed`); the communal study's export log shows those
+layers already on when it began, so the apartments run turned them on after
+its export, in the steps that visit views and layouts. The plan came back
+wearing a view's combination. The CLI run on the same file left the same.
+
+**The plan's layers are held for the length of the command.** `archicad-run`
+and `massing` read the plan's layers on their first connection, if a floor
+plan is current (`current_database`), and write back, as the command closes
+(`call_on_close`, so after a failure or a stop too), every layer that no
+longer reads as it did (`restore_layers`): only those, in one write, and not
+the run's own, which carry its prefix and which it shows and hides on
+purpose. A layer made during the run was not read and is left alone. Where
+a layout or a view is current nothing is held: its layers would be written
+over the model's. The window runs each job as a process of its own, so each
+job holds and restores its own. The run says how many layers it put back
+and which.
+
+Not found: which step leaks the combination. The guard holds whatever does,
+and a later step that leaks another cannot undo it.
+
+**A range of pages says its shared words once.** The communal hours sheet
+was "Sun Study Level 6 Communal 08:00-Communal 11:00" and ran out of its
+title block (A513). `sheet_title` now drops the words the last label shares
+with the first: "Communal 08:00-11:00".
