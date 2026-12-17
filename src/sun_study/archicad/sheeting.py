@@ -116,7 +116,7 @@ def sheet_title(labels: Sequence[str]) -> str:
     if len(labels) == 1:
         return labels[0]
     first, last = labels[0], labels[-1]
-    head, _, tail = first.rpartition(" ")
+    head = first.rpartition(" ")[0]
     if head and last.startswith(head + " "):
         return f"{first}-{last[len(head) + 1 :]}"
     return f"{first}-{last}"
