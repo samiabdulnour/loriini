@@ -8954,3 +8954,82 @@ table, since the same index can be another colour in another, and
 `shadows` takes the window's pen set (`--pen-set`), which its views pin.
 The documents' every-hour drawing, from Archicad 27, is built by the same
 call and is covered by it.
+
+### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
+
+Asked on Darlinghurst, 17 December 2026, from a hand sketch of the legend:
+existing context dark grey, the permissible LEP envelope mid grey, the
+LEP + 30% envelope "colour 01" and the proposal "colour 02" (orange and
+blue were chosen), every half hour from 9 to 3 on 21 June, each row seen
+under its own renovation filter (01 EXISTING PLAN, OPT - LEP,
+OPT - LEP+30%, OPTION 20 (Current massing)).
+
+**No row could be given a colour.** A row the legend knows by name takes
+the legend's colour, and EXISTING is its lightest grey; a row it does not
+know takes the next grey or blue by its place. The LEP envelope, a second
+source, came out darker than EXISTING: the sketch the other way round.
+Only the short form's rows could be given a pen (`--existing-pen`,
+`--proposed-pen`). `shadow-plans --row-colour LABEL=COLOUR`, repeatable,
+gives any row, by its label however it is cased, a colour as `#rrggbb` or
+`R,G,B`: its pen is the one nearest in the documents' pen table, the
+stack's own pen set sets that pen to it where one can be made, and the
+legend's swatch is it (`_row_colours`, `_legend_pens`). A pen given still
+wins.
+
+**Archicad 26 kept every row live.** D240 made the version the test: before
+27 a document's drawing is drawn only when its layout is opened, and the
+promo sample read 0 pieces every hour. But Darlinghurst, on the same
+Archicad 26, read thousands of pieces an hour on 9 December (EXISTING at
+9 am: 6,792 pieces, 33,718 m²), and that look -- the context and the
+envelopes dead in a worksheet, the proposal a live document -- is the one
+asked for. So the run reads, and keeps every row live, the documents
+stacked, only when every document it read came back empty (`_NothingReadError`,
+`stack_if_unread`), and says so. The every-hour drawing on 26 is left as
+D244 has it.
+
+**The stacked sheets on Archicad 26 print in the table the pens came
+from.** Where the stack's pen set cannot be made, each row's pen is the
+nearest the source table has, and a drawing on a layout prints in the
+layout's pen set unless it is given one (D244). The sheets are now given
+the source table's index (`print_index`). On Darlinghurst the pen set
+could be made, so this did not come into it.
+
+Also found reading the model: the built-in property names for an
+element's renovation status on Archicad 26 are `Category_RenovationStatus`
+and `Category_ShowOnRenovationFilter`, not `General_RenovationStatus`.
+
+**What stands lay over the design.** The first run in that look drew the
+neighbours' shadow dark grey right across the proposal: "existing
+neighbour shadow should not look like its cast on all of our proposed
+design. is there a posibility to show shadow of existing on proposed
+building instead?" The rows drawn as fills are cast without the design,
+so a neighbour's winter shadow across the site lay on the ground under
+the building, and the worksheet over the live design covered its roofs.
+Now, with `--flat` and the design kept live, `--onto-design` (the
+default) reads the design too:
+- its own documents, which show what stands and the design together;
+- its documents alone, for its shadow on its own roofs;
+- one more document of the design alone with no ground, under its own
+  filter, whose surfaces are its footprint (`make_roofs_document` /
+  `read_roofs` with a `label`).
+Every row drawn as fills is taken off the footprint, and the first source
+gets back what falls on the roofs: the design's documents within the
+footprint, less its own shadow there (`onto_design`). The design's own
+shadow shows from its live document. `--under-design` draws the rows as
+their documents saw them. A shadow on the roofs from a second source is
+given to the first, which stands for all of them.
+
+**A piece of the existing shadow went missing, and nothing said so.** The
+user found existing shadow missing at 13:00, and less at 11:30 and 12:00,
+on the sheets the first run cast onto the design made. Read back off the
+worksheet, EXISTING at 13:00 had 2,600 m2 fewer than the run had worked
+out; every other hour was short only by the footprint taken off it. The
+union with what falls on the roofs left the shadow a collection, polygons
+with a stray line where two edges touched. Snapped to the millimetre grid,
+a polygon of a collection that parts at a neck thinner than the grid
+becomes a multipolygon *inside* the collection, and `_polygons` read only
+the collection's top level, so it dropped the parted polygon whole. Now it
+reads every level; the overlays of casting onto the design keep area only
+(`polygonal`), as does `merged`; and a row that loses more than 5 m2, or
+0.2 %, between its shadow and the fills offered for it is said in the run
+("lost on the way to the fills"), the way a refused outline already was.

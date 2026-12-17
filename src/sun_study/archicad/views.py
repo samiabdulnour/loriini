@@ -65,6 +65,12 @@ class StoreyView:
     navigator_id: str
 
 
+#: The ARCHICAD layer's attribute index (``plan_sheet.ARCHICAD_LAYER_INDEX``):
+#: the layer every project has and nothing can hide, so a combination asked
+#: to hide it still shows it (D246).
+_ARCHICAD_LAYER_INDEX = 1
+
+
 def _all_layers(connection: ArchicadConnection) -> list[dict[str, Any]]:
     """Every layer with its identifier, name and current state.
 
@@ -87,6 +93,7 @@ def _all_layers(connection: ArchicadConnection) -> list[dict[str, Any]]:
             "isLocked": state.locked,
             "isWireframe": state.wireframe,
             "intersectionGroupNr": state.intersection_group,
+            "index": state.index,
         }
         for state in found
     ]
@@ -152,7 +159,10 @@ def ensure_layer_combination(
         )
 
     layers: list[dict[str, Any]] = []
+    unhidable: set[str] = set()
     for layer in _all_layers(connection):
+        if layer.get("index") == _ARCHICAD_LAYER_INDEX:
+            unhidable.add(layer["attributeId"]["guid"])
         key = layer["name"].casefold()
         hidden = layer["isHidden"]
         if from_base is not None:
@@ -177,10 +187,17 @@ def ensure_layer_combination(
     # Teamwork project a combination is written over only by whoever holds
     # the layer settings, and a second run was refused the combination its
     # own first run had made ("Failed to modify", Darlinghurst, 11 November
-    # 2026) though nothing in it was to change.
+    # 2026) though nothing in it was to change. The ARCHICAD layer is left
+    # out of the test: asked hidden, it is shown all the same, so a
+    # combination that hides every other layer -- the ground's (D218) --
+    # never matched and was written over on every run, and refused again
+    # once the layer settings were no longer reserved (Darlinghurst,
+    # 17 December 2026, D246).
     standing = combination_states(connection, name)
     if standing is not None and all(
-        standing.get(one["attributeId"]["guid"]) == one["isHidden"] for one in layers
+        standing.get(one["attributeId"]["guid"]) == one["isHidden"]
+        for one in layers
+        if one["attributeId"]["guid"] not in unhidable
     ):
         return name
 

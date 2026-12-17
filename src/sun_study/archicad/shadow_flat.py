@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import colorsys
 import datetime as dt
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any
@@ -115,6 +115,7 @@ __all__ = [
     "make_flat_sheets",
     "make_roofs_document",
     "merged",
+    "onto_design",
     "outline_colour",
     "outline_colours",
     "outline_rings",
@@ -154,6 +155,11 @@ GRID_M = 0.001
 #: The least shadow worth a fill, and the least worth an outline.
 LEAST_M2 = 0.25
 LEAST_OUTLINED_M2 = 4.0
+#: A shadow that loses more than this on its way to the fills -- slivers
+#: and the grid take a few square metres at most -- is said, not drawn short
+#: in silence.
+SHORT_M2 = 5.0
+SHORT_SHARE = 0.002
 #: How far an outline Archicad still refuses is drawn inside itself: enough
 #: to part a hole from the edge it touches, far too little to see at 1:500.
 HAIR_M = 0.004
@@ -383,11 +389,38 @@ def shadow_pieces(
 
 
 def _polygons(shape: BaseGeometry, *, least: float = LEAST_M2) -> list[Polygon]:
-    """The polygons of a geometry worth keeping, whatever kind it is."""
+    """The polygons of a geometry worth keeping, whatever kind it is.
+
+    Into every level of it: a collection can hold a multipolygon. One
+    snapped to the grid does whenever a polygon of it parts at a neck
+    thinner than the grid, and only its top level was looked into, so the
+    parted polygon was dropped whole -- 2,600 m2 of the existing shadow at
+    13:00 on Darlinghurst, 17 December 2026, where casting onto the design's
+    roofs (D246) had left the shadow a collection with stray lines in it.
+    """
     if shape.is_empty:
         return []
-    found = list(shape.geoms) if hasattr(shape, "geoms") else [shape]
-    return [one for one in found if isinstance(one, Polygon) and one.area > least]
+    return [one for one in _flattened(shape) if isinstance(one, Polygon) and one.area > least]
+
+
+def _flattened(shape: BaseGeometry) -> Iterator[BaseGeometry]:
+    if hasattr(shape, "geoms"):
+        for one in shape.geoms:
+            yield from _flattened(one)
+    else:
+        yield shape
+
+
+def polygonal(shape: BaseGeometry) -> BaseGeometry:
+    """Only the area of a shadow: the lines and points an overlay leaves
+    where two shapes touch are no shadow, and a collection that carries them
+    is one every later step has to be careful with (D246)."""
+    if shape.is_empty or isinstance(shape, Polygon) or shape.geom_type == "MultiPolygon":
+        return shape
+    parts = _polygons(shape, least=0.0)
+    if not parts:
+        return Polygon()
+    return parts[0] if len(parts) == 1 else unary_union(parts)
 
 
 def _overlaid(how: str, one: BaseGeometry, other: BaseGeometry) -> BaseGeometry:
@@ -419,7 +452,7 @@ def merged(pieces: Sequence[Polygon], window: PlanWindow | None = None) -> BaseG
         whole = _overlaid(
             "intersection", whole, box(window.x_min, window.y_min, window.x_max, window.y_max)
         )
-    return whole if whole.is_valid else make_valid(whole)
+    return polygonal(whole if whole.is_valid else make_valid(whole))
 
 
 def seen_of_each(bottom_to_top: Sequence[tuple[str, BaseGeometry]]) -> dict[str, BaseGeometry]:
@@ -911,9 +944,14 @@ def make_roofs_document(
     settings: ShadowPlanSettings,
     standing: Sequence[str],
     base: str,
+    label: str = ROOFS_LABEL,
 ) -> MadePlan:
     """A document of what stands with nothing under it: no terrain, no
     street, no row that might be built.
+
+    ``label`` names it apart from the neighbours' own: the design's
+    footprint is read off one of these too, ``standing`` then being the
+    design's layers and ``settings`` its renovation filter (D246).
 
     Whatever it draws a surface on is a neighbour seen from overhead, which
     is all that tells a roof from the ground in a plan read out of a
@@ -924,7 +962,7 @@ def make_roofs_document(
     shown = {layer.casefold() for layer in standing}
     combination = ensure_layer_combination(
         connection,
-        naming.named(f"{SET_WORD} {ROOFS_LABEL}"),
+        naming.named(f"{SET_WORD} {label}"),
         show=list(standing),
         hide=[name for name in layer_names(connection) if name.casefold() not in shown],
         base=base,
@@ -938,7 +976,7 @@ def make_roofs_document(
             fill_uncut_surfaces=None,
             uncut_surfaces=dict(STACK_SURFACES),
         ),
-        set_label=ROOFS_LABEL,
+        set_label=label,
     )
     return made[0]
 
@@ -951,33 +989,80 @@ def read_roofs(
     window: PlanWindow,
     master_layout: str | None = None,
     say: Callable[[str], None] | None = None,
+    label: str = ROOFS_LABEL,
 ) -> BaseGeometry:
     """Where the neighbours stand, in project metres: every surface the
     roofs document draws, lit or shaded, as one shape. With no document --
-    nothing stands -- nowhere."""
+    nothing stands -- nowhere. ``label`` is the document's, as made."""
     if roofs is None:
         return Polygon()
     name = naming.named(f"{SET_WORD} {STAGING_LABEL}")
-    views = [(roofs.view.navigator_id, ROOFS_LABEL)]
+    views = [(roofs.view.navigator_id, label)]
     layout, placed, origins = _staged(
         connection, views, name=name, scale=scale, window=window, master_layout=master_layout
     )
     answer = connection.run_loriini(
         "GetDrawingPrimitives",
-        {"layoutDatabaseId": {"guid": layout}, "drawing": placed[ROOFS_LABEL]["guid"]},
+        {"layoutDatabaseId": {"guid": layout}, "drawing": placed[label]["guid"]},
     )
     pieces = shadow_pieces(
-        (answer or {}).get("polygons") or [], None, origin=origins[ROOFS_LABEL], scale=scale
+        (answer or {}).get("polygons") or [], None, origin=origins[label], scale=scale
     )
     shape = merged(pieces, window)
     if say:
         say(
-            f"    {ROOFS_LABEL:<34} {len(pieces):>6} pieces, "
+            f"    {label:<34} {len(pieces):>6} pieces, "
             f"{len(_polygons(shape)):>3} polygons, {shape.area:>9,.0f} m2"
         )
     _unstaged(connection, layout, placed, views, name=name, word="the roofs", say=say)
     ensure_model_database(connection)
     return shape
+
+
+def onto_design(
+    whole: Mapping[tuple[str, dt.datetime], BaseGeometry],
+    alone: Mapping[tuple[str, dt.datetime], BaseGeometry],
+    *,
+    design: str,
+    footprint: BaseGeometry,
+    receives: str,
+    cut: Sequence[str],
+    hours: Sequence[dt.datetime],
+) -> tuple[dict[tuple[str, dt.datetime], BaseGeometry], dict[dt.datetime, float]]:
+    """The rows drawn as fills with what stands cast onto the design kept live
+    over them, not onto the ground under it (D246).
+
+    A row's documents show it without the design, so the shadow a neighbour
+    throws across the site lies on the ground the design stands on, and the
+    row's fill covered the design's roofs whole. Here every row in ``cut``
+    is taken off the design's ``footprint``, and ``receives`` -- what stands,
+    the first source -- is given back the shadow that falls on the design's
+    roofs: the design's own documents (``whole[design]``, what stands and the
+    design together) within the footprint, less the design's shadow on its
+    own lower roofs (``alone[design]``, the design on bare ground). The
+    design's own shadow is the live document's. Returns the rows' shadows,
+    and the square metres given back to ``receives`` at each hour.
+    """
+    out = dict(whole)
+    on_roofs: dict[dt.datetime, float] = {}
+    if footprint.is_empty or footprint.area < LEAST_M2:
+        return out, on_roofs
+    for when in hours:
+        for label in cut:
+            key = (label, when)
+            if key in out and not out[key].is_empty:
+                out[key] = polygonal(_overlaid("difference", out[key], footprint))
+        with_design = whole.get((design, when))
+        if with_design is None or (receives, when) not in out:
+            continue
+        falls = polygonal(_overlaid("intersection", with_design, footprint))
+        own = alone.get((design, when))
+        if own is not None and not own.is_empty:
+            falls = polygonal(_overlaid("difference", falls, own))
+        on_roofs[when] = falls.area
+        if not falls.is_empty:
+            out[(receives, when)] = polygonal(_overlaid("union", out[(receives, when)], falls))
+    return out, on_roofs
 
 
 # -- drawing them flat --------------------------------------------------------
@@ -1108,6 +1193,7 @@ def draw_flat_worksheet(
 
     parts: list[tuple[Polygon, FlatRow, float, float, str]] = []
     lines: list[dict[str, Any]] = []
+    short: list[str] = []
     for position, when in enumerate(hours):
         dx, dy = position * pitch - cx, -cy
         present = [
@@ -1139,7 +1225,13 @@ def draw_flat_worksheet(
                 # shadows they share piece for piece alike, and the scraps
                 # between them were filled in the row's colour a street away.
                 added = _overlaid("intersection", added, reach.buffer(REACH_MARGIN_M))
-            for part in drawable(added):
+            offered = drawable(added)
+            gone = added.area - sum(part.area for part in offered)
+            if gone > max(SHORT_M2, SHORT_SHARE * added.area):
+                # Said rather than left out: a shadow that loses area on its
+                # way to the fills is a sheet with a hole in it (D246).
+                short.append(f"{row.label} {when:%H:%M} {gone:,.0f} m2")
+            for part in offered:
                 parts.append((part, row, dx, dy, f"{row.label} {when:%H:%M}"))
             if reach is None or not outline:
                 continue
@@ -1184,6 +1276,8 @@ def draw_flat_worksheet(
             for part, row, dx, dy, word in these
         ]
 
+    if short and say:
+        say(f"    lost on the way to the fills, and not drawn: {', '.join(short)}")
     # Cleared only now, with everything worked out: a run that stops on its
     # geometry leaves the last run's drawing as it was.
     clear_layer(connection, layer.index)
