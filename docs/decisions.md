@@ -9018,6 +9018,11 @@ forms: an ADG mid-rise with north balconies and a set-back top floor, a
 podium and tower, a 1960s brick walk-up with a pitched tiled roof, and a row
 of Paddington terraces.
 
+19 December 2026: the tower 3 m in from every edge of its podium (in the
+solar views and the yield), the yield's tower wider, the walk-up one block
+under one low roof, and the 3D plan's cut storey the fourth or fifth, the
+floors below it built and its sun cast at its own height.
+
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
 Asked on Darlinghurst, 17 December 2026, from a hand sketch of the legend:

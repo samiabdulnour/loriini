@@ -190,37 +190,37 @@
     // three or four floors with balconies to the street, a slim rendered
     // tower above, balconies wrapping its corner, a crown.
     podium: function (o) {
-      var out = [], p = ri(3, 4), n = ri(6, 8), w = rand(1, 1.15), d = rand(.48, .56), tw = rand(.3, .36), td = rand(.26, .3), tx = rand(-.35, -.15), k, j;
+      var out = [], p = ri(3, 4), n = ri(6, 8), w = rand(.9, 1.05), d = rand(.46, .52), k, j;
+      // the tower 3 m in from every edge of the podium (a picture unit is 40 m)
+      var tw = w - .075, td = d - .075, tx = 0;
       out.push(box(0, F / 2, .04, w - .06, F / 2, d - .04, 'glass'));
       out.push(box(0, F + (p - 1) * F / 2, 0, w, (p - 1) * F / 2, d, 'brick'));
       for (k = 1; k < p; k++) for (j = 0; j < 5; j++) if ((j + k) % 2) balcony(out, -w + w / 5 * (2 * j + 1), k * F, -d, w / 5 * .8, .04, 'frame');
       slab(out, 0, p * F, 0, w + .02, d + .02, 'green');
-      out.push(box(tx, p * F + n * F / 2, .05, tw, n * F / 2, td, o.render));
+      out.push(box(tx, p * F + n * F / 2, 0, tw - .04, n * F / 2, td - .04, o.render));
       for (k = 1; k <= n; k++) {
-        slab(out, tx - .02, (p + k) * F, .02, tw + .05, td + .05, k === n ? o.top : 'slab');
+        slab(out, tx, (p + k) * F, 0, tw, td, k === n ? o.top : 'slab');
         if (k < n) {
-          out.push(box(tx - .02, (p + k) * F + .042, .05 - td - .096, tw + .05, .026, .004, 'glass'));
-          out.push(box(tx - tw - .066, (p + k) * F + .042, .02, .004, .026, td + .05, 'glass'));
+          out.push(box(tx, (p + k) * F + .042, -td + .004, tw, .026, .004, 'glass'));
+          out.push(box(tx - tw + .004, (p + k) * F + .042, 0, .004, .026, td, 'glass'));
         }
       }
-      out.push(box(tx, (p + n) * F + .07, .05, tw * .6, .06, td * .6, 'white'));
+      out.push(box(tx, (p + n) * F + .07, 0, tw * .5, .06, td * .5, 'white'));
       tree(out, -w - .25, -d - .25, .2); tree(out, w + .25, -d - .1, .18);
       return out;
     },
     // A three-storey walk-up of the 1960s: red brick, two wings either side
     // of a glazed stair, small balconies, a pitched roof in terracotta tiles.
     walkup: function (o) {
-      var out = [], s = 3, d = rand(.34, .4), hw = rand(.36, .42), k, j, x;
-      [-1, 1].forEach(function (side) {
-        x = side * (hw + .07);
-        out.push(box(x, s * F / 2, 0, hw, s * F / 2, d, 'brick'));
-        for (k = 0; k < s; k++) for (j = -1; j <= 1; j += 2) balcony(out, x + j * hw * .5, k * F + (k ? 0 : .02), -d, hw * .26, .035, 'frame');
-        gable(out, x, s * F, 0, hw, d + .04, 'tile', .5);
-      });
-      out.push(box(0, s * F / 2 + .03, .02, .07, s * F / 2 + .03, d - .06, 'glass'));
-      out.push(box(0, s * F + .07, .02, .075, .012, d - .04, 'slab'));
-      for (k = 0; k < 4; k++) out.push(box(-.9 + k * .6, .03, -d - .3, .2, .03, .03, 'green'));
-      tree(out, -2 * hw - .4, -d - .2, .24); tree(out, 2 * hw + .35, 0, .2);
+      var out = [], s = 3, d = rand(.3, .34), w = rand(.95, 1.05), k, j;
+      // one long block of red brick, the stair a glazed slot in its middle
+      out.push(box(0, s * F / 2, 0, w, s * F / 2, d, 'brick'));
+      out.push(box(0, s * F / 2 + .02, -d - .004, .06, s * F / 2, .006, 'glass'));
+      for (k = 0; k < s; k++) for (j = 0; j < 4; j++) if (j % 2 === k % 2 || k === 0) balcony(out, -w + w / 4 * (2 * j + 1), k * F + (k ? 0 : .02), -d, w / 4 * .55, .035, 'frame');
+      // a low roof of terracotta tiles over the whole, its eaves wide
+      gable(out, 0, s * F, 0, w + .03, d + .05, 'tile', .3);
+      for (k = 0; k < 5; k++) out.push(box(-1 + k * .5, .03, -d - .32, .18, .03, .03, 'green'));
+      tree(out, -w - .3, -d - .2, .24); tree(out, w + .3, .05, .2);
       return out;
     },
     // A row of terraces, as in Paddington: two storeys, a verandah below and
@@ -274,8 +274,8 @@
     },
     plan: {
       name: '3D plan',
-      title: '3D plan · one storey cut, sun and shade through the windows',
-      cam: { pitch: .98, zoom: 1.12, pivot: .05 },
+      title: '3D plan · a storey high up cut, sun and shade through its windows',
+      cam: { pitch: .9, zoom: .95, pivot: .5 },
       make: function () {
         var out = [], occ = [], w = 1.02, d = .42, hw = .072, t = .014, x, k;
         function wall(x0, z0, hx, hz, cut) {
@@ -306,9 +306,15 @@
         }
         var floor = box(0, .006, 0, w, .006, d, 'slab'); floor.light = true; floor.recv = true; floor.occ = false; out.push(floor);
         var ceiling = box(0, F + .01, 0, w + .02, .01, d + .02, 'white'); ceiling.hide = true; occ.push(ceiling);
+        // the storey cut is the fourth or fifth: everything so far lifted to
+        // it, the floors under it built as a block with their slabs
+        var level = ri(4, 5), base = (level - 1) * F;
+        out.concat(occ).forEach(function (b) { b.c[1] += base; });
+        var under = box(0, base / 2, 0, w, base / 2, d, pick(['brick', 'wall'])); under.win = true; out.push(under);
+        for (k = 1; k < level - 1; k++) slab(out, 0, k * F, 0, w + .015, d + .015);
         tree(out, -w - .3, -d - .25, .2); tree(out, w + .32, d + .2, .24); tree(out, .3, -d - .35, .16);
         var g = lawn();
-        return { boxes: out, ground: g, occ: occ };
+        return { boxes: out, ground: g, occ: occ, floorAt: base, level: level };
       }
     },
     suneye: {
@@ -357,14 +363,14 @@
       title: 'Yield · gross floor area, level by level',
       cam: { pitch: .38, zoom: .95, pivot: .8 },
       make: function () {
-        var out = [], levels = [], pod = ri(2, 3), tow = ri(7, 9), pw = rand(.75, .85), pd = rand(.42, .48), tw = rand(.32, .38), td = rand(.22, .26), k;
+        var out = [], levels = [], pod = 3, tow = ri(7, 9), pw = rand(.8, .9), pd = rand(.45, .5), tw = pw - .075, td = pd - .075, k;
         var colours = ['roof', 'wall', 'brick', 'tile', 'frame', 'glass', 'green'];
         [[0, -.75, 1.05, .006], [0, .75, 1.05, .006], [-1.05, 0, .006, .75], [1.05, 0, .006, .75]].forEach(function (l) { out.push(flatbox(l[0], l[1], l[2], l[3], 'site', .01)); });
         for (k = 0; k < pod + tow; k++) {
-          var hx = k < pod ? pw : tw, hz = k < pod ? pd : td, b = box(k < pod ? 0 : -.25, k * F + F * .46, k < pod ? 0 : -.08, hx, F * .46, hz, colours[k % colours.length]);
+          var hx = k < pod ? pw : tw, hz = k < pod ? pd : td, b = box(0, k * F + F * .46, 0, hx, F * .46, hz, colours[k % colours.length]);
           b.level = k; b.win = 'pale'; out.push(b); levels.push(b);
           var before = out.length;
-          slab(out, k < pod ? 0 : -.25, (k + 1) * F - .006, k < pod ? 0 : -.08, hx + .01, hz + .01);
+          slab(out, 0, (k + 1) * F - .006, 0, hx + .01, hz + .01);
           for (var j = before; j < out.length; j++) out[j].level = k + .6;
         }
         tree(out, .95, .45, .2); tree(out, -.95, .5, .16);
@@ -398,6 +404,7 @@
     });
     words(now);
     traffic(made.traffic);
+    if (still) settle();             // reduced motion: the new view stands at once
   }
   function settle() { slots.forEach(function (s) { s.c = s.tc.slice(); s.h = s.th.slice(); s.r = s.tr; s.t = s.tt; s.m = s.tm; s.b = s.tb; }); }
   function move(now, dt) {
@@ -574,7 +581,7 @@
         c = 1 - a - b;
         if (a < 0 || b < 0 || c < 0) continue;
         k = y * W + x;
-        if (onlyTag) { if (mark[k] === onlyTag && stamp[k] !== pass) { stamp[k] = pass; hits[k]++; } continue; }
+        if (onlyTag) { if (mark[k] === onlyTag && stamp[k] !== pass && (shadowKind < 0 || kind[k] === shadowKind)) { stamp[k] = pass; hits[k]++; } continue; }
         z = a * z0 + b * z1 + c * z2;
         if (z > depth[k]) {
           depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; kind[k] = rkind;
@@ -639,17 +646,19 @@
     for (i = pts.length - 1; i >= 0; i--) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], pts[i]) <= 0) up.pop(); up.push(pts[i]); }
     return lo.slice(0, -1).concat(up.slice(0, -1));
   }
+  var shadowY = 0, shadowKind = -1;
   function shadow(s) {
     // The box's corners carried along the light onto the ground, and the
     // hull of them counted on whatever takes shadow.
     var fl = s.b || s;
     if (fl.hide || fl.recv || s.h[0] < .002 || s.h[1] < .007 || s.h[2] < .002) return;
     corners(s);
+    if (shadowY && Math.max.apply(null, WY) <= shadowY + .001) return;   // nothing above the plane to cast
     var pts = [], k, h, q = [];
-    for (k = 0; k < 8; k++) { h = Math.max(0, WY[k]) / L[1]; pts.push([WX[k] - L[0] * h, WZ[k] - L[2] * h]); }
+    for (k = 0; k < 8; k++) { h = Math.max(0, WY[k] - shadowY) / L[1]; pts.push([WX[k] - L[0] * h, WZ[k] - L[2] * h]); }
     pts = hull(pts);
     if (pts.length < 3) return;
-    for (k = 0; k < pts.length; k++) { project(pts[k][0], 0, pts[k][1], P); q.push([P.x, P.y]); }
+    for (k = 0; k < pts.length; k++) { project(pts[k][0], shadowY, pts[k][1], P); q.push([P.x, P.y]); }
     for (k = 1; k < q.length - 1; k++) tri(q[0][0], q[0][1], 0, q[k][0], q[k][1], 0, q[k + 1][0], q[k + 1][1], 0, 0, 0, 1);
   }
   var SPARKS = [], cars = [];
@@ -670,7 +679,12 @@
       var a = spread[j], ca = Math.cos(a), sa = Math.sin(a);
       L = [L0[0] * ca + L0[2] * sa, L0[1], -L0[0] * sa + L0[2] * ca];
       if (++pass > 65000) { stamp.fill(0); pass = 1; }
+      // a raised floor takes the shadows cast down to its own height, the
+      // ground those cast to the ground
+      var up = scene.made.floorAt || 0;
+      if (up) { shadowY = up; shadowKind = 2; slots.forEach(function (s) { shadow(s); }); shadowKind = 0; shadowY = 0; if (++pass > 65000) { stamp.fill(0); pass = 1; } }
       slots.forEach(function (s) { shadow(s); }); cars.forEach(function (s) { shadow(s); });
+      shadowKind = -1;
     }
     L = L0;
     for (k = 0; k < px.length; k++) {
