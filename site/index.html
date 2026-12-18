@@ -319,7 +319,7 @@
     },
     suneye: {
       name: 'Sun’s eye',
-      title: 'Sun’s eye view · riding the sun from 9 am to 3 pm',
+      title: 'Sun’s eye view · the sun’s path, stopping on every hour, 9 am to 3 pm',
       cam: { pitch: .5, zoom: .85, pivot: .55, sun: true },
       make: function () {
         var out = building();
@@ -360,15 +360,19 @@
     },
     yield: {
       name: 'Yield',
-      title: 'Yield · gross floor area, level by level',
-      cam: { pitch: .38, zoom: .95, pivot: .8 },
+      title: 'Yield · gross floor area, part by part',
+      cam: { pitch: .38, zoom: .86, pivot: .85 },
       make: function () {
-        var out = [], levels = [], pod = 3, tow = ri(7, 9), pw = rand(.8, .9), pd = rand(.45, .5), tw = pw - .075, td = pd - .075, k;
-        var colours = ['roof', 'wall', 'brick', 'tile', 'frame', 'glass', 'green'];
+        // a podium of four storeys, the tower 3 m in from its edges, the top
+        // floor set back again; four colours: the ground floor, the rest of
+        // the podium, the tower, the top floor
+        var out = [], levels = [], pod = 4, tow = ri(7, 9), pw = rand(.8, .9), pd = rand(.45, .5), tw = pw - .075, td = pd - .075, k;
+        var colours = ['tile', 'wall', 'glass', 'green'];
         [[0, -.75, 1.05, .006], [0, .75, 1.05, .006], [-1.05, 0, .006, .75], [1.05, 0, .006, .75]].forEach(function (l) { out.push(flatbox(l[0], l[1], l[2], l[3], 'site', .01)); });
         for (k = 0; k < pod + tow; k++) {
-          var hx = k < pod ? pw : tw, hz = k < pod ? pd : td, b = box(0, k * F + F * .46, 0, hx, F * .46, hz, colours[k % colours.length]);
-          b.level = k; b.win = 'pale'; out.push(b); levels.push(b);
+          var top = k === pod + tow - 1, group = k === 0 ? 0 : k < pod ? 1 : top ? 3 : 2;
+          var hx = k < pod ? pw : top ? tw - .06 : tw, hz = k < pod ? pd : top ? td - .06 : td, b = box(0, k * F + F * .46, 0, hx, F * .46, hz, colours[group]);
+          b.level = k; b.group = group; b.win = 'pale'; out.push(b); levels.push(b);
           var before = out.length;
           slab(out, 0, (k + 1) * F - .006, 0, hx + .01, hz + .01);
           for (var j = before; j < out.length; j++) out[j].level = k + .6;
@@ -484,13 +488,22 @@
     shownLevels = landed;
     var body = readout.querySelector('tbody'), foot = readout.querySelector('tfoot'), total = 0, rows = '';
     if (!body) return;
+    // a row a part of the building, in its colour: the levels it spans and
+    // their floor area; the ground floor is shops, the rest homes
+    var parts = [], homes = 0, names = ['Ground, retail', 'Podium', 'Tower', 'Top floor'];
     made.levels.slice(0, landed).forEach(function (b, k) {
-      var gfa = Math.round(b.h[0] * 2 * 40 * b.h[2] * 2 * 40 * .85 / 5) * 5; total += gfa;
-      rows += '<tr><td>Level ' + (k + 1) + '</td><td>' + gfa.toLocaleString('en-AU') + ' m²</td></tr>';
+      var gfa = Math.round(b.h[0] * 2 * 40 * b.h[2] * 2 * 40 * .85 / 5) * 5, g = parts[b.group];
+      total += gfa; if (b.group) homes += gfa;
+      if (!g) g = parts[b.group] = { from: k + 1, to: k + 1, gfa: 0, m: b.m };
+      g.to = k + 1; g.gfa += gfa;
+    });
+    parts.forEach(function (g, i) {
+      var c = M[g.m][0], hex = '#' + [c & 255, c >> 8 & 255, c >> 16 & 255].map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+      rows += '<tr><td><i style="background:' + hex + '"></i>' + names[i] + ' <span class="lv">' + (g.from === g.to ? 'L' + g.from : 'L' + g.from + '–' + g.to) + '</span></td><td>' + g.gfa.toLocaleString('en-AU') + ' m²</td></tr>';
     });
     body.innerHTML = rows;
     var site = Math.round(made.site[0] * 40 * made.site[1] * 40 / 10) * 10;
-    foot.innerHTML = landed ? '<tr><td>GFA</td><td>' + total.toLocaleString('en-AU') + ' m²</td></tr><tr><td>FSR</td><td>' + (total / site).toFixed(2) + ' : 1</td></tr><tr><td>Apartments</td><td>' + Math.round(total / 90) + '</td></tr>' : '';
+    foot.innerHTML = landed ? '<tr><td>GFA</td><td>' + total.toLocaleString('en-AU') + ' m²</td></tr><tr><td>FSR</td><td>' + (total / site).toFixed(2) + ' : 1</td></tr><tr><td>Apartments</td><td>' + Math.round(homes / 90) + '</td></tr>' : '';
   }
 
   // -- the canvas, the camera and the sun --------------------------------------------------
@@ -533,11 +546,15 @@
   }
   function aim(now, dt) {
     // The camera eases to the view's own; in the sun's eye view it rides
-    // the sun from 9 to 3 in nine seconds, then starts again.
+    // the sun from 9 to 3, stopping on each hour, then starts again.
     var V = scene.v.cam, ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
     eye = null;
     if (V.sun) {
-      var hour = still ? 12 : 9 + ((now - sceneAt) / 9000 % 1) * 6, s = solar(hour);
+      // a stop on every hour, 9 to 3: a second and a half there, half a
+      // second on to the next, and from 3 back to 9
+      var q = (now - sceneAt) / 2000, seg = Math.floor(q) % 7, fr = q % 1, e = Math.max(0, (fr - .7) / .3);
+      e = e * e * (3 - 2 * e);
+      var hour = still ? 12 : seg < 6 ? 9 + seg + e : 15 - 6 * e, s = solar(hour);
       eye = s; eye.hour = hour;
       ty = s.az > Math.PI ? s.az - 2 * Math.PI : s.az; tp = s.alt;
       if (now - sceneAt < 1200) k = 1 - Math.exp(-dt * 3); else k = 1;
@@ -769,7 +786,7 @@
       if (!held && !eye && now - lastGlint > 110) { lastGlint = now; spark({ x: sun.x, y: sun.y, sunny: true }); spark({ x: sun.x, y: sun.y, sunny: true }); }
       if (move(now, dt)) dirty = true;
       if (!down && !eye) { spin += dt * .05; dirty = true; }
-      if (now - lastUse > 11000 && now - sceneAt > 11000) { show(view + 1, now, false); shownLevels = -1; }
+      if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 14000 : 11000)) { show(view + 1, now, false); shownLevels = -1; }
       for (var j = SPARKS.length - 1; j >= 0; j--) { SPARKS[j].life -= dt; if (SPARKS[j].life <= 0) SPARKS.splice(j, 1); dirty = true; }
     }
     cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];

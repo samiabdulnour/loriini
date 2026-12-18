@@ -190,6 +190,8 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .picture .readout .schedule { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .picture .readout .schedule td { padding: 1px 16px 1px 0; color: var(--muted); }
 .picture .readout .schedule td + td { text-align: right; padding-right: 0; color: inherit; }
+.picture .readout .schedule i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.picture .readout .schedule .lv { color: var(--muted); font-size: .9em; }
 .picture .readout .schedule tfoot td { border-top: 1px solid #ddd; color: inherit; font-weight: 600; }
 .picture .readout .schedule tfoot tr + tr td { border-top: 0; }
 .picture .views { position: absolute; left: 0; bottom: 8px; display: flex; flex-wrap: wrap; gap: 2px 14px; }
@@ -203,7 +205,6 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   .picture .views { right: 0; gap: 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .picture .views { gap: 9px; }
   .picture .views button { white-space: nowrap; font-size: 12px; }
-  .picture .readout .schedule tbody { display: none; }
   .picture .readout .schedule { font-size: 12px; }
   .picture .readout .schedule td { padding-right: 8px; }
 }
