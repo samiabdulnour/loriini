@@ -181,8 +181,8 @@ def test_an_expired_build_stops_before_it_opens_anything() -> None:
 
 
 def test_the_window_child_process_refuses_too() -> None:
-    """``cli.main`` is not what starts a run launched from the window, so the
-    child needs its own check or the window path has none at all."""
+    """A run launched from the window starts at the packaged executable's own
+    entry, not at ``sun-study``, and has to be refused there all the same."""
     finished = _run_entry_point(
         "import os, sys\n"
         "os.environ['SUN_STUDY_RUN_CLI'] = '1'\n"
