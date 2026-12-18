@@ -39,7 +39,15 @@ from sun_study import (
     licence,
     utf8_for_the_window,
 )
-from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
+from sun_study.archicad import (
+    context_model,
+    existing,
+    future_context,
+    naming,
+    plan_sheet,
+    shadow_flat,
+    teamwork,
+)
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
 from sun_study.archicad.area_sheet import draw_area_sheet
@@ -4780,6 +4788,18 @@ def _connect(
     return connection
 
 
+def _pen_set_refused(why: str) -> str:
+    """Why the stack's pen set was not made, in the run's words (D247)."""
+    if str(teamwork.NOTMINE) in why or "not reserved" in why.casefold():
+        return (
+            "the pen set could not be written: Pen Sets are not reserved by you in Teamwork "
+            "(reserve them, or let the run: SUN_STUDY_TEAMWORK=reserve)"
+        )
+    if not why or "not supported" in why.casefold() or "not registered" in why.casefold():
+        return "this Archicad cannot make a pen set"
+    return f"Archicad refused the pen set ({why})"
+
+
 def _every_hour_is_drawable(connection: ArchicadConnection) -> None:
     """Stop an every-hour-only run that this Archicad cannot make, having made
     nothing (D244).
@@ -4910,7 +4930,11 @@ def _other_prefix(prefix: str, typed: str, proposed: str) -> str:
 
 
 def _open_connection(
-    port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
+    port: int,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    *,
+    switch_database: bool = True,
+    guard: bool = True,
 ) -> ArchicadConnection:
     connection = ArchicadConnection(HttpTransport(port=port, timeout_seconds=timeout))
     try:
@@ -4938,6 +4962,8 @@ def _open_connection(
     # the window where it is, and with the two apart Archicad refuses to read
     # its 3D projection at all (APIERR_BADDATABASE) -- so a command that needs
     # the projection asks for a floor plan in front instead of moving under it.
+    if guard:
+        _guard_teamwork(connection)
     if not switch_database:
         return connection
     try:
@@ -4951,6 +4977,78 @@ def _open_connection(
             fg=typer.colors.YELLOW,
         )
     return connection
+
+
+#: The run's Teamwork guard, once a connection has one: what it reserved and
+#: could not is said at the end of the run (D247).
+_teamwork_guards: list[teamwork.Guard] = []
+
+
+def _say_teamwork(text: str, warning: bool) -> None:
+    if warning:
+        typer.secho(text, fg=typer.colors.YELLOW)
+    else:
+        typer.echo(text)
+
+
+def _guard_teamwork(connection: ArchicadConnection) -> None:
+    """Have what the run writes reserved in Teamwork before it is written
+    (D247), and say first what somebody else holds that a run usually needs.
+
+    ``teamwork.MODE_VAR`` says how: ``reserve`` by default, ``check``, or
+    ``off``. A solo project costs one question, asked once.
+    """
+    mode = teamwork.mode_from_environment()
+    if mode == "off":
+        return
+    guard = teamwork.Guard(mode=mode, report=_say_teamwork).install(connection)
+    _teamwork_guards.append(guard)
+    try:
+        found = teamwork.status(connection, list(teamwork.RUN_SETS))
+    except teamwork.AddOnTooOldError:
+        guard.state = "unavailable"
+        return
+    except ArchicadError:
+        return
+    if not found.teamwork:
+        guard.state = "solo"
+        return
+    guard.state = "teamwork"
+    if not found.online:
+        _say_teamwork(
+            "  Teamwork: the server is not answering, so nothing can be reserved; what this run "
+            "writes lands only on what you have reserved already",
+            True,
+        )
+    for lock in found.sets:
+        if lock.status == "others":
+            _say_teamwork(
+                f"  Teamwork: {lock.describe()}; what this run writes there will be refused "
+                "until they release it",
+                True,
+            )
+        elif lock.status == "free" and not lock.can_modify:
+            _say_teamwork(f"  Teamwork: {lock.describe()}", True)
+
+
+def _teamwork_line(connection: ArchicadConnection) -> str:
+    """One line on the project's Teamwork state, for ``archicad-info``."""
+    try:
+        found = teamwork.status(connection, list(teamwork.RUN_SETS))
+    except teamwork.AddOnTooOldError:
+        return "unknown (the installed add-on predates the Teamwork commands)"
+    except ArchicadError as error:
+        return f"unknown ({error})"
+    if not found.teamwork:
+        return "not a Teamwork project"
+    online = "online" if found.online else "the server is NOT answering"
+    return "; ".join([f"yes, {online}", *(lock.describe() for lock in found.sets)])
+
+
+def _teamwork_summary() -> None:
+    for guard in _teamwork_guards:
+        for line in guard.summary():
+            typer.secho(line, fg=typer.colors.YELLOW if "refused" in line else None)
 
 
 def _the_only_archicad(
@@ -4982,6 +5080,7 @@ def _the_only_archicad(
         connection.require_tapir()
     except ArchicadError:
         return None
+    _guard_teamwork(connection)
     return connection
 
 
@@ -5176,6 +5275,7 @@ def archicad_info(
     banner()
     connection = _connect(port, timeout)
     typer.echo(describe_connection(connection))
+    typer.echo(f"  teamwork: {_teamwork_line(connection)}")
 
     try:
         found = read_zones(connection)
@@ -9727,8 +9827,8 @@ def _stacked_shadow_plans(
         )
     elif exact:
         typer.secho(
-            f"  this Archicad cannot make a pen set (CreatePenTables needs Archicad 27), so "
-            f"the drawings print in {source_name!r}'s own colours, the nearest it has",
+            f"  {_pen_set_refused(plan_sheet.last_pen_set_refusal)}, so the drawings print in "
+            f"{source_name!r}'s own colours, the nearest it has",
             fg=typer.colors.YELLOW,
         )
     combos: dict[str, str] = {}
@@ -12770,6 +12870,165 @@ def option_from_layer(text: str) -> tuple[str, str]:
     return tail or layer, layer
 
 
+TEAMWORK_ACTIONS = ("status", "reserve", "release", "send", "receive")
+
+
+@app.command("teamwork")
+def teamwork_command(
+    action: Annotated[
+        str,
+        typer.Argument(
+            help=(
+                "status: who holds what. reserve: take what is named (Layer Settings and Pen "
+                "Sets when nothing is). release: give it back, which sends its changes. send, "
+                "receive: Archicad's Send and Receive."
+            )
+        ),
+    ] = "status",
+    object_sets: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--set",
+            help=(
+                "An object set, again for more: layers, pens, fills, lines, surfaces, "
+                "materials, composites, profiles, zones, properties, project-info, location, "
+                "preferences, favorites, overrides, mep, mvo, markup -- or Archicad's own "
+                "identifier, such as LayerSettingsDialog. 'all' for every one."
+            ),
+        ),
+    ] = None,
+    ids: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--id",
+            help=(
+                "Any other lockable by its guid, again for more -- a view's or layout's "
+                "navigator item, say: what Archicad answers for it is reported."
+            ),
+        ),
+    ] = None,
+    elements: Annotated[
+        list[str] | None,
+        typer.Option("--element", help="An element by its guid, again for more."),
+    ] = None,
+    hotlinks: Annotated[
+        bool, typer.Option("--hotlinks", help="Hotlink management too (reserve, release).")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Answer as JSON.")] = False,
+    port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    timeout: Annotated[
+        float, typer.Option("--timeout", help="Seconds to wait for Archicad.")
+    ] = DEFAULT_TIMEOUT_SECONDS,
+) -> None:
+    """Teamwork reservations, as Loriini sees them and takes them (D247).
+
+    Every study reserves what it writes on its own, as it writes it -- Layer
+    Settings for its layer combinations, Pen Sets for its pen set, the
+    elements it rebuilds -- and never takes what somebody else holds, never
+    releases and never sends. This is the same by hand: to see who holds
+    what before a run, to reserve ahead of one, and to give it all back
+    after. SUN_STUDY_TEAMWORK=check makes a run only say what is not
+    reserved; =off leaves Teamwork alone.
+    """
+    action = action.strip().casefold()
+    if action not in TEAMWORK_ACTIONS:
+        typer.secho(
+            f"No Teamwork action {action!r}: one of {', '.join(TEAMWORK_ACTIONS)}.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    try:
+        names = _teamwork_sets(object_sets or [])
+    except ValueError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
+    connection = _open_connection(port, timeout, switch_database=False, guard=False)
+    try:
+        if action == "status":
+            found = teamwork.status(
+                connection, names or None, ids=ids or [], elements=elements or []
+            )
+            _show_teamwork_status(found, as_json=as_json)
+            return
+        if action in ("send", "receive"):
+            connection.run_tapir("TeamworkSend" if action == "send" else "TeamworkReceive")
+            typer.echo(
+                "  sent your changes" if action == "send" else "  received the others' changes"
+            )
+            return
+        if action == "reserve" and not (names or ids or elements or hotlinks):
+            names = list(teamwork.RUN_SETS)
+        act = teamwork.reserve if action == "reserve" else teamwork.release
+        done = act(connection, names, ids=ids or [], elements=elements or [], hotlinks=hotlinks)
+    except teamwork.AddOnTooOldError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
+    except ArchicadError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
+    _show_teamwork_done(done, as_json=as_json)
+    if any(not one.ok for one in done.outcomes()) or (done.elements and done.elements.conflicts):
+        raise typer.Exit(code=1)
+
+
+def _teamwork_sets(given: Sequence[str]) -> list[str]:
+    """Archicad's identifiers for the sets named; every one for ``all``."""
+    names: list[str] = []
+    for text in given:
+        for one in text.split(","):
+            if not one.strip():
+                continue
+            if one.strip().casefold() == "all":
+                names.extend(teamwork.OBJECT_SETS)
+                continue
+            names.append(teamwork.object_set(one))
+    return list(dict.fromkeys(names))
+
+
+def _show_teamwork_status(found: teamwork.Status, *, as_json: bool) -> None:
+    if as_json:
+        typer.echo(json.dumps(dataclasses.asdict(found), indent=2))
+        return
+    if not found.teamwork:
+        typer.echo("  not a Teamwork project: nothing to reserve")
+        return
+    typer.echo(f"  Teamwork project, server {'online' if found.online else 'NOT answering'}")
+    for lock in found.sets:
+        if lock.status in ("unknown", "none"):
+            continue
+        colour = typer.colors.YELLOW if lock.status == "others" else None
+        typer.secho(f"    {lock.describe()}", fg=colour)
+    for lock in found.ids:
+        held = f" by {', '.join(str(h) for h in lock.holders)}" if lock.holders else ""
+        typer.echo(f"    {lock.name}: {lock.status}{held}")
+    for element in found.elements:
+        if not element.exists:
+            typer.echo(f"    {element.guid}: no such element")
+            continue
+        who = element.owner or (element.holders[0] if element.holders else None)
+        typer.echo(f"    {element.guid}: {element.status}" + (f", {who}" if who else ""))
+    if found.hotlink_owner is not None:
+        typer.echo(f"    Hotlink management: reserved by {found.hotlink_owner}")
+
+
+def _show_teamwork_done(done: teamwork.Done, *, as_json: bool) -> None:
+    if as_json:
+        typer.echo(json.dumps(dataclasses.asdict(done), indent=2))
+        return
+    if not done.teamwork:
+        typer.echo("  not a Teamwork project: nothing to reserve")
+        return
+    for outcome in done.outcomes():
+        typer.secho(f"    {outcome.describe()}", fg=None if outcome.ok else typer.colors.YELLOW)
+    if done.elements is not None:
+        line = f"    elements: {done.elements.done} of {done.elements.asked}"
+        if done.elements.conflicts:
+            who = ", ".join(str(h) for h in done.elements.holders())
+            line += f"; {len(done.elements.conflicts)} reserved by {who}"
+        typer.echo(line)
+
+
 @app.command("licence", hidden=True)
 @app.command("license", hidden=True)
 def licence_command(
@@ -12913,7 +13172,10 @@ def main() -> None:
         raise SystemExit(5) from unlicensed
 
     listen_for_stop()
-    app()
+    try:
+        app()
+    finally:
+        _teamwork_summary()
 
 
 if __name__ == "__main__":

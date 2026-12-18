@@ -8,6 +8,7 @@
 //   Commands.hpp          the 3D projection and 3D Documents
 //   DrawingCommands.hpp   fills, with the attributes that make them right
 //   ProjectCommands.hpp   where the tool is standing, and what it can see
+//   TeamworkCommands.hpp  what a Teamwork project lets it write, and taking it
 //
 // The test for belonging here is narrow and worth restating: no JSON command
 // exists for it anywhere, in Tapir or in Archicad's own API.
@@ -36,6 +37,7 @@
 #include "ModelCommands.hpp"
 #include "LayoutCommands.hpp"
 #include "IfcCommands.hpp"
+#include "TeamworkCommands.hpp"
 
 // Tapir's commands, built in. By relative path on purpose; see the header.
 #include "../Tapir/TapirCommands.hpp"
@@ -189,6 +191,9 @@ GSErrCode Initialize (void)
 		[] { return Loriini::Api::InstallAddOnCommandHandler (GS::NewOwned<Loriini::SetIfcPropertiesCommand> ()); },
 		[] { return Loriini::Api::InstallAddOnCommandHandler (GS::NewOwned<Loriini::GetIfcTranslatorsCommand> ()); },
 		[] { return Loriini::Api::InstallAddOnCommandHandler (GS::NewOwned<Loriini::ExportIfcCommand> ()); },
+		[] { return Loriini::Api::InstallAddOnCommandHandler (GS::NewOwned<Loriini::GetTeamworkStatusCommand> ()); },
+		[] { return Loriini::Api::InstallAddOnCommandHandler (GS::NewOwned<Loriini::ReserveTeamworkCommand> ()); },
+		[] { return Loriini::Api::InstallAddOnCommandHandler (GS::NewOwned<Loriini::ReleaseTeamworkCommand> ()); },
 	};
 
 	for (const std::function<GSErrCode ()>& install : installers) {
