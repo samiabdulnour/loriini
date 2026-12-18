@@ -22,6 +22,7 @@ from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
 from sun_study.archicad.read import GeoLocation
 from sun_study.archicad.shadow_plans import (
+    MADE_WHOLE,
     OVERHEAD_DEG,
     STACK_SURFACES,
     LegendRow,
@@ -75,6 +76,8 @@ class PlanTransport:
         self.documents: dict[str, str] = {name: f"NAV-{name}" for name in existing}
         self.has_set_command = has_set_command
         self.refuse_create = False
+        #: The add-on found the document showing part of the model (D248).
+        self.made_whole = False
         self.sent: list[tuple[str, dict[str, Any]]] = []
 
     def send(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -115,6 +118,7 @@ class PlanTransport:
                 "databaseId": {"guid": f"DB-{given['name']}"},
                 "effects3D": 7,
                 "shadowFill": {"fillIndex": 65, "fillPen": 3, "backgroundPen": 0, "contourPen": 3},
+                "madeWhole": self.made_whole,
             }
         if command == "SetDocumentFrom3D":
             if not self.has_set_command:
@@ -124,7 +128,11 @@ class PlanTransport:
                         "message": "does not have the registered Add-On command",
                     }
                 }
-            return {"success": True, "effects3D": given.get("effects3D", 3)}
+            return {
+                "success": True,
+                "effects3D": given.get("effects3D", 3),
+                "madeWhole": self.made_whole,
+            }
         if command == "GetDatabaseIdFromNavigatorItemId":
             navigator = given["navigatorItemIds"][0]["navigatorItemId"]["guid"]
             return {"databases": [{"databaseId": {"guid": f"DB-of-{navigator}"}}]}
@@ -1840,3 +1848,20 @@ def test_the_grounds_combination_is_not_written_again_for_the_layer_nothing_hide
         hide=["\x14", "01 | Wall.External"],
     )
     assert name == "Shadow | Shadow Plans Terrain"
+
+
+def test_a_document_made_whole_by_the_add_on_is_said_once() -> None:
+    """D248: Archicad makes a document from the 3D window as it stands, and
+    on Darlinghurst a marquee round the building cut every one of a run to a
+    54 x 39 m box. The add-on now sets each to show the whole model, made or
+    re-aimed, and the run says it did, once."""
+    plans = _plans([9, 12, 15])
+    transport = PlanTransport(existing=(plans[0].name(),))
+    transport.made_whole = True
+
+    _made, said = make_shadow_plans(
+        ArchicadConnection(transport), plans, settings=ShadowPlanSettings("04 | Shadow Diagrams")
+    )
+
+    assert said.count(MADE_WHOLE) == 1
+    assert len(said) == 1

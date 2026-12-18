@@ -9033,3 +9033,35 @@ reads every level; the overlays of casting onto the design keep area only
 (`polygonal`), as does `merged`; and a row that loses more than 5 m2, or
 0.2 %, between its shadow and the fills offered for it is said in the run
 ("lost on the way to the fills"), the way a refused outline already was.
+
+### D248 — A 3D Document shows the whole model, whatever the 3D window showed
+
+Met on 18 December 2026 on Darlinghurst (Archicad 26, Teamwork), the first
+run of the half-hourly sheets with OPTION 21 in place of LEP + 30%, under a
+new prefix so every document was made afresh. The run ended cleanly and its
+sheets were no use: EXISTING read about 1,500 m2 an hour where the day
+before it read 33,000, and every row much the same patch. Read back off the
+sheet, the PROPOSED drawing held a 36 x 26 mm box of a 170 x 158 mm cell --
+54 x 39 m of plan, the proposal and nothing round it -- with the ground cut
+to that rectangle.
+
+Archicad makes a 3D Document from the 3D window as it stands, and keeps
+what that window showed: "Show Selection" or "Show Marquee", its 3D Cutting
+Planes, its cutaway. The 3D window had been left showing the building
+alone. The day before, the run had reused documents made under a whole
+model, so nothing showed it.
+
+- The add-on's `CreateDocumentFrom3D` and `SetDocumentFrom3D` set every
+  document they make or re-aim to Show All (`API_FilterByRules`), with no
+  cutting planes and no cutaway (`ShowWholeModel`), and answer `madeWhole`
+  when they had to; the run says so once. A document an earlier run made
+  under a marquee is mended as it is re-aimed: a 3D Document cannot be
+  deleted through the API, so one that could not be mended would have to
+  be found and deleted by hand.
+- An add-on built before this cannot do either, so the flat diagram checks
+  the first hour's first document, read whole: every document is clipped to
+  the window of the plan, which is kept within what the rows show, so one
+  that draws less than half of it both across and up is cut
+  (`shadow_flat.cut_short`, `CUT_SHARE`). The run stops there, before
+  anything is drawn, and says what to set in the 3D window and that the
+  cut documents keep their cut.

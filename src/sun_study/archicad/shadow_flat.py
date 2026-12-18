@@ -155,6 +155,10 @@ GRID_M = 0.001
 #: The least shadow worth a fill, and the least worth an outline.
 LEAST_M2 = 0.25
 LEAST_OUTLINED_M2 = 4.0
+#: A document drawn over less than this share of the plan's window, both
+#: across and up, is cut short (D248): the Darlinghurst documents of 18
+#: December 2026 drew 54 x 39 m of a 256 x 237 m window.
+CUT_SHARE = 0.5
 #: A shadow that loses more than this on its way to the fills -- slivers
 #: and the grid take a few square metres at most -- is said, not drawn short
 #: in silence.
@@ -845,6 +849,24 @@ def read_shadows(
         layout, placed, origins = _staged(
             connection, views, name=name, scale=scale, window=window, master_layout=master_layout
         )
+        first = next(
+            (
+                drawing
+                for (_, _, apart), (_, drawing) in zip(wanted, views, strict=True)
+                if not apart
+            ),
+            None,
+        )
+        if when == hours[0] and first is not None:
+            answer = connection.run_loriini(
+                "GetDrawingPrimitives",
+                {"layoutDatabaseId": {"guid": layout}, "drawing": placed[first]["guid"]},
+            )
+            cut = cut_short((answer or {}).get("box"), scale=scale, window=window)
+            if cut is not None:
+                _unstaged(connection, layout, placed, views, name=name, word="the check", say=say)
+                ensure_model_database(connection)
+                raise ArchicadError(documents_cut_message(cut, window))
         for (row, _one, apart), (_, drawing_name) in zip(wanted, views, strict=True):
             answer = connection.run_loriini(
                 "GetDrawingPrimitives",
@@ -870,6 +892,44 @@ def read_shadows(
         _unstaged(connection, layout, placed, views, name=name, word=f"{when:%H:%M}", say=say)
     ensure_model_database(connection)
     return whole, alone
+
+
+def cut_short(
+    box: Mapping[str, Any] | None, *, scale: float, window: PlanWindow
+) -> tuple[float, float] | None:
+    """How much of the plan a document draws, in metres, when it is far less
+    than the window; ``None`` when it fills it, or nothing says.
+
+    Every document is clipped to the window of the plan, which is kept
+    within what the rows show, so a whole one is drawn edge to edge. One
+    that draws a patch of it was made from a 3D window showing a marquee or
+    a selection, or cut by 3D Cutting Planes: Archicad makes a document from
+    the 3D window as it stands, and the document keeps the cut (D248).
+    """
+    if not isinstance(box, Mapping):
+        return None
+    try:
+        width = (float(box["xMax"]) - float(box["xMin"])) * scale
+        height = (float(box["yMax"]) - float(box["yMin"])) * scale
+    except (KeyError, TypeError, ValueError):
+        return None
+    if width < CUT_SHARE * window.width and height < CUT_SHARE * window.height:
+        return width, height
+    return None
+
+
+def documents_cut_message(cut: tuple[float, float], window: PlanWindow) -> str:
+    width, height = cut
+    return (
+        f"The 3D Documents draw only {width:,.0f} x {height:,.0f} m of the "
+        f"{window.width:,.0f} x {window.height:,.0f} m plan, so their shadows would be "
+        "wrong. Archicad makes a 3D Document from the 3D window as it stands, and the "
+        "3D window was showing a marquee or a selection, or was cut by 3D Cutting Planes. "
+        "In the 3D window choose View > Elements in 3D View > Show All in 3D and turn "
+        "3D Cutting Planes off. The documents keep their cut, so delete this run's "
+        "documents in the Project Map, or run under another layer prefix, and run again. "
+        "Nothing was drawn."
+    )
 
 
 def _staged(

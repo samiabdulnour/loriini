@@ -496,3 +496,28 @@ def test_casting_onto_the_design_leaves_every_row_an_area_and_nothing_else() -> 
         assert out[(label, noon)].geom_type in ("Polygon", "MultiPolygon"), label
     assert on_roofs[noon] == pytest.approx(4.0)
     assert out[("EXISTING", noon)].area == pytest.approx(500 + 50 + 4)
+
+
+def test_a_document_drawn_over_a_patch_of_the_plan_is_cut_short() -> None:
+    """Darlinghurst, 18 December 2026: made while the 3D window showed a
+    marquee, every document drew 54 x 39 m of a 256 x 237 m window (D248)."""
+    window = PlanWindow(x_min=-127.75, y_min=-118.5, x_max=127.75, y_max=118.5)
+    patch = {"xMin": 0.508315712, "yMin": 0.284056916, "xMax": 0.544334224, "yMax": 0.309975603}
+    cut = shadow_flat.cut_short(patch, scale=1500, window=window)
+    assert cut is not None
+    assert cut[0] == pytest.approx(54.0, abs=0.1)
+    assert cut[1] == pytest.approx(38.9, abs=0.1)
+    message = shadow_flat.documents_cut_message(cut, window)
+    assert "54 x 39 m of the 256 x 237 m plan" in message
+    assert "Show All in 3D" in message
+
+
+def test_a_document_that_fills_the_plan_is_not_cut_short() -> None:
+    window = PlanWindow(x_min=-127.75, y_min=-118.5, x_max=127.75, y_max=118.5)
+    whole = {"xMin": 0.440666665, "yMin": 0.217999999, "xMax": 0.611000001, "yMax": 0.376000001}
+    assert shadow_flat.cut_short(whole, scale=1500, window=window) is None
+    # One way across is enough: a long street of neighbours is not a cut.
+    strip = {"xMin": 0.44, "yMin": 0.30, "xMax": 0.61, "yMax": 0.31}
+    assert shadow_flat.cut_short(strip, scale=1500, window=window) is None
+    assert shadow_flat.cut_short(None, scale=1500, window=window) is None
+    assert shadow_flat.cut_short({"xMin": 0.4}, scale=1500, window=window) is None
