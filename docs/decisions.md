@@ -9151,3 +9151,174 @@ table, since the same index can be another colour in another, and
 `shadows` takes the window's pen set (`--pen-set`), which its views pin.
 The documents' every-hour drawing, from Archicad 27, is built by the same
 call and is covered by it.
+
+### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
+
+Asked on Darlinghurst, 17 December 2026, from a hand sketch of the legend:
+existing context dark grey, the permissible LEP envelope mid grey, the
+LEP + 30% envelope "colour 01" and the proposal "colour 02" (orange and
+blue were chosen), every half hour from 9 to 3 on 21 June, each row seen
+under its own renovation filter (01 EXISTING PLAN, OPT - LEP,
+OPT - LEP+30%, OPTION 20 (Current massing)).
+
+**No row could be given a colour.** A row the legend knows by name takes
+the legend's colour, and EXISTING is its lightest grey; a row it does not
+know takes the next grey or blue by its place. The LEP envelope, a second
+source, came out darker than EXISTING: the sketch the other way round.
+Only the short form's rows could be given a pen (`--existing-pen`,
+`--proposed-pen`). `shadow-plans --row-colour LABEL=COLOUR`, repeatable,
+gives any row, by its label however it is cased, a colour as `#rrggbb` or
+`R,G,B`: its pen is the one nearest in the documents' pen table, the
+stack's own pen set sets that pen to it where one can be made, and the
+legend's swatch is it (`_row_colours`, `_legend_pens`). A pen given still
+wins.
+
+**Archicad 26 kept every row live.** D240 made the version the test: before
+27 a document's drawing is drawn only when its layout is opened, and the
+promo sample read 0 pieces every hour. But Darlinghurst, on the same
+Archicad 26, read thousands of pieces an hour on 9 December (EXISTING at
+9 am: 6,792 pieces, 33,718 m²), and that look -- the context and the
+envelopes dead in a worksheet, the proposal a live document -- is the one
+asked for. So the run reads, and keeps every row live, the documents
+stacked, only when every document it read came back empty (`_NothingReadError`,
+`stack_if_unread`), and says so. The every-hour drawing on 26 is left as
+D244 has it.
+
+**The stacked sheets on Archicad 26 print in the table the pens came
+from.** Where the stack's pen set cannot be made, each row's pen is the
+nearest the source table has, and a drawing on a layout prints in the
+layout's pen set unless it is given one (D244). The sheets are now given
+the source table's index (`print_index`). On Darlinghurst the pen set
+could be made, so this did not come into it.
+
+Also found reading the model: the built-in property names for an
+element's renovation status on Archicad 26 are `Category_RenovationStatus`
+and `Category_ShowOnRenovationFilter`, not `General_RenovationStatus`.
+
+**What stands lay over the design.** The first run in that look drew the
+neighbours' shadow dark grey right across the proposal: "existing
+neighbour shadow should not look like its cast on all of our proposed
+design. is there a posibility to show shadow of existing on proposed
+building instead?" The rows drawn as fills are cast without the design,
+so a neighbour's winter shadow across the site lay on the ground under
+the building, and the worksheet over the live design covered its roofs.
+Now, with `--flat` and the design kept live, `--onto-design` (the
+default) reads the design too:
+- its own documents, which show what stands and the design together;
+- its documents alone, for its shadow on its own roofs;
+- one more document of the design alone with no ground, under its own
+  filter, whose surfaces are its footprint (`make_roofs_document` /
+  `read_roofs` with a `label`).
+Every row drawn as fills is taken off the footprint, and the first source
+gets back what falls on the roofs: the design's documents within the
+footprint, less its own shadow there (`onto_design`). The design's own
+shadow shows from its live document. `--under-design` draws the rows as
+their documents saw them. A shadow on the roofs from a second source is
+given to the first, which stands for all of them.
+
+**A piece of the existing shadow went missing, and nothing said so.** The
+user found existing shadow missing at 13:00, and less at 11:30 and 12:00,
+on the sheets the first run cast onto the design made. Read back off the
+worksheet, EXISTING at 13:00 had 2,600 m2 fewer than the run had worked
+out; every other hour was short only by the footprint taken off it. The
+union with what falls on the roofs left the shadow a collection, polygons
+with a stray line where two edges touched. Snapped to the millimetre grid,
+a polygon of a collection that parts at a neck thinner than the grid
+becomes a multipolygon *inside* the collection, and `_polygons` read only
+the collection's top level, so it dropped the parted polygon whole. Now it
+reads every level; the overlays of casting onto the design keep area only
+(`polygonal`), as does `merged`; and a row that loses more than 5 m2, or
+0.2 %, between its shadow and the fills offered for it is said in the run
+("lost on the way to the fills"), the way a refused outline already was.
+
+### D247 — In Teamwork a run reserves what it writes, and never takes, releases or sends
+
+Asked 17 December 2026 after two refusals on Darlinghurst (Archicad 26,
+Teamwork). The ground's layer combination was refused ("Failed to modify",
+`APIERR_NOTMINE`) once the layer settings were no longer reserved, and the
+stack's pen set was made in the office's colours -- reported as "this
+Archicad cannot make a pen set (CreatePenTables needs Archicad 27)", though
+the same Archicad had made it a week before. Asked: "is there possibility for
+you to reserve what you need yourself?" -- and "give loriini as much
+versatility as possible".
+
+**The add-on reserves.** Tapir has `ReserveElements` and nothing for the
+object sets -- layers and combinations, pen sets, surfaces, properties, the
+rest. Archicad's C++ API has them all (`ACAPI_Teamwork_ReserveLockable` with
+`FindLockableObjectSet`, from 25; the same calls under
+`ACAPI_TeamworkControl_` on 26), so the add-on carries `GetTeamworkStatus`,
+`ReserveTeamwork` and `ReleaseTeamwork` (`TeamworkCommands.cpp`), the
+twenty-two object sets the kits list, 26 to 30, by Archicad's own
+identifiers. No dialog is ever shown; somebody else's reservation is
+reported, by name, and never asked for over them.
+
+**A run reserves as it writes.** `teamwork.Guard` sits on the connection
+(`before_write`) and sees every Tapir and add-on command. A command that
+writes an object set has it reserved first, once a run (`SET_WRITERS`, and
+`RenameAttributes` by the kinds it renames); one that changes or deletes
+elements has those reserved, each once (`ELEMENT_WRITERS`, the guids found
+wherever Tapir puts an `elementId`). As it writes rather than up front, so a
+run reserves exactly what it touches and nothing a colleague might want
+meanwhile. Up front it only looks: Layer Settings and Pen Sets, the two a
+drawing study nearly always writes, are read as the connection opens, and
+one somebody else holds is said before anything is drawn.
+
+**What it never does.** Take a colleague's reservation; release; send.
+Releasing an object set sends its changes to the server, and a send is the
+person's to make. What the run reserved is listed at its end, to be released
+in Archicad when colleagues need it. From the window, a set somebody holds
+is a question -- try again once they release it, go on without, or Cancel,
+which stops the run before the write. On the command line it is said and the
+run goes on, as it did before: the write meets Archicad's answer, which
+every study already lives with. A failure to reserve never stops a write.
+
+**Versatility.** `SUN_STUDY_TEAMWORK` says how a run behaves: `reserve`
+(the default), `check` -- say what is not reserved, take nothing -- or
+`off`. The window's General page has it as Teamwork > Reservations, saved
+with the rest. `sun-study teamwork status|reserve|release|send|receive`
+does it by hand: `--set` by short name (layers, pens, fills, surfaces,
+properties, location, ...), label or identifier, or `all`; `--element`;
+`--id` for any other guid, tried as a lockable; `--hotlinks`; `--json`.
+`reserve` with nothing named takes Layer Settings and Pen Sets, ahead of a
+run. The agent server has `teamwork_status`, read-only.
+
+**What it cannot do.** Views and layouts: Archicad's API has no call for
+navigator items. A run's own are the maker's; one a colleague made has to
+be reserved by hand before a run rebuilds it. `--id` lets that be tried
+on a real project rather than assumed.
+
+**Also.** A refused pen set is now put down to what Archicad said
+(`last_pen_set_refusal`): not reserved in Teamwork, not supported, or the
+error itself, rather than the version every time.
+
+### D248 — A 3D Document shows the whole model, whatever the 3D window showed
+
+Met on 18 December 2026 on Darlinghurst (Archicad 26, Teamwork), the first
+run of the half-hourly sheets with OPTION 21 in place of LEP + 30%, under a
+new prefix so every document was made afresh. The run ended cleanly and its
+sheets were no use: EXISTING read about 1,500 m2 an hour where the day
+before it read 33,000, and every row much the same patch. Read back off the
+sheet, the PROPOSED drawing held a 36 x 26 mm box of a 170 x 158 mm cell --
+54 x 39 m of plan, the proposal and nothing round it -- with the ground cut
+to that rectangle.
+
+Archicad makes a 3D Document from the 3D window as it stands, and keeps
+what that window showed: "Show Selection" or "Show Marquee", its 3D Cutting
+Planes, its cutaway. The 3D window had been left showing the building
+alone. The day before, the run had reused documents made under a whole
+model, so nothing showed it.
+
+- The add-on's `CreateDocumentFrom3D` and `SetDocumentFrom3D` set every
+  document they make or re-aim to Show All (`API_FilterByRules`), with no
+  cutting planes and no cutaway (`ShowWholeModel`), and answer `madeWhole`
+  when they had to; the run says so once. A document an earlier run made
+  under a marquee is mended as it is re-aimed: a 3D Document cannot be
+  deleted through the API, so one that could not be mended would have to
+  be found and deleted by hand.
+- An add-on built before this cannot do either, so the flat diagram checks
+  the first hour's first document, read whole: every document is clipped to
+  the window of the plan, which is kept within what the rows show, so one
+  that draws less than half of it both across and up is cut
+  (`shadow_flat.cut_short`, `CUT_SHARE`). The run stops there, before
+  anything is drawn, and says what to set in the 3D window and that the
+  cut documents keep their cut.

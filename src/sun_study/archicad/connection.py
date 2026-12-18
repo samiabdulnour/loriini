@@ -44,7 +44,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -582,6 +582,12 @@ class ArchicadConnection:
         self._archicad_version: int | None = None
         self._tapir_namespace: str | None = None
         self._database: Database | None = None
+        self.before_write: Callable[[ArchicadConnection, str, Mapping[str, Any]], None] | None = (
+            None
+        )
+        """Told of every Tapir and add-on command before it is sent: where
+        a Teamwork project has what the command writes reserved first
+        (``teamwork.Guard``, D247). ``None`` sends straight away."""
 
     # -- raw protocol ----------------------------------------------------
     def run_official(self, command: str, parameters: dict[str, Any] | None = None) -> Any:
@@ -641,6 +647,8 @@ class ArchicadConnection:
         no retry, so a command that really is missing fails once, plainly.
         """
         missing = "Tapir's commands are not answering. " + INSTALL_LORIINI
+        if self.before_write is not None:
+            self.before_write(self, command, parameters or {})
         if self._tapir_namespace is not None:
             inner = self._run_addon(self._tapir_namespace, command, parameters, missing=missing)
         else:
@@ -683,6 +691,8 @@ class ArchicadConnection:
         obvious thing to go and check is the Tapir install that is already
         working fine.
         """
+        if self.before_write is not None:
+            self.before_write(self, command, parameters or {})
         return self._run_addon(
             LORIINI_NAMESPACE,
             command,

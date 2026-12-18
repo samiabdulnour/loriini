@@ -400,6 +400,13 @@ def pen_table_index(connection: ArchicadConnection, guid: str) -> int | None:
     return None
 
 
+#: Why the last :func:`legend_pen_set` made nothing, as Archicad said it, or
+#: ``""``. Every refusal used to be reported as "needs Archicad 27", and on
+#: Darlinghurst (Archicad 26, 17 December 2026) it was a pen set table not
+#: reserved in Teamwork -- one the same Archicad had made a week before.
+last_pen_set_refusal = ""
+
+
 def legend_pen_set(
     connection: ArchicadConnection,
     name: str,
@@ -412,7 +419,10 @@ def legend_pen_set(
     the colour given. Remade from the source on every run, so a pen table the
     office has changed since is followed. ``None`` on an Archicad without
     ``CreatePenTables`` (before 27), where the caller keeps the nearest pens.
+    Why it made nothing is left in :data:`last_pen_set_refusal`.
     """
+    global last_pen_set_refusal
+    last_pen_set_refusal = ""
     try:
         answer = connection.run_tapir(
             "CreatePenTables",
@@ -437,7 +447,8 @@ def legend_pen_set(
                 "overwriteExisting": True,
             },
         )
-    except ArchicadError:
+    except ArchicadError as error:
+        last_pen_set_refusal = str(error)
         return None
     made = (answer or {}).get("attributeIds") if isinstance(answer, dict) else None
     first = made[0] if isinstance(made, list) and made else None

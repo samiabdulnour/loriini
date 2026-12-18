@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import os
 import queue
 import sys
 import tkinter as tk
@@ -96,7 +97,7 @@ from sun_study.app import (
     theme,
 )
 from sun_study.app.runner import Run
-from sun_study.archicad import naming
+from sun_study.archicad import naming, teamwork
 from sun_study.archicad.design_options import uses_design_options
 from sun_study.archicad.existing import other_prefix_problem
 from sun_study.archicad.layout import AT_START, subset_matches
@@ -251,6 +252,13 @@ COMMUNAL_HOURLY = "Communal open space by hour"
 #: than a blank, so choosing it is a choice a Refresh keeps -- a blank reads as
 #: "never asked", and the office's schedule would be picked over it again.
 NO_SCHEDULE = "None — the drawn table"
+#: How a run treats a Teamwork project (D247), in the window's words and the
+#: command line's: ``teamwork.MODE_VAR`` in the run's environment.
+TEAMWORK_CHOICES: dict[str, str] = {
+    "Reserve what each run writes": "reserve",
+    "Only say what is not reserved": "check",
+    "Leave Teamwork alone": "off",
+}
 #: Where in their subset a run's sheets go (D202): the two ends, and a word
 #: before one of the subset's own sheets. At the end is the default and sends
 #: nothing, since it is the command's own.
@@ -5032,6 +5040,23 @@ class Window:
             "rather than duplicated. Only the group is yours to choose — the "
             "wording after it is fixed.",
         )
+        frame, row = self._panel(outer, 3, title="Teamwork"), 0
+        self.teamwork_mode, row = self._combo(
+            frame,
+            row,
+            "Reservations",
+            "In a Teamwork project, what a run does about what it writes.",
+            "Archicad writes only to what you have reserved: Layer Settings for a run's "
+            "layer combinations, Pen Sets for its pen set, the elements it rebuilds. "
+            "Reserved as the run writes them, a colleague's never taken -- you are asked "
+            "whether to try again once they release it -- and nothing is ever released "
+            "or sent: that stays yours to do in Archicad. Only saying lists what is not "
+            "reserved and takes nothing. Views and layouts cannot be reserved from an "
+            "add-on; a run's own are yours anyway. A project that is not a Teamwork "
+            "project is not affected.",
+        )
+        self.teamwork_mode.configure(values=list(TEAMWORK_CHOICES), state="readonly")
+        self.teamwork_mode.set(next(iter(TEAMWORK_CHOICES)))
         frame, row = self._panel(outer, 2, title="Tables"), 0
         self.tables, row = self._folder_row(
             frame,
@@ -8228,6 +8253,7 @@ class Window:
             "communal_grid": self.communal_grid,
             "communal_schedule": self.cos_schedule,
             "tables_folder": self.tables,
+            "teamwork": self.teamwork_mode,
             "master_layout": self.master,
             "storey_from": self.storey_from,
             "storey_to": self.storey_to,
@@ -9659,6 +9685,10 @@ class Window:
 
     def _listed(self, entry: ttk.Entry | Ticks | Chips) -> list[str]:
         return [part.strip() for part in entry.get().split(",") if part.strip()]
+
+    def teamwork_choice(self) -> str:
+        """The run's Teamwork mode, as ``teamwork.MODE_VAR`` takes it."""
+        return TEAMWORK_CHOICES.get(self.teamwork_mode.get(), "reserve")
 
     def _wait_seconds(self) -> str:
         """The Archicad wait, ``ARCHICAD_WAIT_MIN``, in the seconds
@@ -11163,6 +11193,8 @@ class Window:
         self._write(f"── {job.label} ──")
         self._write("sun-study " + " ".join(job.args))
         self._write("")
+        # The run's environment is this one's (``runner.child_environment``).
+        os.environ[teamwork.MODE_VAR] = self.teamwork_choice()
         self.run = Run(
             job.args,
             on_line=lambda line: self.incoming.put(("line", line)),

@@ -615,6 +615,29 @@ layer combinations made through the API are ordinary project changes, and the
 first calibration set vanished with a reopen. Save before restarting Archicad
 for a new add-on build.
 
+## Teamwork reservations (D247)
+
+`GetTeamworkStatus`, `ReserveTeamwork` and `ReleaseTeamwork`
+(`Src/TeamworkCommands.cpp`) reach Archicad's own reservation calls, which
+Tapir leaves out but for elements. All three take the same parameters, every
+one optional:
+
+| Parameter | Meaning |
+|---|---|
+| `objectSets` | Archicad's identifiers: `LayerSettingsDialog`, `PenTables`, `FillTypes`, `LineTypes`, `Surfaces`, `BuildingMaterials`, `Composites`, `Profiles`, `ZoneCategories`, `ClassificationsAndProperties`, `ProjectInfo`, `GeoLocation`, `PreferencesDialog`, `Favorites`, `GraphicOverrides`, `MEPSystems`, `ModelViewOptions`, `MarkupStyles`, `OperationProfiles`, `Cities`, `IssueTags`, `ProjectLibraryList`. Status with none named reports them all; a name this Archicad lacks is `unknown` |
+| `elements` | `[{"guid": ...}]` or `[{"elementId": {"guid": ...}}]` |
+| `ids` | any other guid, tried as a lockable -- what Archicad says of a navigator item, say |
+| `hotlinks` | the Hotlink management (reserve, release) |
+
+Every call is `ACAPI_Teamwork_*` from 27 and `ACAPI_TeamworkControl_*` on
+26, the same signatures under the two prefixes (`ApiCompat.hpp`), always
+with `enableDialogs` false. Reserve checks the status first and never asks
+for what somebody else holds; it reports `reserved`, `already`, `held`
+(with `holders`, by name), `denied` (the role may not edit it), `offline`,
+`unknown` or `failed` with Archicad's code. A project that is not a
+Teamwork project answers `isTeamwork: false` and nothing else. How the
+Python side uses them is in [`archicad.md`](archicad.md#teamwork-what-a-run-reserves-and-what-it-never-does).
+
 ## The menu
 
 `RegisterInterface` adds one item under a Loriini menu, and it starts the app

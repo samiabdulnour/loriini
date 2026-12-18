@@ -89,6 +89,35 @@ void Aim (const Direction& from, API_AxonoPars& axono)
 }
 
 
+// Has a 3D Document show the whole model, by its layers and renovation
+// filter, whatever the 3D window showed when it was made. Returns whether
+// anything changed.
+//
+// A document copies the window's "Show Selection" or "Show Marquee", its 3D
+// Cutting Planes and its cutaway, and keeps them: on Darlinghurst (18
+// December 2026) a marquee left round the building in 3D made every
+// document of a run draw a 54 x 39 m box of a 256 x 237 m plan, the
+// neighbours and their shadows cut away (D248). Nothing Loriini draws from
+// a document wants part of the model.
+bool ShowWholeModel (API_DocumentFrom3DType& settings)
+{
+	bool changed = false;
+	if (settings.filterAndCutSettings.filterMode != API_FilterByRules) {
+		settings.filterAndCutSettings.filterMode = API_FilterByRules;
+		changed = true;
+	}
+	if (settings.cutSetting.isCutPlanes) {
+		settings.cutSetting.isCutPlanes = false;
+		changed = true;
+	}
+	if (settings.cutaway3D) {
+		settings.cutaway3D = false;
+		changed = true;
+	}
+	return changed;
+}
+
+
 // Aims a 3D Document's projection and sets its sun, from the parameters
 // SetProjection takes, either or both. Returns whether it found anything to
 // change.
@@ -470,6 +499,7 @@ GS::Optional<GS::UniString> CreateDocumentFrom3DCommand::GetResponseSchema () co
 			"fillUncutSurfaces": { "type": "boolean", "description": "Whether the document fills its uncut surfaces, read back." },
 			"uncutSurfaces": { "type": "object", "description": "fill, fillType and pen, read back." },
 			"isPerspective": { "type": "boolean" },
+			"madeWhole": { "type": "boolean", "description": "True when the 3D window had the document show a selection, a marquee or cutting planes, and it was set to show the whole model instead." },
 			"error": { "type": "object" }
 		}
 	})");
@@ -556,6 +586,7 @@ GS::ObjectState CreateDocumentFrom3DCommand::Execute (const GS::ObjectState& par
 	// would all be the same hour. The shadow fill is written again here as
 	// well, on the document itself, in case the defaults were not what it
 	// was made from.
+	bool madeWhole = false;
 	{
 		API_DocumentFrom3DType settings = {};
 		err = Api::GetDocumentFrom3DSettings (&database.databaseUnId, &settings);
@@ -568,7 +599,8 @@ GS::ObjectState CreateDocumentFrom3DCommand::Execute (const GS::ObjectState& par
 			ApplyShadowFill (shadowFill, settings.attributeOptions);
 		}
 		const bool surfaced = ApplyUncutSurfaces (parameters, settings.attributeOptions);
-		if (aimed || hasShadowFill || surfaced) {
+		madeWhole = ShowWholeModel (settings);
+		if (aimed || hasShadowFill || surfaced || madeWhole) {
 			// Non-undoable as well, per the same documentation.
 			err = Api::ChangeDocumentFrom3DSettings (&database.databaseUnId, &settings);
 		}
@@ -591,6 +623,7 @@ GS::ObjectState CreateDocumentFrom3DCommand::Execute (const GS::ObjectState& par
 	if (askedShadows) {
 		result.Add ("sunShadows", sunShadows);
 	}
+	result.Add ("madeWhole", madeWhole);
 	return result;
 }
 
@@ -638,6 +671,7 @@ GS::Optional<GS::UniString> SetDocumentFrom3DCommand::GetResponseSchema () const
 			"fillUncutSurfaces": { "type": "boolean" },
 			"uncutSurfaces": { "type": "object" },
 			"isPerspective": { "type": "boolean" },
+			"madeWhole": { "type": "boolean", "description": "True when the document showed a selection, a marquee or cutting planes, and was set to show the whole model." },
 			"error": { "type": "object" }
 		}
 	})");
@@ -673,6 +707,9 @@ GS::ObjectState SetDocumentFrom3DCommand::Execute (const GS::ObjectState& parame
 	if (ReadInt (parameters, "effects3D", effects)) {
 		settings.effects3D = static_cast<short> (effects);
 	}
+	// A document an earlier run made under a marquee is mended as it is
+	// re-aimed, rather than having to be found and deleted by hand.
+	const bool madeWhole = ShowWholeModel (settings);
 
 	err = Api::ChangeDocumentFrom3DSettings (&document, &settings);
 	BMhFree (reinterpret_cast<GSHandle> (settings.cutSetting.shapes));
@@ -680,7 +717,9 @@ GS::ObjectState SetDocumentFrom3DCommand::Execute (const GS::ObjectState& parame
 	if (err != NoError) {
 		return Failed ("Failed to change the 3D Document's settings.", err);
 	}
-	return DocumentState (document);
+	GS::ObjectState result = DocumentState (document);
+	result.Add ("madeWhole", madeWhole);
+	return result;
 }
 
 
