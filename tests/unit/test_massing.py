@@ -601,6 +601,31 @@ def test_a_zone_off_the_project_axes_is_not_gridded_as_its_bounding_box() -> Non
     assert grid.total_area_m2 < box * 0.9
 
 
+@pytest.mark.parametrize("ifc_class", ["IfcSpace", "IfcSlab"])
+def test_a_balcony_is_measured_on_its_own_outline_whichever_way_it_faces(ifc_class: str) -> None:
+    """Private open space, by either route: a balcony Zone or the slab under
+    it. Both were gridded over their bounding rectangle on the project axes,
+    so turning the project -- north compensated, the same building -- nearly
+    doubled the area sampled and put the extra samples inside the flat and
+    out over the street."""
+    from dataclasses import replace
+
+    from sun_study.core.geometry import box
+    from sun_study.ingest.scene import SceneConfig, _open_space_grid
+
+    model = read_ifc(SAMPLE)
+    template = model.of_class("IfcSpace")[0]
+    balcony = replace(template, ifc_class=ifc_class, mesh=box((0.0, 0.0, 3.0), (6.0, 2.0, 3.2)))
+    config = SceneConfig(timezone=SYDNEY, grid_spacing_m=0.1)
+
+    square = _open_space_grid(balcony, "flat", config)
+    turned = _open_space_grid(_rotated_about_z(balcony, math.radians(30.0)), "flat", config)
+
+    assert square is not None and turned is not None
+    assert square.total_area_m2 == pytest.approx(12.0, rel=0.02)
+    assert turned.total_area_m2 == pytest.approx(12.0, rel=0.03)
+
+
 def _rotated_about_z(space: IfcElement, angle_rad: float) -> IfcElement:
     """The same Zone, turned off the project axes."""
     c, s_ = math.cos(angle_rad), math.sin(angle_rad)

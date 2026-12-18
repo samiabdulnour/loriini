@@ -513,6 +513,25 @@ decide two hours on an east or west face: an east wall in Sydney at
 midwinter loses the sun at 5 degrees about twenty minutes before the sun
 goes behind it.
 
+## Two hours or three
+
+The ADG asks for 2 hours of midwinter sun in the Sydney Metropolitan Area
+and the Newcastle and Wollongong local government areas, and 3 hours
+everywhere else in NSW. `--area other` on `run`, `massing` and
+`archicad-run` -- **ADG minimum** in the solar analysis card, 2 hours or 3
+hours -- holds the apartments and the facade to the 3 (D209). Communal open
+space is 2 hours wherever the site is, and the window does not send the
+area to that study.
+
+## Trees
+
+Solar access is measured without vegetation (D10), and a run leaves out
+what the model says is vegetation: an element typed so, or an object on a
+layer named for trees or planting (D207). The line under the settings says
+what was left out and from which layers, or that nothing was recognised --
+in which case a tree modelled on some other layer casts a shadow, and the
+layer wants renaming or hiding before the export.
+
 ## What this still needs
 
 Honest status, so nobody plans around something that does not exist.

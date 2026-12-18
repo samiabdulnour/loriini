@@ -43,12 +43,13 @@ from typing import Any
 
 from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
-from sun_study.archicad.read import NULL_GUID, disambiguated, elements_by_ifc_ids
+from sun_study.archicad.read import NULL_GUID, ZONE_BATCH, disambiguated, elements_by_ifc_ids
 from sun_study.rules.assessment import BuildingAssessment
 
 __all__ = [
     "APARTMENT_PROPERTIES",
     "NOT_ASSESSED_HOURS",
+    "NOT_IN_RUN",
     "PROPERTY_GROUP_NAME",
     "AccessDiagnosis",
     "ApartmentMatch",
@@ -105,7 +106,7 @@ APARTMENT_PROPERTIES: tuple[PropertySpec, ...] = (
         "Private Open Space Sunlight (h)",
         "number",
         "Hours of direct sunlight reaching the private open space. "
-        "Left undefined where the apartment has none.",
+        "Reads -1 where the apartment has none.",
     ),
     PropertySpec(
         "Governing Sunlight (h)",
@@ -153,8 +154,14 @@ class WriteReport:
     """What actually landed, in enough detail to catch a partial write."""
 
     values_written: int
-    values_skipped: int
-    """Undefined measurements, deliberately not written rather than zeroed."""
+    values_not_assessed: int
+    """Values this run had no measurement for, written as not assessed.
+
+    Written, not left out. Leaving one out left whatever the last run put
+    there: an apartment whose balcony had been removed went on showing the
+    balcony's hours beside the new run's stamp. Counted among the values
+    sent, whether or not Archicad took them.
+    """
     zones_written: tuple[str, ...]
     """Zones at least one value actually landed on."""
     zones_refused: tuple[str, ...] = ()
@@ -172,10 +179,33 @@ class WriteReport:
     not an identifier: a project with 1341 zones had eight of them called
     ``RESI``, and collapsing by name reported seven refusing elements as one.
     """
+    zones_reset: tuple[str, ...] = ()
+    """Zones an earlier run wrote to and this one did not, set back to not
+    assessed, by number and name. See ``_reset_earlier``."""
+    zones_reset_refused: tuple[str, ...] = ()
+    """Zones that should have been reset and still show the earlier run."""
+    earlier_unchecked: str = ""
+    """Why the Zones of earlier runs were not looked at, when they were not.
+
+    Said rather than swallowed: a run that could not look cannot promise
+    that every result in the schedule is its own.
+    """
 
     @property
     def complete(self) -> bool:
-        return not (self.zones_unmatched or self.zones_ambiguous or self.failures)
+        """Everything this run meant to put on the project is on it.
+
+        A Zone that would not be reset counts against it, because the
+        schedule then mixes two runs. ``earlier_unchecked`` does not: this
+        run's own results are whole, and what is not known is said beside
+        them instead of being called a failed write.
+        """
+        return not (
+            self.zones_unmatched
+            or self.zones_ambiguous
+            or self.failures
+            or self.zones_reset_refused
+        )
 
     def describe(self) -> str:
         total = len(self.zones_written) + len(self.zones_refused)
@@ -186,8 +216,34 @@ class WriteReport:
         )
         lines = [
             f"wrote {self.values_written} property values across {across}"
-            + (f", {self.values_skipped} left undefined" if self.values_skipped else "")
+            + (
+                f", {self.values_not_assessed} of them as not assessed "
+                f"({NOT_ASSESSED_HOURS:g} or blank) where this run measured nothing"
+                if self.values_not_assessed
+                else ""
+            )
         ]
+        if self.zones_reset:
+            lines.append(
+                f"  {len(self.zones_reset)} zones held an earlier run's results and are "
+                f"not in this one; they were reset to not assessed: "
+                + ", ".join(self.zones_reset[:5])
+                + (" ..." if len(self.zones_reset) > 5 else "")
+            )
+        if self.zones_reset_refused:
+            lines.append(
+                f"  {len(self.zones_reset_refused)} zones hold an earlier run's results, "
+                f"are not in this one and would not be reset, so they still show "
+                f"that run's figures: "
+                + ", ".join(self.zones_reset_refused[:5])
+                + (" ..." if len(self.zones_reset_refused) > 5 else "")
+            )
+        if self.earlier_unchecked:
+            lines.append(
+                f"  WARNING: zones holding an earlier run's results were not checked "
+                f"or reset -- {self.earlier_unchecked}. Any that are not in this run "
+                f"still show the earlier figures."
+            )
         if self.zones_refused:
             lines.append(
                 f"  {len(self.zones_refused)} zones took nothing at all -- every value "
@@ -598,7 +654,7 @@ def init_properties(
 
 
 def _hours(minutes: float | None) -> str | None:
-    """Minutes as a display string in hours, or ``None`` to leave undefined.
+    """Minutes as a display string in hours, or ``None`` where not measured.
 
     Two decimals is 36 seconds, an order of magnitude finer than the timestep
     the figure was integrated at, so nothing meaningful is lost and the column
@@ -609,6 +665,39 @@ def _hours(minutes: float | None) -> str | None:
 
 def _yes_no(value: bool) -> str:
     return "Yes" if value else "No"
+
+
+#: The property that says which run a Zone's values came from.
+RUN_PROPERTY = "Solar Analysis Run"
+
+#: What that property starts with on a Zone an earlier run wrote to and a
+#: later one did not, followed by the later run's own stamp. It says why the
+#: row beside it is blank, and it is how the next run knows the Zone has
+#: been reset already and need not be reset again.
+NOT_IN_RUN = "Not in the run of "
+
+
+def _not_assessed(data_type: str) -> str:
+    """What a property of this type reads when there is nothing to say.
+
+    The definition's own default (``default_property_value``), as the display
+    string a write takes: ``-1.00`` for the hours, which no measurement can
+    be, and nothing at all for text.
+
+    The verdicts are text holding ``Yes`` or ``No`` (D21), so not assessed is
+    blank for them too, and deliberately neither word. ``No`` under "Meets
+    Minimum" is a failed apartment and under "No Direct Sunlight" is an
+    apartment with sun; a Zone nobody measured is neither, and a schedule
+    that counts either word must not find it.
+    """
+    blank = default_property_value(data_type)["basicDefaultValue"]["value"]
+    if isinstance(blank, bool):
+        # No property here is a boolean, because nothing says what string one
+        # parses from (D21) -- so there is no safe way to write one either.
+        raise ArchicadError(f"A {data_type} property has no not-assessed value to write.")
+    if isinstance(blank, float):
+        return f"{blank:.2f}"
+    return str(blank)
 
 
 def _values_for(
@@ -843,6 +932,7 @@ def write_assessment(
     match: ApartmentMatch | None = None,
     run_stamp: str | None = None,
     licensee: str = "",
+    reset_earlier: bool = True,
 ) -> WriteReport:
     """Write one building assessment onto the project's Zones.
 
@@ -850,6 +940,13 @@ def write_assessment(
     so both describe the same apartments. ``licensee`` -- whose licence made
     the run (``licence.licensee``) -- goes beside the run's time, so every
     result in a project says which licence made it (D125).
+
+    The assessment is taken to be the whole study: a Zone that carries an
+    earlier run's results and is not in this one is set back to not assessed
+    (``_reset_earlier``). ``reset_earlier`` off leaves every other Zone
+    exactly as it is, for a caller whose apartments are a sample and not the
+    study -- the self-test, which writes invented figures onto a few Zones
+    and has no business clearing the real ones beside them.
     """
     stamp = run_stamp or dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
     if licensee:
@@ -881,7 +978,8 @@ def write_assessment(
     payload: list[dict[str, Any]] = []
     labels: list[str] = []
     guids: list[str] = []
-    skipped = 0
+    blanks = 0
+    types = {spec.name: spec.data_type for spec in APARTMENT_PROPERTIES}
 
     for apartment in assessment.apartments:
         guid = resolved.by_apartment.get(apartment.apartment_id)
@@ -889,8 +987,11 @@ def write_assessment(
             continue
         for name, value in _values_for(assessment, apartment, stamp).items():
             if value is None:
-                skipped += 1
-                continue
+                # Written as not assessed rather than left out. A value left
+                # out is the last run's value left in: the balcony's hours on
+                # an apartment that no longer has a balcony.
+                value = _not_assessed(types[name])
+                blanks += 1
             payload.append(
                 {
                     "elementId": {"guid": guid},
@@ -904,12 +1005,13 @@ def write_assessment(
     if not payload:
         return WriteReport(
             values_written=0,
-            values_skipped=skipped,
+            values_not_assessed=0,
             zones_written=(),
             zones_refused=(),
             zones_unmatched=tuple(unmatched),
             zones_ambiguous=tuple(ambiguous),
             failures=(),
+            earlier_unchecked=_NOTHING_LANDED if reset_earlier else "",
         )
 
     response = connection.run_tapir(
@@ -941,16 +1043,217 @@ def write_assessment(
             failures.append(problem)
             causes.setdefault(guid, problem)
 
+    reset: tuple[str, ...] = ()
+    kept: tuple[str, ...] = ()
+    unchecked = ""
+    if reset_earlier:
+        reset, kept, unchecked = _reset_earlier(
+            connection,
+            properties,
+            stamp,
+            in_this_run=set(resolved.by_apartment.values()),
+            written=tuple(took),
+        )
+
     return WriteReport(
         values_written=len(payload) - len(failures),
-        values_skipped=skipped,
+        values_not_assessed=blanks,
         zones_written=tuple(took),
         zones_refused=tuple(guid for guid in causes if guid not in took),
         zones_unmatched=tuple(unmatched),
         zones_ambiguous=tuple(ambiguous),
         failures=tuple(failures),
         failure_causes=tuple(causes.values()),
+        zones_reset=reset,
+        zones_reset_refused=kept,
+        earlier_unchecked=unchecked,
     )
+
+
+#: Why nothing was reset when none of this run's values reached a Zone.
+_NOTHING_LANDED = (
+    "nothing of this run landed on a zone, and a run that reached none of the "
+    "project's zones is no ground for clearing the ones an earlier run reached"
+)
+
+
+def _reset_earlier(
+    connection: ArchicadConnection,
+    properties: dict[str, str],
+    stamp: str,
+    *,
+    in_this_run: Collection[str],
+    written: Sequence[str],
+) -> tuple[tuple[str, ...], tuple[str, ...], str]:
+    """Set back to not assessed the Zones an earlier run wrote and this did not.
+
+    Returns the Zones reset, the Zones that would not be, and -- when the
+    question could not be answered at all -- why not. Never raises: this
+    run's own values are on the project by now, and failing here would lose
+    the report of them.
+
+    Without it a Zone dropped from the study goes on reading "Meets Minimum:
+    Yes" for good, beside rows the new run wrote, and nothing in a schedule
+    separates the two but a date in a column nobody sorts by.
+
+    Found by the run stamp and by nothing else. A Zone whose stamp is empty
+    has never been written to by this tool and is not touched; one whose
+    stamp already says ``NOT_IN_RUN`` was reset by an earlier run and is left
+    as it is, so the same Zones are not rewritten and reported on every run.
+    """
+    if not written:
+        return (), (), _NOTHING_LANDED
+    try:
+        earlier = _earlier_zones(connection, properties[RUN_PROPERTY], in_this_run, written)
+    except ArchicadError as error:
+        return (), (), f"they could not be looked for: {_first_line(error)}"
+    if not earlier:
+        return (), (), ""
+    labels = _zone_labels(connection, earlier)
+    try:
+        # The stamp last, as it is in APARTMENT_PROPERTIES. Tapir carries one
+        # error across an element's properties, so a Zone that refuses a
+        # figure refuses its stamp too, keeps the old one, and is found again
+        # by the next run instead of passing for a Zone already reset.
+        payload = [
+            {
+                "elementId": {"guid": guid},
+                "propertyId": {"guid": properties[spec.name]},
+                "propertyValue": {
+                    "value": f"{NOT_IN_RUN}{stamp}"
+                    if spec.name == RUN_PROPERTY
+                    else _not_assessed(spec.data_type)
+                },
+            }
+            for guid in earlier
+            for spec in APARTMENT_PROPERTIES
+        ]
+        response = connection.run_tapir(
+            "SetPropertyValuesOfElements", {"elementPropertyValues": payload}
+        )
+    except ArchicadError as error:
+        return (), (), f"Archicad refused the reset of {len(earlier)}: {_first_line(error)}"
+
+    results = response.get("executionResults") if isinstance(response, dict) else None
+    if not isinstance(results, list) or len(results) != len(payload):
+        return (
+            (),
+            (),
+            f"the reset of {len(earlier)} was sent and Archicad's answer does not say "
+            f"which of them took it",
+        )
+    refused = {
+        entry["elementId"]["guid"]
+        for entry, result in zip(payload, results, strict=True)
+        if not (isinstance(result, dict) and result.get("success") is True)
+    }
+    return (
+        tuple(labels[guid] for guid in earlier if guid not in refused),
+        tuple(labels[guid] for guid in earlier if guid in refused),
+        "",
+    )
+
+
+def _first_line(error: ArchicadError) -> str:
+    """An error as one clause of a sentence: its first line, unpunctuated."""
+    text = str(error).strip()
+    return (text.splitlines()[0] if text else "no reason given").rstrip(". ")
+
+
+def _earlier_zones(
+    connection: ArchicadConnection,
+    stamp_property: str,
+    in_this_run: Collection[str],
+    written: Sequence[str],
+) -> list[str]:
+    """The Zones that carry a run's stamp and are not in this run.
+
+    Raises ``ArchicadError`` when that cannot be established, which is not
+    the same as there being none.
+    """
+    found = connection.run_tapir("GetElementsByType", {"elementType": "Zone"})
+    elements = found.get("elements") if isinstance(found, dict) else None
+    if not isinstance(elements, list):
+        raise ArchicadError(f"GetElementsByType returned no zone list: {found!r}")
+    listed = [
+        str(guid)
+        for element in elements
+        if isinstance(element, dict) and (guid := (element.get("elementId") or {}).get("guid"))
+    ]
+
+    # The list follows the current database (D40), and from a layout or a
+    # worksheet it is empty or somebody else's. The Zones this run has just
+    # written to are the test: a list of the project's Zones holds them.
+    known = {guid.upper() for guid in listed}
+    absent = sum(1 for guid in written if guid.upper() not in known)
+    if absent:
+        raise ArchicadError(
+            f"the list of zones Archicad gave is missing {absent} of the {len(written)} "
+            f"this run has just written to, so it is not the whole project's"
+        )
+
+    mine = {guid.upper() for guid in in_this_run}
+    others = [guid for guid in listed if guid.upper() not in mine]
+    earlier: list[str] = []
+    for start in range(0, len(others), ZONE_BATCH):
+        part = others[start : start + ZONE_BATCH]
+        answer = connection.run_tapir(
+            "GetPropertyValuesOfElements",
+            {
+                "elements": [{"elementId": {"guid": guid}} for guid in part],
+                "properties": [{"propertyId": {"guid": stamp_property}}],
+            },
+        )
+        rows = answer.get("propertyValuesForElements") if isinstance(answer, dict) else None
+        if not isinstance(rows, list) or len(rows) != len(part):
+            raise ArchicadError(
+                f"GetPropertyValuesOfElements returned "
+                f"{len(rows) if isinstance(rows, list) else 'no'} rows for {len(part)} "
+                f"zones; the lists must be parallel"
+            )
+        for guid, row in zip(part, rows, strict=True):
+            was = _stamp_in(row)
+            if was and not was.startswith(NOT_IN_RUN):
+                earlier.append(guid)
+    return earlier
+
+
+def _stamp_in(row: Any) -> str:
+    """The run stamp in one Zone's answer, or nothing.
+
+    Nothing covers every Zone this tool has not written to: the property
+    still at its empty default, undefined, not available to the Zone's
+    classification, or a Zone Archicad would not read at all. Each of those
+    answers with an error in place of a value, or with no text.
+    """
+    values = row.get("propertyValues") if isinstance(row, dict) else None
+    first = values[0] if isinstance(values, list) and values else None
+    held = first.get("propertyValue") if isinstance(first, dict) else None
+    text = str(held.get("value") or "").strip() if isinstance(held, dict) else ""
+    return "" if text == "<Undefined>" else text
+
+
+def _zone_labels(connection: ArchicadConnection, guids: Sequence[str]) -> dict[str, str]:
+    """Each Zone by its number and name, for the report; its id where
+    Archicad will not say. Never raises: a name is not worth a reset."""
+    named: dict[str, str] = {}
+    try:
+        for start in range(0, len(guids), ZONE_BATCH):
+            part = guids[start : start + ZONE_BATCH]
+            details = connection.run_tapir(
+                "GetDetailsOfElements",
+                {"elements": [{"elementId": {"guid": guid}} for guid in part]},
+            )
+            rows = details.get("detailsOfElements") if isinstance(details, dict) else None
+            if not isinstance(rows, list) or len(rows) != len(part):
+                continue
+            for guid, row in zip(part, rows, strict=True):
+                detail = (row.get("details") or {}) if isinstance(row, dict) else {}
+                words = (str(detail.get("numberStr", "")), str(detail.get("name", "")))
+                named[guid] = " ".join(word.strip() for word in words if word.strip())
+    except ArchicadError:
+        pass
+    return disambiguated({guid: named.get(guid) or guid for guid in guids})
 
 
 @dataclass(frozen=True)
