@@ -184,7 +184,7 @@
     // three or four floors with balconies to the street, a slim rendered
     // tower above, balconies wrapping its corner, a crown.
     podium: function (o) {
-      var out = [], p = ri(3, 4), n = ri(6, 8), w = rand(.9, 1.05), d = rand(.46, .52), k, j;
+      var out = [], p = ri(3, 4), n = ri(18, 24), w = rand(.62, .72), d = rand(.44, .5), k, j;
       // the tower 3 m in from every edge of the podium (a picture unit is 40 m)
       var tw = w - .075, td = d - .075, tx = 0;
       out.push(box(0, F / 2, .04, w - .06, F / 2, d - .04, 'glass'));
@@ -194,12 +194,14 @@
       // the tower reads upright: no floor bands, its windows in tall strips
       // between fins that run its whole height on every face
       var body = box(tx, p * F + n * F / 2, 0, tw - .03, n * F / 2, td - .03, o.render); body.win = 'tall'; out.push(body);
-      var fins = Math.round(tw * 2 / .26), fz = Math.max(2, Math.round(td * 2 / .26));
+      var fins = Math.round(tw * 2 / .4), fz = Math.max(2, Math.round(td * 2 / .4));
       for (j = 0; j <= fins; j++) [-1, 1].forEach(function (side) { out.push(box(tx - tw + .03 + (2 * tw - .06) * j / fins, p * F + n * F / 2 + .02, side * (td - .015), .012, n * F / 2 + .02, .018, o.blade)); });
       for (j = 1; j < fz; j++) [-1, 1].forEach(function (side) { out.push(box(tx + side * (tw - .015), p * F + n * F / 2 + .02, -td + .03 + (2 * td - .06) * j / fz, .018, n * F / 2 + .02, .012, o.blade)); });
       slab(out, tx, (p + n) * F + .03, 0, tw - .01, td - .01, o.top);
       out.push(box(tx, (p + n) * F + .07, 0, tw * .5, .06, td * .5, 'white'));
       tree(out, -w - .25, -d - .25, .2); tree(out, w + .25, -d - .1, .18);
+      // a tower is another scale: the camera stands back to take all of it
+      out.tall = (p + n) * F + .13;
       return out;
     },
     // A row of new townhouses, as Sydney's low-rise housing code builds
@@ -251,9 +253,10 @@
     var o = { render: pick(['white', 'wall', 'slab']), blade: pick(['brick', 'frame', 'wall']), top: pick(['slab', 'green']) };
     var kinds = ['adg', 'podium', 'townhouses', 'infill'];
     // the trees well inside the lawn only: one on its edge floats in the white
-    var out = KINDS[pick(kinds)](o).filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
+    var all = KINDS[pick(kinds)](o), out = all.filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
     // the walls of a storey or more take windows
     out.forEach(function (b) { if (b.h[1] * 2 > F * .6 && Math.min(b.h[0], b.h[2]) > .05 && ['green', 'earth', 'slab'].indexOf(b.m) < 0 && (b.m !== 'glass' || b.h[1] > F * .45) && !b.t && !b.win) b.win = true; });
+    out.tall = all.tall;
     return out;
   }
   function lawn(m) { var b = box(0, -.03, 0, 1.35, .03, 1.15, m || 'lawn'); b.recv = true; return b; }
@@ -272,7 +275,7 @@
         var out = building();
         out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
         var g = lawn(); g.sun = true;
-        return { boxes: out, ground: g };
+        return { boxes: out, ground: g, tall: out.tall };
       }
     },
     plan: {
@@ -328,7 +331,7 @@
         var out = building();
         out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
         var g = lawn(); g.sun = true;
-        return { boxes: out, ground: g };
+        return { boxes: out, ground: g, tall: out.tall };
       }
     },
     site: {
@@ -550,7 +553,9 @@
   function aim(now, dt) {
     // The camera eases to the view's own; in the sun's eye view it rides
     // the sun from 9 to 3, stopping on each hour, then starts again.
-    var V = scene.v.cam, ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
+    var V = scene.v.cam, tall = scene.made.tall;
+    if (tall) V = { pitch: V.pitch, zoom: V.zoom * Math.min(1, 1.7 / tall), pivot: tall * .5, sun: V.sun };
+    var ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
     eye = null;
     if (V.sun) {
       // a stop on every hour, 9 to 3: a second and a half there, half a

@@ -9029,7 +9029,9 @@ round and dense about the pointer, and the sun never a steady disc: a
 flickering star of sparkles, a round heart and eight rays. The
 terraces give way to a contemporary infill block (*"please do something
 contemporary sydney"*). The tower over the podium reads upright, fins and
-tall window strips in place of balcony bands.
+tall window strips in place of balcony bands, and it stands 18 to 24 storeys
+(*"make it much higher"*, *"so the scale is different than other buildings"*),
+the camera standing back to take all of it.
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
