@@ -5578,11 +5578,11 @@ draws the traffic arrows white in every theme, which on the paper themes is
 white on the white road; they are white over the photograph here and stay
 the road grey on paper, where they can be seen.
 
-**Oatley is called FUSE.** Asked the same day: *"call oatley FUSE"*. The
+**Oatley is renamed after the office.** Asked the same day to rename it. The
 theme is the office's own legend, still read off its Oatley (2546) sheet,
 which is where the old name came from. `oatley` and `office` still resolve
 to it on the command line, and a preset saved with "Oatley" in a style row
-draws FUSE.
+draws the office legend.
 
 *What this does not change:* what a sheet shows, or any fill's colour.
 
@@ -6050,20 +6050,20 @@ like the others; or the lemon theme around the mark.
 
 ### D152 — Site-analyst.com's four styles, and only those
 
-Asked 25 October 2026: *"remove fuse theme from site and context analysis.
+Asked 25 October 2026: *"remove [the office] theme from site and context analysis.
 its gonna be only those four. give a link on site-analyst.com in explanation
 and in about"*.
 
-**FUSE goes.** The context and site sheets are drawn in Flamingo,
+**The office legend goes.** The context and site sheets are drawn in Flamingo,
 Kingfisher, Heron or Canary -- site-analyst.com's four -- and nothing else.
-FUSE, the office's own legend over the colour aerial that the sheets were
+The office's own legend over the colour aerial that the sheets were
 drawn in before the themes, kept since as a fifth so a saved run would draw
 what it drew, is out of both style rows, both lists in
 `sun_study.site.theme`, the CLI's `--theme` / `--site-theme`, and the MCP
 tool's choices; its retired names `office` and `oatley` go with it. A preset
 that chose it names nothing now and is drawn in the default (Flamingo,
 Heron), and the CLI says so on the way, as it does for any name it does not
-know. The fields' defaults in `Theme` and `SiteLook` were FUSE's values and
+know. The fields' defaults in `Theme` and `SiteLook` were the office legend's values and
 stay as they are -- every theme sets what it draws differently, and the
 drawing code is not touched.
 
@@ -6076,10 +6076,10 @@ of its own, *The sheets' styles*, saying the sheets are drawn in its four,
 ported colour for colour and named as it names them, with the address under
 it as the registers' terms are.
 
-**Tests.** The drawing tests that read their colours off FUSE now read them
+**Tests.** The drawing tests that read their colours off the office legend now read them
 off Heron's palette (the context sheet, the worksheet through the add-on,
 the site's dimensions) or Kingfisher's (the neighbours as fills); the tests
-of FUSE alone -- the names on the map, the zigzag on the road's own line --
+of the office legend alone -- the names on the map, the zigzag on the road's own line --
 are gone.
 
 *What this does not change:* the four styles, their colours or defaults, or
@@ -7718,7 +7718,7 @@ APPLICATION > SHADOW DIAGRAMS`.
 
 **What was wrong.** Three things. The subset was found by its name, and
 the first of a name won: that book has a `UNIT TYPES` under the DA and
-another under Marketing, and two `TEMPLATE`s under `FUSE TEMPLATE`. The
+another under Marketing, and two `TEMPLATE`s under the office's `TEMPLATE` subset. The
 window listed the names sorted, so it could not say which. The sun views,
 the site and the yield made sheets and filed none of them, whatever General
 said. And `MoveNavigatorItem` was sent without a neighbour, which puts a
@@ -7926,6 +7926,201 @@ type word in it (Lane Cove, Raymond Terrace) still splits in the wrong
 place, and is found only because the combined string is right.
 
 ---
+
+### D211 — The packaged program is checked by reading a model, not only by starting
+
+**What was there.** `Loriini.spec` left out ifcopenshell's `express`
+folder as tooling for people who write schemas. It is also where the IFC4
+reader lives: ifcopenshell opens a file, looks for the schema's rules in
+`ifcopenshell.express.rules`, and when that import fails goes looking for
+`ifc4.exp` to compile them. The packaged program could not read an IFC
+file at all -- "Couldn't find express file 'ifc4.exp'" -- and the check
+the build ran was `--help`, which reads none.
+
+**Why nobody saw it.** A study from Archicad reads the add-on's own model
+file (D104), and only falls back to IFC when the add-on is older. The IFC
+route in the packaged program is the fallback and `info`, `run` and
+`massing` on a file a consultant sent; all three failed.
+
+**What is carried now.** The generated rules for each schema, and
+`express_parser.py` as a file: the package's `__init__` checks that file
+is on disk and tries to write it when it is not, which a bundle cannot
+do. The `.exp` sources, the model-view-definition tooling and the
+validator stay out, as before.
+
+**And the check.** Both build workflows run the packaged program on
+`tests/fixtures/sample_building.ifc` and look for its four rooms. A build
+that cannot read a model does not become the download.
+
+*What this changes:* nothing a study measures. The packaged program reads
+IFC files, which it was always documented as doing.
+
+---
+
+### D212 — A change to the program rebuilds the download
+
+**What was there.** `Loriini.exe` and `Loriini.app` are made by the two
+add-on workflows, which run when the add-on or the build recipe changes,
+and otherwise on request. D118 chose that knowingly -- "the newest folder
+can be a commit or more behind its branch" -- when the folder was handed
+over by hand and the note in it named its commit. The site now serves
+whatever was built last, to people who read no note. D199 changed how a
+wall's sun is counted on 27 November 2026; the download a week later was
+the build of the 20th, counting it the old way, under the same version
+number.
+
+**The rule.** A push to `windows` that changes `src/sun_study`,
+`pyproject.toml`, `uv.lock` or the licence terms starts both builds, from
+a workflow of its own (`rebuild-download.yml`). Not as more paths on the
+build workflows, because those run for any branch, and five add-ons
+compiled for every push to every working branch is a cost nothing asks
+for. Only `windows` is served.
+
+**What it does not do.** Tell anybody. The reminder (D198) speaks of a
+higher version number, so a rebuild at the same number reaches whoever
+downloads next and nobody who already has it. A release subscribers
+should hear about raises the version as well, in three places:
+`__version__`, `pyproject.toml`, and `uv lock`. That stays a person's
+decision; a merge is not a release.
+
+*What this changes:* what the site serves after a merge. Nothing in the
+program.
+
+---
+
+### D213 — `Loriini.exe licence`, typed, is the licence command
+
+**What was there.** The packaged program is the window unless it is
+started as the window's own child or as `mcp`. The seat refusal, the key
+email and `docs/licensing.md` all tell a person to run
+`Loriini.exe licence --remove` to free a seat on a computer they are
+leaving. That opened the window and freed nothing. Separately, `license`
+was accepted as a spelling by the command line and then stopped by the
+key check, which knew only `licence` as a command that needs no key --
+on the one command whose job is to install one.
+
+**The rule.** `licence` and `license` as the first word are the command,
+in the packaged program as anywhere. A windowed Windows program has no
+console, so what the command says is shown in a message box when there is
+nowhere to print it, and printed when there is. Other commands typed at
+`Loriini.exe` still open the window: they are what `sun-study` is for,
+and a study's output does not fit a box.
+
+*What this changes:* the instructions already sent to people work.
+
+---
+
+### D214 — The add-on opens the model file by the name Windows knows it by
+
+**What was there.** `ExportModel` opened its file with the path in the
+system code page. The file goes in the user's temporary folder, under
+their name, and a name the code page cannot spell -- Jiří on a Western
+European Windows, any name in Greek or Chinese -- made a path that does
+not exist. Every study on that computer failed with "Could not write the
+model file. Check the path is writable", about a folder that was.
+
+**The rule.** The file is opened by its UTF-16 name, as `Launch.cpp`
+already starts the program. An add-on from before 6 December 2026 stays
+installed wherever it is, so when that message comes back for a path that
+is not plain ASCII the program says the add-on is the likely cause and
+which one to install. The command's response schema also allows the
+error it returns, like every other command's.
+
+*What this changes:* studies run for users it failed for. Compiled by
+the build; not yet run in Archicad on such a computer.
+
+---
+
+### D215 — A delete that goes by "the current database" asks which one that is
+
+**What was there.** Before a worksheet is redrawn it is emptied: every
+fill, text, line and picture in the current database. What made the
+current database the worksheet was the move before it, and the move's
+own answer. D40 already records that a move can be answered as made and
+not made, and one path believed it twice: `ensure_worksheet` read the
+position back, found it wrong, waited, and the wait returned on the
+add-on's bare `success`. The same delete on a floor plan takes the
+plan's annotation, and Archicad gives one undo for it.
+
+**The rule.** The delete names its target and asks first.
+`clear_database` takes the worksheet's database id;
+`confirm_current_database` asks the add-on's `GetCurrentDatabase` where
+Archicad is standing, and both the id and the kind have to match. The
+three places that cleared a layout's texts and fills share one
+`clear_layout` behind the same check.
+
+**Not being able to ask is a refusal.** An add-on without the command
+(before 10 September 2026), a read that fails, an answer with no id:
+nothing is deleted, and the message says to install the current add-on.
+A run that cannot be sure where it stands redraws nothing rather than
+risk a plan. Deletes that are scoped some other way -- by the tool's own
+layer, by the ids it placed -- are unchanged.
+
+*What this changes:* nothing where the move works, which is everywhere
+it has been run. Where it does not, a stopped run with the reason in
+place of a floor plan with its annotation gone.
+
+---
+
+### D216 — A run goes into the project it was started for, or stops
+
+**What was there.** The window reads a project at Refresh and sends each
+job the port it read it from. If that Archicad had closed by the time Run
+was pressed, the command found nothing on the port and fell through to
+"the one Archicad that is running" -- a convenience meant for a person at
+a terminal who named no port. With two projects open and one since
+closed, the one still running was the other project: the run switched its
+layers, drew its sheets from the first project's settings, and saved it.
+
+**A port that was named is that Archicad and no other.** Nothing
+answering there stops the run, says the Archicad it was started for is no
+longer there, and lists what is still running without touching it. Only a
+run given no `--port` falls through, as before.
+
+**And a run can be told which project it is for.** `--expect-project`, on
+every command that takes `--port`: the project's path, or its name, or
+`Untitled`. The first thing the run reads is which project is open, and
+it stops if it is another or if that cannot be read. The window sends it
+on every job, from the project the page was filled from; the path where
+Archicad gives one, because an archived copy of a job has the same file
+name. Left out, nothing is checked, so a command typed by hand behaves as
+it did. A project saved under a new name since Refresh stops too, and
+asks for Refresh: the page may be stale and reading it again is cheap.
+
+**What it cannot tell.** Two projects never saved: both are `Untitled`.
+
+**How the command knows.** `_connect` asks the running command whether
+its port came from the command line, rather than each of sixteen commands
+passing that down. Typer carries its own copy of Click and offers no
+public way to ask, so `cli.py` imports from `typer._click`; the tests run
+the real commands through it, and a Typer that moves it fails there.
+
+*What this changes:* a run started from a stale page stops with the
+reason. Checked against stand-in Archicads; what `GetProjectInfo` gives
+for a Teamwork project's path has not been read from a real one.
+
+---
+
+### D217 — The build's term ends on 1 January 2028
+
+**What was there.** `EXPIRES` was 1 January 2027, set when the program
+went to one office as a prototype. It binds offline keys and builds that
+take no keys; an online key is exempt, the service standing in for it.
+The date was 26 days off, and an offline key good past it would have
+stopped with the build whatever the key said.
+
+**The rule.** One more year: the build runs through 31 December 2027 and
+not on 1 January 2028. Nothing else about the term changes -- it is still
+the floor for an offline key, still silent until it fires, and the
+message when it does now says where the current build is.
+
+**What it needs.** The date is compiled in, so it moves only for somebody
+who installs a build made after this. A build already installed still
+stops on 1 January 2027; anybody on an offline key or a build without
+keys has to be sent the new one before then.
+
+*What this changes:* nothing a study measures. Offline-key and no-key
+builds made from here on run a year longer.
 
 ### D218 — The shadow diagram is given its terrain, not a layer combination
 
@@ -8225,6 +8420,107 @@ answering. A wrong result that looks right is worse than a missing one.
 Not tried in Archicad: the user asked for fixes in code without runs in the
 live model.
 
+### D225 — A hatch line that grazes a corner is left out
+
+Met 9 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the sample project: the context sheet was drawn, and the site sheet stopped
+at `CreatePolylines failed for some elements: Failed to create new
+PolyLine`. The zoning hatch on that sheet had 31 lines of two points about a
+tenth of a millimetre apart: hatch lines that only grazed a corner of a zone,
+clipped to slivers. The clip kept any piece over a micrometre, Archicad
+refuses one that short, and one refusal fails its batch of 500 and the run
+with it.
+
+**The hatch.** `_hatch_segments` leaves out a piece shorter than `shortest`.
+The drawing passes a fifth of a millimetre on paper (`SHORTEST_STROKE_MM`),
+in its own metres -- 0.12 m on the ground at 1:600 -- and never less than
+`SHORTEST_LINE_M`. A stroke that short shows as nothing at any scale.
+
+**The writer.** Both writers, the worksheet's and the layout's, send each
+line through `_polyline` first: a point that all but repeats the one before
+it is dropped, and a line with fewer than two points left is not sent.
+`SHORTEST_LINE_M` is half a millimetre in the database's own metres, ground
+or paper, clear of the tenth Archicad refuses. Whatever else makes a sliver
+later costs a line nobody would see, not the sheet.
+
+
+### D226 — A run's lines go in its structured result too
+
+Met 9 December 2026, when an assistant in Claude Code asked the Loriini
+server for `loriini_help archicad-run` to zone the sample project for the
+apartment solar run. It got back `{"exit_code":0,"lines":141,"stopped":false}`
+and no help, and had to run `sun-study archicad-run --help` itself.
+
+**Why.** Every command tool answers with two things: the text (the command,
+its exit code and its last lines) and a structured result. The structured
+result held only the exit code, the line count and whether it was stopped.
+A client that is given structured content may show only that, and Claude
+Code does. So an agent there never saw the help it asked for, nor the last
+lines of a study, which is where a run says what it made or why it stopped.
+
+**Now.** The structured result carries `output`, the same text the text
+block carries. Nothing that read `exit_code`, `lines` or `stopped` changes.
+\n
+
+
+### D227 — The generator's new styles: Heron in black and one colour, Kingfisher's dots
+
+9 December 2026. The site-analysis generator (`au-site-analysis`, the
+TypeScript one the themes come from) changed how Heron and Kingfisher look;
+the sheets drawn into Archicad follow it.
+
+**Heron's site sheet** is black, white and one yellow-orange
+(`HERON_ACCENT`, #e8962e). Its palette is `HERON_MONO`, a copy of Heron's
+with greys for colours, which `SiteTheme.palette` hands the site sheet; the
+context sheet keeps the office palette. The photograph is grey all over, the
+site's part too, spared only the veil (`toned(..., keep_grey=True)`, saved as
+`-mono74`). Every zone is an empty fill with a black hatch of its category's
+own (`Category.hatch`: lines, dots or cross, their spacing and lean -- R2
+wide, R4 close, industrial rising, water flat) inside a 0.6 mm black line; no
+tint under it. Contours are dotted at 0.7 mm; footprints, crowns, strands and
+words black; the site, its levels and dimensions in the yellow-orange; the
+lot lines 0.3 mm, black at 60 %.
+
+**Kingfisher's context sheet** marks the site as the generator's `siteMark`
+does: a white contour round the lot and its buildings, the lot in a tenth of
+the terracotta (#c8553a) inside a fine dash-dot line of it, and each
+building on it white, hatched in the terracotta, falling. Its grounds are
+dots (`ground_dots_mm`): each zone on white, a field of dots in its family's
+strong colour, as dense as the tint it replaces is dark
+(`ground_density`, 0.25 to 0.62); water stays flat.
+
+**Kingfisher's site sheet** lays the site's tint with the zones, under the
+buildings; draws the buildings white in a vivid line of their family's
+colour (`vivid`) with a fine rising hatch; and draws the sun's and the winds'
+crescents as the generator's dithered bitmap: thin at their points and
+densest at noon, the sun's dots in five steps from the band's end colour to
+its noon colour.
+
+**Flamingo** is as it was, except that a texture now leans the generator's
+way by default, falling to the right; a building's hatch is asked to rise.
+
+**How Archicad draws what SVG does.**
+
+- *Dots.* A field of dots is rows of the dotted line type, spaced so that the
+  share of paper they cover matches the dither's (`dot_field`). The API has
+  no `GetLineAttributes` (error 2002), so the dotted line's period is taken
+  as 1.2 mm, as `_line_fills` already takes it; a project whose dotted line
+  differs draws its grounds a little lighter or darker, not wrong.
+- *Bitmaps.* A crescent's dots are one small hexagon fill each, kept by a
+  4×4 Bayer dither (`_dither`) -- the only way to vary density along a
+  shape. That is many fills: the sample's Kingfisher site sheet makes about
+  20,000 for the sun and 7,000 for the winds. The colour comes in five steps
+  so the sheet's pens are not spent on a gradient.
+- *A white contour.* Lines always lie over fills, so the contour is a white
+  fill grown round the shape and laid under it, with every line beneath it
+  cut away (`_cut_under`).
+- *Opacity* is the colour blended toward white, as everywhere else (D139).
+
+**A site across two zones** is now cut out of each (`_less`). It was cut
+only out of the zone holding its middle; the sample's site spans two, and
+the other's hatch ran over its photograph.
+
+
 ### D228 — The renovation filter is chosen in the Model section, and Proposed can have its own
 
 Asked on 9 December 2026, looking at the Shadow diagram panel: "what if proposed
@@ -8273,3 +8569,930 @@ unverified: that `SetActualRenovationFilter` with the 3D window in front sets
 that window's filter, and that the rebuild then takes it in. The first run that
 sets a filter should compare the export's element count with that filter shown
 by hand in the 3D window.
+
+
+### D229 — A shadow drawing's scale can be chosen
+
+Asked 9 December 2026: *"loriini kind of tends to pick wrong scale
+sometimes. for example in darlinghurst it picked 1:1000 scale instead much
+better 1:500. maybe add option to select the scale for drawings"*.
+
+The shadow diagram is fitted (D143): the largest standard scale at which
+everything the plans show fits a cell of the sheet. Everything includes the
+survey's terrain and the modelled neighbours, so at Darlinghurst it was
+1:1000 where the office reads its shadow sheets at 1:500. The fit stays the
+default; now it can be overruled wherever the person draws from.
+
+**The window.** The Shadow diagram panel and the Every hour panel each have
+a **Scale** row: *Fit the sheet*, or a standard scale from 1:200 to 1:2500.
+*Fit the sheet* sends nothing. A scale is sent as its denominator: the
+diagram's as `--scale`; the every-hour drawing's as `--drawing-scale` to
+`shadows`, or as `--every-hour-scale` when the drawing is read out of the
+diagram's documents. Both are saved with the settings, and the sheets panel
+shows the chosen scale.
+
+**The command.** `shadow-plans --every-hour-scale` is new; the every-hour
+drawing read out of the documents was always fitted. `--scale` and
+`shadows --drawing-scale` were already there.
+
+**The agent.** `shadow_every_hour` takes `scale`, and `site_analysis` takes
+`site_scale` beside the context sheet's `scale`. The shadow diagram's
+`scale` already existed; its description now says what the fit takes in, so
+the agent asks for a scale when the person has one.
+
+A drawing at a closer scale than the fit is cut to its cell around the
+middle of what the plans show, as the sun views are (D143). What the fit
+measures is unchanged: fitting to the site or to the shadows instead is
+another decision.
+
+
+### D230 — The site analysis asks site-analyst.com's copies first
+
+Asked 10 December 2026: *"we save quite significant amount of data on our
+server. it would be good to fetch the data directly from our server"*.
+
+The server behind site-analyst.com keeps its own copy of every register the
+sheets are drawn from, refreshed on a schedule: the 104 ArcGIS layers its
+sheets read (the cadastre, addresses, roads, contours, every planning control,
+the heritage registers, the City of Sydney's contours and trees), an Overpass
+holding all of New South Wales, a Valhalla built from the same extract, and
+Overture's buildings for the state. On 10 December that was 21 million
+features, all copied. Loriini asked the publishers' own services for the same
+things, one at a time, through their bad hours. Now it asks the server first
+(`sun_study.site.ours`), and the publishers only for what the server does not
+hold.
+
+**Who may ask.** The person chose the Loriini licence: every request carries
+the computer's lease (D125) as `Authorization: Loriini-Lease <lease>`, and the
+server checks its Ed25519 signature against the public key Loriini pins, under
+the lease's own domain tag. No new account, nothing to type. A computer with
+no lease, a refused one, or one out of force asks nothing and reads the public
+services as before. The lease names a licence and a hashed computer, nothing
+about a project.
+
+**What is asked, and where it lands.** The contract (v1) has five addresses
+under `https://site-analyst.com/api/data`:
+
+- `GET /api/data` -- what the server holds: its layers with the day each was
+  copied, and whether it has Overpass, Valhalla and which Overture release.
+  Asked once and believed for an hour. A layer it does not list is asked
+  about once all the same: the server declines at once and notes the layer
+  for its copier, so a layer only Loriini reads is copied too. Every later
+  question about it goes straight to its service.
+- `POST /layer` -- one ArcGIS question (`arcgis.py`'s four: by extent, by
+  point, by points in degrees, by clause), answered from the copy. The answer
+  is put into the shapes the service's Esri answer is read into -- every ring
+  in one `Polygon`, every path in one `MultiLineString` -- so nothing
+  downstream can tell which answered.
+- `POST /overpass` -- an Overpass query, to the server's own Overpass, before
+  `OVERPASS_LOCAL` and the mirrors; cached and checked for a cut-short answer
+  as the mirrors' are.
+- `GET /isochrone` -- the walking catchments, from the server's Valhalla.
+- `GET /buildings` -- Overture's buildings in a box, from the server's copy of
+  the release. DuckDB is not needed for this, so a packaged Loriini without it
+  now gets Overture's footprints and heights when the server answers.
+
+The aerial stays on SIX Maps: the server does not copy imagery.
+
+**When the server says no.** It never asks a public service on Loriini's
+behalf; it answers or it says why not. A 404 that says *declined* -- no copy
+that can answer this question: a box outside its extract or wider than it
+answers, a clause its copy cannot read, too many features, a catchment too
+small to trust -- sends that one question to the publisher, and so does a
+400. A 503 means that kind of copy is down or not set up (its Overpass
+rebuilding), so that kind goes to the public services for ten minutes. A
+401, a 429, a 404 or 405 that declines nothing (an address this server does
+not have: one older or newer than this Loriini), any other error or no answer
+at all leaves the whole server alone for ten minutes (or as long as a 429
+asks), said once in the run's log. A dead server costs one ten-second wait for
+the first question, not one per layer. Four requests go at once at most: a run
+fetches eight at a time and the server allows six per licence.
+
+**What is not sent.** The server lists its layers' addresses with the host in
+lower case and no trailing slash or query; Loriini compares them the same way
+(and in one case throughout, since services spell paths in either). It also
+says its limits, and a question it would decline is not asked: an Overpass
+query naming no box or a box wider than `overpassSide`, a buildings box wider
+than `buildingsSide`.
+
+**What the log says.** Each run starts with one line: *data: site-analyst.com's
+copies first (104 layers, as of 7 Dec 2026 to 10 Dec 2026 and OSM, walking
+catchments, Overture buildings); the public services for anything it lacks*,
+or why the public services are used. A site analysis is three runs in a row,
+so the line is said again only when it changes.
+
+**Credits** are unchanged: a copy is its publisher's data, and the sheet
+credits the publisher (`sources`). site-analyst.com is owed nothing for
+holding it, and stays in `NOT_A_SOURCE`. The Valhalla credit still names
+FOSSGIS's server, which answers whenever the server's own cannot; it now
+over-credits a run the server answered, which costs nobody anything.
+
+**Beyond the contract.** The breaker rests for ten minutes rather than for
+the rest of the process, because the window is one process all day.
+`LORIINI_DATA_SERVER` names another server (a test one, or the office's) or
+turns this off with `off`. The tests turn it off for every test but their
+own (`tests/conftest.py`), since a developer's computer holds a real lease.
+
+Not yet tried against the live server: the endpoints were built the same day
+in au-site-analysis, to the same contract.
+
+### D231 — Overture's release is asked of the bucket, not pinned
+
+10 December 2026. A test run in the TEST project for 183 Victoria Rd,
+Marrickville, found no Overture buildings: the pinned release, 2026-09-23.1,
+was gone from the bucket ("No files found"), and the Azure mirror refused the
+handshake on this computer. The run went on with OpenStreetMap's, as it is
+meant to, but every Loriini had lost Overture's footprints without a word
+beyond that line. Overture keeps only its last two releases or so; a pinned
+name goes stale within a few months.
+
+Now `overture.release()` asks the bucket's own listing which releases it holds
+and reads the newest, as au-site-analysis's copier does
+(`src/py/overture_copy.py`). The answer is kept for a day beside the cached
+buildings. A scan that finds no files asks again at once and reads the newer
+release when there is one. `OVERTURE_RELEASE` still names one outright; when
+the listing cannot be read, the last release asked is read, however old, and
+only then `RELEASE`, now 2026-11-18.0. Cached buildings are keyed by the
+release they came from, as before.
+
+DuckDB's progress bar is turned off: it wrote a few hundred lines of bars into
+the run's log.
+
+Tried live: the Marrickville box gave 169 buildings, 124 with a height, from
+2026-11-18.0 in 78 s. Not changed: the Azure mirror's certificate failure,
+which is DuckDB's own curl on this computer, not the release.
+
+### D232 — A fill cut to the window loses its spikes, and a refused fill is named
+
+Met 10 December 2026, running `site` for 183 Victoria Road, Marrickville into
+the office's test project in every style: each context sheet said `Archicad
+refused 1 fills; they are left out of the sheet.`, as the sample project's
+had on 9 December, and nothing said which.
+
+**The cause.** Replaying the saved Flamingo and Kingfisher bundles offline,
+and checking every fill as Archicad would, found one fault in each: the same
+fill, the SP2 Infrastructure zone, nine vertices and 900 m². Its outline ran
+up the window's right edge to the window's top corner and straight back down
+the same edge, so the corner was the tip of a spike of no width. Cutting a
+long zone that leaves the window and comes back makes such spikes
+(Sutherland–Hodgman runs the cut along the window's edge), and `_loops` is
+there to split them off: `_pinched` snaps a vertex lying on an edge onto it,
+and the ring is split at the snap. But it took one near-touch at a time,
+starting again from the top, and gave up after eight. The SP2 zone was cut
+to a ring of several hundred vertices with more than eight, and the spike's
+was never reached.
+
+**The repair.** `_pinched` walks the ring taking every near-touch in order,
+and walks again until a walk finds none. Then `_polygons`, which every fill
+goes through on its way to Archicad, takes any spike off what is left
+(`_despiked`): a vertex whose two neighbours lie the same way from it, the
+nearer within `SPIKE_M`, a tenth of a millimetre, of the line to the
+farther. A vertex the outline passes straight through stays. The 3D model's
+rings are not touched.
+
+Replayed with the old code and the new, the SP2 fill is the only one that
+changed on either style's context sheet (2,947 and 2,964 fills): it lost its
+spike's tip and kept its area. Every fill of both site sheets (446 and
+28,383) came out the same.
+
+**The note.** A refused fill was counted and no more. Now each is described
+(`_refusal`): its ID, its layer, its vertices, its outline's area, and the
+first line of Archicad's answer. The note names the first two, as `Archicad
+refused 1 fill; they are left out of the sheet: 'SA INFRASTRUCTURE FACILITY
+(SP2)' on Land Use, 9 vertices, 899.7 m2: …`. A fill refused on a layout,
+in the legend or a table, was passed over without a word; it goes in the
+run's notes the same way.
+
+### D233 — The sheets read on the screen as the web's do on paper
+
+Asked for (10 Dec 2026), after the four styles were drawn into a test file
+for 183 Victoria Rd, Marrickville and laid beside site-analyst.com's own
+sheets for the same address: *"Flamingo looks too patchy. a lot of lines
+hatching over each other. ease up on that. thickness for some lines is not
+right. the solar path appears too thin. the kingfisher is too patchy. simply
+can't read in that. building fills are missing and outlines. the heron site
+analysis has issue. the sun symbol is overlaid in map. it should not. also
+the trees should be black, not green. canary is ok, just the sunpaths are too
+thin"*.
+
+D227 took the generator's numbers. What it could not take is how a browser
+draws them: a line a fifth of a millimetre wide is thinned to a grey there,
+and Archicad draws every line a full pixel in its full ink, and a pen's
+weight only with True Line Weight on. So the same numbers gave a heavier
+sheet with thinner marks.
+
+**Heavy lines are fills.** `Drawing.stroke` draws a line as the fills that
+make it its width: whole, in dashes that run on round a corner, or in round
+dots. Flamingo's sun paths are the generator's 1.3 mm dashes (7 and 3.5) and
+1.6 mm dots every 3, and the winds' ring the same 1.3 mm; they were 0.5 mm
+polylines. Canary's ring is 0.7 mm and its two paths 1.0 mm, a little over
+the generator's 0.6 and 0.7, which is what was asked. The discs' paths
+(0.9 mm) are fills too.
+
+**The marks cover the map.** Every line drawn before the suns, the winds and
+the paths is cut where it runs under one of their shapes, as lines are cut
+under a roof (D155): Heron's white crowns had the zones' hatches drawn
+through them. Not under Kingfisher's bitmaps, which the map is meant to show
+between.
+
+**Kingfisher's grounds are flat.** The generator dithers each ground into
+dots; here they were rows of a dotted line, 33,000 on one sheet, and read as
+stripes. The pale tint the dots stand for is laid instead
+(`ground_dots_mm` unset; a theme that sets it still gets dots). **Its
+buildings are filled** in the strong colour of the ground they stand on,
+inside a 0.4 mm white edge, as the generator's are (`buildings="colour"`);
+they were white in a white line on a white ground, which is nothing.
+
+**Flamingo is eased.** A building's hairline is the ink of its own ground
+(an institution's parcel before the zone) at 0.6 (`ROOF_EDGE_STRENGTH`),
+not the cadastre's grey on every ground. The faint cadastre is the generator's: its ink at half
+(`LOT_STRENGTH`). A texture's ink is laid at 0.4 toward its own tint
+(`TEXTURE_STRENGTH`; the generator's 0.8 is under a browser's thinning). A
+zone's texture is cut under an institution's ground on every paper sheet,
+not only a dotted one.
+
+**A white road has a border** (asked for the same evening: *"roads should
+have some visible outline in all styles. in kingfisher the road is only
+fill"*). On the paper context sheets each road's strip is outlined in the
+rule grey at 0.85 (Kingfisher's road ink is too pale to see), a hand's width outside the white, and the outline is cut
+wherever it runs inside another road's strip, so junctions stay open. The
+aerial sheets draw no roads: the photograph shows them.
+
+**Canary's sun is larger and heavier** (*"the canary has very small sun. the
+line of the canary sun should be thicker"*): a 3.6 mm disc for the
+generator's 2.4, its edge and its rays 1 mm, in fills.
+
+**Heron's trees are black**: a grey canopy, black edge and trunk. The
+generator draws them teal in every style, Heron too, so this is the one
+place the sheet now differs from the web's on purpose.
+
+Not done: the other fine lines keep their pens' weights, so with True Line
+Weight off a building's outline or a site boundary is still a hairline on
+the screen and its weight on paper.
+
+### D234 — The summary of controls stands in the middle of its sheet
+
+Asked for (10 Dec 2026): *"the summary of controls could sit better there.
+its very close to borders ... give it more space"*.
+
+The table hung 15 mm in from the top-left corner of the sheet's usable
+area, against the border, its rules sitting on its words. It now stands in
+the middle of the usable area up and down, 50 mm or more clear of the edges
+where the sheet allows, and a little left of the middle across (*"just
+shift it to the left a little"*): 36% of the room beside it is on its left.
+
+**Its rows are taller**: 13 mm at the least for 7.6, a section's 15 for 9.6,
+the words 8 mm under the rule above them, lines of one row 5.6 mm apart.
+
+**Its text is the size it was** (3.9 mm). A first try enlarged the whole
+table to fill the sheet, to 1.6 times; on an A1 that was 5.7 mm text, and
+the answer was *"this is too much i think. also font could be smaller. but
+the rows can be taller. it look very dense"*. `SUMMARY_LARGEST` is left at
+1 for whoever wants it larger. On a sheet too small for the margin the
+margin gives way, then the table shrinks, to half at the least.
+
+### D235 — Cancelling never depends on loriini.app
+
+Asked 5 December 2026, five days before the vendor's own A$75 subscription
+renewed and after trying to cancel it from Link: *"subscribers must be able
+to cancel without loriini.app"*, and as the goal, *"A subscriber can always
+cancel, or change the card or seats, through Stripe's hosted customer
+portal, which keeps working when loriini.app or the licence service is down.
+Every surface points at it: the site, the emails, the licence messages and
+Stripe's own emails."*
+
+**What was there.** Nothing a subscriber could reach. Link (app.link.com >
+Recurring) offers *Manage at Loriini.app* and *Contact business* and no
+cancel button, because these are ordinary Stripe subscriptions and not ones
+sold through Link: cancelling is the merchant's to provide. Sign in on the
+front went to the prices, the fourth placeholder of D166, never filled.
+The prices and clause 3 of the terms both said seats, the card and
+cancelling are "in the customer portal", linked from nowhere. The key's
+email said nothing of it. So the only way out was to write to
+hi@loriini.app, and after that a chargeback: the terms promised something
+the site did not deliver.
+
+**The portal is Stripe's, and is named by Stripe's own address.** The
+customer portal's login link (`https://billing.stripe.com/p/login/...`) is
+on Stripe's servers: a subscriber signs in with an email address and a code
+Stripe sends, and cancels, with nothing of ours running. Everything that
+can be read while the site is down names that address outright: the key's
+email (`licence_issue.email`, to a licence Stripe bills and not to a trial,
+a complimentary licence or one paid by invoice, which have no account
+there), the service's `portal` setting, which the lapsed and failed-payment
+sentences carry into the program (`decide`), and Stripe's own receipts,
+which carry the link once it is active. Going through `loriini.app/account`
+in any of these would put our site back between a subscriber and the cancel
+button.
+
+**On the site, the same address, and `/account` beside it.** Sign in, a
+line under the prices ("Already subscribed?") and the clause in the terms
+link the portal directly. `loriini.app/account`, with `/manage` and
+`/cancel`, goes on to it with a 302, not a 301, which a browser would keep
+after the address changed. That one is for Stripe's public details, where a
+business gives a website and Link's *Manage at Loriini.app* may take its
+address from, and for anything printed: an address of our own that can be
+pointed elsewhere in one line.
+
+**Cancelling is at the period's end.** The portal is set to cancel at the
+end of the period paid, as the terms say. Stripe then sends
+`customer.subscription.updated` with `cancel_at_period_end`, the service
+drops the licence's grace, every lease in the last fortnight says the day
+it ends, and it lapses on that day.
+
+**Held to it.** `tests/unit/test_site_portal.py`: Sign in is a Stripe login
+link, no page sends Sign in to the prices, the portal is linked where it is
+named, nginx redirects `/account` with a 302, and the four files name one
+address. The *Website* workflow will not put up a site whose link is still
+the placeholder, checks after a deploy that `/account` goes on to Stripe,
+and gives the service the same address as its `portal` setting, so the
+admin token need be on no computer for it.
+
+**Not done: Stripe Managed Payments ("Sold through Link").** That would put
+a cancel button in Link itself. It also makes Link the merchant of record,
+which changes who charges the tax, the fees, and whose terms the sale is
+under. It is the vendor's to decide and nothing here builds towards it.
+
+*What this does not change:* what a cancellation does to a licence, which
+the service already did; the payment links; and a licence paid by invoice,
+which is still ended by writing to hi@loriini.app.
+
+### D236 — The lease goes to site-analyst.com and nowhere a redirect points
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+`urllib` follows a redirect with every header of the request, `Authorization`
+included, to whatever host and scheme the redirect names. A request to
+site-analyst.com carries the computer's licence lease (D230), so a redirect
+from it, for whatever reason, would have sent the lease on as well.
+
+`http.fetch` takes `follow_redirects`, true as before for every public
+service, and `ours` asks with it false. A redirect is then a refusal with its
+3xx status, and the server is left alone for ten minutes like any other
+unexpected answer, so the run reads the public services. The server answers
+its own address directly today (a 401 without a lease, checked live), so
+nothing changes for a run that works.
+
+To reverse: drop `follow_redirects=False` from `ours._ask`.
+
+### D237 — Only a dated Overture release is taken for the newest
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+D231 read the newest name the bucket lists under `release/`, by sorting the
+names as text. A name of another shape -- a beta, as Overture published in
+2024 (`2024-04-16-beta.0`) -- sorts after an older full release of an earlier
+day, and so did `.10` before `.9`. Only names shaped `YYYY-MM-DD.N` are now
+read, ordered by day and then by the number as a number.
+
+To reverse: the pattern and `_release_order` in `overture._listed`.
+
+### D238 — The earlier output is not renamed onto names already in use
+
+12 December 2026, from the pre-deployment re-review. *Awaiting confirmation.*
+
+Keeping the earlier output (D223) renames it under a second prefix, proposed
+free or typed by the person. A typed one was checked only against the run's
+own prefix, so a name already in the project -- `Shadow 2 |` from a run named
+afresh, or last month's `Shadow old |` -- was accepted. The views and layouts
+would have been renamed into that set, and the attributes, refused for their
+duplicate names, left behind: two sets mixed, and a later run under that
+prefix building over both.
+
+A typed name that the project already uses is now replaced by the proposed
+one, which is free, and the run says so, as it already did for a name that
+would still be found. Naming this run's output afresh already warned of the
+same thing and builds over it on purpose; that is unchanged.
+
+To reverse: the check after `_other_prefix` in `cli._settle_existing`.
+
+### D239 — Every practice pays from 1 April 2027
+
+15 December 2026. Asked: *"after a new year i want to change terms ... 3 months
+after new year will be loriini charged for every company"*, and the firm the
+tool began in is no longer named anywhere in the app, the repository or the
+website.
+
+**The source licence.** LICENSE clause 1 no longer grants free internal use
+to one named firm. Loriini may be used only under a paid licence: a
+subscription from loriini.app on its terms, a trial key, or a licence agreed
+in writing. Clause 2 ends any no-charge use given before 2027, under the
+earlier LICENSE or otherwise, at the end of 31 March 2027. Modifying the
+source now needs written permission too, since the internal-use grant that
+allowed it is gone. The MIT clause for versions before 25 August 2026 is
+unchanged.
+
+**What the window says.** The keyless build's short licence (`SUMMARY`) says
+a paid licence is needed and that earlier no-charge use ends on the day the
+full licence names. It still names no date: the summary's silence about
+2027 (`test_licence`) is kept.
+
+**Complimentary licences.** `--complimentary` still issues an online licence
+that is never refused for payment, but it is now given a last day with
+`scripts/licence.py paid <number> --to 2027-03-31`. After that and its grace
+the service refuses it as a lapsed subscription, and the practice buys a
+subscription at loriini.app like any other.
+
+**The name.** Test fixtures and examples use *Example Architects* and
+`office@practice.example`; the office's manual and legend are called that.
+Earlier entries here are reworded to match. The name stays in git history.
+
+*What this does not change:* the subscription terms at loriini.app/terms.html,
+prices, keys, leases or the build's own term.
+
+To reverse: LICENSE clauses 1 and 2, `licence.SUMMARY`.
+
+### D240 — The shadow diagram frames the proposal's shadow, and Archicad 26 keeps its rows live
+
+Met on 14 Dec 2026, recording the promo video on the sample project (Archicad
+26, a 500 m context model from the site analysis, the lot a polyline on
+`Site Boundary`). The window's shadow diagram ran clean and made two sheets
+that were no use:
+
+**A speck at 1:10000.** The window of the plan was everything the rows show
+-- the terrain, the roads and 412 neighbours fetched 500 m round the site,
+and two site meshes a kilometre off -- 1793 x 1396 m, so the largest
+standard scale a 253 mm cell held it at was 1:10000. The building was a
+thumbnail and the shadows unreadable. A shadow diagram is about the proposal
+and the ground its shadow reaches, so where the stack has a proposal (a
+scenario row) the window is now the proposal's own plan, from the 3D boxes
+of the elements on its layers, grown on every side by the longest shadow it
+casts in the hours drawn -- its height over the tangent of the lowest sun,
+never taken below 5 degrees -- and 15 m beyond the tip, with the site
+outline taken in, and kept within what the rows show
+(`plan_sheet.reach_window`, `overlap`). On the sample: the proposal 123 x 94
+m and 25 m tall, its 9 am shadow 75 m, the window 303 x 274 m, and the
+plans at 1:1500. Every side rather than only the side away from the sun, so
+the proposal stays in the middle of its cell through the day. A stack with
+no proposal keeps the whole of what it shows, as before.
+
+**No site.** "no site outline: no layer named for a boundary holds a slab, a
+fill or a polyline", with the lot drawn on `Site Boundary`. The outline was
+read from the official whole-model list, which in Archicad 26 leaves 2D
+elements out, so a polyline lot was never seen. `boundary_rings` now reads
+Tapir's own lists of polylines and fills as well; those answer for the
+window in front, so the stacked run reads the outline first, while the plan
+the person left in front still is, and the outline is part of the window.
+
+**No neighbours' shadow.** EXISTING read 0 pieces at every hour and the
+worksheet had no fill. A drawing of a 3D Document placed on a layout is
+drawn by Archicad 26 only when somebody opens that layout, and the command
+that redraws it from a run (`UpdateDrawings`) is Archicad 27's; read off the
+working layout, which nobody opens, each drawing held its frame and nothing
+else (four polygons). So before 27 the run keeps every row live -- the
+documents stacked, which draw when the sheet is opened -- and says why; the
+every-hour drawing, read the same way, is not drawn there, and says so.
+
+Also met: deleting a layout through `DeleteNavigatorItems` while that layout
+was open in a tab closed Archicad 26 (the test's own sheets, between runs;
+nothing of the project was lost). `remove_stale_layouts` does the same for a
+run's stale sheets, so a sheet left open when its run is renamed may do the
+same; not changed here.
+
+### D241 — The sun views centre each cell on the site
+
+Met on 14 Dec 2026 on the promo sample, the run after D240. The sun views
+ran clean and every cell showed a corner of a neighbouring block and no
+building. A drawing of a sun view's 3D Document is placed by its origin, the
+project origin as the view projects it -- the building, on a site modelled
+round it, which the office's are. The sample is georeferenced: its building
+stands about 450 m from the project origin, and the context the site
+analysis fetched fills the ground between, so each cell was the street by
+the origin.
+
+The add-on aims every view by a matrix of its own with no translation
+(`Projection.cpp`), so where a model point lands on each hour's drawing is
+known exactly: along the view's right, `(-cos b, sin b, 0)`, and its up,
+`(-sin a sin b, -sin a cos b, cos a)`, for the view's bearing b in the
+project frame and the sun's altitude a; straight overhead, north up
+(`sun_eyes.drawn_at`). The run reads the site outline first, while the plan
+is still in front -- the same read as D240's, which on Archicad 26 needs
+Tapir's polyline list and the plan window -- and each drawing is moved so the
+site's centre, at the project's zero, sits in the middle of its cell
+(`arrange_drawings`'s new `offsets`, one per drawing, since every hour looks
+from a different side). With no outline the cells stay on the origin, as
+before, and the run says so. On the sample: centred at (401, 479), the
+building whole in every cell at 1:500.
+
+Not done: the point is taken at the project's zero, so a tall building sits a
+little above the middle of its cell (half its height, foreshortened: about
+20 mm at 1:500 for the sample's 25 m). Its own mid-height would need the 3D
+boxes of what stands on the site.
+
+### D242 — The solar analysis plans print in their own colours, and find the Zones after a sheet
+
+Met on 14 Dec 2026 on the promo sample, Archicad 26, the run after D241: the
+apartments and the communal open space together, from the window. Both
+finished; neither sheet could be shown. Three faults, each fixed where it
+was.
+
+The fills came out black. A view is made with the graphic override
+combination of the window in front, and the plan in front had
+'05 Sketch / Marketing', which paints every fill over. Under 'No Overrides'
+the same drawing showed its bands (measured: one view switched by hand). The
+site analysis had met this and pinned 'No Overrides' on its own views; the
+plan views of every other study now do the same, through one helper
+(`layout.set_plain_view_settings`), used by `views_for_storeys` and by the
+apartments sheet's clones. A project that calls the empty combination
+something else is sent the settings without it, as before.
+
+The apartments sheet was five specks along a 300 m line, at the book root
+numbered 0. Its views are clones of the storeys, and a clone comes with
+"ignore saved zoom" on, so the assessed extent pinned on it was saved and
+never used, and each drawing was the whole storey out to the last line of the
+site context. `_pin_view` now switches that off with the zoom. The sheet is
+also filed under the run's analysis subset, as its statistics sheet already
+was.
+
+The apartments' floor patch was refused: "Only 0 apartment(s) could be
+paired". After the sheet the run stood in the layout, and
+`ensure_model_database` decided it was on a floor plan because the plan was
+the window in front and a read found elements -- the layout's own drawings
+and titles. It read no Zones from the sheet and paired none. It now asks the
+add-on's `GetCurrentDatabase` first, which says which database is current,
+and keeps the window and the read only for an add-on without it. Measured:
+with the plan in front and the sheet's database current, the old test said
+floor plan and read 0 Zones; the new one moved and read 266.
+
+Rerun on the fixed code (14 Dec 2026, 21:46): finished without parts
+missing; the floor patch fitted from 136 apartments, 0 mm residual; every
+sheet filed (A505-A514); every view on 'No Overrides' with its zoom in use.
+The communal sheet with one drawing (A510) is right. Still wrong on Archicad
+26, and not changed here:
+- The apartments sheet (A505) is still empty. Its views are clones, and a
+  clone draws what its storey shows in the plan window -- that window's
+  override and layers -- whatever its own settings say. It wants independent
+  views pinned to a combination, as `views_for_storeys` makes.
+- Sheets whose drawings the run shrank to fit (the communal hours, 87.2%)
+  show empty drawings, though each source view shows its patch and a manual
+  Update changes nothing. The sheets placed at 100% are full. Not measured
+  further; suspect the magnification set on an Archicad 26 drawing.
+- On the sheets drawn on paper over the plans (the apartments' hours and
+  bands, shrunk to 25-50%), the patches and labels sit off their plans.
+
+### D243 — A whole category of zones is one tick, and the list has Select all
+
+Asked for on 16 Dec 2026, from the apartment zones chooser on the promo
+sample: "select all button would be beneficial ... maybe selecting a whole
+zone type?". That project names each apartment after its unit -- A212, C304
+-- so the chooser listed 139 names, each one flat, and the only thing that
+says which are flats is the Zone Category written beside each, 'GEN GROSS
+AREA'. Taking them, or taking them all but the balconies, was a tick per
+name or Clear all and nothing in between.
+
+Three ways to take many at once, all in `LayerChooser`:
+- Select all, beside Clear all. It ticks what the Find box shows, and says
+  so once a search has narrowed the list ("Select the 2 shown"): a word
+  typed first is how somebody says which, and ticking what it hid would undo
+  the search. Clear all still clears everything, as it says.
+- Find reads a row as it is written, category and size included, so typing
+  'gross' or 'balcony' finds the zones by what they are and not only by
+  their code (`matching`'s `read_as`).
+- The categories the read found are offered above the list, each with its
+  count, and a tick takes every name of it in or out, whatever the search
+  hides. A category somebody thinned by hand shows part-ticked rather than
+  ticked, so it does not read as all in; a click on it takes all of it.
+  Offered only where a category gathers more than one name: where every
+  name is its own category the second list says nothing the first does not.
+  A name with no category is in none.
+
+Layers are not grouped; the categories come only with the zone rows, from
+`ZoneKind.category`, which the read already had. Tested in test_app.py (the
+D243 block); seen rendered with 139 units, two balcony names and a store.
+
+Filmed on the sample the same day, with the installed build, two faults:
+- Find ran each row's text together, as it does a layer name, so "A2"
+  found the "2 Bed" type through "AREA (28 x". The text beside a name is
+  now matched a word at a time; the name itself still runs together.
+- The category's part-tick did not show: Loriini's own tick has two
+  pictures, ticked and empty, and a thinned category looked empty. The
+  category rows wear a style of their own (`theme.PART_TICK`) with a third
+  picture, a dash in the filled box (`tick_part`, from make_icons.py). Not
+  on the plain tick: ttk marks any checkbutton whose variable holds the
+  empty string as part-ticked, and those would have shown it too. Only the
+  six new pictures were written: regenerating every icon changed 21 others
+  that are not this change's to change.
+
+### D244 — What filming the sample found: the yield's view, the level rows, the log's m², the IFC export's folder and question, a crash that never ended, an IFC the build could not write, an every-hour drawing Archicad 26 cannot give, a list too narrow to read, a master asked of the IFC export, an every-hour sheet printed grey
+
+Found filming the Yield page on the promo sample, 16 Dec 2026, with the
+installed build; neither is new.
+
+**The view beside the table.** It was pinned by its own origin to the
+middle of its frame, as the sun views' 3D Documents are (D240), where the
+origin is the projected model origin. A 3D *view*'s drawing has its origin
+at the picture's lower-left corner instead: the add-on read the White
+model's content box as 0,0 to 78.74 x 41.95 m. So the picture hung from the
+frame's middle into its top-right quarter, the building cut by the frame's
+top edge and the rest of the frame stray site lines -- and at the 1:100 it
+was placed at, 787 x 419 mm against a frame of 436 x 534, it would not
+have fitted anyway. The run now reads the drawing's content box and scale
+(`GetDrawings`), sets the drawing's ratio so the picture fits the frame,
+and puts the picture's middle at the frame's middle (`fitted_view`): the
+whole view as the office framed it, as big as the page allows. Tried by
+hand on the sample's sheet before it was written: the White model sat
+whole and centred beside the table. A view whose size the add-on cannot
+read keeps the old placing, and one whose ratio is refused is centred and
+cropped; the run says which.
+
+**The Commercial levels chooser** read "3 above the ground." with no name:
+a row shows its description in place of its name, and the levels'
+description held only where the level is. Each level row now reads its
+name first, as a zone's does -- "Level 03 — 3 above the ground" -- so the
+name a tick puts on the chip is the one the row showed.
+
+**Every m² in the window's log read "m�".** The window reads a run's
+output as UTF-8, and the run wrote to the pipe in the Windows code page,
+where ² is the byte 0xB2 -- no UTF-8 character, so the window put the
+replacement character in its place, in the log file as well.
+`PYTHONIOENCODING` in the child's environment would mend a Python run and
+not the packaged one, whose interpreter ignores the environment, so a run
+that knows the window started it (`RUN_CLI_VAR`) sets its own streams to
+UTF-8 before it prints (`utf8_for_the_window`), from both doors: the
+packaged program's and `cli.main`. A run at a terminal keeps the
+terminal's encoding.
+
+**The IFC export's files went to the working directory.** With no tables
+folder named in General the window passes no `--out`, and the export took
+`QA` under the working directory -- which, for a window opened from
+Archicad's menu, is Archicad's own folder under Program Files. The sample's
+export wrote its 402 values into the model and then died making
+`C:\Program Files\Graphisoft\QA`, with a traceback and no tables or IFC.
+The default is now `Documents\Loriini\QA\<project>`, beside where site
+analysis keeps what it fetches, and a folder that cannot be made stops the
+run with a sentence: where it could not write, that the values are already
+in the model, and to name a folder.
+
+**The IFC export asked about a solar study's sheets.** Every command that
+connects settles the earlier output under the layer prefix (D223), and the
+export connected the same way, so from the window it asked what to do with
+the sample's 65 "Solar | ..." items -- answered "Keep them, renamed", it
+would have renamed a whole solar study for a run that makes nothing under
+the prefix. Its groups are QA_ and its output is files; it connects
+without the question now.
+
+**A run that crashed never ended.** The export's traceback reached the
+window's log, and then the window showed Stop for a quarter of an hour: the
+exception had escaped to the packaged program's bootloader, which -- the
+build being windowed, with its traceback box left on -- put up "Unhandled
+exception in script" and waited for a Close that nobody could see, the box
+sitting behind the Loriini window. Every crash of a run from the window did
+this. The packaged program's command-line door now runs the command so that
+whatever escapes is printed on the child's stderr, which the window streams,
+and becomes exit code 1 (a stop that escapes, 130); `SystemExit` passes as
+it is. The box stays on for the window itself: somebody who double-clicked
+a window that fails should see why.
+
+**Loriini's own IFC could not be written by the packaged program.** With
+the folder mended, the export filled the model, wrote its four spreadsheets
+and the totals, and stopped on its first space: "Couldn't find express file
+'ifc4.exp' in the current folder: 'C:\Program Files\Graphisoft'". Placing a
+space in its storey, ifcopenshell asks the space `hasattr(space,
+"ContainedInStructure")`; an IfcSpace has no such attribute, so the lookup
+goes on to the schema's derived attributes, which ifcopenshell imports by
+name from `ifcopenshell.express.rules.IFC4` -- and, failing, looks for the
+schema's EXPRESS file in the working directory and raises something
+`hasattr` does not catch. The spec has trimmed the whole of
+`ifcopenshell.express` since September (78cb42a), and every test passed,
+having the whole package. The rules for the schemas a file here can be in
+(IFC4, which Loriini writes; IFC2X3 and IFC4X3, which Archicad's
+translators write) ride in the build again, with the parser source that
+package reads as a file; and a hidden `self-check` command writes and opens
+a one-space IFC the way the export does, which the installer's build runs
+on the program before it hands it over, beside the rulesets. Its first run
+on a build with the rules found the next one: filling a group on a space
+(`pset.edit_pset`) opens the schema's property set templates to see whether
+the group is a standard one, QA_UNIT included, and those were trimmed with
+`util/schema`; the IFC4 file rides too, 3 MB of the 10 that folder weighs.
+Its first run on the build's own machine was refused for want of a licence
+key, which that machine has never had; touching no project, it is one of
+the commands a start without a key runs (`FREE_COMMANDS`).
+
+**A study's switch was titled "—" in the band.** The switch at the head of
+a study's panel draws no words, its name having moved to the label beside
+it (`_head`), and the band takes a control's title from its own text, so
+pointing at any study's switch -- on camera, the IFC export's -- headed the
+card with a dash. The switch is titled with the study's name.
+
+**The every-hour drawing on Archicad 26.** With a design in the legend the
+window sends the every-hour drawing to the run of the 3D Documents, which
+reads the design's shadow out of them -- and before Archicad 27 a document
+draws nothing until somebody opens its layout (D240), so on the sample the
+run could only stop. It stopped late: after it had asked about the earlier
+"Shadow |" output and made its ground's layer combination, which it left in
+the project ('Shadow Hourly | Shadow Plans Terrain', the prefix answered for
+that run). Two changes. The window sends the same legend to Loriini's own
+cast (`shadows`) before Archicad 27, the route it already took with no
+design in the legend, and a diagram ticked beside it runs without the
+drawing (`documents_readable`). And an every-hour-only run of the documents
+that this Archicad cannot make stops as soon as it knows the version, before
+the question about the earlier output is asked -- an answer of "Keep them,
+renamed" would have renamed a shadow study for a run that then made
+nothing -- and before anything is made.
+
+**The Layout Book subsets could not be told apart.** Tk drops a
+combobox's list exactly as wide as its field, and the sample's subsets
+below the first are "DESIGN DEVELOPMENT / CONSTRUCTION DOCUMENTATION > ...":
+nine rows reading "DESIGN DEVELOPMENT / CONSTRUCTION DC", the part that
+tells "> Shadow Plans" from "> Sections" cut off in every one, and in the
+field once picked. Filming, the right one was found by counting rows down
+the Layout Book and pressing End in the field. Every list the project
+fills (`_fill`) now drops as wide as its longest name (`widen_popdown`, by
+the style's `postoffset` on a style of the box's own), and as wide as its
+field when the names are short.
+
+**The IFC export asked which master its sheets go on.** It makes no sheet,
+but Run asked for a master layout whenever none was chosen, whatever was
+ticked, and filming the IFC export alone the answer was given to a
+question about nothing. A run asks for a master only when the panel's own
+plan of its sheets has one with paper (`planned`).
+
+**The every-hour sheet printed grey.** Loriini's own cast drew the
+design's every hour in red on the plan, and its sheet, A515 on the sample,
+showed it in greys. Neither the view nor the pen was the cause: the view
+prints in "00 Black with Coloured Fills" and pen 20 is red in every table.
+A drawing put on a layout prints in the layout's pen set -- the sample's
+is "01 Black and White" -- unless it is told otherwise, which the
+documents' sheets (D143) and the sun views already were and these were
+not; set by hand to its view's pen set in the drawing's settings, the red
+came back. Every drawing of the shadow sheets is now told to print in the
+pen table their views do (`print_drawings_in`, by `ArrangeDrawings`
+`penTableIndex`, each given back its own place since that command asks
+where it goes; checked on A515 both ways with nothing moved): the pen set
+the run is given, or the model's active one, the one a view made from the
+plan keeps (`sheet_pen_table`). The every-hour pen is picked from that same
+table, since the same index can be another colour in another, and
+`shadows` takes the window's pen set (`--pen-set`), which its views pin.
+The documents' every-hour drawing, from Archicad 27, is built by the same
+call and is covered by it.
+
+### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
+
+Asked on Darlinghurst, 17 December 2026, from a hand sketch of the legend:
+existing context dark grey, the permissible LEP envelope mid grey, the
+LEP + 30% envelope "colour 01" and the proposal "colour 02" (orange and
+blue were chosen), every half hour from 9 to 3 on 21 June, each row seen
+under its own renovation filter (01 EXISTING PLAN, OPT - LEP,
+OPT - LEP+30%, OPTION 20 (Current massing)).
+
+**No row could be given a colour.** A row the legend knows by name takes
+the legend's colour, and EXISTING is its lightest grey; a row it does not
+know takes the next grey or blue by its place. The LEP envelope, a second
+source, came out darker than EXISTING: the sketch the other way round.
+Only the short form's rows could be given a pen (`--existing-pen`,
+`--proposed-pen`). `shadow-plans --row-colour LABEL=COLOUR`, repeatable,
+gives any row, by its label however it is cased, a colour as `#rrggbb` or
+`R,G,B`: its pen is the one nearest in the documents' pen table, the
+stack's own pen set sets that pen to it where one can be made, and the
+legend's swatch is it (`_row_colours`, `_legend_pens`). A pen given still
+wins.
+
+**Archicad 26 kept every row live.** D240 made the version the test: before
+27 a document's drawing is drawn only when its layout is opened, and the
+promo sample read 0 pieces every hour. But Darlinghurst, on the same
+Archicad 26, read thousands of pieces an hour on 9 December (EXISTING at
+9 am: 6,792 pieces, 33,718 m²), and that look -- the context and the
+envelopes dead in a worksheet, the proposal a live document -- is the one
+asked for. So the run reads, and keeps every row live, the documents
+stacked, only when every document it read came back empty (`_NothingReadError`,
+`stack_if_unread`), and says so. The every-hour drawing on 26 is left as
+D244 has it.
+
+**The stacked sheets on Archicad 26 print in the table the pens came
+from.** Where the stack's pen set cannot be made, each row's pen is the
+nearest the source table has, and a drawing on a layout prints in the
+layout's pen set unless it is given one (D244). The sheets are now given
+the source table's index (`print_index`). On Darlinghurst the pen set
+could be made, so this did not come into it.
+
+Also found reading the model: the built-in property names for an
+element's renovation status on Archicad 26 are `Category_RenovationStatus`
+and `Category_ShowOnRenovationFilter`, not `General_RenovationStatus`.
+
+**What stands lay over the design.** The first run in that look drew the
+neighbours' shadow dark grey right across the proposal: "existing
+neighbour shadow should not look like its cast on all of our proposed
+design. is there a posibility to show shadow of existing on proposed
+building instead?" The rows drawn as fills are cast without the design,
+so a neighbour's winter shadow across the site lay on the ground under
+the building, and the worksheet over the live design covered its roofs.
+Now, with `--flat` and the design kept live, `--onto-design` (the
+default) reads the design too:
+- its own documents, which show what stands and the design together;
+- its documents alone, for its shadow on its own roofs;
+- one more document of the design alone with no ground, under its own
+  filter, whose surfaces are its footprint (`make_roofs_document` /
+  `read_roofs` with a `label`).
+Every row drawn as fills is taken off the footprint, and the first source
+gets back what falls on the roofs: the design's documents within the
+footprint, less its own shadow there (`onto_design`). The design's own
+shadow shows from its live document. `--under-design` draws the rows as
+their documents saw them. A shadow on the roofs from a second source is
+given to the first, which stands for all of them.
+
+**A piece of the existing shadow went missing, and nothing said so.** The
+user found existing shadow missing at 13:00, and less at 11:30 and 12:00,
+on the sheets the first run cast onto the design made. Read back off the
+worksheet, EXISTING at 13:00 had 2,600 m2 fewer than the run had worked
+out; every other hour was short only by the footprint taken off it. The
+union with what falls on the roofs left the shadow a collection, polygons
+with a stray line where two edges touched. Snapped to the millimetre grid,
+a polygon of a collection that parts at a neck thinner than the grid
+becomes a multipolygon *inside* the collection, and `_polygons` read only
+the collection's top level, so it dropped the parted polygon whole. Now it
+reads every level; the overlays of casting onto the design keep area only
+(`polygonal`), as does `merged`; and a row that loses more than 5 m2, or
+0.2 %, between its shadow and the fills offered for it is said in the run
+("lost on the way to the fills"), the way a refused outline already was.
+
+### D247 — In Teamwork a run reserves what it writes, and never takes, releases or sends
+
+Asked 17 December 2026 after two refusals on Darlinghurst (Archicad 26,
+Teamwork). The ground's layer combination was refused ("Failed to modify",
+`APIERR_NOTMINE`) once the layer settings were no longer reserved, and the
+stack's pen set was made in the office's colours -- reported as "this
+Archicad cannot make a pen set (CreatePenTables needs Archicad 27)", though
+the same Archicad had made it a week before. Asked: "is there possibility for
+you to reserve what you need yourself?" -- and "give loriini as much
+versatility as possible".
+
+**The add-on reserves.** Tapir has `ReserveElements` and nothing for the
+object sets -- layers and combinations, pen sets, surfaces, properties, the
+rest. Archicad's C++ API has them all (`ACAPI_Teamwork_ReserveLockable` with
+`FindLockableObjectSet`, from 25; the same calls under
+`ACAPI_TeamworkControl_` on 26), so the add-on carries `GetTeamworkStatus`,
+`ReserveTeamwork` and `ReleaseTeamwork` (`TeamworkCommands.cpp`), the
+twenty-two object sets the kits list, 26 to 30, by Archicad's own
+identifiers. No dialog is ever shown; somebody else's reservation is
+reported, by name, and never asked for over them.
+
+**A run reserves as it writes.** `teamwork.Guard` sits on the connection
+(`before_write`) and sees every Tapir and add-on command. A command that
+writes an object set has it reserved first, once a run (`SET_WRITERS`, and
+`RenameAttributes` by the kinds it renames); one that changes or deletes
+elements has those reserved, each once (`ELEMENT_WRITERS`, the guids found
+wherever Tapir puts an `elementId`). As it writes rather than up front, so a
+run reserves exactly what it touches and nothing a colleague might want
+meanwhile. Up front it only looks: Layer Settings and Pen Sets, the two a
+drawing study nearly always writes, are read as the connection opens, and
+one somebody else holds is said before anything is drawn.
+
+**What it never does.** Take a colleague's reservation; release; send.
+Releasing an object set sends its changes to the server, and a send is the
+person's to make. What the run reserved is listed at its end, to be released
+in Archicad when colleagues need it. From the window, a set somebody holds
+is a question -- try again once they release it, go on without, or Cancel,
+which stops the run before the write. On the command line it is said and the
+run goes on, as it did before: the write meets Archicad's answer, which
+every study already lives with. A failure to reserve never stops a write.
+
+**Versatility.** `SUN_STUDY_TEAMWORK` says how a run behaves: `reserve`
+(the default), `check` -- say what is not reserved, take nothing -- or
+`off`. The window's General page has it as Teamwork > Reservations, saved
+with the rest. `sun-study teamwork status|reserve|release|send|receive`
+does it by hand: `--set` by short name (layers, pens, fills, surfaces,
+properties, location, ...), label or identifier, or `all`; `--element`;
+`--id` for any other guid, tried as a lockable; `--hotlinks`; `--json`.
+`reserve` with nothing named takes Layer Settings and Pen Sets, ahead of a
+run. The agent server has `teamwork_status`, read-only.
+
+**What it cannot do.** Views and layouts: Archicad's API has no call for
+navigator items. A run's own are the maker's; one a colleague made has to
+be reserved by hand before a run rebuilds it. `--id` lets that be tried
+on a real project rather than assumed.
+
+**Also.** A refused pen set is now put down to what Archicad said
+(`last_pen_set_refusal`): not reserved in Teamwork, not supported, or the
+error itself, rather than the version every time.
+
+### D248 — A 3D Document shows the whole model, whatever the 3D window showed
+
+Met on 18 December 2026 on Darlinghurst (Archicad 26, Teamwork), the first
+run of the half-hourly sheets with OPTION 21 in place of LEP + 30%, under a
+new prefix so every document was made afresh. The run ended cleanly and its
+sheets were no use: EXISTING read about 1,500 m2 an hour where the day
+before it read 33,000, and every row much the same patch. Read back off the
+sheet, the PROPOSED drawing held a 36 x 26 mm box of a 170 x 158 mm cell --
+54 x 39 m of plan, the proposal and nothing round it -- with the ground cut
+to that rectangle.
+
+Archicad makes a 3D Document from the 3D window as it stands, and keeps
+what that window showed: "Show Selection" or "Show Marquee", its 3D Cutting
+Planes, its cutaway. The 3D window had been left showing the building
+alone. The day before, the run had reused documents made under a whole
+model, so nothing showed it.
+
+- The add-on's `CreateDocumentFrom3D` and `SetDocumentFrom3D` set every
+  document they make or re-aim to Show All (`API_FilterByRules`), with no
+  cutting planes and no cutaway (`ShowWholeModel`), and answer `madeWhole`
+  when they had to; the run says so once. A document an earlier run made
+  under a marquee is mended as it is re-aimed: a 3D Document cannot be
+  deleted through the API, so one that could not be mended would have to
+  be found and deleted by hand.
+- An add-on built before this cannot do either, so the flat diagram checks
+  the first hour's first document, read whole: every document is clipped to
+  the window of the plan, which is kept within what the rows show, so one
+  that draws less than half of it both across and up is cut
+  (`shadow_flat.cut_short`, `CUT_SHARE`). The run stops there, before
+  anything is drawn, and says what to set in the 3D window and that the
+  cut documents keep their cut.

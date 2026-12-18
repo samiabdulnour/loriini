@@ -222,6 +222,38 @@ jobs:
             echo "::error::The packaged program did not start and list its rulesets."
             exit 1
           fi
+          # And writes an IFC the way the IFC export does (D244): ifcopenshell
+          # imports some of itself only when asked, and the spec trims it, so
+          # a build that left out what a space needs ran fine until the
+          # sample's first space.
+          if ./dist/Loriini.exe self-check > self-check.txt 2> errors.txt; then
+            cat self-check.txt
+          else
+            cat self-check.txt errors.txt
+            echo "::error::The packaged program could not write and read back an IFC."
+            exit 1
+          fi
+
+      # Starting is not reading a model. A build once passed the check above
+      # and could not open an IFC file at all: ifcopenshell looks an absent
+      # attribute up in a module per schema, the collection had left those
+      # out as tooling, and nothing between a start and a subscriber's first
+      # file asked for one. The fixture is the smallest file that does.
+      - name: Check the program reads a model
+        shell: bash
+        timeout-minutes: 5
+        env:
+          SUN_STUDY_RUN_CLI: "1"
+        run: |
+          set -u
+          if ./dist/Loriini.exe info tests/fixtures/sample_building.ifc > model.txt 2> errors.txt \
+             && grep -q "IfcSpace 4" model.txt; then
+            cat model.txt
+          else
+            cat model.txt errors.txt
+            echo "::error::The packaged program could not read the sample IFC file."
+            exit 1
+          fi
 
       - name: Upload the folder
         uses: actions/upload-artifact@v4

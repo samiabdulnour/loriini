@@ -8,7 +8,7 @@ read the line underneath, press the button.
 
 The line underneath is the point of it. It reads the key as it is pasted, so
 the buyer sees before pressing anything whether it is whole and whose it is:
-*licence 0042, Fuse Architects, 12 seats, until 28 September 2027* -- or, in
+*licence 0042, Example Architects, 12 seats, until 28 September 2027* -- or, in
 red, the sentence that says what to do instead. A key cut short by a mail
 client says "copy it again", not "invalid", which is the difference between a
 second paste and a phone call (``licence_key``).

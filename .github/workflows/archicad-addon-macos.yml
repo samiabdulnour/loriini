@@ -264,6 +264,26 @@ jobs:
             exit 1
           fi
 
+      # Starting is not reading a model. A build once passed the check above
+      # and could not open an IFC file at all: ifcopenshell looks an absent
+      # attribute up in a module per schema, the collection had left those
+      # out as tooling, and nothing between a start and a subscriber's first
+      # file asked for one. The fixture is the smallest file that does.
+      - name: Check the program reads a model
+        timeout-minutes: 5
+        env:
+          SUN_STUDY_RUN_CLI: "1"
+        run: |
+          set -u
+          if ./dist/Loriini.app/Contents/MacOS/Loriini info tests/fixtures/sample_building.ifc > model.txt 2> errors.txt \
+             && grep -q "IfcSpace 4" model.txt; then
+            cat model.txt
+          else
+            cat model.txt errors.txt
+            echo "::error::The packaged program could not read the sample IFC file."
+            exit 1
+          fi
+
       # The signature is what lets Apple silicon run it at all, and the macOS
       # it claims is read off its binaries by the build script -- so 11.0
       # here means no wheel in it needs anything newer.

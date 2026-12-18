@@ -3,6 +3,8 @@ split between the rows and offered to Archicad. Nothing here needs Archicad."""
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import pytest
 from shapely.geometry import Polygon, box
 
@@ -337,7 +339,6 @@ def test_a_band_fills_its_own_rows_and_only_the_top_band_draws_the_outlines(
     outlines, of every row with a shadow of its own, are drawn once, in the
     top band's worksheet, over every band."""
     import datetime as dt
-    from typing import Any
 
     when = dt.datetime(2024, 6, 21, 9, 0)
     drawn: list[list[str]] = []
@@ -396,3 +397,127 @@ def test_a_band_fills_its_own_rows_and_only_the_top_band_draws_the_outlines(
     assert all("EXISTING" in word for word in drawn[1]), "the top band fills the context alone"
     assert under_lines == 0 and top_lines >= 1, "the option's outline is in the top band"
     assert len(lines) == 1, "one batch of outlines, from the top band"
+
+
+def test_the_every_hour_drawings_scale_reaches_its_sheet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D229: a scale asked of the every-hour drawing read out of the
+    documents is the scale its sheet is built at; none leaves it fitted."""
+    from types import SimpleNamespace
+
+    from sun_study import cli
+
+    asked: list[object] = []
+    drawn = SimpleNamespace(describe=lambda: "", all_hours_extents={})
+    monkeypatch.setattr(cli, "ensure_model_database", lambda _connection: None)
+    monkeypatch.setattr(cli, "draw_shadow_series", lambda *_a, **_k: drawn)
+    monkeypatch.setattr(shadow_flat, "every_hour_series", lambda *_a: SimpleNamespace(instants=()))
+
+    def build(*_a: object, **kwargs: object) -> SimpleNamespace:
+        asked.append(kwargs.get("all_hours_scale"))
+        return SimpleNamespace(describe=lambda: "")
+
+    monkeypatch.setattr(cli, "build_shadow_sheets", build)
+    clock = SimpleNamespace(said=lambda words: words)
+    for scale in (500.0, None):
+        cli._every_hour_from_documents(
+            cast(Any, None),
+            [],
+            "PROPOSED",
+            {},
+            every_hour=shadow_flat.EveryHour(only=True, scale=scale),
+            master_layout=None,
+            subset=None,
+            sheets="one",
+            clock=cast(Any, clock),
+        )
+    assert asked == [500.0, None]
+
+
+def _necked() -> Any:
+    """Two squares joined by a neck thinner than the grid: snapped, it parts
+    into a multipolygon."""
+    from shapely.geometry import Polygon
+
+    return Polygon(
+        [
+            (0, 0),
+            (10, 0),
+            (10, 5),
+            (20, 5.0002),
+            (20, 0),
+            (30, 0),
+            (30, 10),
+            (20, 10),
+            (20, 5.0006),
+            (10, 5.0004),
+            (10, 10),
+            (0, 10),
+        ]
+    )
+
+
+def test_a_polygon_that_parts_on_the_grid_inside_a_collection_is_still_drawn() -> None:
+    """Darlinghurst, 13:00 on 17 December 2026: 2,600 m2 of the existing
+    shadow never became fills. Snapped to the grid, a collection holds the
+    parted polygon as a multipolygon, and only its top level was read."""
+    from shapely.geometry import GeometryCollection, LineString, box
+
+    shadow = GeometryCollection([_necked(), box(40, 0, 50, 10), LineString([(60, 0), (61, 0)])])
+    drawn = shadow_flat.drawable(shadow)
+    assert sum(part.area for part in drawn) == pytest.approx(300.0, abs=0.01)
+    assert len(drawn) == 3
+
+
+def test_casting_onto_the_design_leaves_every_row_an_area_and_nothing_else() -> None:
+    """A neighbour's shadow that meets the footprint along an edge leaves a
+    line in the overlay; the rows come back as area only (D246)."""
+    import datetime as dt
+
+    from shapely.geometry import box
+
+    noon = dt.datetime(2026, 6, 21, 12, 0)
+    footprint = box(0, 0, 10, 10)
+    whole = {
+        ("EXISTING", noon): box(-20, -20, 5, 0).union(box(10, 0, 20, 5)),
+        ("LEP", noon): box(-5, -5, 15, 15),
+        ("PROPOSED", noon): box(10, 0, 20, 5).union(box(2, 2, 4, 4)).union(box(3, 10, 6, 12)),
+    }
+    alone = {("PROPOSED", noon): box(10, 0, 20, 5)}
+    out, on_roofs = shadow_flat.onto_design(
+        whole,
+        alone,
+        design="PROPOSED",
+        footprint=footprint,
+        receives="EXISTING",
+        cut=["EXISTING", "LEP"],
+        hours=[noon],
+    )
+    for label in ("EXISTING", "LEP"):
+        assert out[(label, noon)].geom_type in ("Polygon", "MultiPolygon"), label
+    assert on_roofs[noon] == pytest.approx(4.0)
+    assert out[("EXISTING", noon)].area == pytest.approx(500 + 50 + 4)
+
+
+def test_a_document_drawn_over_a_patch_of_the_plan_is_cut_short() -> None:
+    """Darlinghurst, 18 December 2026: made while the 3D window showed a
+    marquee, every document drew 54 x 39 m of a 256 x 237 m window (D248)."""
+    window = PlanWindow(x_min=-127.75, y_min=-118.5, x_max=127.75, y_max=118.5)
+    patch = {"xMin": 0.508315712, "yMin": 0.284056916, "xMax": 0.544334224, "yMax": 0.309975603}
+    cut = shadow_flat.cut_short(patch, scale=1500, window=window)
+    assert cut is not None
+    assert cut[0] == pytest.approx(54.0, abs=0.1)
+    assert cut[1] == pytest.approx(38.9, abs=0.1)
+    message = shadow_flat.documents_cut_message(cut, window)
+    assert "54 x 39 m of the 256 x 237 m plan" in message
+    assert "Show All in 3D" in message
+
+
+def test_a_document_that_fills_the_plan_is_not_cut_short() -> None:
+    window = PlanWindow(x_min=-127.75, y_min=-118.5, x_max=127.75, y_max=118.5)
+    whole = {"xMin": 0.440666665, "yMin": 0.217999999, "xMax": 0.611000001, "yMax": 0.376000001}
+    assert shadow_flat.cut_short(whole, scale=1500, window=window) is None
+    # One way across is enough: a long street of neighbours is not a cut.
+    strip = {"xMin": 0.44, "yMin": 0.30, "xMax": 0.61, "yMax": 0.31}
+    assert shadow_flat.cut_short(strip, scale=1500, window=window) is None
+    assert shadow_flat.cut_short(None, scale=1500, window=window) is None
+    assert shadow_flat.cut_short({"xMin": 0.4}, scale=1500, window=window) is None

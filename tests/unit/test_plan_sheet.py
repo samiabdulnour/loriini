@@ -3,6 +3,7 @@ plan, the stack's own pen set, and the legend and site outline on the sheet."""
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import pytest
@@ -12,12 +13,19 @@ from sun_study.archicad.connection import ArchicadConnection
 from sun_study.archicad.draw import Pen
 from sun_study.archicad.layout import LayoutSheet
 from sun_study.archicad.plan_sheet import (
+    LOWEST_SUN_DEG,
+    REACH_MARGIN_M,
     PlanWindow,
+    boundary_rings,
     draw_legend_and_outline,
     fitted_scale,
     legend_pen_set,
     nearest_pen,
+    overlap,
     plan_window,
+    reach_window,
+    ring_window,
+    shadow_reach,
 )
 
 
@@ -107,6 +115,125 @@ def test_the_window_is_the_model_on_the_layers_the_combinations_show() -> None:
     assert window.centre == (10.0, 10.0)
 
 
+def test_a_shadow_reaches_the_height_over_the_tangent_of_the_lowest_sun() -> None:
+    """D240: 24 m at the winter solstice's 9 am sun (18.9 degrees) is 70 m;
+    the lowest of the day's suns decides; nothing tall or no sun casts
+    nothing; and a sun on the horizon is taken at the floor, not forever."""
+    assert shadow_reach(24.0, [32.7, 18.9, 26.3]) == pytest.approx(70.1, abs=0.1)
+    assert shadow_reach(0.0, [18.9]) == 0.0
+    assert shadow_reach(24.0, []) == 0.0
+    assert shadow_reach(24.0, [0.5]) == pytest.approx(24.0 / math.tan(math.radians(LOWEST_SUN_DEG)))
+
+
+def test_two_windows_overlap_in_the_part_both_hold() -> None:
+    a = PlanWindow(0.0, 0.0, 100.0, 50.0)
+    assert overlap(a, PlanWindow(40.0, -10.0, 300.0, 30.0)) == PlanWindow(40.0, 0.0, 100.0, 30.0)
+    assert overlap(a, PlanWindow(200.0, 0.0, 300.0, 50.0)) is None
+
+
+def test_the_site_window_is_the_box_of_its_outlines() -> None:
+    assert ring_window([]) is None
+    rings = [[(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)], [(-3.0, 2.0), (4.0, 9.0), (1.0, 1.0)]]
+    assert ring_window(rings) == PlanWindow(-3.0, 0.0, 10.0, 9.0)
+
+
+def _reach_project(boxes: list[dict[str, float]]) -> Project:
+    return Project(
+        {
+            "GetAttributesByType": {
+                "attributes": [
+                    {"attributeId": {"guid": "L-P"}, "index": 7, "name": "Wall - External"},
+                    {"attributeId": {"guid": "L-C"}, "index": 8, "name": "Site Context.Buildings"},
+                ]
+            },
+            "API.GetAllElements": {
+                "elements": [{"elementId": {"guid": g}} for g in ("P1", "P2", "C1")]
+            },
+            "GetDetailsOfElements": {
+                "detailsOfElements": [
+                    {"type": "Wall", "layerIndex": 7},
+                    {"type": "Slab", "layerIndex": 7},
+                    {"type": "Slab", "layerIndex": 8},
+                ]
+            },
+            "API.Get3DBoundingBoxes": {"boundingBoxes3D": [{"boundingBox3D": b} for b in boxes]},
+        }
+    )
+
+
+def test_the_reach_window_is_the_proposal_grown_by_its_longest_shadow() -> None:
+    """D240, the promo sample: a 500 m context made the plans 1:10000. The
+    window is now the proposal's own plan, from its 3D boxes, grown on every
+    side by its height over the tangent of the lowest sun and a margin --
+    and only the proposal's layers are measured, not the neighbours'."""
+    project = _reach_project(
+        [
+            {"xMin": 0.0, "yMin": 0.0, "zMin": 0.0, "xMax": 100.0, "yMax": 60.0, "zMax": 4.0},
+            {"xMin": 20.0, "yMin": 10.0, "zMin": 3.0, "xMax": 160.0, "yMax": 130.0, "zMax": 24.0},
+        ]
+    )
+    reached = reach_window(ArchicadConnection(project), ["wall - external"], [18.9, 32.7])
+    assert reached is not None
+    assert reached.held == PlanWindow(0.0, 0.0, 160.0, 130.0)
+    assert reached.height_m == pytest.approx(24.0)
+    grow = shadow_reach(24.0, [18.9]) + REACH_MARGIN_M
+    assert reached.window == PlanWindow(-grow, -grow, 160.0 + grow, 130.0 + grow)
+    (asked,) = project.asked("API.Get3DBoundingBoxes")
+    assert asked["elements"] == [{"elementId": {"guid": g}} for g in ("P1", "P2")]
+
+
+def test_the_reach_window_takes_the_site_in_and_is_none_for_an_empty_proposal() -> None:
+    box = {"xMin": 0.0, "yMin": 0.0, "zMin": 0.0, "xMax": 10.0, "yMax": 10.0, "zMax": 0.0}
+    site = PlanWindow(-50.0, 0.0, 10.0, 10.0)
+    reached = reach_window(
+        ArchicadConnection(_reach_project([box, box])), ["Wall - External"], [30.0], also=site
+    )
+    assert reached is not None
+    assert reached.window.x_min == -50.0 - REACH_MARGIN_M
+    assert reach_window(ArchicadConnection(_reach_project([])), ["Nowhere"], [30.0]) is None
+
+
+def test_the_outline_is_read_from_tapirs_polylines_too() -> None:
+    """D240: Archicad 26's whole-model list leaves 2D elements out, and the
+    promo sample's lot is a polyline; Tapir's own list of polylines holds it."""
+    project = Project(
+        {
+            "GetAttributesByType": {
+                "attributes": [
+                    {"attributeId": {"guid": "L-B"}, "index": 102, "name": "Site Boundary"}
+                ]
+            },
+            "API.GetAllElements": {"elements": [{"elementId": {"guid": "W1"}}]},
+            "GetElementsByType": lambda given: {
+                "elements": [{"elementId": {"guid": "PL1"}}]
+                if given["elementType"] == "PolyLine"
+                else []
+            },
+            "GetDetailsOfElements": lambda given: {
+                "detailsOfElements": [
+                    {"type": "Wall", "layerIndex": 3}
+                    if e["elementId"]["guid"] == "W1"
+                    else {
+                        "type": "PolyLine",
+                        "layerIndex": 102,
+                        "details": {
+                            "coordinates": [
+                                {"x": 0.0, "y": 0.0},
+                                {"x": 40.0, "y": 0.0},
+                                {"x": 40.0, "y": 30.0},
+                            ]
+                        },
+                    }
+                    for e in given["elements"]
+                ]
+            },
+        }
+    )
+    assert boundary_rings(ArchicadConnection(project), "Site Boundary") == [
+        [(0.0, 0.0), (40.0, 0.0), (40.0, 30.0)]
+    ]
+
+
 def test_the_pen_set_is_a_copy_of_the_source_with_the_legend_colours() -> None:
     project = Project(
         {
@@ -151,7 +278,7 @@ def test_the_legend_and_the_outline_go_on_the_sheet_where_the_drawings_are(
     project = Project({"CreateFills": lambda given: {"elements": given["fills"]}})
     texts: list[dict[str, Any]] = []
     monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
-    monkeypatch.setattr(plan_sheet, "_clear", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
     monkeypatch.setattr(
         plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0, 10, 10, 10, 10), False)
@@ -210,7 +337,7 @@ def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
 ) -> None:
     project = Project({"CreateFills": lambda given: {"elements": given["fills"]}})
     monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
-    monkeypatch.setattr(plan_sheet, "_clear", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
     monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: None)
@@ -288,3 +415,98 @@ def test_drawings_already_on_top_are_not_brought_forward_again() -> None:
     assert all_on_top(Reads([TOP_LEVEL, TOP_LEVEL]), ["a", "b"])  # type: ignore[arg-type]
     assert not all_on_top(Reads([TOP_LEVEL, 6]), ["a", "b"])  # type: ignore[arg-type]
     assert not all_on_top(Reads(None), ["a"])  # type: ignore[arg-type]
+
+
+# -- the clear before a sheet's texts and fills are drawn again ---------------
+
+
+def _sheet(current: dict[str, Any]) -> Project:
+    """A project whose current database holds a text and a fill, and says it
+    is ``current`` when asked. Which database that is, is the whole question."""
+    return Project(
+        {
+            "ChangeWindow": {"success": True},
+            "SetCurrentDatabase": {"success": True},
+            "GetCurrentDatabase": current,
+            "GetElementsByType": lambda given: {
+                "elements": [{"elementId": {"guid": f"a-{given['elementType']}"}}]
+            },
+            "DeleteElements": {"success": True},
+        }
+    )
+
+
+def _deleted(project: Project) -> list[str]:
+    return [
+        element["elementId"]["guid"]
+        for name, given in project.sent
+        if name == "DeleteElements"
+        for element in given["elements"]
+    ]
+
+
+def test_a_sheet_is_cleared_of_its_texts_and_fills_once_archicad_says_it_is_current() -> None:
+    from sun_study.archicad.sheets import clear_layout
+
+    project = _sheet({"success": True, "databaseId": {"guid": "LAYOUT"}, "windowType": "Layout"})
+
+    clear_layout(ArchicadConnection(project), "LAYOUT")
+
+    assert _deleted(project) == ["a-Text", "a-Hatch"]
+    asked = [name for name, _ in project.sent]
+    assert asked.index("GetCurrentDatabase") < asked.index("GetElementsByType")
+
+
+def test_a_statistics_sheet_does_not_clear_the_floor_plan_when_the_move_was_not_made() -> None:
+    """Tapir's ``ChangeWindow`` answers success for a move it did not make.
+    Every text and fill of the floor plan was next."""
+    from sun_study.archicad.connection import ArchicadError
+    from sun_study.archicad.sheets import draw_statistics
+
+    project = _sheet(
+        {
+            "success": True,
+            "databaseId": {"guid": "PLAN"},
+            "windowType": "FloorPlan",
+            "name": "1. Ground Floor",
+        }
+    )
+
+    with pytest.raises(ArchicadError, match="standing in a FloorPlan") as refused:
+        draw_statistics(
+            ArchicadConnection(project), "LAYOUT", title="Solar access", rows=[("a", "1")]
+        )
+
+    assert "Nothing was deleted" in str(refused.value)
+    assert _deleted(project) == []
+    assert "CreateTexts" not in [name for name, _ in project.sent]
+
+
+def test_a_legend_is_not_drawn_over_a_sheet_that_could_not_be_confirmed() -> None:
+    """The add-on's move reads itself back now; one from before that says
+    ``success`` on trust, and one from before ``GetCurrentDatabase`` cannot
+    be asked. Either way nothing is deleted."""
+    from sun_study.archicad.connection import ArchicadError
+
+    project = _sheet(
+        {
+            "error": {
+                "code": 4010,
+                "message": "does not have the registered Add-On command GetCurrentDatabase",
+            }
+        }
+    )
+
+    with pytest.raises(ArchicadError, match="Install the current Loriini add-on"):
+        draw_legend_and_outline(
+            ArchicadConnection(project),
+            "LAYOUT",
+            title="SHADOW LEGEND",
+            rows=[("EXISTING", (235, 235, 235))],
+            cells=[],
+            window=None,
+            scale=500.0,
+            title_block_mm=115.0,
+        )
+
+    assert _deleted(project) == []

@@ -181,6 +181,19 @@ def test_the_combobox_arrow_is_inside_the_field(styled: object) -> None:
     assert {"Loriini.chevron", "Combobox.downarrow"} & set(inside), inside
 
 
+def test_a_part_tick_shows_a_dash_and_a_plain_tick_does_not(styled: object) -> None:
+    """The zone chooser's category rows say "some of these" with a dash
+    (D243). Only their own style has it: ttk marks any checkbutton whose
+    variable holds the empty string ``alternate``, so a dash on the plain
+    tick would turn up on ticks nobody part-ticked."""
+    part = styled.layout(theme.PART_TICK)  # type: ignore[attr-defined]
+    inside = [name for name, _ in part[0][1]["children"]]
+    assert "Loriini.Checkbutton.part" in inside, inside
+
+    plain = styled.layout("TCheckbutton")  # type: ignore[attr-defined]
+    assert "Loriini.Checkbutton.part" not in [name for name, _ in plain[0][1]["children"]]
+
+
 def test_the_combobox_arrow_is_a_bare_chevron(styled: object) -> None:
     """Clam's arrow is a bordered box filled with the style's background, which
     on the project picker was a grey square in a white field. The drawn

@@ -156,6 +156,7 @@ def test_the_tools_are_listed_with_what_they_take(client: Client) -> None:
     assert set(listed) == {
         "archicad_instances",
         "project_options",
+        "teamwork_status",
         "loriini_help",
         "run_loriini",
         "site_analysis",
@@ -236,8 +237,13 @@ def test_a_run_is_streamed_while_a_ping_is_still_answered(client: Client, fake_c
 
     result = response["result"]
     assert result["isError"] is False
-    assert result["structuredContent"] == {"exit_code": 0, "lines": 3, "stopped": False}
     text = result["content"][0]["text"]
+    assert result["structuredContent"] == {
+        "exit_code": 0,
+        "lines": 3,
+        "stopped": False,
+        "output": text,
+    }
     assert text.startswith("sun-study slow\nexit code 0, 3 lines")
     assert text.endswith("args: slow\none\ntwo")
 
@@ -351,6 +357,49 @@ def test_the_listings_read_the_project_as_the_window_does(
 # -- the studies' command lines ---------------------------------------------------------
 
 
+def test_a_study_from_the_assistant_names_its_port_and_can_name_its_project() -> None:
+    """The port always, so the run is held to that Archicad and stops if it
+    has gone; the project when the assistant gives it, so the run stops if
+    another has taken the port."""
+    named = [
+        tools.site_argv(tools.SiteArguments(address="1 Test St", expect_project="Tower")),
+        tools.shadow_argv(
+            tools.ShadowArguments(scenarios={"PROPOSED": ["20 | Massing"]}, expect_project="Tower")
+        ),
+        tools.shadow_plans_argv(
+            tools.ShadowPlanArguments(
+                terrain_layers=["03 | Site Context.Terrain"],
+                scenarios={"PROPOSED": ["20 | Massing"]},
+                expect_project="Tower",
+            )
+        ),
+        tools.sun_views_argv(tools.SunViewArguments(expect_project="Tower")),
+        tools.cos_argv(
+            tools.CosArguments(
+                master_layout="A1",
+                layer_combination="12 | IFC ARCH. EXPORT",
+                view_combination="01 | Plans - DA",
+                zone_layer="06 | Zone.Balcony",
+                expect_project="Tower",
+            )
+        ),
+    ]
+    assert [argv[0] for argv in named] == [
+        "site",
+        "shadows",
+        "shadow-plans",
+        "sun-views",
+        "massing",
+    ]
+    for argv in named:
+        assert argv[argv.index("--port") + 1] == "19723", argv[0]
+        assert argv[argv.index("--expect-project") + 1] == "Tower", argv[0]
+
+    unnamed = tools.sun_views_argv(tools.SunViewArguments(port=19724))
+    assert unnamed[unnamed.index("--port") + 1] == "19724"
+    assert "--expect-project" not in unnamed
+
+
 def test_the_site_analysis_is_spelled_as_the_window_spells_it() -> None:
     plain = tools.site_argv(tools.SiteArguments(address="1 Test St, Newtown NSW 2042"))
     assert plain == [
@@ -421,6 +470,22 @@ def test_the_site_tool_can_set_the_origin_on_a_corner_and_square_the_site() -> N
     assert argv[argv.index("--origin-at") + 1] == "bottom-left"
     assert "--square-to-site" in argv
     assert "--square-to-site" not in tools.site_argv(tools.SiteArguments(address="1 Test St"))
+
+
+def test_the_drawings_scales_can_be_asked_for() -> None:
+    """D229: the site sheet's scale and the every-hour drawing's, beside the
+    context sheet's and the shadow plans' that were already asked; left out,
+    each is fitted, and nothing is sent."""
+    site = tools.site_argv(tools.SiteArguments(address="1 Test St", scale=2000, site_scale=500))
+    assert site[site.index("--scale") + 1] == "2000"
+    assert site[site.index("--site-scale") + 1] == "500"
+    assert "--site-scale" not in tools.site_argv(tools.SiteArguments(address="1 Test St"))
+    design = {"PROPOSED": ["20 | Massing"]}
+    hours = tools.shadow_argv(tools.ShadowArguments(scenarios=design, scale=500))
+    assert hours[hours.index("--drawing-scale") + 1] == "500"
+    assert "--drawing-scale" not in tools.shadow_argv(tools.ShadowArguments(scenarios=design))
+    plans = tools.ShadowPlanArguments.model_fields["scale"].description or ""
+    assert "1:500" in plans
 
 
 def test_the_every_hour_drawing_takes_its_rows_days_and_hours() -> None:
@@ -704,3 +769,24 @@ def test_cos_solar_names_the_schedule_with_the_hourly_plans_only() -> None:
     hourly = argv()
     assert hourly[hourly.index("--zone-schedule") + 1] == "Areas COS solar"
     assert "--zone-schedule" not in argv(hourly=False)
+
+
+def test_teamwork_status_reads_who_holds_what_through_the_command_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read-only, and the same words the command line prints (D247)."""
+    from sun_study.agent import tools
+    from sun_study.agent.protocol import ToolResult
+
+    ran: list[list[str]] = []
+
+    def run(argv: list[str], call: object) -> ToolResult:
+        ran.append(argv)
+        return ToolResult("Layer Settings: free")
+
+    monkeypatch.setattr(tools, "run_command", run)
+    result = tools.teamwork_status({"port": 19724, "sets": ["layers", "pens"]}, None)  # type: ignore[arg-type]
+    assert ran == [["teamwork", "status", "--port", "19724", "--set", "layers", "--set", "pens"]]
+    assert result.text == "Layer Settings: free"
+    listed = {tool.name: tool for tool in tools.TOOLS}
+    assert listed["teamwork_status"].read_only

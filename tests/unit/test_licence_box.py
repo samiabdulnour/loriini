@@ -34,7 +34,7 @@ def _key(
     issued: dt.date = dt.date(2026, 9, 29),
 ) -> str:
     return licence_key.make(
-        LicenceKey(42, "office@fuse.example", "Fuse Architects", 12, issued, expires), seed
+        LicenceKey(42, "office@practice.example", "Example Architects", 12, issued, expires), seed
     )
 
 
@@ -75,7 +75,7 @@ def test_the_line_under_the_key_says_what_it_is_as_it_is_pasted(keyed: Path, roo
         assert str(box.use.cget("state")) == "disabled"
 
         _paste(box, "\n".join(licence_key.lines(_key())))
-        assert box.says.cget("text").startswith("This is licence 0042, Fuse Architects")
+        assert box.says.cget("text").startswith("This is licence 0042, Example Architects")
         assert str(box.use.cget("state")) == "normal"
 
         _paste(box, _key()[:-6])
@@ -262,7 +262,7 @@ def test_the_info_box_says_whose_licence_in_a_keyed_build(keyed: Path, root: Any
     theme.apply(root)
     box = about.show(root)
     try:
-        assert box._holder.cget("text").startswith("Licensed: licence 0042, Fuse Architects")
+        assert box._holder.cget("text").startswith("Licensed: licence 0042, Example Architects")
     finally:
         box._close()
 

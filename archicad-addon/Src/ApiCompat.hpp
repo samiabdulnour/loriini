@@ -441,6 +441,74 @@ inline GSErrCode InstallAddOnCommandHandler (GS::Owner<API_AddOnCommand> command
 #endif
 }
 
+// --- Teamwork ------------------------------------------------------------------
+
+// Every call the same from 26 to 30 but for its prefix: ACAPI_TeamworkControl_
+// on 26, ACAPI_Teamwork_ from 27 (D247). Dialogs are the caller's to switch
+// off; nothing here shows one by default where the kit would.
+
+#ifdef ServerMainVers_2700
+#define LORIINI_TW(name) ACAPI_Teamwork_##name
+#else
+#define LORIINI_TW(name) ACAPI_TeamworkControl_##name
+#endif
+
+inline bool TeamworkHasConnection ()						{ return LORIINI_TW (HasConnection) (); }
+inline bool TeamworkIsOnline ()								{ return LORIINI_TW (IsOnline) (); }
+inline bool TeamworkHasDeleteModifyRight (const API_Guid& id)	{ return LORIINI_TW (HasDeleteModifyRight) (id); }
+
+inline API_Guid TeamworkFindLockableObjectSet (const GS::UniString& name)
+{
+	return LORIINI_TW (FindLockableObjectSet) (name);
+}
+
+inline API_LockableStatus TeamworkGetLockableStatus (const API_Guid& id, GS::PagedArray<short>* conflicts)
+{
+	return LORIINI_TW (GetLockableStatus) (id, conflicts);
+}
+
+inline GSErrCode TeamworkReserveLockable (const API_Guid& id, GS::PagedArray<short>* conflicts)
+{
+	return LORIINI_TW (ReserveLockable) (id, conflicts, false);
+}
+
+inline GSErrCode TeamworkReleaseLockable (const API_Guid& id)
+{
+	return LORIINI_TW (ReleaseLockable) (id, false);
+}
+
+inline GSErrCode TeamworkReserveElements (const GS::Array<API_Guid>& elements, GS::HashTable<API_Guid, short>* conflicts)
+{
+	return LORIINI_TW (ReserveElements) (elements, conflicts, false);
+}
+
+inline GSErrCode TeamworkReleaseElements (const GS::Array<API_Guid>& elements)
+{
+	return LORIINI_TW (ReleaseElements) (elements, false);
+}
+
+inline GSErrCode TeamworkReserveHotlinkCacheManagement (short* conflict)
+{
+	return LORIINI_TW (ReserveHotlinkCacheManagement) (conflict);
+}
+
+inline GSErrCode TeamworkReleaseHotlinkCacheManagement ()
+{
+	return LORIINI_TW (ReleaseHotlinkCacheManagement) ();
+}
+
+inline GSErrCode TeamworkGetHotlinkCacheManagementOwner (short* owner)
+{
+	return LORIINI_TW (GetHotlinkCacheManagementOwner) (owner);
+}
+
+inline GSErrCode TeamworkGetUsernameFromId (short userId, GS::UniString* name)
+{
+	return LORIINI_TW (GetUsernameFromId) (userId, name);
+}
+
+#undef LORIINI_TW
+
 // --- Attribute indices ----------------------------------------------------------
 
 // A plain number, as the Python side sends and reads one. From 27 an index is

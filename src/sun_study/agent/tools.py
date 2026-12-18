@@ -52,7 +52,9 @@ INSTRUCTIONS = (
     "machine, for a development application in New South Wales. Start with "
     "archicad_instances to find the port of the project, then project_options to read its "
     "layers, zone names, layer combinations, master layouts and pen sets: the studies take "
-    "those names exactly as the project spells them. A study writes layouts, views and "
+    "those names exactly as the project spells them. Give each study the project's name "
+    "as expect_project, so that it stops rather than draw into another project that has "
+    "taken the port since. A study writes layouts, views and "
     "elements into the project on its own layers and takes minutes; its lines arrive as log "
     "messages while it runs, and the answer is the run's last lines with its exit code. Run "
     "one study at a time. loriini_help gives every option of a command, and run_loriini "
@@ -71,7 +73,10 @@ INSTRUCTIONS = (
     "Before any study, ask the person to close any open dialog "
     "and put a floor plan in front: Archicad refuses the whole API while a dialog is open, "
     "and refuses the save a study ends with while the 3D window is in front, which leaves "
-    "the sheets without their tables."
+    "the sheets without their tables. In a Teamwork project a study reserves what it writes "
+    "-- Layer Settings, Pen Sets, the elements it rebuilds -- as it writes it, never takes "
+    "what a colleague holds and never releases or sends; teamwork_status says who holds "
+    "what, and `teamwork reserve` or `teamwork release` through run_loriini does it by hand."
 )
 
 T = TypeVar("T", bound="Arguments")
@@ -101,6 +106,17 @@ class ProjectArguments(Arguments):
     )
 
 
+class TeamworkArguments(ProjectArguments):
+    sets: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Object sets to look at -- layers, pens, fills, lines, surfaces, materials, "
+            "composites, profiles, zones, properties, project-info, location, preferences, "
+            "favorites, overrides, mep, mvo, markup -- or none for every one."
+        ),
+    )
+
+
 class HelpArguments(Arguments):
     command: str = Field(
         default="",
@@ -123,6 +139,16 @@ class RunArguments(Arguments):
 
 
 class StudyArguments(ProjectArguments):
+    expect_project: str | None = Field(
+        default=None,
+        description=(
+            "The project this study is for, as archicad_instances or project_options named "
+            "it: its name, or its file's path. Give it. The study then stops before changing "
+            "anything if the Archicad on that port has another project open by the time it "
+            "runs. A study never moves to another Archicad when the port it was given has "
+            "gone: it stops, and archicad_instances says what is open now."
+        ),
+    )
     timeout_seconds: float = Field(
         default=DEFAULT_TIMEOUT_SECONDS,
         gt=0,
@@ -221,6 +247,14 @@ class SiteArguments(StudyArguments):
     scale: int | None = Field(
         default=None, gt=0, description="The context sheet's scale, e.g. 3000 for 1:3000."
     )
+    site_scale: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "The site sheet's scale, e.g. 500 for 1:500. Left out, the largest scale the "
+            "site fits the sheet at. Ask the person when their sheets are read at one scale."
+        ),
+    )
     anchor: Literal["location", "site"] | None = Field(
         default=None,
         description=(
@@ -252,17 +286,17 @@ class SiteArguments(StudyArguments):
         default=None,
         description=(
             "The context sheet's house style: flamingo (paper and four tints, the default), "
-            "kingfisher (the masterplan palette), heron (the office sheet over a grey aerial), "
-            "or canary (heron in the ePlanning zone colours): site-analyst.com's four."
+            "kingfisher (the masterplan palette in colour), heron (the office sheet over a grey "
+            "aerial), or canary (heron in the ePlanning zone colours): site-analyst.com's four."
         ),
     )
     site_theme: Literal["heron", "kingfisher", "flamingo", "canary"] | None = Field(
         default=None,
         description=(
-            "The site sheet's house style: heron (grey aerial, crown suns, the default), "
-            "kingfisher (paper, crescent sun paths), flamingo (paper, the office's drawn "
-            "marks) or canary (the classic sheet with one climate circle): site-analyst.com's "
-            "four."
+            "The site sheet's house style: heron (black and one colour over a grey aerial, crown "
+            "suns, the default), kingfisher (paper, sun paths in dots), flamingo (paper, the "
+            "office's drawn marks) or canary (the classic sheet with one climate circle): "
+            "site-analyst.com's four."
         ),
     )
     out: str | None = Field(
@@ -328,6 +362,14 @@ class ShadowArguments(SheetedArguments):
         description=(
             "The drawing's colour, each hour a 25 % drafting fill in the pen nearest it: "
             "red, the office's, unless the person asks for blue."
+        ),
+    )
+    scale: int | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "The drawing's scale, e.g. 500 for 1:500. Left out, the largest standard scale "
+            "the day's shadows fit the sheet at."
         ),
     )
     subset: str | None = Field(
@@ -427,7 +469,14 @@ class ShadowPlanArguments(SheetedArguments):
     )
     pen_set: str | None = Field(default=None, description="The pen set the plans print in.")
     scale: int | None = Field(
-        default=None, gt=0, description="The scale the plans are placed at, e.g. 1000."
+        default=None,
+        gt=0,
+        description=(
+            "The scale the plans are placed at, e.g. 500 for 1:500. Left out, the largest "
+            "standard scale at which everything the plans show fits a cell of the sheet -- "
+            "the survey and the neighbours too, which can make it 1:1000 where the office "
+            "reads its shadow sheets at 1:500. Ask the person when they have a scale."
+        ),
     )
     subset: str | None = Field(
         default=None,
@@ -597,8 +646,19 @@ def _validated(model: type[T], arguments: Mapping[str, Any]) -> T:
 
 
 def _common(arguments: StudyArguments) -> list[str]:
-    """What every study is sent, as the window sends it."""
-    return ["--port", str(arguments.port), "--timeout", f"{arguments.timeout_seconds:g}"]
+    """What every study is sent, as the window sends it.
+
+    The port always, which is what holds a study to that Archicad: a run that
+    names its port stops if nothing answers there, where one that names none
+    goes to whichever Archicad is running.
+    """
+    return [
+        "--port",
+        str(arguments.port),
+        "--timeout",
+        f"{arguments.timeout_seconds:g}",
+        *_option("--expect-project", arguments.expect_project),
+    ]
 
 
 def _option(flag: str, value: object) -> list[str]:
@@ -658,8 +718,8 @@ def site_argv(arguments: SiteArguments) -> list[str]:
         argv += ["--future", *_option("--future-reach", a.future_reach_m)]
     if not a.set_location:
         argv += ["--keep-location"]
-    argv += _option("--scale", a.scale) + _option("--anchor", a.anchor)
-    argv += _option("--origin-at", a.origin_at)
+    argv += _option("--scale", a.scale) + _option("--site-scale", a.site_scale)
+    argv += _option("--anchor", a.anchor) + _option("--origin-at", a.origin_at)
     if a.square_to_site:
         argv += ["--square-to-site"]
     argv += _option("--theme", a.theme) + _option("--site-theme", a.site_theme)
@@ -697,6 +757,7 @@ def shadow_argv(arguments: ShadowArguments) -> list[str]:
     argv += ["--export", "native", "--shadow-all-hours-only", "--draw", "--sheet"]
     argv += _option("--shadow-grid", a.grid_m)
     argv += _option("--shadow-all-hours-colour", a.colour)
+    argv += _option("--drawing-scale", a.scale)
     argv += _option("--shadow-terrain-floor", a.terrain_floor_m)
     argv += ["--shadow-date", ",".join(_mmdd(day) for day in a.dates)]
     if a.hours:
@@ -841,9 +902,19 @@ def run_command(argv: Sequence[str], call: Call) -> ToolResult:
         head.append(
             f"(the first {len(lines) - len(shown)} lines were streamed and are not repeated)"
         )
+    text = "\n".join([*head, "", *shown])
+    # D226: the text goes in the structured result too. A client that is
+    # given structured content may show only that, and Claude Code does:
+    # without it the agent saw an exit code and a line count, never the
+    # help it asked for nor the last lines of a run.
     return ToolResult(
-        text="\n".join([*head, "", *shown]),
-        structured={"exit_code": code, "lines": len(lines), "stopped": call.stopped},
+        text=text,
+        structured={
+            "exit_code": code,
+            "lines": len(lines),
+            "stopped": call.stopped,
+            "output": text,
+        },
         is_error=code != 0,
     )
 
@@ -875,6 +946,8 @@ def project_options(arguments: Mapping[str, Any], call: Call) -> ToolResult:
             is_error=True,
         )
     lines = [f"project: {found.project}"]
+    if found.project_identity and found.project_identity != found.project:
+        lines.append(f"file: {found.project_identity}")
     if found.tapir_missing:
         lines.append("the Loriini add-on is not installed in this Archicad: no study can run")
     elif found.tapir:
@@ -910,6 +983,14 @@ def project_options(arguments: Mapping[str, Any], call: Call) -> ToolResult:
 def loriini_help(arguments: Mapping[str, Any], call: Call) -> ToolResult:
     a = _validated(HelpArguments, arguments)
     return run_command([a.command, "--help"] if a.command else ["--help"], call)
+
+
+def teamwork_status(arguments: Mapping[str, Any], call: Call) -> ToolResult:
+    a = _validated(TeamworkArguments, arguments)
+    argv = ["teamwork", "status", "--port", str(a.port)]
+    for name in a.sets:
+        argv += ["--set", name]
+    return run_command(argv, call)
 
 
 def run_loriini(arguments: Mapping[str, Any], call: Call) -> ToolResult:
@@ -960,6 +1041,16 @@ TOOLS: tuple[Tool, ...] = (
         ProjectArguments.model_json_schema(),
         project_options,
         title="The project's options",
+        read_only=True,
+    ),
+    Tool(
+        "teamwork_status",
+        "In a Teamwork project, who holds what: Layer Settings, Pen Sets and the other "
+        "object sets, free, reserved by this user or by a colleague by name. Reads only; "
+        "a study reserves what it writes itself.",
+        TeamworkArguments.model_json_schema(),
+        teamwork_status,
+        title="Teamwork reservations",
         read_only=True,
     ),
     Tool(

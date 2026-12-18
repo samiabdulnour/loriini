@@ -45,7 +45,12 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from sun_study.archicad.connection import ArchicadConnection, ArchicadError, activate
+from sun_study.archicad.connection import (
+    ArchicadConnection,
+    ArchicadError,
+    activate,
+    confirm_current_database,
+)
 from sun_study.archicad.draw import (
     DRAWING_MINIMUM_TAPIR_VERSION,
     SUN_RGB,
@@ -236,14 +241,24 @@ def database_of(connection: ArchicadConnection, navigator_id: str) -> str:
     return str(identifier)
 
 
-def clear_database(connection: ArchicadConnection) -> tuple[int, int]:
-    """Empty the *current* database. Returns ``(deleted, left behind)``.
+def clear_database(
+    connection: ArchicadConnection, database_id: str, window_type: str = "Worksheet"
+) -> tuple[int, int]:
+    """Empty one database, which has to be the current one. ``(deleted, left behind)``.
 
     Wholesale rather than by layer because ``CreateTexts`` accepts no layer, so
     a caption cannot be found again by one. This is only ever pointed at a
     worksheet the tool has been given as its own.
 
-    Two things make this harder than it reads, both measured:
+    **Which is why it is told which one, and checks.** Everything below reads
+    and deletes "the current database", and the caller's move into the
+    worksheet is not proof that it is: a move answered as made and not made
+    would have this take every fill, text, line and picture off the floor
+    plan. So Archicad is asked where it is standing before anything is read,
+    and anything but this database -- including no answer -- deletes nothing
+    and raises. See ``confirm_current_database``.
+
+    Two things make the rest harder than it reads, both measured:
 
     * **A hidden layer cannot be deleted from.** ``DeleteElements`` answers
       ``{"success": true}`` and removes nothing. Since a layer this tool
@@ -255,6 +270,9 @@ def clear_database(connection: ArchicadConnection) -> tuple[int, int]:
       "deleted 6,396" from "deleted none", so the only honest number comes
       from counting again afterwards.
     """
+    confirm_current_database(
+        connection, database_id, window_type, before="empty the worksheet for the new drawing"
+    )
     doomed: list[dict[str, Any]] = []
     for element_type in ("Hatch", "Text", "PolyLine", "Picture"):
         response = connection.run_tapir("GetElementsByType", {"elementType": element_type})
@@ -376,7 +394,7 @@ def draw_patch_series(
         raise ArchicadError("No instants to draw.")
 
     layer = ensure_layer(connection, layer_name)
-    cleared, left_behind = clear_database(connection)
+    cleared, left_behind = clear_database(connection, worksheet.database_id)
 
     bands = list(rows) if rows else [PatchRow("", np.ones(len(positions), dtype=bool))]
 
@@ -511,6 +529,17 @@ def ensure_model_database(connection: ArchicadConnection) -> str | None:
     if here is not None and here.is_model:
         return None
 
+    # The add-on says which database is current, and nothing else here can.
+    # Neither of the tests below can: a layout has elements of its own, its
+    # drawings and their titles, so with the floor plan in front and the
+    # sheet just made still current both said "floor plan". The run went on
+    # reading the sheet, found no Zones on it, and refused the apartments'
+    # floor patch: "Only 0 apartment(s) could be paired" (D242).
+    known = _current_database(connection)
+    if known is not None and known[1] == "FloorPlan":
+        connection.note_model_database(known[0])
+        return None
+
     current = connection.run_tapir("GetCurrentWindowType", {})
     where = current.get("currentWindowType") if isinstance(current, dict) else None
 
@@ -520,9 +549,11 @@ def ensure_model_database(connection: ArchicadConnection) -> str | None:
     # so the project reads as empty and the scene filter gets the blame. Ask
     # what is actually visible to a read instead: any element at all. Walls
     # were the test once, and a massing of slabs has none, so every start on
-    # a massing project moved the window for nothing (D128).
+    # a massing project moved the window for nothing (D128). Only for an
+    # add-on that cannot say which database is current: one that said it is
+    # not a floor plan is believed over both.
     readable = _anything_readable(connection)
-    if where == "FloorPlan" and readable:
+    if known is None and where == "FloorPlan" and readable:
         # Nothing to move, but the elements just proved where we are. Say so,
         # or the connection goes on reporting that it does not know -- and
         # the layer guard, which trusts that answer, stays switched off.
@@ -553,6 +584,24 @@ def ensure_model_database(connection: ArchicadConnection) -> str | None:
     # way, to bring them back together, while telling somebody the project
     # had nothing in it would be untrue.
     return None if readable else str(where)
+
+
+def _current_database(connection: ArchicadConnection) -> tuple[str, str] | None:
+    """The current database's guid and window type, as the add-on reads them.
+
+    ``None`` when the add-on has no ``GetCurrentDatabase`` or will not say;
+    the caller then falls back to the window and a read.
+    """
+    try:
+        here = connection.run_loriini("GetCurrentDatabase", {})
+    except ArchicadError:
+        return None
+    if not (isinstance(here, dict) and here.get("success") is not False):
+        return None
+    kind = here.get("windowType")
+    if not isinstance(kind, str) or not kind:
+        return None
+    return str((here.get("databaseId") or {}).get("guid", "")), kind
 
 
 def _anything_readable(connection: ArchicadConnection) -> bool:

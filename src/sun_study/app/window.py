@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import os
 import queue
 import sys
 import tkinter as tk
@@ -96,10 +97,12 @@ from sun_study.app import (
     theme,
 )
 from sun_study.app.runner import Run
-from sun_study.archicad import naming
+from sun_study.archicad import naming, teamwork
 from sun_study.archicad.design_options import uses_design_options
 from sun_study.archicad.existing import other_prefix_problem
 from sun_study.archicad.layout import AT_START, subset_matches
+from sun_study.archicad.plan_sheet import STANDARD_SCALES
+from sun_study.archicad.shadow_flat import documents_readable
 from sun_study.archicad.shadows import LEGEND as SHADOW_LEGEND
 from sun_study.archicad.sheeting import cells_for, parse_sheet_mode, sheet_chunks, sheet_title
 from sun_study.cli import DEFAULT_SHADOW_HOURS
@@ -149,6 +152,15 @@ CONTEXT_SCALES = ("1:1000", "1:1500", "1:2000", "1:2500", "1:3000", "1:4000", "1
 #: scales the run fits it from, held whatever the site's size.
 FIT_THE_SITE = "Fit the site"
 SITE_SHEET_SCALES = (FIT_THE_SITE, *(f"1:{scale}" for scale in SITE_SCALES))
+#: The shadow drawings' scales (D229): fitted to the sheet by default, or
+#: one the office reads its shadow sheets at -- the fit takes in everything
+#: the plans show, and a site with its survey or its neighbours modelled
+#: fits at 1:1000 where 1:500 is the sheet wanted.
+FIT_THE_SHEET = "Fit the sheet"
+SHADOW_SCALES = (
+    FIT_THE_SHEET,
+    *(f"1:{scale}" for scale in STANDARD_SCALES if 200 <= scale <= 2500),
+)
 
 #: Whether the site is turned so its long boundary runs level; the first is
 #: the default.
@@ -173,7 +185,7 @@ SITE_STYLES: dict[str, str] = {
 def _style_id(label: str, *, site: bool) -> str:
     """The theme a style row names, by its label or by a name it had before:
     a preset saved when Canary was Conure still says "Conure". A style that
-    is gone, FUSE (D152), names nothing, and the sheet is drawn in the
+    is gone (D152) names nothing, and the sheet is drawn in the
     default."""
     styles = SITE_STYLES if site else CONTEXT_STYLES
     if label in styles:
@@ -240,6 +252,13 @@ COMMUNAL_HOURLY = "Communal open space by hour"
 #: than a blank, so choosing it is a choice a Refresh keeps -- a blank reads as
 #: "never asked", and the office's schedule would be picked over it again.
 NO_SCHEDULE = "None — the drawn table"
+#: How a run treats a Teamwork project (D247), in the window's words and the
+#: command line's: ``teamwork.MODE_VAR`` in the run's environment.
+TEAMWORK_CHOICES: dict[str, str] = {
+    "Reserve what each run writes": "reserve",
+    "Only say what is not reserved": "check",
+    "Leave Teamwork alone": "off",
+}
 #: Where in their subset a run's sheets go (D202): the two ends, and a word
 #: before one of the subset's own sheets. At the end is the default and sends
 #: nothing, since it is the command's own.
@@ -308,6 +327,39 @@ CHIPS: dict[str, tuple[str, str]] = {
 }
 
 
+#: Beside the longest name in a dropped list: its scroll bar and the
+#: listbox's own margins, in pixels.
+POPDOWN_ROOM = 30
+
+
+def widen_popdown(box: ttk.Combobox, values: Sequence[str]) -> None:
+    """Drop ``box``'s list wide enough to show its longest name whole (D244).
+
+    Tk drops a combobox's list exactly as wide as the field, so a name longer
+    than the field is cut where the field ends -- and the sample's Layout
+    Book subsets were nine rows of "DESIGN DEVELOPMENT / CONSTRUCTION DC",
+    the part that tells "> Shadow Plans" from "> Sections" cut off every
+    one. The list is widened by the style's ``postoffset``, on a style of
+    the box's own that inherits everything else from the one it had.
+    """
+    try:
+        popdown = str(box.tk.call("ttk::combobox::PopdownWindow", str(box)))
+        font = tkfont.Font(root=box, font=box.tk.call(f"{popdown}.f.l", "cget", "-font"))
+    except tk.TclError:
+        return
+    style = str(box.cget("style")) or box.winfo_class()
+    if style.startswith("Wide") and "." in style:
+        style = style.split(".", 1)[1]
+    longest = max((font.measure(value) for value in values), default=0)
+    extra = longest + POPDOWN_ROOM - box.winfo_reqwidth()
+    if extra <= 0:
+        box.configure(style=style)
+        return
+    wide = f"Wide{extra}.{style}"
+    ttk.Style(box).configure(wide, postoffset=(0, 0, extra, 0))
+    box.configure(style=wide)
+
+
 class Tooltip:
     """The longer explanation -- in the band at the foot of the window.
 
@@ -332,6 +384,10 @@ class Tooltip:
 
     #: Where the sentences go. Set once, by the window that owns the band.
     band: ClassVar[InfoBand | None] = None
+    #: The names of widgets that draw none, by Tk path: a study's switch,
+    #: whose words `Window._head` moved to a label beside it. Without it the
+    #: band titled every switch "—".
+    names: ClassVar[dict[str, str]] = {}
 
     def __init__(
         self,
@@ -364,9 +420,10 @@ class Tooltip:
         if self.title:
             return self.title
         try:
-            return str(self.widget.cget("text")) or "—"
+            own = str(self.widget.cget("text"))
         except tk.TclError:
-            return "—"
+            own = ""
+        return own or Tooltip.names.get(str(self.widget), "") or "—"
 
     def _show(self, _event: object = None) -> None:
         self.visible = True
@@ -640,7 +697,9 @@ def _letters_and_digits(text: str) -> str:
     return "".join(character for character in text.casefold() if character.isalnum())
 
 
-def matching(names: Sequence[str], query: str) -> list[str]:
+def matching(
+    names: Sequence[str], query: str, read_as: Mapping[str, str] | None = None
+) -> list[str]:
     """Layers matching a search box, in the order the project lists them.
 
     Every word has to appear, in any order and anywhere in the name, so
@@ -652,12 +711,27 @@ def matching(names: Sequence[str], query: str) -> list[str]:
     part of a name a person is least likely to type the way it was written --
     ``1| core``, ``01|core`` and ``core`` all have to find ``01 | Core`` or
     the picker is slower than scrolling.
+
+    ``read_as`` is what a row reads as, where that says more than its name:
+    a zone named ``A212`` is found by typing the category written beside it,
+    ``gross``, which is how somebody takes every apartment of a project that
+    names each one after its unit (D243). That text is matched a word at a
+    time, not run together as the name is: run together, ``2 Bed -- GEN
+    GROSS AREA (28 x 71 m2)`` holds ``a2`` across "AREA (28", and a search
+    for the A2 units brought the two-bedroom type in with them.
     """
     words = [_letters_and_digits(word) for word in query.split()]
     wanted = [word for word in words if word]
     if not wanted:
         return list(names)
-    return [name for name in names if all(word in _letters_and_digits(name) for word in wanted)]
+    seen = read_as or {}
+
+    def found(name: str) -> bool:
+        whole = _letters_and_digits(name)
+        parts = [_letters_and_digits(part) for part in seen.get(name, "").split()]
+        return all(word in whole or any(word in part for part in parts) for word in wanted)
+
+    return [name for name in names if found(name)]
 
 
 #: Where the layer chooser was when it was last closed, as a Tk geometry
@@ -696,6 +770,7 @@ class LayerChooser(tk.Toplevel):
         describe: Mapping[str, str] | None = None,
         typed: bool = False,
         empty: str = "",
+        groups: Mapping[str, str] | None = None,
     ) -> None:
         """``describe`` is what a row *reads* as, where the name alone does not
         say enough -- a zone name means little without its size, and ``BY``
@@ -714,6 +789,12 @@ class LayerChooser(tk.Toplevel):
 
         ``empty`` is what the list says when there is nothing in it, so the
         dialog explains itself instead of opening onto a blank pane.
+
+        ``groups`` puts a name in a kind -- a zone's category -- and the kinds
+        are offered above the list, one tick for every name of that kind. A
+        project that names each apartment after its unit lists a hundred and
+        forty names; ticking them one by one, or unticking the balconies among
+        them, is the slow way to say "the apartments" (D243).
         """
         super().__init__(parent)
         self.title(title)
@@ -736,11 +817,23 @@ class LayerChooser(tk.Toplevel):
         #: quietly untick what has scrolled out of sight.
         self._ticked: set[str] = {name for name in chosen if name in set(self._available)}
         self._boxes: dict[str, tk.BooleanVar] = {}
+        #: Each kind's names, in the list's order. Only kinds that gather more
+        #: than one name between them are worth a tick of their own: where
+        #: every name is its own kind, a second list says nothing the first
+        #: does not.
+        self._members: dict[str, list[str]] = {}
+        for name in self._available:
+            kind = (groups or {}).get(name, "").strip()
+            if kind:
+                self._members.setdefault(kind, []).append(name)
+        if len(self._members) >= sum(len(names) for names in self._members.values()):
+            self._members = {}
+        self._kinds: dict[str, tuple[tk.BooleanVar, ttk.Checkbutton]] = {}
 
         outer = ttk.Frame(self, padding=PAD)
         outer.pack(fill="both", expand=True)
         outer.columnconfigure(0, weight=1)
-        outer.rowconfigure(2, weight=1)
+        outer.rowconfigure(3, weight=1)
 
         ttk.Label(outer, text=hint, foreground=HINT, wraplength=470).grid(
             row=0, column=0, sticky="w", pady=(0, 6)
@@ -754,22 +847,42 @@ class LayerChooser(tk.Toplevel):
         self.query.grid(row=0, column=1, sticky="ew")
         self.query.bind("<KeyRelease>", lambda _event: self._repaint())
 
+        if self._members:
+            kinds = ttk.LabelFrame(outer, text="Every zone of a category", padding=(8, 4))
+            kinds.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+            for index, (kind, names) in enumerate(self._members.items()):
+                state = tk.BooleanVar(value=False)
+                box = ttk.Checkbutton(
+                    kinds,
+                    text=f"{kind} ({len(names)})",
+                    variable=state,
+                    command=lambda k=kind: self._toggle_kind(k),  # type: ignore[misc]
+                    # The style with a dash for part-ticked: the plain tick
+                    # has none, and showed a thinned category as empty.
+                    style=theme.PART_TICK,
+                )
+                # Two to a row: a category is the office's own words, often
+                # three or four of them, and three to a row runs off a dialog
+                # the width this one opens at.
+                box.grid(row=index // 2, column=index % 2, sticky="w", padx=(0, 16))
+                self._kinds[kind] = (state, box)
+
         # The same pane the main form scrolls in, so the wheel behaves the
         # same way over both. It also replaces a ``bind_all`` this dialog
         # used to leave behind it: the binding outlived the window, and every
         # turn of the wheel afterwards went to a canvas that no longer existed.
         scroller = Scroller(outer)
-        scroller.grid(row=2, column=0, columnspan=2, sticky="nsew", pady=6)
+        scroller.grid(row=3, column=0, columnspan=2, sticky="nsew", pady=6)
         self._list = scroller.content
 
         self.count = ttk.Label(outer, text="", foreground=HINT)
-        self.count.grid(row=3, column=0, sticky="w")
+        self.count.grid(row=4, column=0, sticky="w")
 
         #: The box for a name the list does not hold; ``None`` for layers.
         self.typed: ttk.Entry | None = None
         if typed:
             own = ttk.Frame(outer)
-            own.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+            own.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(6, 0))
             own.columnconfigure(1, weight=1)
             ttk.Label(own, text="Not listed").grid(row=0, column=0, padx=(0, 6))
             self.typed = ttk.Entry(own)
@@ -780,9 +893,15 @@ class LayerChooser(tk.Toplevel):
             )
 
         buttons = ttk.Frame(outer)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        buttons.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(6, 0))
         buttons.columnconfigure(0, weight=1)
-        ttk.Button(buttons, text="Clear all", command=self._clear).grid(row=0, column=0, sticky="w")
+        either = ttk.Frame(buttons)
+        either.grid(row=0, column=0, sticky="w")
+        #: Says how many it will tick once the Find box narrows the list, so
+        #: nobody presses it expecting the whole list and gets twelve.
+        self.select = ttk.Button(either, text="Select all", command=self._select_shown)
+        self.select.grid(row=0, column=0, padx=(0, 6))
+        ttk.Button(either, text="Clear all", command=self._clear).grid(row=0, column=1)
         ttk.Button(buttons, text="Cancel", command=self._close).grid(row=0, column=1, padx=6)
         ttk.Button(buttons, text="Use these", command=self._accept).grid(row=0, column=2)
 
@@ -803,7 +922,8 @@ class LayerChooser(tk.Toplevel):
             ttk.Label(self._list, text=self._empty, foreground=HINT, wraplength=460).grid(
                 row=0, column=0, sticky="w"
             )
-        for index, name in enumerate(matching(self._available, self.query.get())):
+        shown = matching(self._available, self.query.get(), self._describe)
+        for index, name in enumerate(shown):
             state = tk.BooleanVar(value=name in self._ticked)
             self._boxes[name] = state
             ttk.Checkbutton(
@@ -812,14 +932,53 @@ class LayerChooser(tk.Toplevel):
                 variable=state,
                 command=lambda n=name: self._toggle(n),  # type: ignore[misc]
             ).grid(row=index, column=0, sticky="w")
+        narrowed = len(shown) < len(self._available)
+        self.select.config(text=f"Select the {len(shown)} shown" if narrowed else "Select all")
+        self._tally()
+
+    def _tally(self) -> None:
+        """The count, and each kind's tick: full when every name of it is
+        ticked, empty when none is, and part-ticked in between, so a kind
+        somebody thinned by hand does not look as if it were all in."""
+        for kind, (state, box) in self._kinds.items():
+            names = self._members[kind]
+            have = sum(name in self._ticked for name in names)
+            state.set(have == len(names))
+            box.state(["alternate" if 0 < have < len(names) else "!alternate"])
         self.count.config(text=f"{len(self._ticked)} of {len(self._available)} chosen")
+
+    def _show_ticks(self) -> None:
+        """The rows on show, brought up to what is ticked, without building
+        them again -- which a kind's tick would otherwise do a hundred times."""
+        for name, state in self._boxes.items():
+            state.set(name in self._ticked)
+        self._tally()
 
     def _toggle(self, name: str) -> None:
         if self._boxes[name].get():
             self._ticked.add(name)
         else:
             self._ticked.discard(name)
-        self.count.config(text=f"{len(self._ticked)} of {len(self._available)} chosen")
+        self._tally()
+
+    def _toggle_kind(self, kind: str) -> None:
+        """Every name of one kind, in or out, shown or not: the kind is the
+        whole of what was asked for, whatever the Find box hides. A click on a
+        part-ticked kind takes all of it, as a click on an empty one does."""
+        state, _box = self._kinds[kind]
+        names = self._members[kind]
+        if state.get():
+            self._ticked.update(names)
+        else:
+            self._ticked.difference_update(names)
+        self._show_ticks()
+
+    def _select_shown(self) -> None:
+        """Tick every row the Find box leaves on show. Only those: a word
+        typed first is how somebody says which, and ticking what it hid
+        would undo the search that was the point of typing it."""
+        self._ticked.update(self._boxes)
+        self._show_ticks()
 
     def _clear(self) -> None:
         self._ticked.clear()
@@ -888,11 +1047,20 @@ LEVEL_CHOICES: tuple[str, ...] = (
 
 
 def _level_meaning(level: str) -> str:
+    """What a level's row in the chooser reads: its name, then where it is.
+
+    The name first, as a zone's row has it: the chooser shows a row's
+    description in place of its name, and a list of "3 above the ground."
+    alone left nobody able to see that they were ticking ``Level 03`` -- the
+    name the chip, the sheet and the workbook all carry afterwards.
+    """
     if level == "Ground":
-        return "The level nearest the project's ground storey; the lowest, with none named so."
-    if level.startswith("B "):
-        return f"{int(level[2:])} below the ground."
-    return f"{int(level[6:])} above the ground."
+        where = "the level nearest the project's ground storey; the lowest, with none named so"
+    elif level.startswith("B "):
+        where = f"{int(level[2:])} below the ground"
+    else:
+        where = f"{int(level[6:])} above the ground"
+    return f"{level} — {where}"
 
 
 #: The unit types the Yield page offers, with the share of the units and the
@@ -4872,6 +5040,23 @@ class Window:
             "rather than duplicated. Only the group is yours to choose — the "
             "wording after it is fixed.",
         )
+        frame, row = self._panel(outer, 3, title="Teamwork"), 0
+        self.teamwork_mode, row = self._combo(
+            frame,
+            row,
+            "Reservations",
+            "In a Teamwork project, what a run does about what it writes.",
+            "Archicad writes only to what you have reserved: Layer Settings for a run's "
+            "layer combinations, Pen Sets for its pen set, the elements it rebuilds. "
+            "Reserved as the run writes them, a colleague's never taken -- you are asked "
+            "whether to try again once they release it -- and nothing is ever released "
+            "or sent: that stays yours to do in Archicad. Only saying lists what is not "
+            "reserved and takes nothing. Views and layouts cannot be reserved from an "
+            "add-on; a run's own are yours anyway. A project that is not a Teamwork "
+            "project is not affected.",
+        )
+        self.teamwork_mode.configure(values=list(TEAMWORK_CHOICES), state="readonly")
+        self.teamwork_mode.set(next(iter(TEAMWORK_CHOICES)))
         frame, row = self._panel(outer, 2, title="Tables"), 0
         self.tables, row = self._folder_row(
             frame,
@@ -5667,6 +5852,15 @@ class Window:
             "as worksheet fills, or kept live.",
         )
         row += 1
+        self.shadow_scale, row = self._scale_choice(
+            frame,
+            row,
+            "The scale of every hour's drawing. 'Fit the sheet' by default.",
+            "'Fit the sheet' takes the largest standard scale at which everything the "
+            "plans show fits a cell of the sheet -- the survey and the neighbours too, "
+            "which can make it 1:1000 where 1:500 is the sheet wanted. A scale holds "
+            "the drawings at it, each cut to its cell around the plan's middle.",
+        )
         #: How each legend row reaches the sheet, by the row's short name
         #: (D219). Either way its 3D Documents cast its shadow; a worksheet
         #: row's is read out and drawn as fills, a live row's documents go on
@@ -5873,6 +6067,30 @@ class Window:
             "read as nothing drawn at all. A number typed here is still taken "
             "as the storey's index, which is what older settings files hold.",
         )
+        self.shadow_hours_scale, row = self._scale_choice(
+            frame,
+            row,
+            "The every-hour drawing's scale. 'Fit the sheet' by default.",
+            "'Fit the sheet' takes the largest standard scale at which the day's "
+            "shadows fit the sheet. A scale holds the drawing at it: 1:500 to match "
+            "the shadow diagram's sheets.",
+        )
+
+    def _scale_choice(
+        self, frame: ttk.Frame, row: int, hint: str, detail: str
+    ) -> tuple[ttk.Combobox, int]:
+        """A shadow drawing's Scale row: 'Fit the sheet' or a standard scale (D229)."""
+        box, row = self._combo(frame, row, "Scale", hint, detail)
+        box.configure(values=list(SHADOW_SCALES), state="readonly")
+        box.set(FIT_THE_SHEET)
+        return box, row
+
+    def _scale_args(self, flag: str, box: ttk.Combobox) -> list[str]:
+        """``flag`` and the scale's denominator, or nothing for the fit (D229)."""
+        chosen = box.get().strip()
+        if chosen in ("", FIT_THE_SHEET):
+            return []
+        return [flag, chosen.removeprefix("1:")]
 
     def _paint_design(self) -> None:
         """Say in the every-hour panel which massing it will draw.
@@ -6150,14 +6368,12 @@ class Window:
             row,
             "Style",
             "The context sheet's style, one of site-analyst.com's four. Flamingo by default.",
-            "Flamingo sits on plain paper: four tints with textures, every "
-            "street white, the buildings white, green street names. Kingfisher "
-            "is the masterplan palette, pale zone grounds, a white cadastre and "
-            "white buildings. Heron is the office sheet over a grey aerial, "
-            "white lots and lettering. Canary is Heron with the zoning in the "
-            "NSW ePlanning colours, keyed by zone code. All four are "
-            "site-analyst.com's, named as it names them; the link under this "
-            "row opens it.",
+            "Flamingo sits on plain paper: four tints with textures, every street white, the "
+            "buildings white, green street names. Kingfisher is the masterplan palette: pale zone "
+            "grounds, each building in its zone's strong colour, the site in terracotta. Heron "
+            "is the office sheet over a grey aerial, white lots and lettering. Canary is Heron "
+            "with the zoning in the NSW ePlanning colours, keyed by zone code. All four are "
+            "site-analyst.com's, named as it names them; the link under this row opens it.",
         )
         self.site_theme.configure(values=list(CONTEXT_STYLES), state="readonly")
         self.site_theme.set(site_theme.theme(site_theme.DEFAULT_THEME).label)
@@ -6200,14 +6416,13 @@ class Window:
             row,
             "Style",
             "The site sheet's style, one of site-analyst.com's four. Heron by default.",
-            "Heron is the grey aerial with the zones hatched in its palette, the "
-            "site in its red, the sun as an open crown and the winds as "
-            "hand-drawn strands. Kingfisher is on paper: the buildings in their "
-            "zone's colour, the sun paths as yellow crescents, the winds as "
-            "blue ones. Flamingo is on paper with the office's drawn suns and "
-            "winds. Canary is the office's classic sheet: one black circle for "
-            "the sun and the winds, the zones in the ePlanning colours. All four "
-            "are site-analyst.com's; the link under this row opens it.",
+            "Heron is black, white and one yellow-orange over a grey aerial: each zone in a black "
+            "hatch of its own, the site in the yellow-orange, the sun as an open crown and the "
+            "winds as hand-drawn strands. Kingfisher is on paper: the buildings white in a line of "
+            "their zone's colour, the site in terracotta, the sun paths and the winds as crescents "
+            "of dots. Flamingo is on paper with the office's drawn suns and winds. Canary is the "
+            "office's classic sheet: one black circle for the sun and the winds, the zones in the "
+            "ePlanning colours. All four are site-analyst.com's; the link under this row opens it.",
         )
         self.site_site_theme.configure(values=list(SITE_STYLES), state="readonly")
         self.site_site_theme.set(site_theme.site_theme(site_theme.DEFAULT_SITE_THEME).label)
@@ -7267,6 +7482,7 @@ class Window:
         """
         head = theme.PANEL_HEAD
         name = str(tick.cget("text"))
+        Tooltip.names[str(tick)] = name
         tick.configure(text="", image="", style="SwitchHeadOff.TCheckbutton")
         tick.place(bordermode="outside", relx=1.0, x=-12, y=2, height=head - 3, anchor="ne")
         says = ttk.Label(box, text="", style="PanelSaysOff.TLabel")
@@ -7558,6 +7774,7 @@ class Window:
             {kind.label: kind.described() for kind in kinds},
             typed=True,
             empty=empty,
+            groups={kind.label: kind.category for kind in kinds},
         )
 
     def _have_master(self) -> bool:
@@ -7604,12 +7821,14 @@ class Window:
         *,
         typed: bool = False,
         empty: str = "",
+        groups: Mapping[str, str] | None = None,
     ) -> None:
         """Tick names into an entry. Leaves it alone if nothing was chosen.
 
         ``available`` defaults to the project's layers, which is what most of
         these are; a zone row passes the names its layer carries instead,
-        and ``typed`` so a name the read did not find can still be given.
+        ``typed`` so a name the read did not find can still be given, and
+        ``groups``, each name's Zone Category, so a whole category is one tick.
         """
         offered = list(available) if available is not None else pickable(self.options.layers)
         if not offered and not typed:
@@ -7628,6 +7847,7 @@ class Window:
             describe=describe,
             typed=typed,
             empty=empty,
+            groups=groups,
         )
         self.root.wait_window(dialog)
         if dialog.result is None:
@@ -8053,6 +8273,7 @@ class Window:
             "communal_grid": self.communal_grid,
             "communal_schedule": self.cos_schedule,
             "tables_folder": self.tables,
+            "teamwork": self.teamwork_mode,
             "master_layout": self.master,
             "storey_from": self.storey_from,
             "storey_to": self.storey_to,
@@ -8095,6 +8316,8 @@ class Window:
             },
             "pen_set": self.pen_set,
             "shadow_grid": self.shadow_grid,
+            "shadow_scale": self.shadow_scale,
+            "shadow_hours_scale": self.shadow_hours_scale,
             "eye_override": self.eye_override,
             "eye_base_combination": self.eye_base_combination,
             "eye_scale": self.eye_scale,
@@ -8966,6 +9189,7 @@ class Window:
         offers them and picks nothing even then.
         """
         box.config(values=list(values))
+        widen_popdown(box, values)
         if not values or box.get() in values:
             return
         if guess:
@@ -9511,6 +9735,10 @@ class Window:
     def _listed(self, entry: ttk.Entry | Ticks | Chips) -> list[str]:
         return [part.strip() for part in entry.get().split(",") if part.strip()]
 
+    def teamwork_choice(self) -> str:
+        """The run's Teamwork mode, as ``teamwork.MODE_VAR`` takes it."""
+        return TEAMWORK_CHOICES.get(self.teamwork_mode.get(), "reserve")
+
     def _wait_seconds(self) -> str:
         """The Archicad wait, ``ARCHICAD_WAIT_MIN``, in the seconds
         ``--timeout`` takes."""
@@ -9758,7 +9986,11 @@ class Window:
                 DEFAULT_SHADOW_HOURS.split(","),
                 STEP_MINUTES.get(self.shadow_step.get(), 60),
             )
-            stacked = "to fit" if self._legend_args() else shadow_scale
+            chosen = self.shadow_scale.get()
+            if chosen not in ("", FIT_THE_SHEET):
+                stacked = chosen
+            else:
+                stacked = "to fit" if self._legend_args() else shadow_scale
             for day in self._shadow_days():
                 deal(
                     SHADOW_JOB,
@@ -9784,7 +10016,11 @@ class Window:
                     "Every hour",
                     day,
                     [""],
-                    scale="to fit",
+                    scale=(
+                        "to fit"
+                        if self.shadow_hours_scale.get() in ("", FIT_THE_SHEET)
+                        else self.shadow_hours_scale.get()
+                    ),
                 )
 
         if SUN_EYE_JOB in queued:
@@ -10102,11 +10338,25 @@ class Window:
             return "PROPOSED"
         return compared[-1] if compared else ""
 
+    def _project_args(self) -> list[str]:
+        """``--expect-project`` with the project this page was filled from, or
+        nothing where none was read.
+
+        The port alone is not the project. An Archicad closed since Refresh
+        gives its port to the next one started, and a person can open another
+        file in the same Archicad; either way the layers, zones and masters on
+        this page belong to a project that is no longer there, and the run
+        would draw them into whatever is. Told which project it is for, the
+        run reads the name first and stops if it is another.
+        """
+        expected = self.options.project_identity or self.options.project
+        return ["--expect-project", expected] if expected else []
+
     def jobs(self) -> list[Job]:
         """The command lines the ticked boxes mean. Public, and pure, because
         this is the part worth testing without a window on screen."""
         port = str(self.ports[max(self._picked(), 0)]) if self.ports else ""
-        common = ["--port", port, "--timeout", self._wait_seconds()]
+        common = ["--port", port, "--timeout", self._wait_seconds(), *self._project_args()]
         made: list[Job] = []
 
         if self.do_facade.get():
@@ -10338,8 +10588,13 @@ class Window:
         # run, whose documents it shares; alone, the same command makes it
         # and nothing else. Without legend rows there is no document of the
         # design to read, and Loriini's own cast draws it as it always has.
+        # Nor before Archicad 27, whose documents draw nothing until their
+        # layout is opened: the run of the documents could only stop, so
+        # the same legend goes to Loriini's own cast (D244).
         hours_from_documents = (
-            self.do_shadow_hours.get() and "--shadow-scenario" in self._legend_args()
+            self.do_shadow_hours.get()
+            and "--shadow-scenario" in self._legend_args()
+            and documents_readable(self.archicad_version)
         )
         if self.do_shadows.get() or hours_from_documents:
             # The shadow diagram: the documents, on the diagram's own days
@@ -10374,6 +10629,10 @@ class Window:
                 args += ["--every-hour-colour", SHADOW_HOURS_COLOUR]
                 if self._shadow_storey_index():
                     args += ["--every-hour-storey", self._shadow_storey_index()]
+                args += self._scale_args("--every-hour-scale", self.shadow_hours_scale)
+            # Every hour's drawing at the scale asked, or fitted to the sheet (D229).
+            if self.do_shadows.get():
+                args += self._scale_args("--scale", self.shadow_scale)
             # The ground, in every document with the rows and nothing else (D218).
             for name in self._listed(self.terrain_layers):
                 args += ["--terrain", name]
@@ -10411,6 +10670,7 @@ class Window:
             # the hours, prints the areas and draws nothing, which is what
             # the window's fills job had always sent it.
             args += ["--export", "native", "--shadow-all-hours-only", "--draw", "--sheet"]
+            args += self._scale_args("--drawing-scale", self.shadow_hours_scale)
             args += self._model_filter_args()
             if self.shadow_grid.get().strip():
                 args += ["--shadow-grid", self.shadow_grid.get().strip()]
@@ -10425,6 +10685,10 @@ class Window:
             args += self._band_args()
             if self.master.get():
                 args += ["--master-layout", self.master.get()]
+            # The pen set the documents' run prints in, for this sheet too:
+            # its view pins it and its drawing prints in it (D244).
+            if self.shadow_plan_pen_set.get().strip():
+                args += ["--pen-set", self.shadow_plan_pen_set.get().strip()]
             if self.shadow_study_subset.get():
                 args += ["--shadow-subset", self.shadow_study_subset.get()]
                 args += self._place_args()
@@ -10910,7 +11174,10 @@ class Window:
         if site_on and not self.site_address.get().strip():
             self._write("Site analysis is ticked but has no address. Type one in its section.")
             return
-        if any(tick.get() for _name, tick, _section in self._studies()) and not self._have_master():
+        # A master only for a run that makes a sheet: the IFC export makes
+        # none, and asked which master its sheets go on it was asking about
+        # nothing (D244). The sheets are the panel's own plan of them.
+        if any(sheet.paper for sheet in self.planned()) and not self._have_master():
             return
         # The documents show the terrain and the legend rows and nothing else
         # (D218): with no row nothing casts, and with no terrain the shadows
@@ -10982,6 +11249,8 @@ class Window:
         self._write(f"── {job.label} ──")
         self._write("sun-study " + " ".join(job.args))
         self._write("")
+        # The run's environment is this one's (``runner.child_environment``).
+        os.environ[teamwork.MODE_VAR] = self.teamwork_choice()
         self.run = Run(
             job.args,
             on_line=lambda line: self.incoming.put(("line", line)),

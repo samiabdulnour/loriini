@@ -21,10 +21,12 @@ __all__ = [
     "COPYRIGHT",
     "DISCLAIMER",
     "PRODUCT",
+    "RUN_CLI_VAR",
     "STATUS",
     "STOP_FILE_VAR",
     "__version__",
     "user_folder",
+    "utf8_for_the_window",
 ]
 __version__ = "1.0.0"
 
@@ -59,6 +61,33 @@ COPYRIGHT = "Copyright (c) 2026 Sami Abdulnour and Zofia Kosova. All rights rese
 #: the name must not import each other: the window would pull in the whole
 #: command line, numpy and all, to start up.
 STOP_FILE_VAR = "SUN_STUDY_STOP_FILE"
+
+#: Set on a run the window starts, so a packaged build -- one executable for
+#: both -- is the command line rather than a second window. Here, beside the
+#: stop file's, so the command line can know it is the window's run without
+#: importing the window.
+RUN_CLI_VAR = "SUN_STUDY_RUN_CLI"
+
+
+def utf8_for_the_window() -> None:
+    """Write UTF-8, the encoding the window reads a run's output in, when the
+    window is what started this run.
+
+    A pipe on Windows gets the legacy code page, where ² is the single byte
+    0xB2; read as UTF-8 that is no character at all, and every area in a
+    yield run's log came out "m\N{REPLACEMENT CHARACTER}" (filmed on the sample, 16 December
+    2026). ``PYTHONIOENCODING`` would do it for a Python run but not for the
+    packaged one, whose interpreter is configured in isolation from the
+    environment, so the run sets its own streams. A run somebody started at a
+    terminal keeps the terminal's encoding: that is what the terminal shows.
+    """
+    if os.environ.get(RUN_CLI_VAR) != "1":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
 
 #: The Archicad versions an add-on is built for. An add-on is compiled against
 #: one major version and loads in no other, so the ``Archicad add-on``

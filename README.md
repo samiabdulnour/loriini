@@ -156,6 +156,12 @@ add-on, with an install note and the licence, as the `Loriini_Win`
 artifact on the run's page. [`docs/addon.md`](docs/addon.md#installing-it)
 says where to find it and how to ask for a fresh one.
 
+In a Teamwork project it also reserves what a run writes, as the run writes
+it: Layer Settings for the layer combinations, Pen Sets for the pen set, the
+elements a rerun rebuilds. It never takes a colleague's reservation and never
+releases or sends. `sun-study teamwork status` shows who holds what, and
+`teamwork reserve` / `teamwork release` do it by hand (D247).
+
 [`docs/addon.md`](docs/addon.md) records what was verified, how the two missing
 commands were confirmed missing, and the one convention that is still open.
 
@@ -292,7 +298,7 @@ fallback, so its speed is measured too: about 38k rays/s, roughly 20 seconds for
 
 [`docs/workflow.md`](docs/workflow.md) sets out the end-to-end office workflow — which
 Archicad layers and conventions carry the information, how to set up the IFC translator,
-and where the results land — written against the FUSE Archicad Manual and layer matrix.
+and where the results land — written against an office Archicad manual and layer matrix.
 
 See [`docs/validation.md`](docs/validation.md) for measured residuals,
 [`docs/decisions.md`](docs/decisions.md) for the domain assumptions that change the
@@ -338,10 +344,12 @@ tool, or a deliberately fictional sample building committed on purpose.
 
 Copyright © 2026 Sami Abdulnour <hi@samiabdulnour.com> and Zofia Kosova. All rights reserved.
 
-**Source-available, not open source.** The source may be read by anyone. Fuse Architects
-may use, modify and run it internally, including on the firm's own client projects, at no
-charge. Redistribution outside Fuse, resale, sublicensing and offering it as a service all
-need written permission. See [`LICENSE`](LICENSE) for the terms, which the window also
+**Source-available, not open source.** The source may be read by anyone. Using Loriini needs
+a paid licence: a subscription from [loriini.app](https://loriini.app) on its
+[terms](https://loriini.app/terms.html), a trial key, or a licence agreed in writing. Any
+permission to use it at no charge given before 2027 ends on 31 March 2027; from 1 April 2027
+every practice pays. Redistribution outside the licence holder's practice, resale,
+sublicensing, modifying it and offering it as a service all need written permission. See [`LICENSE`](LICENSE) for the terms, which the window also
 shows in short under the **ⓘ** beside the project picker, with `Read the full licence`
 for the whole text.
 

@@ -174,7 +174,8 @@ class Order:
     """A trial, online, for ``days`` days."""
     days: int = TRIAL_DAYS
     complimentary: bool = False
-    """Online and never lapsing: the first practice's grant (LICENSE clause 1)."""
+    """Online and never lapsing until the vendor dates it: a licence given at no
+    charge. None given before 2027 runs past 31 March 2027 (LICENSE clause 2)."""
 
 
 def term_end(start: dt.date, months: int) -> dt.date:
@@ -260,8 +261,14 @@ def record(ledger: Path, licence: LicenceKey, text: str) -> None:
 # -- the email ------------------------------------------------------------------------
 
 
-def email(licence: LicenceKey, text: str, *, sender: str) -> EmailMessage:
-    """The message the buyer receives: the key, what it covers, how to install it."""
+def email(licence: LicenceKey, text: str, *, sender: str, portal: str = "") -> EmailMessage:
+    """The message the buyer receives: the key, what it covers, how to install it.
+
+    ``portal`` is where a subscriber changes the card or the seats, or cancels:
+    Stripe's own customer portal (D235). It is said to somebody paying for a
+    subscription and to nobody else -- a trial and a licence that never lapses
+    have nothing there to cancel -- and left out when there is none to say.
+    """
     seats = "one person" if licence.seats == 1 else f"{licence.seats} people"
     greeting = f"Hello {licence.holder}," if licence.holder else "Hello,"
     key = "\n".join(f"    {line}" for line in lines(text))
@@ -291,6 +298,17 @@ def email(licence: LicenceKey, text: str, *, sender: str) -> EmailMessage:
             "one runs out; install it the same way, or from the info box (Enter licence\n"
             "key).\n"
         )
+    subscribed = not licence.trial and not (licence.online and licence.expires >= NO_END)
+    manage = (
+        "\n"
+        "To change the card or the number of seats, or to cancel the subscription,\n"
+        "sign in to the customer portal with this email address:\n"
+        "\n"
+        f"    {portal.strip()}\n"
+        "\n"
+        if portal.strip() and subscribed
+        else ""
+    )
     body = (
         f"{greeting}\n"
         "\n"
@@ -308,6 +326,7 @@ def email(licence: LicenceKey, text: str, *, sender: str) -> EmailMessage:
         "    Loriini.exe licence <the key>\n"
         "\n"
         f"{after}"
+        f"{manage}"
         "Keep this email: the key is needed again on a new machine.\n"
         "\n"
         f"{AUTHOR}\n"

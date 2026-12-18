@@ -314,7 +314,7 @@ does not; D121 says so.
 **Asked.** Licensing that sends a licence code to the buyer's email, so
 that Loriini can be used.
 
-**Where it stands.** The term is compiled in -- `EXPIRES`, 1 January 2027,
+**Where it stands.** The term is compiled in -- `EXPIRES`, 1 January 2028,
 in `sun_study.licence` -- and checked at every start; the info box shows
 the terms.
 

@@ -1,6 +1,6 @@
 # Workflow: ADG solar access from an Archicad model
 
-Written for a practice that already follows the FUSE Archicad Manual (QA01) and its
+Written for a practice that already follows an office Archicad manual (QA01) and its
 Layer and Combo Matrix. **Almost nothing here is new convention.** The manual already
 says where apartments live, what shades, and where a solar-access verdict is recorded;
 this document connects those to the tool and names the four gaps that need filling.

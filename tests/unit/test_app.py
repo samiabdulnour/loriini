@@ -686,6 +686,65 @@ def test_a_damaged_area_in_the_settings_file_is_the_two_hours_when_the_window_op
     assert hidden_window.livable.get() == "_M"
 
 
+def everything_queued(hidden_window: Any) -> list[Any]:
+    """Every study the window has, ticked, as the jobs they make."""
+    hidden_window.apply(dict.fromkeys(hidden_window._ticks(), True))
+    hidden_window.apartments.set("06 | Zone.Units")
+    hidden_window.communal.set("06 | Zone.Balcony")
+    hidden_window.site_address.delete(0, "end")
+    hidden_window.site_address.insert(0, "1 Test St, Newtown NSW 2042")
+    return list(hidden_window.jobs())
+
+
+def test_every_job_names_the_port_and_the_project_the_page_was_filled_from(
+    hidden_window: Any,
+) -> None:
+    """The port alone is not the project. An Archicad closed since Refresh
+    hands its port to the next one started, and the run went on into that
+    one -- so each job says which project it is for, and the command reads
+    the name before it changes anything."""
+    jobs = everything_queued(hidden_window)
+
+    assert {job.args[0] for job in jobs} == {
+        "massing",
+        "archicad-run",
+        "shadow-plans",
+        "shadows",
+        "sun-views",
+        "site",
+        "yield",
+        "ifc-export",
+    }
+    for job in jobs:
+        assert flag(job.args, "--port") == ["19723"], job.label
+        assert flag(job.args, "--expect-project") == ["SAMPLE"], job.label
+
+
+def test_a_job_names_the_projects_file_where_archicad_says_where_it_is(
+    hidden_window: Any,
+) -> None:
+    """A name is shared by last month's copy of the job; the path is not."""
+    hidden_window.options = replace(
+        hidden_window.options, project_identity="C:/Jobs/2401/SAMPLE.pln"
+    )
+
+    for job in everything_queued(hidden_window):
+        assert flag(job.args, "--expect-project") == ["C:/Jobs/2401/SAMPLE.pln"], job.label
+
+
+def test_a_project_that_was_not_read_is_not_named_but_its_port_still_is(
+    hidden_window: Any,
+) -> None:
+    """Nothing to hold the run to but the port, which is still held to."""
+    hidden_window.options = replace(hidden_window.options, project="", project_identity="")
+
+    jobs = everything_queued(hidden_window)
+    assert jobs
+    for job in jobs:
+        assert flag(job.args, "--port") == ["19723"], job.label
+        assert "--expect-project" not in job.args, job.label
+
+
 def test_a_neighbouring_layer_is_exported_and_kept_out_of_the_denominator(
     hidden_window: Any,
 ) -> None:
@@ -2136,6 +2195,159 @@ def test_the_chosen_come_back_in_the_projects_order(hidden_window: Any) -> None:
     chooser.destroy()
 
 
+# -- ticking many at once (D243) --------------------------------------------
+
+#: A project that names each apartment after its unit: one name per flat, the
+#: Zone Category the only thing that says which are flats.
+UNITS = ["A212", "A312", "B204", "B1", "B2", "STORE"]
+UNIT_KINDS = {
+    "A212": "GEN GROSS AREA",
+    "A312": "GEN GROSS AREA",
+    "B204": "GEN GROSS AREA",
+    "B1": "Balcony",
+    "B2": "Balcony",
+    "STORE": "",
+}
+
+
+def _units(root: Any, chosen: list[str] | None = None) -> Any:
+    from sun_study.app.window import LayerChooser
+
+    return LayerChooser(
+        root,
+        title="Apartment zones",
+        hint="",
+        available=UNITS,
+        chosen=chosen or [],
+        describe={name: f"{name} — {kind}" for name, kind in UNIT_KINDS.items()},
+        typed=True,
+        groups=UNIT_KINDS,
+    )
+
+
+def test_select_all_ticks_the_whole_list(hidden_window: Any) -> None:
+    chooser = _units(hidden_window.root)
+    assert chooser.select.cget("text") == "Select all"
+
+    chooser._select_shown()
+    chooser._accept()
+
+    assert chooser.result == UNITS
+
+
+def test_select_all_after_a_search_ticks_only_what_it_found(hidden_window: Any) -> None:
+    """The word typed first is how somebody says which. Ticking what it hid
+    would undo the search -- and the button says how many it will take."""
+    chooser = _units(hidden_window.root, chosen=["STORE"])
+    chooser.query.insert(0, "balcony")
+    chooser._repaint()
+    assert chooser.select.cget("text") == "Select the 2 shown"
+
+    chooser._select_shown()
+    chooser._accept()
+
+    assert chooser.result == ["B1", "B2", "STORE"], "the store stays as it was"
+
+
+def test_find_reads_the_category_beside_the_name(hidden_window: Any) -> None:
+    """``A212`` says nothing; ``GEN GROSS AREA`` beside it is what somebody
+    types to find the flats."""
+    chooser = _units(hidden_window.root)
+    chooser.query.insert(0, "gross")
+    chooser._repaint()
+
+    assert list(chooser._boxes) == ["A212", "A312", "B204"]
+    chooser.destroy()
+
+
+def test_find_does_not_match_across_the_words_beside_a_name() -> None:
+    """Run together, "AREA (28 x" holds "a2", and a search for the A2 units
+    brought the two-bedroom type in with them -- seen on the promo sample."""
+    from sun_study.app.window import matching
+
+    read_as = {
+        "A212": "A212 — GEN GROSS AREA (1 x 88 m2)",
+        "2 Bed": "2 Bed — GEN GROSS AREA (28 x 71 m2)",
+    }
+
+    assert matching(list(read_as), "A2", read_as) == ["A212"]
+    assert matching(list(read_as), "gross area", read_as) == ["A212", "2 Bed"]
+    assert matching(list(read_as), "2bed", read_as) == ["2 Bed"], "the name still runs together"
+
+
+def test_a_category_tick_wears_the_style_that_can_show_part(hidden_window: Any) -> None:
+    from sun_study.app import theme
+
+    chooser = _units(hidden_window.root)
+    _state, box = chooser._kinds["GEN GROSS AREA"]
+
+    assert str(box.cget("style")) == theme.PART_TICK
+    chooser.destroy()
+
+
+def test_a_category_is_one_tick_for_all_of_its_names(hidden_window: Any) -> None:
+    chooser = _units(hidden_window.root)
+    assert list(chooser._kinds) == ["GEN GROSS AREA", "Balcony"], "a blank category is no kind"
+
+    flats, _box = chooser._kinds["GEN GROSS AREA"]
+    flats.set(True)
+    chooser._toggle_kind("GEN GROSS AREA")
+    assert chooser._boxes["A312"].get(), "the rows show the tick"
+    chooser._accept()
+
+    assert chooser.result == ["A212", "A312", "B204"]
+
+
+def test_a_category_takes_its_names_whatever_the_search_hides(hidden_window: Any) -> None:
+    chooser = _units(hidden_window.root)
+    chooser.query.insert(0, "A212")
+    chooser._repaint()
+
+    flats, _box = chooser._kinds["GEN GROSS AREA"]
+    flats.set(True)
+    chooser._toggle_kind("GEN GROSS AREA")
+    chooser._accept()
+
+    assert chooser.result == ["A212", "A312", "B204"]
+
+
+def test_a_category_thinned_by_hand_reads_as_part_ticked(hidden_window: Any) -> None:
+    """So it does not look as if all of it were in. And unticking it takes
+    every name of it out, the hand-picked ones too."""
+    chooser = _units(hidden_window.root, chosen=["A212", "B1"])
+    flats, box = chooser._kinds["GEN GROSS AREA"]
+    assert box.instate(["alternate"]) and not flats.get()
+
+    chooser._boxes["A312"].set(True)
+    chooser._toggle("A312")
+    chooser._boxes["B204"].set(True)
+    chooser._toggle("B204")
+    assert flats.get() and not box.instate(["alternate"]), "every flat ticked by hand"
+
+    flats.set(False)
+    chooser._toggle_kind("GEN GROSS AREA")
+    chooser._accept()
+
+    assert chooser.result == ["B1"]
+
+
+def test_names_that_are_each_their_own_category_offer_no_categories(hidden_window: Any) -> None:
+    """A second list saying what the first already says is only clutter."""
+    from sun_study.app.window import LayerChooser
+
+    chooser = LayerChooser(
+        hidden_window.root,
+        title="Apartment zones",
+        hint="",
+        available=["G08", "BY"],
+        chosen=[],
+        groups={"G08": "Apartment", "BY": "Balcony"},
+    )
+
+    assert chooser._kinds == {}
+    chooser.destroy()
+
+
 def test_a_project_that_will_not_answer_is_reported_not_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3171,6 +3383,54 @@ def test_the_balcony_add_opens_the_same_way(hidden_window: Any, recorded: type[_
     assert hidden_window._listed(hidden_window.balcony_names) == ["BY"]
 
 
+def test_the_zone_add_offers_each_names_category(
+    hidden_window: Any, recorded: type[_Recorded]
+) -> None:
+    """So the chooser can take a whole category at a tick (D243)."""
+    hidden_window.options = replace(
+        hidden_window.options,
+        zone_kinds=(
+            probe.ZoneKind(
+                layer="06 | Zone.Units", label="A212", count=1, area_m2=88.0, category="GEN"
+            ),
+            probe.ZoneKind(
+                layer="06 | Zone.Units", label="A312", count=1, area_m2=88.0, category="GEN"
+            ),
+            probe.ZoneKind(layer="06 | Zone.Units", label="BY", count=20, area_m2=11.0),
+        ),
+    )
+    hidden_window.apartments.set("06 | Zone.Units")
+
+    hidden_window._choose_zone_names(
+        hidden_window.apartment_names, hidden_window.apartments, "Apartment zones"
+    )
+
+    assert recorded.opened[0]["groups"] == {"A212": "GEN", "A312": "GEN", "BY": ""}
+
+
+def test_each_level_row_reads_its_name_before_where_it_is(
+    hidden_window: Any, recorded: type[_Recorded]
+) -> None:
+    """The rows read "3 above the ground." with the name gone, so nobody
+    could see which name a tick put on the chip -- filmed on the sample."""
+    hidden_window.yield_commercial_levels._add()
+
+    rows = recorded.opened[0]["describe"]
+    assert rows["Level 03"] == "Level 03 — 3 above the ground"
+    assert rows["B 02"] == "B 02 — 2 below the ground"
+    assert rows["Ground"].startswith("Ground — ")
+    assert all(text.startswith(f"{level} — ") for level, text in rows.items())
+
+
+def test_a_level_is_found_by_its_name_or_by_where_it_is() -> None:
+    from sun_study.app.window import LEVEL_CHOICES, _level_meaning, matching
+
+    rows = {level: _level_meaning(level) for level in LEVEL_CHOICES}
+
+    assert matching(LEVEL_CHOICES, "level 3", rows)[0] == "Level 03"
+    assert matching(LEVEL_CHOICES, "below", rows) == [f"B {n:02d}" for n in range(6, 0, -1)]
+
+
 def test_a_read_that_failed_is_named_rather_than_blamed_on_the_layer(
     hidden_window: Any, recorded: type[_Recorded]
 ) -> None:
@@ -3410,6 +3670,67 @@ def test_every_hour_on_one_drawing_is_asked_for_only_when_ticked(hidden_window: 
     # Red, and not asked (16 November 2026).
     assert not hasattr(hidden_window, "shadow_hours_colour")
     assert "shadow_hours_colour" not in hidden_window.settings()
+
+
+def test_the_shadow_diagrams_scale_is_picked_and_fit_the_sheet_sends_none(
+    hidden_window: Any,
+) -> None:
+    """D229: the diagram's drawings fitted to the sheet unless a scale is
+    picked, which is sent as its denominator and shown on the sheets; the
+    fit took in the survey and the neighbours, and made a Darlinghurst
+    diagram 1:1000 where the office reads 1:500."""
+    box = hidden_window.shadow_scale
+    assert tuple(box.cget("values")) == window.SHADOW_SCALES
+    assert window.SHADOW_SCALES[0] == window.FIT_THE_SHEET and "1:500" in window.SHADOW_SCALES
+    assert box.get() == window.FIT_THE_SHEET
+    assert not str(box.cget("state")) == "normal", "no typing"
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.do_shadows.set(True)
+    (job,) = hidden_window.jobs()
+    assert job.args[0] == "shadow-plans" and "--scale" not in job.args
+
+    box.set("1:500")
+    (job,) = hidden_window.jobs()
+    assert flag(job.args, "--scale") == ["500"]
+    assert {sheet.scale for sheet in hidden_window.planned()} == {"1:500"}
+    assert hidden_window.settings()["shadow_scale"] == "1:500"
+
+
+def test_the_every_hour_drawings_scale_reaches_either_route(hidden_window: Any) -> None:
+    """D229: the every-hour drawing's own scale, to the shadows command as
+    its drawing scale and to the documents' run as the every-hour scale --
+    which, with the diagram unticked, sends no scale for a diagram it does
+    not draw."""
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.do_shadow_hours.set(True)
+    hidden_window.shadow_hours_scale.set("1:750")
+    (job,) = hidden_window.jobs()
+    assert job.args[0] == "shadows"
+    assert flag(job.args, "--drawing-scale") == ["750"]
+    assert {sheet.scale for sheet in hidden_window.planned()} == {"1:750"}
+
+    hidden_window._legend_args = lambda: ["--shadow-scenario", "PROPOSED=Massing"]
+    hidden_window.shadow_scale.set("1:500")
+    (job,) = hidden_window.jobs()
+    assert job.args[0] == "shadow-plans" and "--every-hour-only" in job.args
+    assert flag(job.args, "--every-hour-scale") == ["750"]
+    assert "--scale" not in job.args, "no diagram, no diagram scale"
+    hidden_window.do_shadows.set(True)
+    (job,) = hidden_window.jobs()
+    assert flag(job.args, "--scale") == ["500"]
+    assert flag(job.args, "--every-hour-scale") == ["750"]
+
+    hidden_window.shadow_hours_scale.set(window.FIT_THE_SHEET)
+    (job,) = hidden_window.jobs()
+    assert "--every-hour-scale" not in job.args
+
+
+def test_the_shadow_scales_come_back_from_saved_settings(hidden_window: Any) -> None:
+    hidden_window.apply({"shadow_scale": "1:500", "shadow_hours_scale": "1:750"})
+    assert hidden_window.shadow_scale.get() == "1:500"
+    assert hidden_window.shadow_hours_scale.get() == "1:750"
 
 
 def test_proposed_4_and_5_are_asked_once_the_rows_before_them_are_filled(
@@ -6258,3 +6579,111 @@ def test_from_archicad_27_the_proposed_row_takes_a_design_option(
 
     assert flag(job.args, "--scenario-option") == ["PROPOSED=Option B"]
     assert "--scenario-filter" not in job.args
+
+
+def test_a_studys_switch_is_named_in_the_band(hidden_window: Any) -> None:
+    """A study's switch draws no words -- its name is the label beside it --
+    and the band titled it "—" when the pointer reached it (D244). It is
+    titled with the study's name, as the label beside it reads."""
+    from sun_study.app.window import Tooltip
+
+    assert hidden_window.study_bars
+    for job, tick in hidden_window.study_bars.items():
+        name = hidden_window.study_titles[job].cget("text")
+        assert name and name != "—"
+        assert Tooltip(tick, "what it does")._named() == name, job
+
+
+def test_before_archicad_27_every_hour_is_cast_by_loriini(
+    hidden_window: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D244: Archicad 26 draws a 3D Document only when its layout is opened,
+    so the every-hour drawing read out of the documents could only stop --
+    on the promo sample it did, having left a layer combination behind. The
+    window sends the same legend to Loriini's own cast there instead, and a
+    diagram ticked beside it runs without it."""
+    monkeypatch.setattr(hidden_window, "archicad_version", 26)
+    hidden_window.do_facade.set(False)
+    hidden_window._legend_args = lambda: ["--shadow-scenario", "PROPOSED=Massing"]
+    hidden_window.do_shadows.set(False)
+    hidden_window.do_shadow_hours.set(True)
+    (job,) = hidden_window.jobs()
+    assert job.label == window.SHADOW_HOURS_JOB
+    assert job.args[0] == "shadows"
+    assert "--shadow-all-hours-only" in job.args
+    assert "--shadow-scenario" in job.args, "the same legend says what the design is"
+    assert "--pen-set" not in job.args, "no pen set chosen, none sent"
+    hidden_window.shadow_plan_pen_set.set("00 Black with Coloured Fills")
+    (job,) = hidden_window.jobs()
+    at = job.args.index("--pen-set")
+    assert job.args[at + 1] == "00 Black with Coloured Fills", "its red prints red"
+    hidden_window.do_shadows.set(True)
+    diagram, hours = hidden_window.jobs()
+    assert diagram.args[0] == "shadow-plans"
+    assert not {"--every-hour", "--every-hour-only"} & set(diagram.args)
+    assert hours.args[0] == "shadows"
+
+
+def test_a_dropped_list_shows_its_longest_name_whole(hidden_window: Any) -> None:
+    """D244: Tk drops a combobox's list as wide as the field, and the
+    sample's subsets all read "DESIGN DEVELOPMENT / CONSTRUCTION DC" with
+    what tells them apart cut off. The list is widened to its longest name,
+    and narrows again when the names are short."""
+    from tkinter import ttk
+
+    box = hidden_window.subset
+    long = tuple(
+        f"DESIGN DEVELOPMENT / CONSTRUCTION DOCUMENTATION > {leaf}"
+        for leaf in ("Sections", "Shadow Plans")
+    )
+    hidden_window._fill(box, long, (), guess=False)
+    style = str(box.cget("style"))
+    assert style.startswith("Wide")
+    offset = [int(float(n)) for n in str(ttk.Style(box).lookup(style, "postoffset")).split()]
+    assert offset[:2] == [0, 0] and offset[2] > 0 and offset[3] == 0
+    hidden_window._fill(box, ("A", "B"), (), guess=False)
+    assert not str(box.cget("style")).startswith("Wide"), "short names drop as wide as the field"
+
+
+def test_a_run_that_makes_no_sheet_asks_for_no_master(
+    hidden_window: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D244: with General's master blank, Run asked the IFC export -- a run
+    of spreadsheets and an IFC, "0 sheets" on its own panel -- which master
+    its sheets should go on. A master is asked for only when a sheet is
+    made."""
+    for _name, tick, _where in hidden_window._studies():
+        tick.set(False)
+    hidden_window.master.set("")
+    asked: list[str] = []
+
+    def have_master() -> bool:
+        asked.append("master")
+        return False
+
+    monkeypatch.setattr(hidden_window, "_have_master", have_master)
+    monkeypatch.setattr(hidden_window, "_next", lambda: None)
+    monkeypatch.setattr(hidden_window, "_start_log", lambda _studies: None)
+
+    hidden_window.do_qa.set(True)
+    assert not any(sheet.paper for sheet in hidden_window.planned())
+    hidden_window._start()
+    assert asked == [], "the IFC export makes no sheet"
+
+    hidden_window.do_qa.set(False)
+    hidden_window.do_yield.set(True)
+    assert any(sheet.paper for sheet in hidden_window.planned())
+    hidden_window._start()
+    assert asked == ["master"], "the yield's sheet needs one"
+
+
+def test_a_run_reserves_in_teamwork_unless_the_window_says_otherwise(hidden_window: Any) -> None:
+    """D247. Saved with the rest, and handed to the run in its environment."""
+    assert hidden_window.teamwork_choice() == "reserve"
+    hidden_window.teamwork_mode.set("Only say what is not reserved")
+    assert hidden_window.teamwork_choice() == "check"
+    assert hidden_window.settings()["teamwork"] == "Only say what is not reserved"
+    hidden_window.apply({"teamwork": "Leave Teamwork alone"})
+    assert hidden_window.teamwork_choice() == "off"
+    hidden_window.apply({"teamwork": "Grab everything"})
+    assert hidden_window.teamwork_choice() == "off", "a value the list does not offer is ignored"

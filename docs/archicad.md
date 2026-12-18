@@ -138,7 +138,7 @@ table (`Documentation/HTML/APIDevKit/APIHTMLLibrary/Level2/Error_Codes.html`):
 | `-2130313104` | `APIERR_BADVALUE` | The passed autotext value is not valid |
 | `-2130312913` | `APIERR_LOCKEDLAY` | The referenced layer is locked |
 | `-2130312912` | `APIERR_HIDDENLAY` | The referenced layer is hidden |
-| `-2130312910` | `APIERR_NOTMINE` | The database item is not in the user's workspace |
+| `-2130312910` | `APIERR_NOTMINE` | The database item is not in the user's workspace -- in Teamwork, not reserved (see [Teamwork](#teamwork-what-a-run-reserves-and-what-it-never-does)) |
 | `-2130312909` | `APIERR_NOACCESSRIGHT` | Can't access / create / modify / delete an item in a teamwork server |
 | `-2130312908` | `APIERR_BADPROPERTY` | The property for the passed element or attribute is not available |
 | `-2130312907` | `APIERR_BADCLASSIFICATION` | Can't set the classification for the passed element or attribute |
@@ -520,6 +520,37 @@ everybody sees.
 and re-reads to pick up the new identifiers. It deliberately does **not** widen the
 availability of properties that already exist — that would silently overwrite a
 definition a colleague may have edited.
+
+### Teamwork: what a run reserves, and what it never does
+
+In a Teamwork (BIMcloud) project Archicad writes only to what the user has reserved, and
+answers anything else with `APIERR_NOTMINE` (-2130312910). Tapir reserves elements and
+nothing more, so the add-on carries three commands of its own (D247,
+`archicad-addon/Src/TeamworkCommands.cpp`), on Archicad's `ACAPI_Teamwork_*` calls --
+`ACAPI_TeamworkControl_*` on 26, the same calls under the older prefix:
+
+| Command | What it does |
+|---|---|
+| `GetTeamworkStatus` | Teamwork or not, online or not; each object set, element or other lockable as `free`, `mine`, `others` (with their names), `offline` or `unknown`; whether this user's role may edit it; who holds the Hotlink management |
+| `ReserveTeamwork` | Reserves object sets by identifier (`LayerSettingsDialog`, `PenTables`, ...), elements, any lockable by guid, the Hotlink management; reports what somebody else holds without taking it; no dialog |
+| `ReleaseTeamwork` | Gives it back. Releasing an object set sends its changes to the server |
+
+Every run goes through `teamwork.Guard`, installed on the connection: before the first
+command that writes an object set (`CreateLayerCombinations`, `CreatePenTables`,
+`CreateSurfaces`, `CreatePropertyDefinitions`, `RenameAttributes` of that kind, ...) the
+set is reserved, once a run; before a command that changes or deletes elements
+(`DeleteElements`, `SetDetailsOfElements`, `SetPropertyValuesOfElements`, ...) those
+elements are. A colleague's reservation is never taken: from the window the person is
+asked whether to try again once they release it, and on the command line it is said
+with their name. Nothing is ever released or sent by a run. `SUN_STUDY_TEAMWORK=check`
+only says what is not reserved; `=off` leaves Teamwork alone. A solo project costs one
+`GetTeamworkStatus`.
+
+**What cannot be reserved from an add-on:** views in the View Map and layouts in the
+Layout Book. Archicad's API has no call for navigator items. A run's own views and
+layouts are the maker's anyway; rebuilding one a colleague made needs it reserved by
+hand. `teamwork status --id GUID` asks Archicad about any guid as a lockable, which is
+how this can be checked on a real project.
 
 ---
 

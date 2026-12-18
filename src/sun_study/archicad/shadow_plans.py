@@ -403,6 +403,7 @@ def make_shadow_plans(
             )
             if not identifier:
                 raise ArchicadError(f"CreateDocumentFrom3D for {plan.stamp} answered {response!r}")
+            _note_made_whole(response, said)
         except ArchicadError as error:
             refused = refused or error
             said.append(f"{LEFT_OUT}{name}: {error}")
@@ -455,6 +456,18 @@ def make_shadow_plans(
     ], said
 
 
+#: Said once when the add-on had a document show the whole model (D248).
+MADE_WHOLE = (
+    "the 3D window was showing a marquee, a selection or 3D Cutting Planes, which a "
+    "document copies; every document was set to show the whole model instead"
+)
+
+
+def _note_made_whole(answer: Any, said: list[str]) -> None:
+    if isinstance(answer, dict) and answer.get("madeWhole") and MADE_WHOLE not in said:
+        said.append(MADE_WHOLE)
+
+
 def _reset(
     connection: ArchicadConnection,
     source: ModelSource,
@@ -486,6 +499,7 @@ def _reset(
         asked["effects3D"] = fresh
     try:
         answer = connection.run_loriini("SetDocumentFrom3D", asked)
+        _note_made_whole(answer, said)
     except CommandFailedError as error:
         if "not have the registered" not in str(error):
             raise

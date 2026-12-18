@@ -29,9 +29,27 @@ from typing import Annotated, Any, NoReturn
 import numpy as np
 import numpy.typing as npt
 import typer
+from typer._click.core import ParameterSource
+from typer._click.globals import get_current_context
 
-from sun_study import AUTHOR, PRODUCT, STOP_FILE_VAR, __version__, asking, licence
-from sun_study.archicad import context_model, existing, future_context, naming, shadow_flat
+from sun_study import (
+    AUTHOR,
+    PRODUCT,
+    STOP_FILE_VAR,
+    __version__,
+    asking,
+    licence,
+    utf8_for_the_window,
+)
+from sun_study.archicad import (
+    context_model,
+    existing,
+    future_context,
+    naming,
+    plan_sheet,
+    shadow_flat,
+    teamwork,
+)
 from sun_study.archicad import layout as sheet_layout
 from sun_study.archicad import site_analysis as site_drawing
 from sun_study.archicad.area_sheet import draw_area_sheet
@@ -46,6 +64,8 @@ from sun_study.archicad.connection import (
     HttpTransport,
     activate,
     find_instances,
+    is_project,
+    project_identity,
     where_archicad_actually_is,
 )
 from sun_study.archicad.cos_schedule import (
@@ -115,7 +135,11 @@ from sun_study.archicad.plan_sheet import (
     fitted_scale,
     legend_pen_set,
     nearest_pen,
+    overlap,
+    pen_table_index,
     plan_window,
+    reach_window,
+    ring_window,
 )
 from sun_study.archicad.read import (
     ArchicadZone,
@@ -528,6 +552,46 @@ def list_rulesets() -> None:
         typer.echo("")
 
 
+@app.command("self-check", hidden=True)
+def self_check() -> None:
+    """Do, offline, what the packaged program can only fail at when it is done.
+
+    PyInstaller's scan sees what the code imports by name, not what a library
+    imports for itself when it is asked something: ifcopenshell looks up a
+    derived attribute in `ifcopenshell.express.rules.IFC4` only once an
+    entity is asked for one it does not have, and the build trimmed that
+    corner out, so Loriini's own IFC died on the sample's first space (D244)
+    while every test passed against the whole package. This writes and opens
+    a one-space IFC the way the IFC export does, and the build's check runs
+    it on the folder it is about to hand over (archicad-addon.yml).
+    """
+    from sun_study.archicad.qa_export import QaZone, Storeys
+    from sun_study.archicad.qa_ifc import check_ifc, write_qa_ifc
+
+    zone = QaZone(
+        guid="self-check",
+        name="Self check",
+        number="01",
+        storey_index=0,
+        storey="Ground",
+        layer="Zones",
+        area_m2=16.0,
+        outline=((0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)),
+    )
+    with tempfile.TemporaryDirectory(prefix="loriini-self-check-") as folder:
+        path = write_qa_ifc(
+            Path(folder) / "self-check.ifc",
+            project="self-check",
+            storeys=Storeys(names={0: "Ground"}, levels={0: 0.0}),
+            spaces=[(zone, "QA_UNIT", {"Unit No": "01"})],
+        )
+        report = check_ifc(path, ["QA_UNIT"], "QA_UNIT", ["Unit No"])
+    if report.spaces != 1 or report.with_groups.get("QA_UNIT") != 1:
+        typer.secho(f"IFC: wrote one space, read back {report.lines()}", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo("IFC: wrote and read back a space in its storey, with its group")
+
+
 @app.command()
 def run(
     ifc: Annotated[Path, typer.Argument(help="IFC file exported from Archicad.")],
@@ -783,6 +847,8 @@ def report_layout(
     name: str,
     master: str | None = None,
     zoom: tuple[float, float, float, float] | None = None,
+    subset: str = "",
+    layout_after: str = AT_END,
 ) -> None:
     """Put the drawn storeys on a sheet, and say what happened.
 
@@ -790,6 +856,10 @@ def report_layout(
     sheet that could not be made is a worse reason to fail the run than to
     finish it with a note -- the numbers and the diagram are the deliverable,
     the layout is a convenience on top.
+
+    Filed under ``subset`` like the run's other sheets. It was the one sheet
+    of a solar analysis left at the book root, numbered 0, with its own
+    statistics sheet filed and numbered beside the rest (D242).
     """
     try:
         placed = layout_results(
@@ -820,6 +890,13 @@ def report_layout(
             fg=typer.colors.YELLOW,
         )
     finally:
+        if subset:
+            try:
+                typer.echo(
+                    file_under_subset(connection, [name], subset, after=layout_after).describe()
+                )
+            except ArchicadError as error:
+                typer.secho(f"  {error}", fg=typer.colors.YELLOW, err=True)
         # Finishing a sheet means standing in it, and a Layout has no Zones.
         # Whatever runs next reads the database that is current, so leaving
         # one in front makes the project look empty of apartments: the first
@@ -4328,6 +4405,7 @@ def massing(
         ),
     ] = None,
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -4651,6 +4729,44 @@ def massing(
 # everything short of Archicad actually answering.
 
 
+#: The project a run is for, on every command that takes a port. Nothing reads
+#: it from the command's own arguments: ``_connect`` asks the command being
+#: run, so each of them is held to it without having to remember to pass it.
+ExpectProject = Annotated[
+    str | None,
+    typer.Option(
+        "--expect-project",
+        help=(
+            "The project this run is for, by its path or its name ('Untitled' for one "
+            "never saved). The run stops before changing anything if the Archicad it "
+            "reaches has another project open. The window sends it; left out, nothing "
+            "is checked."
+        ),
+    ),
+]
+
+
+def _asked_for() -> tuple[bool, str]:
+    """Whether this run named its port, and the project it said it is for.
+
+    Asked of the command being run rather than handed down by each of the
+    sixteen that connect, because a run reaches ``_connect`` by several roads
+    -- an export, a storey lookup, the drawing -- and one that forgot to pass
+    either on would be the one that drew in the wrong project. Called outside
+    a command, as a test calls it, nothing was named and nothing is expected.
+
+    The command being run is Click's to say, and Typer carries its own copy
+    of Click with no door of its own onto this: hence the two imports from
+    ``typer._click``. ``test_right_project`` runs the real commands through
+    it, so a Typer that moves it fails there and not in somebody's project.
+    """
+    context = get_current_context(silent=True)
+    if context is None:
+        return False, ""
+    named = context.get_parameter_source("port") not in (None, ParameterSource.DEFAULT)
+    return named, str(context.params.get("expect_project") or "").strip()
+
+
 #: What a shadow-plans run left out -- an hour, a row -- gathered from the
 #: notes its documents were made with, to be listed at its end (D224).
 _left_out: list[str] = []
@@ -4710,12 +4826,58 @@ _settled_prefixes: set[str] = set()
 
 
 def _connect(
-    port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
+    port: int,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    *,
+    switch_database: bool = True,
+    before_settling: Callable[[ArchicadConnection], None] | None = None,
 ) -> ArchicadConnection:
-    """A connection to Archicad, with the run's earlier output settled (D223)."""
+    """A connection to Archicad, with the run's earlier output settled (D223).
+
+    ``before_settling`` is asked of the connection first: a run that this
+    Archicad cannot make stops there, before it asks about -- or renames --
+    what an earlier run left (D244).
+    """
     connection = _open_connection(port, timeout, switch_database=switch_database)
+    if before_settling is not None:
+        before_settling(connection)
     _settle_existing(connection)
     return connection
+
+
+def _pen_set_refused(why: str) -> str:
+    """Why the stack's pen set was not made, in the run's words (D247)."""
+    if str(teamwork.NOTMINE) in why or "not reserved" in why.casefold():
+        return (
+            "the pen set could not be written: Pen Sets are not reserved by you in Teamwork "
+            "(reserve them, or let the run: SUN_STUDY_TEAMWORK=reserve)"
+        )
+    if not why or "not supported" in why.casefold() or "not registered" in why.casefold():
+        return "this Archicad cannot make a pen set"
+    return f"Archicad refused the pen set ({why})"
+
+
+def _every_hour_is_drawable(connection: ArchicadConnection) -> None:
+    """Stop an every-hour-only run that this Archicad cannot make, having made
+    nothing (D244).
+
+    The drawing is read out of the 3D Documents, which before Archicad 27
+    draw nothing until their layout is opened (D240). The run used to find
+    that out halfway: after it had asked about the earlier output and made
+    its ground's layer combination, which it then left in the project.
+    """
+    version = connection.archicad_version
+    if shadow_flat.documents_readable(version):
+        return
+    typer.secho(
+        f"  the every-hour drawing is read out of the documents, which Archicad {version} "
+        f"does not draw until their layout is opened: it needs Archicad "
+        f"{shadow_flat.DOCUMENTS_READ_FROM} or later, or the `shadows` command, which casts "
+        "the shadow itself. Nothing was made.",
+        fg=typer.colors.RED,
+        err=True,
+    )
+    raise typer.Exit(code=2)
 
 
 def _settle_existing(connection: ArchicadConnection) -> None:
@@ -4774,6 +4936,15 @@ def _settle_existing(connection: ArchicadConnection) -> None:
         raise typer.Exit(code=asking.CANCELLED_EXIT)
     if mode == "rename-old":
         target = _other_prefix(prefix, typed, old)
+        if target != old and any(existing.carries(name, target) for name in found.names):
+            # Renamed onto names already in use, the earlier set would be
+            # mixed into another one (D238): the proposed name is free.
+            typer.secho(
+                f"  '{target} ...' is in the project already, and the earlier output "
+                f"would be mixed into it; using {old!r}",
+                fg=typer.colors.YELLOW,
+            )
+            target = old
         done = existing.rename_aside(connection, found, target)
         typer.echo(f"  set the earlier output aside: {done.done} of {total} renamed '{target} ...'")
         if done.failed:
@@ -4816,26 +4987,64 @@ def _other_prefix(prefix: str, typed: str, proposed: str) -> str:
 
 
 def _open_connection(
-    port: int, timeout: float = DEFAULT_TIMEOUT_SECONDS, *, switch_database: bool = True
+    port: int,
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,
+    *,
+    switch_database: bool = True,
+    guard: bool = True,
 ) -> ArchicadConnection:
+    """The Archicad this run is for, or no run.
+
+    A port somebody named is that Archicad and no other: the window names the
+    one it read at Refresh, and if that Archicad has since closed, the one
+    still running is a different project -- the run used to go on into it,
+    change its layers and sheets, and save it. Only a run given no port at all
+    falls through to the one Archicad that is running. Either way, a run told
+    which project it is for goes no further than reading that project's name.
+    """
+    named, expected = _asked_for()
     connection = ArchicadConnection(HttpTransport(port=port, timeout_seconds=timeout))
     try:
         connection.require_tapir()
     except ArchicadNotRunningError as error:
+        if named:
+            typer.secho(
+                f"Nothing is answering on port {port}: the Archicad this run was started "
+                "for is no longer there. The run has stopped, and no other Archicad was "
+                "touched. Press Refresh to find the Archicad that is open now, then run "
+                "again.",
+                fg=typer.colors.RED,
+                err=True,
+            )
+            # Which are running, but not "re-run with --port": the one still
+            # open is another project, and pointing this run at it is the
+            # mistake being stopped. With none running, the transport's own
+            # advice stands -- at a terminal the port may simply be mistyped,
+            # or the JSON interface switched off.
+            others = "; ".join(one.describe() for one in find_instances() if one.port != port)
+            typer.secho(
+                f"Still running, and not touched: {others}." if others else str(error),
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            raise typer.Exit(code=2) from error
         # Only here, and only once. The port scan is real network I/O, so it
         # belongs on the path that has already decided to tell a human --
         # not inside the transport, where every failed call would pay for it.
         found = _the_only_archicad(port, timeout)
-        if found is not None:
-            return found
-        typer.secho(str(error), fg=typer.colors.RED, err=True)
-        elsewhere = where_archicad_actually_is(port)
-        if elsewhere:
-            typer.secho(elsewhere, fg=typer.colors.YELLOW, err=True)
-        raise typer.Exit(code=2) from error
+        if found is None:
+            typer.secho(str(error), fg=typer.colors.RED, err=True)
+            elsewhere = where_archicad_actually_is(port)
+            if elsewhere:
+                typer.secho(elsewhere, fg=typer.colors.YELLOW, err=True)
+            raise typer.Exit(code=2) from error
+        port, connection = found
     except ArchicadError as error:
         typer.secho(str(error), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2) from error
+
+    if expected:
+        _stop_unless_it_is(expected, connection, port)
 
     # Every read below is scoped to the current database, so a worksheet left
     # in front by the last run makes the project look empty of Zones.
@@ -4844,6 +5053,8 @@ def _open_connection(
     # the window where it is, and with the two apart Archicad refuses to read
     # its 3D projection at all (APIERR_BADDATABASE) -- so a command that needs
     # the projection asks for a floor plan in front instead of moving under it.
+    if guard:
+        _guard_teamwork(connection)
     if not switch_database:
         return connection
     try:
@@ -4859,10 +5070,119 @@ def _open_connection(
     return connection
 
 
+def _stop_unless_it_is(expected: str, connection: ArchicadConnection, port: int) -> None:
+    """Stop the run unless the project open on this port is the one it is for.
+
+    Before the first thing that changes anything: this is one read, and the
+    next step of every command moves the current database or switches layers.
+    A project that cannot be named is not known to be the right one, so that
+    stops the run too.
+    """
+    try:
+        info = connection.run_tapir("GetProjectInfo", {}) or {}
+    except ArchicadError as error:
+        typer.secho(
+            f"Could not read which project is open on port {port}, so this run, started "
+            f"for {expected}, has stopped without changing anything there. ({error})",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2) from error
+    if not isinstance(info, dict):
+        info = {}
+    if is_project(expected, info):
+        return
+    now = project_identity(info)
+    typer.secho(
+        f"This run was started for {expected}, but the Archicad on port {port} "
+        + (f"now has {now} open" if now else "has no project open")
+        + ". The run has stopped without changing anything there. Press Refresh, "
+        "check the project is the one you mean, then run again.",
+        fg=typer.colors.RED,
+        err=True,
+    )
+    raise typer.Exit(code=2)
+
+
+#: The run's Teamwork guard, once a connection has one: what it reserved and
+#: could not is said at the end of the run (D247).
+_teamwork_guards: list[teamwork.Guard] = []
+
+
+def _say_teamwork(text: str, warning: bool) -> None:
+    if warning:
+        typer.secho(text, fg=typer.colors.YELLOW)
+    else:
+        typer.echo(text)
+
+
+def _guard_teamwork(connection: ArchicadConnection) -> None:
+    """Have what the run writes reserved in Teamwork before it is written
+    (D247), and say first what somebody else holds that a run usually needs.
+
+    ``teamwork.MODE_VAR`` says how: ``reserve`` by default, ``check``, or
+    ``off``. A solo project costs one question, asked once.
+    """
+    mode = teamwork.mode_from_environment()
+    if mode == "off":
+        return
+    guard = teamwork.Guard(mode=mode, report=_say_teamwork).install(connection)
+    _teamwork_guards.append(guard)
+    try:
+        found = teamwork.status(connection, list(teamwork.RUN_SETS))
+    except teamwork.AddOnTooOldError:
+        guard.state = "unavailable"
+        return
+    except ArchicadError:
+        return
+    if not found.teamwork:
+        guard.state = "solo"
+        return
+    guard.state = "teamwork"
+    if not found.online:
+        _say_teamwork(
+            "  Teamwork: the server is not answering, so nothing can be reserved; what this run "
+            "writes lands only on what you have reserved already",
+            True,
+        )
+    for lock in found.sets:
+        if lock.status == "others":
+            _say_teamwork(
+                f"  Teamwork: {lock.describe()}; what this run writes there will be refused "
+                "until they release it",
+                True,
+            )
+        elif lock.status == "free" and not lock.can_modify:
+            _say_teamwork(f"  Teamwork: {lock.describe()}", True)
+
+
+def _teamwork_line(connection: ArchicadConnection) -> str:
+    """One line on the project's Teamwork state, for ``archicad-info``."""
+    try:
+        found = teamwork.status(connection, list(teamwork.RUN_SETS))
+    except teamwork.AddOnTooOldError:
+        return "unknown (the installed add-on predates the Teamwork commands)"
+    except ArchicadError as error:
+        return f"unknown ({error})"
+    if not found.teamwork:
+        return "not a Teamwork project"
+    online = "online" if found.online else "the server is NOT answering"
+    return "; ".join([f"yes, {online}", *(lock.describe() for lock in found.sets)])
+
+
+def _teamwork_summary() -> None:
+    for guard in _teamwork_guards:
+        for line in guard.summary():
+            typer.secho(line, fg=typer.colors.YELLOW if "refused" in line else None)
+
+
 def _the_only_archicad(
     tried: int, timeout: float = DEFAULT_TIMEOUT_SECONDS
-) -> ArchicadConnection | None:
+) -> tuple[int, ArchicadConnection] | None:
     """Fall through to the one running Archicad, when there is exactly one.
+
+    For a run that named no port. One that named its port is never brought
+    here: see ``_connect``.
 
     Archicad hands each instance its own port, so the default is right only
     for whichever started first. Making a person look the number up and pass
@@ -4888,7 +5208,7 @@ def _the_only_archicad(
         connection.require_tapir()
     except ArchicadError:
         return None
-    return connection
+    return only.port, connection
 
 
 def _warn_if_zone_layers_hidden(
@@ -4950,6 +5270,7 @@ def locate(
         typer.Argument(help='The site, e.g. "59 Great Buckingham St, Redfern NSW 2016". NSW only.'),
     ],
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -5046,6 +5367,7 @@ def archicad_ports() -> None:
 @app.command("archicad-info")
 def archicad_info(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5082,6 +5404,7 @@ def archicad_info(
     banner()
     connection = _connect(port, timeout)
     typer.echo(describe_connection(connection))
+    typer.echo(f"  teamwork: {_teamwork_line(connection)}")
 
     try:
         found = read_zones(connection)
@@ -5122,7 +5445,7 @@ def _report_zone_layers(connection: ArchicadConnection, found: Sequence[Archicad
     """How many zones sit on each layer, most populated first.
 
     This is what tells a person what to pass to ``--apartment-zone-layer``,
-    and it is the only cheap way to catch the duplication trap. A FUSE-manual
+    and it is the only cheap way to catch the duplication trap. An office-manual
     project carries the apartments on ``06 | Zone.SEPP 65`` and a *duplicate*
     set on ``06 | Zone.Units``; it also carries GFA, NLA and storage zones on
     ``10 | Calc.*``. Counting them side by side shows at a glance which layers
@@ -5247,6 +5570,7 @@ def _report_zone_names(found: Sequence[ArchicadZone], *, limit: int) -> None:
 @app.command("init-properties")
 def init_properties_command(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5328,6 +5652,7 @@ def init_properties_command(
 @app.command("archicad-rooms")
 def archicad_rooms(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5473,6 +5798,7 @@ def _report_living_rooms(match: RoomMatch, living: Sequence[str], labels: Sequen
 @app.command("archicad-objects")
 def archicad_objects(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5670,6 +5996,7 @@ def _looks_numeric(value: str) -> bool:
 @app.command("archicad-report")
 def archicad_report(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5809,6 +6136,7 @@ def _report_rooms_section(connection: ArchicadConnection) -> None:
 @app.command("archicad-probe")
 def archicad_probe(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -5947,6 +6275,7 @@ def _run_probe(connection: ArchicadConnection, group_id: str, items: list[str]) 
 @app.command("archicad-selftest")
 def archicad_selftest(
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -6182,6 +6511,7 @@ def archicad_run(
         str, typer.Option("--timezone", "-z", help="IANA timezone, e.g. Australia/Sydney.")
     ],
     port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float,
         typer.Option(
@@ -6959,6 +7289,8 @@ def archicad_run(
                         name=sheet_name,
                         master=master_layout,
                         zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
+                        subset=adg_subset or "",
+                        layout_after=layout_after,
                     )
 
         # Only with sheets: on the sheet is the only place that route draws,
@@ -7299,6 +7631,7 @@ def _published(folder: Path, wanted: str) -> Path:
 @app.command("shadows")
 def shadows(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -7522,6 +7855,14 @@ def shadows(
         ),
     ] = None,
     master_layout: Annotated[str | None, typer.Option("--master-layout")] = None,
+    pen_set: Annotated[
+        str | None,
+        typer.Option(
+            "--pen-set",
+            help="The pen set the sheets' views pin and their drawings print in, by name. "
+            "Left out, the model's active one.",
+        ),
+    ] = None,
     shadow_subset: Annotated[
         str | None,
         typer.Option(
@@ -7636,6 +7977,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=False,
@@ -7673,6 +8015,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=False,
@@ -7764,6 +8107,7 @@ def shadows(
             sheets=sheets,
             drawing_scale=drawing_scale,
             master_layout=master_layout,
+            pen_set=pen_set,
             shadow_subset=shadow_subset,
             layout_after=layout_after,
             check_georeferencing=True,
@@ -7793,6 +8137,7 @@ def _shadow_report(
     edge_tolerance: float,
     drawing_scale: float | None,
     master_layout: str | None,
+    pen_set: str | None = None,
     shadow_subset: str | None,
     layout_after: str = AT_END,
     check_georeferencing: bool,
@@ -8049,6 +8394,7 @@ def _shadow_report(
             all_hours=outlined,
             only_all_hours=only_all_hours and outlined is not None,
             all_hours_colour=all_hours_colour,
+            pen_set=pen_set,
         )
         typer.echo("")
         typer.echo(drawn.describe())
@@ -8067,6 +8413,7 @@ def _shadow_report(
                 only_all_hours=only_all_hours and outlined is not None,
                 all_hours_extents=dict(drawn.all_hours_extents),
                 all_hours_scale=drawing_scale,
+                pen_set=pen_set,
             )
             typer.echo("")
             typer.echo(built.describe())
@@ -8139,6 +8486,7 @@ def _out_of_memory(doing: str, error: MemoryError) -> NoReturn:
 @app.command("sun-eyes", hidden=True)
 def sun_eye_views(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -8283,6 +8631,32 @@ def sun_eye_views(
             raise typer.Exit(code=2) from error
     else:
         hours = list(range(rules.assessment.start_time.hour, rules.assessment.end_time.hour + 1))
+
+    # What the sheets centre each cell on: the site, read now, while the
+    # plan the person left in front still is -- Tapir's lists of polylines
+    # and fills answer only for the window in front, and the views below
+    # bring the 3D window forward. Without it a cell is centred on the
+    # project origin, which on a georeferenced site is somewhere else (D241).
+    centre: tuple[float, float, float] | None = None
+    if layout:
+        try:
+            boundary = context_model.boundary_layer(connection, "auto")
+            site = ring_window(boundary_rings(connection, boundary) if boundary else [])
+        except ArchicadError as error:
+            typer.secho(f"  the site outline was not read: {error}", fg=typer.colors.YELLOW)
+            site = None
+        if site is not None:
+            centre = ((site.x_min + site.x_max) / 2.0, (site.y_min + site.y_max) / 2.0, 0.0)
+            typer.echo(
+                f"  each cell centred on the site, at ({centre[0]:.0f}, {centre[1]:.0f}) "
+                f"from {boundary!r}"
+            )
+        else:
+            typer.secho(
+                "  no site outline found, so each cell is centred on the project origin; "
+                "a site modelled far from it may fall outside its cell",
+                fg=typer.colors.YELLOW,
+            )
 
     # Before any view is made, because a saved 3D view keeps the storey
     # filter it was made under (D98).
@@ -8450,6 +8824,7 @@ def sun_eye_views(
             sheets=sheets,
             master_layout=master_layout,
             title_block_mm=title_block_mm,
+            centre=centre,
         )
     except ArchicadError as error:
         typer.secho(
@@ -8488,6 +8863,7 @@ def sun_eye_views(
 @app.command("shadow-plans")
 def shadow_plan_documents(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -8717,6 +9093,22 @@ def shadow_plan_documents(
             ),
         ),
     ] = None,
+    row_colour: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--row-colour",
+            help=(
+                "LABEL=COLOUR: the colour one legend row is drawn in, as #rrggbb or "
+                "R,G,B, instead of the legend's -- an existing row in dark grey, a "
+                "compared one in orange. The row's shadow pen is the pen nearest it in "
+                "the documents' pen set, and its swatch on the legend is that colour. "
+                "The label is a --shadow-source or --shadow-scenario row's, or "
+                "EXISTING and Proposed 1, 2... with --existing and --proposed; a pen "
+                "given with --existing-pen or --proposed-pen wins. Repeat per row "
+                "(D246)."
+            ),
+        ),
+    ] = None,
     every_hour: Annotated[
         bool,
         typer.Option(
@@ -8747,6 +9139,16 @@ def shadow_plan_documents(
             "--every-hour-storey", help="The storey whose plan the every-hour drawing is on."
         ),
     ] = 0,
+    every_hour_scale: Annotated[
+        float | None,
+        typer.Option(
+            "--every-hour-scale",
+            help=(
+                "The every-hour drawing's scale, e.g. 500 for 1:500. Left out, the largest "
+                "standard scale its shadows fit the sheet at."
+            ),
+        ),
+    ] = None,
     flat: Annotated[
         bool,
         typer.Option(
@@ -8789,6 +9191,21 @@ def shadow_plan_documents(
             ),
         ),
     ] = False,
+    onto_design: Annotated[
+        bool,
+        typer.Option(
+            "--onto-design/--under-design",
+            help=(
+                "With --flat and the design kept live (--live): where what stands throws "
+                "its shadow across the design's site. --onto-design, the default, draws "
+                "it on the design's roofs, where it falls with the design built, and keeps "
+                "every row drawn as fills off the rest of the design, which shows its own "
+                "shadow live; --under-design draws each row as its documents saw it, on "
+                "the ground under the design, over its roofs. Reads the design's documents "
+                "and one more of the design with no ground, for its footprint (D246)."
+            ),
+        ),
+    ] = True,
     scale: Annotated[
         float | None,
         typer.Option(
@@ -8925,7 +9342,12 @@ def shadow_plan_documents(
     if not moments:
         typer.secho("No instants to draw.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
-    connection = _connect(port, timeout, switch_database=False)
+    connection = _connect(
+        port,
+        timeout,
+        switch_database=False,
+        before_settling=_every_hour_is_drawable if every_hour_only and legend else None,
+    )
 
     # A floor plan in front, as for the sun views: documents are made from
     # the 3D window's state, and the database must not be moved under it.
@@ -9074,13 +9496,18 @@ def shadow_plan_documents(
             flat=flat,
             live=kept,
             outline_falls=outline_falls,
+            onto_design=onto_design,
             filters=_row_filters(scenario_filter or [], legend),
             options=_row_filters(
                 scenario_option or [], legend, flag="--scenario-option", what="COMBINATION"
             ),
             hatches=_row_filters(scenario_fill or [], legend, flag="--scenario-fill", what="FILL"),
+            colours=_row_colours(row_colour or [], legend),
             every_hour=shadow_flat.EveryHour(
-                only=every_hour_only, colour=every_hour_colour, storey=every_hour_storey
+                only=every_hour_only,
+                colour=every_hour_colour,
+                storey=every_hour_storey,
+                scale=every_hour_scale,
             )
             if every_hour or every_hour_only
             else None,
@@ -9236,13 +9663,17 @@ def _legend_rows(
 
 
 def _legend_pens(
-    legend: Sequence[LegendRow], given: Mapping[str, int], pens: Sequence[Pen]
+    legend: Sequence[LegendRow],
+    given: Mapping[str, int],
+    pens: Sequence[Pen],
+    colours: Mapping[str, tuple[int, int, int]] | None = None,
 ) -> dict[str, tuple[int, tuple[int, int, int], tuple[int, int, int] | None]]:
     """A solid pen per legend row, by label: ``(pen, legend colour, the pen's
     own colour in the table, or None when unknown)``.
 
     The ones given win; the rest are the nearest pens in ``pens`` to the
     row's colour, one to a row, as the shadow diagram's rows are matched: a
+    row given a colour (``--row-colour``, D246) takes that one, a
     row the legend knows by name -- EXISTING, FUTURE, PROPOSED, PROPOSED 2,
     PROPOSED 3 or an older name such as TOD, in its short words or its sheet
     words -- takes the legend's colour, and
@@ -9250,6 +9681,7 @@ def _legend_pens(
     scenario -- past the three blues, the last scenario keeps the strongest
     and the others take the legend's lilac and in-between blue (D220).
     """
+    given_colours = colours or {}
     seen = {BASELINE: 0, SCENARIO: 0}
     scenarios = sum(1 for row in legend if row.role == SCENARIO)
     wanted: list[BandStyle] = []
@@ -9266,7 +9698,7 @@ def _legend_pens(
                 row.label.upper(),
                 float("inf"),
                 fill_pen=FIRST_SHADOW_PEN + index,
-                rgb=legend_colour(row.label) or by_place,
+                rgb=given_colours.get(row.label) or legend_colour(row.label) or by_place,
             )
         )
     matched, _ = match_pens(wanted, pens)
@@ -9361,16 +9793,19 @@ def _plan_fit(
     title_block_mm: float,
     scale: float | None,
     layout: bool,
+    reach_layers: Sequence[str] = (),
+    site: PlanWindow | None = None,
 ) -> tuple[float, PlanWindow | None, str | None]:
     """The scale the plans are drawn at, the window of the plan each drawing
     centres in its cell, and the master the sheets go on (D143).
 
     The master is settled here, before anything is made, since its page is
-    what a cell is cut from; the window is everything the combinations show;
-    and with no ``--scale`` the scale is the largest standard one the window
-    fits a cell at. A window or a page that cannot be read leaves the scale
-    at 1:1000 and the drawings around the model's origin, as before, and the
-    run says so.
+    what a cell is cut from; the window is everything the combinations show,
+    or with ``reach_layers`` -- the proposal's -- the part of it the
+    proposal's shadow reaches, with the ``site`` taken in (D240); and with no
+    ``--scale`` the scale is the largest standard one the window fits a cell
+    at. A window or a page that cannot be read leaves the scale at 1:1000 and
+    the drawings around the model's origin, as before, and the run says so.
     """
     master = None
     if layout:
@@ -9391,6 +9826,27 @@ def _plan_fit(
             f"  the plans show {window.width:.0f} x {window.height:.0f} m, centred at "
             f"({cx:.0f}, {cy:.0f}) in the project"
         )
+    if window is not None and reach_layers:
+        altitudes = [plan.altitude_deg for plan in plans]
+        reached = reach_window(connection, reach_layers, altitudes, also=site)
+        focus = overlap(window, reached.window) if reached is not None else None
+        if reached is None or focus is None:
+            typer.secho(
+                "  the proposal's layers hold nothing in the plans, so the drawings hold "
+                "everything the plans show",
+                fg=typer.colors.YELLOW,
+            )
+        else:
+            window = focus
+            cx, cy = window.centre
+            typer.echo(
+                f"  drawn: the proposal, {reached.held.width:.0f} x {reached.held.height:.0f} m "
+                f"and {reached.height_m:.0f} m tall, and its longest shadow, "
+                f"{reached.reach_m:.0f} m at {min(altitudes):.1f} degrees, round it"
+                + (" with the site" if site is not None else "")
+                + f": {window.width:.0f} x {window.height:.0f} m, centred at "
+                f"({cx:.0f}, {cy:.0f})"
+            )
     name = master.name if master is not None else master_layout
     if scale is not None:
         return scale, window, name
@@ -9445,6 +9901,8 @@ def _stacked_shadow_plans(
     options: Mapping[str, str] | None = None,
     outline_falls: bool = False,
     live: Sequence[str] = (),
+    colours: Mapping[str, tuple[int, int, int]] | None = None,
+    onto_design: bool = True,
 ) -> None:
     """The stacked mode of ``shadow-plans``: every legend row in one drawing.
 
@@ -9464,6 +9922,30 @@ def _stacked_shadow_plans(
     if flat and legend and all(row.label.casefold() in kept_live for row in legend):
         typer.echo("  every row is kept live, so the documents are stacked and nothing is filled")
         flat = False
+    # Before Archicad 27 a Drawing of a 3D Document can be drawn only when
+    # its layout is opened, and nothing a run can ask redraws it (UpdateDrawings
+    # is 27's): on the promo sample every EXISTING hour read 0 pieces and the
+    # sheet had no neighbours' shadow at all (D240). On Darlinghurst, the
+    # same Archicad 26 read thousands of pieces an hour (9 Dec 2026), so the
+    # version alone does not say. The run reads, and keeps every row live
+    # only if nothing at all was read (D246).
+    version = connection.archicad_version
+    unreadable = not shadow_flat.documents_readable(version)
+    if flat and unreadable:
+        typer.echo(
+            f"  Archicad {version} draws a document's drawing only when its layout is opened "
+            "on some projects: the shadows are read, and if nothing reads, every row is kept "
+            "live, the documents stacked"
+        )
+    if every_hour is not None and unreadable:
+        typer.secho(
+            f"  the every-hour drawing is read out of the documents, which Archicad {version} "
+            "does not draw until their layout is opened. Not drawn.",
+            fg=typer.colors.YELLOW,
+        )
+        if every_hour.only:
+            raise typer.Exit(code=2)
+        every_hour = None
     typer.echo("  shadow pens for the legend:")
     source_guid, source_name = _pen_source(connection, settings.pen_set)
     try:
@@ -9474,7 +9956,7 @@ def _stacked_shadow_plans(
             fg=typer.colors.YELLOW,
         )
         table = ()
-    chosen = _legend_pens(legend, given_pens, table)
+    chosen = _legend_pens(legend, given_pens, table, colours)
     pens = {label: pen for label, (pen, _, _) in chosen.items()}
     # The stack's own pen set: the source's pens with each matched row's pen
     # set to the legend's colour, so the drawings print in the legend's
@@ -9482,6 +9964,17 @@ def _stacked_shadow_plans(
     exact = {pen: asked for label, (pen, asked, _) in chosen.items() if label not in given_pens}
     pen_set_name = naming.named(SET_WORD)
     pen_index = legend_pen_set(connection, pen_set_name, source_guid, exact) if exact else None
+    # Where no pen set could be made (before Archicad 27), the pens are the
+    # source table's own, and a drawing on a layout prints in the layout's
+    # pen set unless it is given one (D244): '01 Black and White' on the
+    # sample, where the master's pen set is not the model's. So the drawings
+    # are pinned to the table the pens were matched in (D246).
+    print_index = pen_index
+    if print_index is None and source_guid:
+        try:
+            print_index = pen_table_index(connection, source_guid)
+        except ArchicadError:
+            print_index = None
     swatches: dict[str, tuple[int, int, int]] = {}
     for label, (pen, asked, own) in chosen.items():
         # Drawn flat, a row is a fill in the legend's own colour, whatever
@@ -9499,8 +9992,8 @@ def _stacked_shadow_plans(
         )
     elif exact:
         typer.secho(
-            f"  this Archicad cannot make a pen set (CreatePenTables needs Archicad 27), so "
-            f"the drawings print in {source_name!r}'s own colours, the nearest it has",
+            f"  {_pen_set_refused(plan_sheet.last_pen_set_refusal)}, so the drawings print in "
+            f"{source_name!r}'s own colours, the nearest it has",
             fg=typer.colors.YELLOW,
         )
     combos: dict[str, str] = {}
@@ -9555,6 +10048,13 @@ def _stacked_shadow_plans(
         # is still made, for the window and the documents' settings, and no
         # other row's.
         members = [member for member in members if member.label == designed]
+    # The site outline first, while the plan the person left in front still
+    # is: Tapir's lists of polylines and fills answer for the window in front,
+    # and the outline is part of what the drawings frame (D240).
+    boundary = context_model.boundary_layer(connection, "auto") if layout else None
+    rings: list[list[tuple[float, float]]] = (
+        boundary_rings(connection, boundary) if boundary else []
+    )
     fitted, window, master_layout = _plan_fit(
         connection,
         plans,
@@ -9564,6 +10064,8 @@ def _stacked_shadow_plans(
         title_block_mm=title_block_mm + LEGEND_COLUMN_MM,
         scale=scale,
         layout=layout,
+        reach_layers=[layer for row in legend if row.role == SCENARIO for layer in row.layers],
+        site=ring_window(rings),
     )
     settings = replace(settings, scale=fitted)
     typer.echo(
@@ -9592,12 +10094,8 @@ def _stacked_shadow_plans(
             )
     typer.echo(clock.said("made the documents"))
 
-    rings: list[list[tuple[float, float]]] = []
     outline_pen: int | None = None
     if layout:
-        boundary = context_model.boundary_layer(connection, "auto")
-        if boundary:
-            rings = boundary_rings(connection, boundary)
         if rings:
             try:
                 outline_pen = nearest_pen(pen_table(connection, layout=True), BOUNDARY_RGB)
@@ -9627,36 +10125,47 @@ def _stacked_shadow_plans(
             fg=typer.colors.YELLOW,
         )
     if (only_hours or (layout and flat)) and window is not None:
-        _flat_shadow_plans(
-            connection,
-            plans,
-            stack=stack,
-            legend=legend,
-            pens=pens,
-            swatches=swatches,
-            settings=settings,
-            base=base,
-            also_show=also_show,
-            window=window,
-            scale=fitted,
-            sheets=sheets,
-            master_layout=master_layout,
-            subset=subset,
-            layout_after=layout_after,
-            title_block_mm=title_block_mm,
-            rings=rings,
-            outline_pen=outline_pen,
-            clock=clock,
-            filters=filters or {},
-            hatches=hatches or {},
-            every_hour=every_hour,
-            options=options,
-            outline_falls=outline_falls,
-            live=() if only_hours else live,
-            pen_table_index=pen_index,
-        )
-        typer.echo(f"  timing: the whole run took {duration_text(clock.total)}")
-        return
+        try:
+            _flat_shadow_plans(
+                connection,
+                plans,
+                stack=stack,
+                legend=legend,
+                pens=pens,
+                swatches=swatches,
+                settings=settings,
+                base=base,
+                also_show=also_show,
+                window=window,
+                scale=fitted,
+                sheets=sheets,
+                master_layout=master_layout,
+                subset=subset,
+                layout_after=layout_after,
+                title_block_mm=title_block_mm,
+                rings=rings,
+                outline_pen=outline_pen,
+                clock=clock,
+                filters=filters or {},
+                hatches=hatches or {},
+                every_hour=every_hour,
+                options=options,
+                outline_falls=outline_falls,
+                live=() if only_hours else live,
+                pen_table_index=print_index,
+                stack_if_unread=unreadable,
+                onto_design=onto_design,
+            )
+        except _NothingReadError:
+            typer.secho(
+                f"  every document read as empty: Archicad {version} has not drawn them, "
+                "which it does only when their layout is opened. Every row is kept live, "
+                "the documents stacked on the sheets",
+                fg=typer.colors.YELLOW,
+            )
+        else:
+            typer.echo(f"  timing: the whole run took {duration_text(clock.total)}")
+            return
     if every_hour is not None and window is not None:
         # The documents stay stacked on their sheets, and the every-hour
         # drawing is read out of the designed row's own beside them.
@@ -9695,7 +10204,7 @@ def _stacked_shadow_plans(
                 master_layout=master_layout,
                 title_block_mm=title_block_mm,
                 window=window,
-                pen_table_index=pen_index,
+                pen_table_index=print_index,
                 legend=[(_legend_words(row.label), swatches[row.label]) for row in legend],
                 rings=rings,
                 outline_pen=outline_pen,
@@ -9836,6 +10345,21 @@ def _row_filters(
     return found
 
 
+class _NothingReadError(Exception):
+    """Every document of the flat route read as empty: before Archicad 27 a
+    document's drawing is drawn only once its layout is opened, on some
+    projects, and the run keeps the rows live instead (D246)."""
+
+
+def _row_colours(
+    given: Sequence[str], legend: Sequence[LegendRow]
+) -> dict[str, tuple[int, int, int]]:
+    """``--row-colour`` as the colour each legend row is drawn in, by the
+    row's own spelling of its label (D246)."""
+    named = _row_filters(given, legend, flag="--row-colour", what="COLOUR")
+    return {label: parse_colour(text) for label, text in named.items()}
+
+
 def _every_hour_from_documents(
     connection: ArchicadConnection,
     plans: Sequence[ShadowPlan],
@@ -9848,6 +10372,7 @@ def _every_hour_from_documents(
     layout_after: str = AT_END,
     sheets: str,
     clock: Stopwatch,
+    pen_set: str | None = None,
 ) -> None:
     """The every-hour drawing from the documents: the designed row's own
     shadow at every hour, Archicad's, as dotted fills on the floor plan with
@@ -9867,6 +10392,7 @@ def _every_hour_from_documents(
         all_hours=designed,
         only_all_hours=True,
         all_hours_colour=every_hour.colour,
+        pen_set=pen_set,
     )
     # The report's table is by source, and this series has none: the
     # design's own area an hour is said instead.
@@ -9886,6 +10412,8 @@ def _every_hour_from_documents(
         all_hours=True,
         only_all_hours=True,
         all_hours_extents=dict(drawn.all_hours_extents),
+        all_hours_scale=every_hour.scale,
+        pen_set=pen_set,
     )
     typer.echo(built.describe())
     typer.echo(clock.said(f"drew every hour of {designed} on the floor plan"))
@@ -9919,6 +10447,8 @@ def _flat_shadow_plans(
     outline_falls: bool = False,
     live: Sequence[str] = (),
     pen_table_index: int | None = None,
+    stack_if_unread: bool = False,
+    onto_design: bool = False,
 ) -> None:
     """The flat mode of the stacked shadow plans (``archicad.shadow_flat``).
 
@@ -9987,10 +10517,24 @@ def _flat_shadow_plans(
     )
     # A row drawn as fills is outlined by its shadow alone; a live row is
     # not, but the every-hour drawing is still read out of the design alone.
+    # What stands is cast onto a live design's roofs, not the ground under
+    # it, which needs the design's own shadow alone and its footprint (D246).
+    dead_sources = [
+        row.label for row in legend if row.role == BASELINE and row.label.casefold() not in on_sheet
+    ]
+    receiving = bool(
+        onto_design
+        and not only_hours
+        and designed
+        and designed.casefold() in on_sheet
+        and dead_sources
+    )
     outlined = [
         row
         for row in scenarios
-        if row in filled or (every_hour is not None and row.label == designed)
+        if row in filled
+        or (every_hour is not None and row.label == designed)
+        or (receiving and row.label == designed)
     ]
     try:
         for row in scenarios[-1:] if only_hours else outlined:
@@ -10029,9 +10573,9 @@ def _flat_shadow_plans(
             )
             _note_made(notes)
             alone[row.label] = tuple(made)
+            why = "its dashed outline" if row in filled else "its shadow on its own roofs"
             typer.echo(
-                f"  {row.label}: {len(made)} documents of it alone, on {combination!r}, for "
-                f"its dashed outline"
+                f"  {row.label}: {len(made)} documents of it alone, on {combination!r}, for {why}"
             )
         if only_hours and every_hour is not None:
             mended, looked, _note = mend_document_filters(connection)
@@ -10067,6 +10611,7 @@ def _flat_shadow_plans(
                 layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
+                pen_set=settings.pen_set,
             )
             return
         # The linework: what stands and the last row that might be built,
@@ -10095,6 +10640,26 @@ def _flat_shadow_plans(
             typer.echo(
                 "  a document of what stands with no ground under it, to tell a roof from a "
                 "street: the outlines follow the shadow where it falls"
+            )
+        design_ground: MadePlan | None = None
+        footprint_label = f"{designed} {shadow_flat.ROOFS_LABEL}"
+        if receiving:
+            design_row = next(row for row in scenarios if row.label == designed)
+            design_ground = shadow_flat.make_roofs_document(
+                connection,
+                plans[0],
+                settings=replace(
+                    settings,
+                    renovation_filter_guid=filters.get(designed) or settings.renovation_filter_guid,
+                    design_option_guid=(options or {}).get(designed) or settings.design_option_guid,
+                ),
+                standing=design_row.layers,
+                base=base,
+                label=footprint_label,
+            )
+            typer.echo(
+                f"  a document of {designed} with no ground under it, for its footprint: "
+                f"{', '.join(dead_sources)} cast onto its roofs, not the ground under it"
             )
         mended, looked, _note = mend_document_filters(connection)
         if mended:
@@ -10143,13 +10708,19 @@ def _flat_shadow_plans(
         # A live design is not read, but the every-hour drawing is read out
         # of its documents alone.
         read_too: list[shadow_flat.FlatRow] = []
-        if every_hour is not None and designed.casefold() in on_sheet and designed in alone:
+        if (
+            (every_hour is not None or receiving)
+            and designed.casefold() in on_sheet
+            and designed in alone
+        ):
             read_too.append(
                 shadow_flat.FlatRow(
                     label=designed,
                     rgb=swatches[designed],
                     shadow_pen=pens[designed],
-                    documents=(),
+                    # With what stands cast onto it, the design's own
+                    # documents are read as well: the shadow on its roofs.
+                    documents=tuple(dict(stack.piles)[designed]) if receiving else (),
                     alone=alone[designed],
                 )
             )
@@ -10162,6 +10733,41 @@ def _flat_shadow_plans(
             master_layout=master_layout,
             say=typer.echo,
         )
+        if stack_if_unread and whole and all(shape.is_empty for shape in whole.values()):
+            raise _NothingReadError
+        if receiving and design_ground is not None:
+            footprint = shadow_flat.read_roofs(
+                connection,
+                design_ground,
+                scale=scale,
+                window=window,
+                master_layout=master_layout,
+                say=typer.echo,
+                label=footprint_label,
+            )
+            whole, on_roofs = shadow_flat.onto_design(
+                whole,
+                own,
+                design=designed,
+                footprint=footprint,
+                receives=dead_sources[0],
+                cut=[row.label for row in rows],
+                hours=[plan.when for plan in plans],
+            )
+            if footprint.is_empty or footprint.area < shadow_flat.LEAST_M2:
+                typer.secho(
+                    f"  {designed}'s document with no ground drew nothing, so its footprint is "
+                    "not known: the rows are drawn as their documents saw them",
+                    fg=typer.colors.YELLOW,
+                )
+            else:
+                typer.echo(
+                    f"  {designed} stands on {footprint.area:,.0f} m2: the fills are kept off "
+                    f"it, and {dead_sources[0]} given what falls on its roofs, "
+                    + ", ".join(
+                        f"{when:%H:%M} {area:,.0f} m2" for when, area in sorted(on_roofs.items())
+                    )
+                )
         roofs = (
             shadow_flat.read_roofs(
                 connection,
@@ -10217,6 +10823,7 @@ def _flat_shadow_plans(
                 layout_after=layout_after,
                 sheets=sheets,
                 clock=clock,
+                pen_set=settings.pen_set,
             )
         placed, removed, notes = shadow_flat.make_flat_sheets(
             connection,
@@ -10281,13 +10888,48 @@ def _site_rings_of(
     )
 
 
+def _documents_root() -> Path:
+    """The person's Documents, or their home folder where there is none."""
+    documents = Path.home() / "Documents"
+    return documents if documents.is_dir() else Path.home()
+
+
 def _site_out_dir(address: str, out: Path | None) -> Path:
     """Where a run keeps what it fetched: under Documents, by address, unless told."""
     if out is not None:
         return out
-    documents = Path.home() / "Documents"
-    root = documents if documents.is_dir() else Path.home()
-    return root / "Loriini" / "site-analysis" / site_pipeline.slug(address)
+    return _documents_root() / "Loriini" / "site-analysis" / site_pipeline.slug(address)
+
+
+def _qa_out_dir(project: str, out: Path | None) -> Path:
+    """Where the QA files go: under Documents, by project, unless told (D244).
+
+    Not the working directory, which it was. A run the window starts from
+    Archicad's menu works in Archicad's own folder under Program Files, where
+    nobody may write, and the sample's export died making its folder there,
+    after it had written its values into the model.
+    """
+    if out is not None:
+        return out.expanduser().resolve()
+    return _documents_root() / "Loriini" / "QA" / (site_pipeline.slug(project) or "project")
+
+
+def _writable_folder(folder: Path, *, what: str, already: str = "") -> None:
+    """Make the folder, or stop the run saying where it could not write and
+    what to do -- rather than a traceback, at the end of a run that may have
+    done half its work. ``already`` says what that half was."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        typer.secho(
+            f"could not write {what} to {folder}: {error.strerror or error}. "
+            + (f"{already} " if already else "")
+            + "Name a folder that can be written to -- --out, or the tables folder "
+            "in General -- and run again.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from error
 
 
 def _say_which_worksheets_are_missing(
@@ -10342,6 +10984,7 @@ def site_analysis(
         typer.Argument(help='The site, e.g. "26-30 Campsie St, Campsie NSW 2194". NSW only.'),
     ] = None,
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -10546,9 +11189,9 @@ def site_analysis(
         typer.Option(
             "--theme",
             help=(
-                "The context sheet's house style: flamingo (paper and four tints), kingfisher "
-                "(the masterplan palette), heron (the office sheet over a grey aerial) or canary "
-                "(heron in the ePlanning zone colours): site-analyst.com's four."
+                "The context sheet's house style: flamingo (paper and four tints), kingfisher (the "
+                "masterplan palette in colour), heron (the office sheet over a grey aerial) or "
+                "canary (heron in the ePlanning zone colours): site-analyst.com's four."
             ),
         ),
     ] = site_theme.DEFAULT_THEME,
@@ -10557,9 +11200,10 @@ def site_analysis(
         typer.Option(
             "--site-theme",
             help=(
-                "The site sheet's house style: heron (grey aerial, crown suns), kingfisher "
-                "(paper, crescent sun paths), flamingo (paper, the office's drawn marks), "
-                "or canary (the classic sheet, one climate circle): site-analyst.com's four."
+                "The site sheet's house style: heron (black and one colour over a grey aerial, "
+                "crown suns), kingfisher (paper, sun paths in dots), flamingo (paper, the office's "
+                "drawn marks), or canary (the classic sheet, one climate circle): "
+                "site-analyst.com's four."
             ),
         ),
     ] = site_theme.DEFAULT_SITE_THEME,
@@ -11151,6 +11795,7 @@ def _slabs(count: int) -> str:
 @app.command("area-yield", hidden=True)
 def area_yield(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -11842,6 +12487,7 @@ def area_yield(
 @app.command("ifc-export")
 def ifc_export(
     port: Annotated[int, typer.Option("--port", help="Which Archicad to talk to.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
     timeout: Annotated[
         float, typer.Option("--timeout", help="Seconds to wait for one Archicad command.")
     ] = DEFAULT_TIMEOUT_SECONDS,
@@ -11980,12 +12626,16 @@ def ifc_export(
         typer.secho("--unit-no is name or number.", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
 
-    connection = _connect(port, timeout)
+    # Not ``_connect``: the export makes nothing under the layer prefix -- its
+    # groups are QA_ and its output is files -- so it has no business asking
+    # what to do with a solar study's sheets. From the window it asked, and
+    # its "Keep them, renamed" would have renamed the whole study (D244).
+    connection = _open_connection(port, timeout)
     try:
         ensure_model_database(connection)
         project = project_name(connection.run_tapir("GetProjectInfo", {}) or {}) or "Project"
         stem = (name or project.replace(" ", "_").split("_")[0] or "Project").strip()
-        folder = (out or Path.cwd() / "QA").expanduser().resolve()
+        folder = _qa_out_dir(project, out)
         storeys = qa.read_storeys(connection)
         within = storeys.between(from_storey, to_storey)
         every = read_zones(connection)
@@ -12222,7 +12872,11 @@ def ifc_export(
         totals = qa.summary(rows, area_zones, spaces, first_nine=set(order[:9]))
         today = dt.date.today()
         source = f"{project}, read from the model on {today:%d %B %Y} by Loriini"
-        folder.mkdir(parents=True, exist_ok=True)
+        _writable_folder(
+            folder,
+            what="the QA tables and the IFC",
+            already="The values are in the model." if fill else "",
+        )
         if xlsx:
             for path in (
                 qa_workbook.write_units(folder, rows),
@@ -12384,6 +13038,166 @@ def option_from_layer(text: str) -> tuple[str, str]:
     return tail or layer, layer
 
 
+TEAMWORK_ACTIONS = ("status", "reserve", "release", "send", "receive")
+
+
+@app.command("teamwork")
+def teamwork_command(
+    action: Annotated[
+        str,
+        typer.Argument(
+            help=(
+                "status: who holds what. reserve: take what is named (Layer Settings and Pen "
+                "Sets when nothing is). release: give it back, which sends its changes. send, "
+                "receive: Archicad's Send and Receive."
+            )
+        ),
+    ] = "status",
+    object_sets: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--set",
+            help=(
+                "An object set, again for more: layers, pens, fills, lines, surfaces, "
+                "materials, composites, profiles, zones, properties, project-info, location, "
+                "preferences, favorites, overrides, mep, mvo, markup -- or Archicad's own "
+                "identifier, such as LayerSettingsDialog. 'all' for every one."
+            ),
+        ),
+    ] = None,
+    ids: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--id",
+            help=(
+                "Any other lockable by its guid, again for more -- a view's or layout's "
+                "navigator item, say: what Archicad answers for it is reported."
+            ),
+        ),
+    ] = None,
+    elements: Annotated[
+        list[str] | None,
+        typer.Option("--element", help="An element by its guid, again for more."),
+    ] = None,
+    hotlinks: Annotated[
+        bool, typer.Option("--hotlinks", help="Hotlink management too (reserve, release).")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Answer as JSON.")] = False,
+    port: Annotated[int, typer.Option("--port", help="Archicad's JSON API port.")] = DEFAULT_PORT,
+    expect_project: ExpectProject = None,
+    timeout: Annotated[
+        float, typer.Option("--timeout", help="Seconds to wait for Archicad.")
+    ] = DEFAULT_TIMEOUT_SECONDS,
+) -> None:
+    """Teamwork reservations, as Loriini sees them and takes them (D247).
+
+    Every study reserves what it writes on its own, as it writes it -- Layer
+    Settings for its layer combinations, Pen Sets for its pen set, the
+    elements it rebuilds -- and never takes what somebody else holds, never
+    releases and never sends. This is the same by hand: to see who holds
+    what before a run, to reserve ahead of one, and to give it all back
+    after. SUN_STUDY_TEAMWORK=check makes a run only say what is not
+    reserved; =off leaves Teamwork alone.
+    """
+    action = action.strip().casefold()
+    if action not in TEAMWORK_ACTIONS:
+        typer.secho(
+            f"No Teamwork action {action!r}: one of {', '.join(TEAMWORK_ACTIONS)}.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    try:
+        names = _teamwork_sets(object_sets or [])
+    except ValueError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
+    connection = _open_connection(port, timeout, switch_database=False, guard=False)
+    try:
+        if action == "status":
+            found = teamwork.status(
+                connection, names or None, ids=ids or [], elements=elements or []
+            )
+            _show_teamwork_status(found, as_json=as_json)
+            return
+        if action in ("send", "receive"):
+            connection.run_tapir("TeamworkSend" if action == "send" else "TeamworkReceive")
+            typer.echo(
+                "  sent your changes" if action == "send" else "  received the others' changes"
+            )
+            return
+        if action == "reserve" and not (names or ids or elements or hotlinks):
+            names = list(teamwork.RUN_SETS)
+        act = teamwork.reserve if action == "reserve" else teamwork.release
+        done = act(connection, names, ids=ids or [], elements=elements or [], hotlinks=hotlinks)
+    except teamwork.AddOnTooOldError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
+    except ArchicadError as error:
+        typer.secho(str(error), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from error
+    _show_teamwork_done(done, as_json=as_json)
+    if any(not one.ok for one in done.outcomes()) or (done.elements and done.elements.conflicts):
+        raise typer.Exit(code=1)
+
+
+def _teamwork_sets(given: Sequence[str]) -> list[str]:
+    """Archicad's identifiers for the sets named; every one for ``all``."""
+    names: list[str] = []
+    for text in given:
+        for one in text.split(","):
+            if not one.strip():
+                continue
+            if one.strip().casefold() == "all":
+                names.extend(teamwork.OBJECT_SETS)
+                continue
+            names.append(teamwork.object_set(one))
+    return list(dict.fromkeys(names))
+
+
+def _show_teamwork_status(found: teamwork.Status, *, as_json: bool) -> None:
+    if as_json:
+        typer.echo(json.dumps(dataclasses.asdict(found), indent=2))
+        return
+    if not found.teamwork:
+        typer.echo("  not a Teamwork project: nothing to reserve")
+        return
+    typer.echo(f"  Teamwork project, server {'online' if found.online else 'NOT answering'}")
+    for lock in found.sets:
+        if lock.status in ("unknown", "none"):
+            continue
+        colour = typer.colors.YELLOW if lock.status == "others" else None
+        typer.secho(f"    {lock.describe()}", fg=colour)
+    for lock in found.ids:
+        held = f" by {', '.join(str(h) for h in lock.holders)}" if lock.holders else ""
+        typer.echo(f"    {lock.name}: {lock.status}{held}")
+    for element in found.elements:
+        if not element.exists:
+            typer.echo(f"    {element.guid}: no such element")
+            continue
+        who = element.owner or (element.holders[0] if element.holders else None)
+        typer.echo(f"    {element.guid}: {element.status}" + (f", {who}" if who else ""))
+    if found.hotlink_owner is not None:
+        typer.echo(f"    Hotlink management: reserved by {found.hotlink_owner}")
+
+
+def _show_teamwork_done(done: teamwork.Done, *, as_json: bool) -> None:
+    if as_json:
+        typer.echo(json.dumps(dataclasses.asdict(done), indent=2))
+        return
+    if not done.teamwork:
+        typer.echo("  not a Teamwork project: nothing to reserve")
+        return
+    for outcome in done.outcomes():
+        typer.secho(f"    {outcome.describe()}", fg=None if outcome.ok else typer.colors.YELLOW)
+    if done.elements is not None:
+        line = f"    elements: {done.elements.done} of {done.elements.asked}"
+        if done.elements.conflicts:
+            who = ", ".join(str(h) for h in done.elements.holders())
+            line += f"; {len(done.elements.conflicts)} reserved by {who}"
+        typer.echo(line)
+
+
 @app.command("licence", hidden=True)
 @app.command("license", hidden=True)
 def licence_command(
@@ -12504,6 +13318,8 @@ def main() -> None:
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:  # pragma: no branch - always present on 3.11+
             reconfigure(errors="replace")
+    # And in the window's encoding when the window started it.
+    utf8_for_the_window()
 
     # A master layout nobody named is asked for, where there is somebody to
     # ask. The window runs this with no terminal and asks before it starts;
@@ -12525,7 +13341,10 @@ def main() -> None:
         raise SystemExit(5) from unlicensed
 
     listen_for_stop()
-    app()
+    try:
+        app()
+    finally:
+        _teamwork_summary()
 
 
 if __name__ == "__main__":
