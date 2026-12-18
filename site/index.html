@@ -209,18 +209,25 @@
       tree(out, -w - .25, -d - .25, .2); tree(out, w + .25, -d - .1, .18);
       return out;
     },
-    // A three-storey walk-up of the 1960s: red brick, two wings either side
-    // of a glazed stair, small balconies, a pitched roof in terracotta tiles.
-    walkup: function (o) {
-      var out = [], s = 3, d = rand(.3, .34), w = rand(.95, 1.05), k, j;
-      // one long block of red brick, the stair a glazed slot in its middle
-      out.push(box(0, s * F / 2, 0, w, s * F / 2, d, 'brick'));
-      out.push(box(0, s * F / 2 + .02, -d - .004, .06, s * F / 2, .006, 'glass'));
-      for (k = 0; k < s; k++) for (j = 0; j < 4; j++) if (j % 2 === k % 2 || k === 0) balcony(out, -w + w / 4 * (2 * j + 1), k * F + (k ? 0 : .02), -d, w / 4 * .55, .035, 'frame');
-      // a low roof of terracotta tiles over the whole, its eaves wide
-      gable(out, 0, s * F, 0, w + .03, d + .05, 'tile', .3);
-      for (k = 0; k < 5; k++) out.push(box(-1 + k * .5, .03, -d - .32, .18, .03, .03, 'green'));
-      tree(out, -w - .3, -d - .2, .24); tree(out, w + .3, .05, .2);
+    // A row of new townhouses, as Sydney's low-rise housing code builds
+    // them: three storeys each, a garden and a glazed ground floor, the
+    // upper floors cantilevered by turns over it, deep window hoods, flat
+    // roofs with terraces and pergolas.
+    townhouses: function (o) {
+      var out = [], n = 4, hw = rand(.23, .26), d = rand(.4, .44), k;
+      for (k = 0; k < n; k++) {
+        var x = (k - (n - 1) / 2) * hw * 2, push = k % 2 ? .08 : 0, m = k % 2 ? 'white' : pick(['brick', 'frame', 'wall']);
+        out.push(box(x, F / 2, .03, hw - .012, F / 2, d - .03, 'glass'));
+        out.push(box(x, F + F, -push / 2, hw - .006, F, d + push / 2, m));
+        out.push(box(x, F * 1.5, -d - push - .014, hw * .7, F * .32, .014, 'frame'));        // a window hood
+        slab(out, x, F, -push / 2, hw - .004, d + push / 2);
+        out.push(box(x, 3 * F + .015, -push / 2, hw - .006, .015, d + push / 2, 'slab'));
+        out.push(box(x, 3 * F + .045, -d - push / 2 + .02, hw - .01, .02, .004, 'glass'));  // the roof terrace's rail
+        if (k % 2 === 0) out.push(box(x + hw * .3, 3 * F + .1, d * .3, hw * .45, .006, d * .4, 'frame'));   // a pergola
+        out.push(box(x, .025, -d - .3, hw - .03, .025, .006, 'white'));
+        out.push(box(x - hw * .5, .03, -d - .18, .06, .03, .05, 'green'));
+      }
+      tree(out, -n * hw - .3, -d - .1, .22); tree(out, n * hw + .25, .05, .18);
       return out;
     },
     // A row of terraces, as in Paddington: two storeys, a verandah below and
@@ -246,7 +253,7 @@
   };
   function building() {
     var o = { render: pick(['white', 'wall', 'slab']), blade: pick(['brick', 'frame', 'wall']), top: pick(['slab', 'green']) };
-    var kinds = ['adg', 'podium', 'walkup', 'terraces'];
+    var kinds = ['adg', 'podium', 'townhouses', 'terraces'];
     // the trees well inside the lawn only: one on its edge floats in the white
     var out = KINDS[pick(kinds)](o).filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
     // the walls of a storey or more take windows
