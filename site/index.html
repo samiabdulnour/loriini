@@ -733,15 +733,6 @@
       if ((mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2 || mark[k] !== mark[k + 1] || mark[k] !== mark[k + W]) &&
           (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) && (mark[k] || mark[k + 1] || mark[k + W])) px[k] = INK;
     }
-    // the sun, a round disc of yellow pixels paler at its heart: smaller
-    // under the pointer, inside its cloud of sparks
-    if (!eye) {
-      var R = (held ? 2.5 : SUN_R()) * 4 / PXL, sx = Math.round(sun.x), sy = Math.round(sun.y), rr;
-      for (y = Math.floor(sy - R); y <= sy + R; y++) for (x = Math.floor(sx - R); x <= sx + R; x++) {
-        rr = Math.hypot(x - sx, y - sy);
-        if (rr <= R && x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = rr < R * .45 ? SPARK[3] : rr < R * .8 ? SPARK[0] : SPARK[2];
-      }
-    }
     for (j = 0; j < SPARKS.length; j++) {
       var p = SPARKS[j], sz = p.life > .25 ? 2 : 1;
       for (y = p.y; y < p.y + sz; y++) for (x = p.x; x < p.x + sz; x++) if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = p.c;
@@ -752,14 +743,16 @@
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
-  function SUN_R() { return 4.5; }
   function spark(p) {
     if (still) return;
-    // round: an angle and a distance, thicker near the middle; the idle
-    // sun's in a ring just outside its disc
-    var a = rand(0, 2 * Math.PI), r = (p.sunny ? SUN_R() + rand(1, 6) : Math.sqrt(Math.random()) * 9) * 4 / PXL;
-    SPARKS.push({ x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r), life: p.sunny ? rand(.3, .9) : rand(.15, .45), c: pick(p.sunny ? SUNNY : SPARK) });
-    if (SPARKS.length > 220) SPARKS.shift();
+    // The sun is only sparkles, never a disc: most of them thick in a
+    // round heart, the rest out along eight rays that turn slowly, so it
+    // reads as a star flickering. The pointer's is the same, smaller.
+    var size = (p.sunny ? 7 : 4.5) * 4 / PXL, a, r;
+    if (Math.random() < .6) { a = rand(0, 2 * Math.PI); r = Math.random() * size * .9; }
+    else { a = ri(0, 7) * Math.PI / 4 + performance.now() / 2600 + rand(-.05, .05); r = size * rand(.7, 2); }
+    SPARKS.push({ x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r), life: rand(.1, .36), c: pick(SPARK) });
+    if (SPARKS.length > 420) SPARKS.shift();
   }
   canvas.addEventListener('pointerdown', function (e) {
     down = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId };
@@ -800,7 +793,7 @@
       if (clock !== shownClock) { shownClock = clock; var b = readout && readout.querySelector('.clock b'); if (b) b.textContent = clock; }
     }
     if (!still) {
-      if (!eye && now - lastGlint > (held ? 40 : 110)) { lastGlint = now; for (var g = 0; g < (held ? 9 : 4); g++) spark(held ? { x: sun.x, y: sun.y } : { x: sun.x, y: sun.y, sunny: true }); }
+      if (!eye && now - lastGlint > 40) { lastGlint = now; for (var g = 0; g < (held ? 14 : 26); g++) spark(held ? { x: sun.x, y: sun.y } : { x: sun.x, y: sun.y, sunny: true }); }
       if (move(now, dt)) dirty = true;
       if (!down && !eye) { spin += dt * .05; dirty = true; }
       if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 14000 : 11000)) { show(view + 1, now, false); shownLevels = -1; }

@@ -9025,7 +9025,8 @@ floors below it built and its sun cast at its own height. The yield's podium
 four storeys, in four colours (ground, podium, tower, top floor) and its
 schedule a row a part; the sun's eye stops on every hour. The walk-up gives way
 to a row of new townhouses (*"this is not new sydney house architecture"*). The sparks
-round and dense about the pointer, and the sun left alone a solid disc. The
+round and dense about the pointer, and the sun never a steady disc: a
+flickering star of sparkles, a round heart and eight rays. The
 terraces give way to a contemporary infill block (*"please do something
 contemporary sydney"*).
 
