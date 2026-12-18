@@ -45,7 +45,12 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from sun_study.archicad.connection import ArchicadConnection, ArchicadError, activate
+from sun_study.archicad.connection import (
+    ArchicadConnection,
+    ArchicadError,
+    activate,
+    confirm_current_database,
+)
 from sun_study.archicad.draw import (
     DRAWING_MINIMUM_TAPIR_VERSION,
     SUN_RGB,
@@ -236,14 +241,24 @@ def database_of(connection: ArchicadConnection, navigator_id: str) -> str:
     return str(identifier)
 
 
-def clear_database(connection: ArchicadConnection) -> tuple[int, int]:
-    """Empty the *current* database. Returns ``(deleted, left behind)``.
+def clear_database(
+    connection: ArchicadConnection, database_id: str, window_type: str = "Worksheet"
+) -> tuple[int, int]:
+    """Empty one database, which has to be the current one. ``(deleted, left behind)``.
 
     Wholesale rather than by layer because ``CreateTexts`` accepts no layer, so
     a caption cannot be found again by one. This is only ever pointed at a
     worksheet the tool has been given as its own.
 
-    Two things make this harder than it reads, both measured:
+    **Which is why it is told which one, and checks.** Everything below reads
+    and deletes "the current database", and the caller's move into the
+    worksheet is not proof that it is: a move answered as made and not made
+    would have this take every fill, text, line and picture off the floor
+    plan. So Archicad is asked where it is standing before anything is read,
+    and anything but this database -- including no answer -- deletes nothing
+    and raises. See ``confirm_current_database``.
+
+    Two things make the rest harder than it reads, both measured:
 
     * **A hidden layer cannot be deleted from.** ``DeleteElements`` answers
       ``{"success": true}`` and removes nothing. Since a layer this tool
@@ -255,6 +270,9 @@ def clear_database(connection: ArchicadConnection) -> tuple[int, int]:
       "deleted 6,396" from "deleted none", so the only honest number comes
       from counting again afterwards.
     """
+    confirm_current_database(
+        connection, database_id, window_type, before="empty the worksheet for the new drawing"
+    )
     doomed: list[dict[str, Any]] = []
     for element_type in ("Hatch", "Text", "PolyLine", "Picture"):
         response = connection.run_tapir("GetElementsByType", {"elementType": element_type})
@@ -376,7 +394,7 @@ def draw_patch_series(
         raise ArchicadError("No instants to draw.")
 
     layer = ensure_layer(connection, layer_name)
-    cleared, left_behind = clear_database(connection)
+    cleared, left_behind = clear_database(connection, worksheet.database_id)
 
     bands = list(rows) if rows else [PatchRow("", np.ones(len(positions), dtype=bool))]
 

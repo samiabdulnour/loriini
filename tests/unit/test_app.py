@@ -565,6 +565,65 @@ def test_the_sun_angle_off_a_wall_goes_to_every_study_loriini_reads_the_sun_for(
     assert hidden_window.sun_angle.get() == "5"
 
 
+def everything_queued(hidden_window: Any) -> list[Any]:
+    """Every study the window has, ticked, as the jobs they make."""
+    hidden_window.apply(dict.fromkeys(hidden_window._ticks(), True))
+    hidden_window.apartments.set("06 | Zone.Units")
+    hidden_window.communal.set("06 | Zone.Balcony")
+    hidden_window.site_address.delete(0, "end")
+    hidden_window.site_address.insert(0, "1 Test St, Newtown NSW 2042")
+    return list(hidden_window.jobs())
+
+
+def test_every_job_names_the_port_and_the_project_the_page_was_filled_from(
+    hidden_window: Any,
+) -> None:
+    """The port alone is not the project. An Archicad closed since Refresh
+    hands its port to the next one started, and the run went on into that
+    one -- so each job says which project it is for, and the command reads
+    the name before it changes anything."""
+    jobs = everything_queued(hidden_window)
+
+    assert {job.args[0] for job in jobs} == {
+        "massing",
+        "archicad-run",
+        "shadow-plans",
+        "shadows",
+        "sun-views",
+        "site",
+        "yield",
+        "ifc-export",
+    }
+    for job in jobs:
+        assert flag(job.args, "--port") == ["19723"], job.label
+        assert flag(job.args, "--expect-project") == ["SAMPLE"], job.label
+
+
+def test_a_job_names_the_projects_file_where_archicad_says_where_it_is(
+    hidden_window: Any,
+) -> None:
+    """A name is shared by last month's copy of the job; the path is not."""
+    hidden_window.options = replace(
+        hidden_window.options, project_identity="C:/Jobs/2401/SAMPLE.pln"
+    )
+
+    for job in everything_queued(hidden_window):
+        assert flag(job.args, "--expect-project") == ["C:/Jobs/2401/SAMPLE.pln"], job.label
+
+
+def test_a_project_that_was_not_read_is_not_named_but_its_port_still_is(
+    hidden_window: Any,
+) -> None:
+    """Nothing to hold the run to but the port, which is still held to."""
+    hidden_window.options = replace(hidden_window.options, project="", project_identity="")
+
+    jobs = everything_queued(hidden_window)
+    assert jobs
+    for job in jobs:
+        assert flag(job.args, "--port") == ["19723"], job.label
+        assert "--expect-project" not in job.args, job.label
+
+
 def test_a_neighbouring_layer_is_exported_and_kept_out_of_the_denominator(
     hidden_window: Any,
 ) -> None:

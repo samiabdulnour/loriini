@@ -42,6 +42,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from sun_study import ADDON_FILE
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError, CommandFailedError
 from sun_study.core.orientation import SiteOrientation
 from sun_study.ingest.ifc import IfcModel
@@ -541,6 +542,17 @@ def export_model(
     except ArchicadError as error:
         if "not have the registered" in str(error):
             return None
+        if "Could not write the model file" in str(error) and not str(path).isascii():
+            # An add-on from before 6 December 2026 opened the file by its
+            # name in Windows' code page, and a folder the code page cannot
+            # spell -- a user's own, named in Czech or Greek -- was a folder
+            # that does not exist. The add-on is fixed; the one installed may
+            # not be, and "check the path is writable" sends nobody there.
+            raise ArchicadError(
+                f"{error}\n  The folder Loriini writes to, {path.parent}, has letters in "
+                f"its name that an older Loriini add-on cannot open. Install the add-on "
+                f"that came with this Loriini ({ADDON_FILE}) and restart Archicad."
+            ) from error
         if extra and "renovationFilter" in str(error):
             raise ArchicadError(
                 "The installed Loriini add-on cannot read the model under a chosen "

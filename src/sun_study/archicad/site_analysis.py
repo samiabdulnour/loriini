@@ -5599,7 +5599,15 @@ def _wait_until_in_front(
             # A save may be what makes the database enterable (D39 found that
             # for a layout), so the move is retried on every look as well.
             if _enter(connection, database_id):
-                return
+                # Read back, as ``ensure_worksheet`` does, and for its reason:
+                # a move answered as made and not made. Believed here, it
+                # undid the check the caller had just failed. An add-on that
+                # cannot say where it is standing is taken at its word as
+                # before -- nothing is deleted on that word, since
+                # ``clear_database`` asks for itself.
+                here_id, here_kind, _ = _standing_in(connection)
+                if not here_id or (here_id == database_id and here_kind == "Worksheet"):
+                    return
             if time.monotonic() >= deadline:
                 break
             time.sleep(2.0)
@@ -6352,7 +6360,7 @@ def _draw(
     database_id, navigator_id, reused = ensure_worksheet(connection, name, wait_s=wait_s, say=say)
     cleared = 0
     if reused:
-        cleared, left = clear_database(connection)
+        cleared, left = clear_database(connection, database_id)
         if left:
             notes.append(
                 f"{left} elements from the last run could not be deleted and are still there."

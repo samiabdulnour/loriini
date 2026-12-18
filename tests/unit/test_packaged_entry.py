@@ -8,6 +8,8 @@ machine the tests run on.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 #: The packaged build's child, as near as a test gets without freezing one:
@@ -133,3 +135,81 @@ def test_a_terminal_keeps_its_code_page_and_survives_what_it_lacks() -> None:
     assert _on_a_code_page(from_the_window=False) == (
         "azimuth 21\u00b0, Caf\u00e9 ? sheet".encode("cp1252")
     )
+
+
+#: ``Loriini.exe licence ...`` typed at a prompt: the packaged entry, no
+#: marker, and -- for a windowed program on Windows -- no standard output.
+#: The box is stood in for by a file, since a test has nobody to click it.
+TYPED_AT_A_PROMPT = """
+import os, sys
+from sun_study import licence
+from sun_study.app import __main__ as entry
+
+def box(message, *, error):
+    with open(os.environ["THE_BOX"], "w", encoding="utf-8") as shown:
+        shown.write(("error: " if error else "said: ") + message)
+
+entry._say = box
+licence.has_expired = lambda today=None: False
+sys.frozen = True
+sys.argv = ["Loriini.exe", *os.environ["TYPED"].split()]
+if os.environ.get("NO_CONSOLE"):
+    sys.stdout = sys.stderr = None
+entry.main()
+"""
+
+
+def _typed(words: str, tmp_path: Any, *, console: bool) -> tuple[Any, str]:
+    """Type ``words`` after the packaged program's name, on a computer with
+    no key installed. What the process did, and what the box showed."""
+    import os
+    import subprocess
+    import sys
+
+    from sun_study.app import runner
+
+    box = tmp_path / "box.txt"
+    env = dict(os.environ)
+    env.pop(runner.CLI_MARKER, None)
+    env.update(APPDATA=str(tmp_path / "appdata"), THE_BOX=str(box), TYPED=words)
+    if not console:
+        env["NO_CONSOLE"] = "1"
+    finished = subprocess.run(
+        [sys.executable, "-c", TYPED_AT_A_PROMPT],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    return finished, box.read_text(encoding="utf-8") if box.exists() else ""
+
+
+@pytest.mark.parametrize("spelling", ["licence", "license"])
+def test_the_licence_command_typed_at_the_packaged_program_is_a_command(
+    spelling: str, tmp_path: Any
+) -> None:
+    """A seat refusal, the key email and the licensing page all say to run
+    ``Loriini.exe licence --remove``. Typed, it opened the window and freed
+    nothing, because only a run the window started was the command line. And
+    a windowed program at a Windows prompt has nowhere to print, so the
+    answer goes in a box."""
+    finished, shown = _typed(spelling, tmp_path, console=False)
+
+    assert "No module named" not in finished.stderr, "it went for the window"
+    assert "none is installed" in shown, (finished.stderr, shown)
+
+
+def test_a_typed_command_prints_where_there_is_somewhere_to_print(tmp_path: Any) -> None:
+    """Output sent to a file, or a Mac's terminal: no box, the words as text."""
+    finished, shown = _typed("licence", tmp_path, console=True)
+
+    assert shown == ""
+    assert "none is installed" in finished.stdout + finished.stderr
+
+
+def test_removing_a_key_that_is_not_there_says_so_in_the_box(tmp_path: Any) -> None:
+    finished, shown = _typed("licence --remove", tmp_path, console=False)
+
+    assert shown, finished.stderr
+    assert "No module named" not in finished.stderr
