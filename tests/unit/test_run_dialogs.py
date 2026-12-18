@@ -316,3 +316,18 @@ def test_the_ifc_export_does_not_ask_about_output_it_does_not_make(
     CliRunner().invoke(cli.app, ["ifc-export", "--apartment-layer", "Zones - Apartments"])
 
     assert asked == []
+
+
+@pytest.mark.usefixtures("shadow_run")
+def test_a_prefix_with_nothing_under_it_is_told_to_the_window_as_built_over(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """D247: the window ran the context sheet and then the site sheet under
+    'Style 2 |'; the first found nothing and asked nothing, the second asked
+    about the first one's sheets. The first now tells the window."""
+    asked = _answered(monkeypatch, tmp_path, Answer("overwrite"))
+    naming.set_prefix("Style 2 |")
+    cli._settle_existing(Project())  # type: ignore[arg-type]
+    assert asked == []
+    told = [asking.parse(line) for line in capsys.readouterr().out.splitlines()]
+    assert [(one.kind, one.topic) for one in told if one] == [("decided", "Style 2 |")]

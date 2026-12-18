@@ -193,6 +193,12 @@ DOT_PERIOD_MM = 1.2
 #: ground on a worksheet, paper on a layout. Archicad refuses one about a
 #: tenth of a millimetre long, and one refusal costs the whole sheet (D225).
 SHORTEST_LINE_M = 0.0005
+#: The shortest edge of a fill drawn on paper, in metres of paper: a
+#: fiftieth of a millimetre. Flamingo's site legend came to the layout with
+#: five rings whose vertices were one to five thousandths of a millimetre
+#: apart, and Archicad refused all five; nothing a sheet prints is that small
+#: (D247).
+SHORTEST_PAPER_EDGE_M = 2e-5
 #: The shortest hatch or texture stroke kept, on paper: a line that only
 #: grazes a corner of an area is cut to a sliver nobody would see (D225).
 SHORTEST_STROKE_MM = 0.2
@@ -556,17 +562,18 @@ def frame_for(
 # -- what gets drawn -----------------------------------------------------------
 
 
-def _clean_ring(ring: Sequence[Point]) -> list[Point]:
-    """The ring without its closing point or any repeated vertex.
+def _clean_ring(ring: Sequence[Point], step: float = 1e-6) -> list[Point]:
+    """The ring without its closing point or any vertex within ``step`` of
+    the one before it.
 
     The add-on appends the closing point itself, and a polygon handed to
     Archicad with a zero-length edge is refused rather than repaired.
     """
     out: list[Point] = []
     for point in ring:
-        if not out or math.hypot(point[0] - out[-1][0], point[1] - out[-1][1]) > 1e-6:
+        if not out or math.hypot(point[0] - out[-1][0], point[1] - out[-1][1]) > step:
             out.append((float(point[0]), float(point[1])))
-    if len(out) > 1 and math.hypot(out[0][0] - out[-1][0], out[0][1] - out[-1][1]) <= 1e-6:
+    if len(out) > 1 and math.hypot(out[0][0] - out[-1][0], out[0][1] - out[-1][1]) <= step:
         out.pop()
     return out
 
@@ -6657,9 +6664,18 @@ def _flush_on_paper(
     tool's own layer, and a layer made for a table on paper is one more layer
     for nothing. Figures are not drawn on paper. Returns ``(lines, texts,
     fills refused)``; a refused fill is left out, as on a worksheet, and
-    described (``_refusal``) for the run's notes (D232)."""
+    described (``_refusal``) for the run's notes (D232).
+
+    Each ring goes without the vertices closer than ``SHORTEST_PAPER_EDGE_M``
+    to the one before, as a worksheet's rings go without their repeats; a
+    hole left with fewer than three is too small to print and is not sent,
+    and a fill whose outline is left so is passed over without a word (D247)."""
     refused: list[str] = []
-    for fill in drawing.fills:
+    for drawn in drawing.fills:
+        rings = [_clean_ring(one, SHORTEST_PAPER_EDGE_M) for one in drawn.rings]
+        if not rings or len(rings[0]) < 3:
+            continue
+        fill = replace(drawn, rings=[rings[0], *(hole for hole in rings[1:] if len(hole) >= 3)])
         data = _fill_data(fill, attributes)
         # A layout element takes no element ID (draw_summary's note).
         data.pop("elementId", None)

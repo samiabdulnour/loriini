@@ -95,3 +95,33 @@ def test_a_later_study_on_the_same_prefix_is_answered_as_the_first() -> None:
     assert asking.repeat_answer(Answer("overwrite")) == Answer("overwrite")
     # The old set is already aside; what is there now is the first study's.
     assert asking.repeat_answer(Answer("rename-old", "Shadow old |")) == Answer("overwrite")
+
+
+def test_a_topic_settled_without_asking_is_told_and_kept_unless_answered(
+    window: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """D247: the context sheet found nothing under its prefix and asked
+    nothing; the site sheet after it then asked about the context sheet's own
+    output. The first study now tells the window, which answers the second."""
+    asking.decided("Style 2 |", Answer("overwrite"))
+    (told,) = (asking.parse(line) for line in capsys.readouterr().out.splitlines())
+    assert told is not None and told.kind == "decided" and told.topic == "Style 2 |"
+    assert told.readable() == ""
+
+    answers: dict[str, Answer] = {}
+    asking.keep_decided(answers, told)
+    assert answers == {"Style 2 |": Answer("overwrite")}
+    assert asking.repeat_answer(answers["Style 2 |"]) == Answer("overwrite")
+
+    # A question already answered on the topic comes first.
+    answers = {"Style 2 |": Answer("rename-new", "Style 3 |")}
+    asking.keep_decided(answers, told)
+    assert answers == {"Style 2 |": Answer("rename-new", "Style 3 |")}
+
+
+def test_nothing_is_told_with_no_window(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv(asking.ASK_DIR_VAR, raising=False)
+    asking.decided("Shadow |", Answer("overwrite"))
+    assert capsys.readouterr().out == ""

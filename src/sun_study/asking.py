@@ -92,7 +92,9 @@ class Answer:
 class Message:
     """One pop-up, or the word that one may close.
 
-    ``kind`` is ``ask``, ``notice`` or ``settled``. ``topic`` says what a
+    ``kind`` is ``ask``, ``notice``, ``settled`` or ``decided``: the last
+    shows nothing, and tells the window a topic was settled without asking
+    (``decided``). ``topic`` says what a
     question is about, so the window can answer a second question on the same
     topic, from the next study in the same run, the way the first was answered
     rather than asking twice (``repeat_answer``).
@@ -128,7 +130,7 @@ class Message:
 
     def readable(self) -> str:
         """The message as a line of the transcript, for the run's log."""
-        if self.kind == "settled":
+        if self.kind in {"settled", "decided"}:
             return ""
         return f"  [{self.title}] {self.text}" if self.title else f"  {self.text}"
 
@@ -141,7 +143,12 @@ def parse(line: str) -> Message | None:
         body = json.loads(line[len(MARK) :])
     except ValueError:
         return None
-    if not isinstance(body, dict) or body.get("kind") not in {"ask", "notice", "settled"}:
+    if not isinstance(body, dict) or body.get("kind") not in {
+        "ask",
+        "notice",
+        "settled",
+        "decided",
+    }:
         return None
     choices = tuple(
         Choice(str(one.get("key", "")), str(one.get("label", "")), str(one.get("field", "")))
@@ -206,6 +213,28 @@ def settled(ident: str | None) -> None:
     _say(Message("settled", ident))
 
 
+def decided(topic: str, chosen: Answer) -> None:
+    """Tell the window a topic is settled for this run without a question.
+
+    A study that finds nothing under its prefix asks nothing, and the next
+    study of the same run then found the first one's output and asked about
+    it as if it were last week's -- the context sheet, then the site sheet,
+    on the promo sample (D247). Told, the window answers the later study's
+    question as it would a first answer of ``chosen`` (``repeat_answer``).
+    Nothing with no window, or no topic.
+    """
+    if not topic or not window_listening():
+        return
+    _say(
+        Message(
+            "decided",
+            _new_id(),
+            topic=topic,
+            extra={"key": chosen.key, "field": chosen.field},
+        )
+    )
+
+
 def ask(
     title: str,
     text: str,
@@ -265,6 +294,15 @@ def answer(folder: Path, ident: str, chosen: Answer) -> None:
     partial = folder / f"answer-{ident}.part"
     partial.write_text(json.dumps({"key": chosen.key, "field": chosen.field}), encoding="utf-8")
     partial.replace(final)
+
+
+def keep_decided(answers: dict[str, Answer], message: Message) -> None:
+    """The window's half of ``decided``: keep the answer for the topic, unless
+    the run has one for it already -- a question answered comes first."""
+    if not message.topic or message.topic in answers:
+        return
+    key = str(message.extra.get("key") or "overwrite")
+    answers[message.topic] = Answer(key, str(message.extra.get("field") or ""))
 
 
 def repeat_answer(first: Answer) -> Answer:

@@ -5162,6 +5162,10 @@ def _settle_existing(connection: ArchicadConnection) -> None:
         )
         return
     if not found:
+        if mode == "ask":
+            # Nothing earlier under the prefix: what a later study of this
+            # run finds there is this one's, to build on (D247).
+            asking.decided(prefix, asking.Answer("overwrite"))
         return
     total = len(found.found)
     counts = ", ".join(found.counts())

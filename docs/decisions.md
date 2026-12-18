@@ -9073,3 +9073,49 @@ label.
 was "Sun Study Level 6 Communal 08:00-Communal 11:00" and ran out of its
 title block (A513). `sheet_title` now drops the words the last label shares
 with the first: "Communal 08:00-11:00".
+
+### D247 — A study that finds nothing under its prefix tells the window; fills on paper go without vertices too close to draw; Archicad 26 is not offered worksheet rows
+
+**Filmed on the promo sample, 18 December 2026,** from the window, Archicad 26:
+three site analysis runs, each a context sheet and a site sheet under a new
+prefix ('Style 2 |' Kingfisher, 'Style 3 |' Heron and Flamingo, 'Style 4 |'
+Canary), then a shadow diagram under 'Overshadowing |' with Existing and
+Future as worksheet rows, the proposal live and an LEP height envelope as a
+worksheet row.
+
+**A prefix found empty is settled for the run.** Each pair asked "Already in
+the project: Style 2 | ..." before its site sheet, about the context sheet the
+same Run had made a minute before. The window answers a later study's
+question as the first was answered (D223), but the context sheet had found
+nothing under the prefix and asked nothing, so there was no answer to repeat.
+`_settle_existing` now tells the window, when it finds nothing, that the
+prefix is settled as built over (`asking.decided`, a message of its own kind
+that shows nothing); the window keeps it as the topic's answer unless a
+question on the topic was answered already (`asking.keep_decided`). What a
+later study of the run finds under the prefix is then the run's own, and it
+builds over it, as after "keep them, renamed".
+
+**Fills on paper go without vertices closer than a fiftieth of a
+millimetre.** The Flamingo site sheet's legend lost five fills: "Archicad
+refused 5 fills ... 'SA LEGEND' on Sheet, 102 vertices, 2.762e-06 m2". Built
+offline from the run's own `site.json`, the legend has exactly five rings with
+vertices 1 to 5 thousandths of a millimetre apart -- four in Flamingo's
+climate ink (#3d8fd1), one in its sun ink (#d48f00) -- and Heron, Kingfisher
+and Canary none,
+which is why only Flamingo lost any. A worksheet's fills have always gone
+through `_clean_ring` (D225's polylines through `_polyline`); a layout's went
+to `CreateFills` as drawn. `_flush_on_paper` now drops a vertex within
+`SHORTEST_PAPER_EDGE_M` (2e-5 m of paper) of the one before; a hole left with
+fewer than three is not sent, and a fill whose outline is left so is passed
+over without a word, as too small to print. On the four legends offline it
+changes those five rings and nothing else; their shortest edge is 0.021 mm.
+
+**Archicad 26 is not offered worksheet rows.** The run's log said "Archicad
+26 draws a document's drawing only when its layout is opened, so the
+documents cannot be read out as fills: every row is kept live, the documents
+stacked" -- the window had offered Worksheet for each row and sent `--flat`
+with `--live PROPOSED`, and the sheet was the combined one, every row live.
+Connected to an Archicad before 27 (`documents_readable`), the window now
+hides each row's Worksheet / Live tiles, sends neither flag, and says under
+the shadow diagram's tick that every row is kept live and that worksheet rows
+need Archicad 27. From 27 nothing changes.

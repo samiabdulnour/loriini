@@ -1066,6 +1066,22 @@ MIX_ROWS: tuple[tuple[str, str, str], ...] = (
     ("4-bed", "0", "120"),
 )
 
+#: The sentence under the shadow diagram's tick, as the Archicad connected to
+#: can draw it: each row as worksheet fills or live from 27; every row live in
+#: 26, whose documents draw nothing until their layout is opened, so nothing
+#: can be read out of them as fills (D247).
+SHADOW_CAPTION = (
+    "Every legend row of an hour as 3D Documents from overhead, stacked in one "
+    "drawing, each in its colour, with Archicad's own shadows. Each row is drawn "
+    "as worksheet fills, or kept live."
+)
+SHADOW_CAPTION_ALL_LIVE = (
+    "Every legend row of an hour as 3D Documents from overhead, stacked in one "
+    "drawing, each in its colour, with Archicad's own shadows. Every row is kept "
+    "live: Archicad 26 draws a document only once its layout is opened, so no "
+    "row can be read out as worksheet fills. That needs Archicad 27."
+)
+
 #: The shadow diagram's legend, one row each: the short name the run is given
 #: (and matches to the legend's colour in ``archicad.shadows.LEGEND``),
 #: whether it accumulates or is compared, and the row's label, hint and
@@ -5799,13 +5815,7 @@ class Window:
             "add-on, and a floor plan tab in front when it runs.",
         )
         row += 1
-        self._caption(
-            frame,
-            row,
-            "Every legend row of an hour as 3D Documents from overhead, stacked in one "
-            "drawing, each in its colour, with Archicad's own shadows. Each row is drawn "
-            "as worksheet fills, or kept live.",
-        )
+        self.shadow_drawn_caption = self._caption(frame, row, SHADOW_CAPTION)
         row += 1
         self.shadow_scale, row = self._scale_choice(
             frame,
@@ -7474,7 +7484,7 @@ class Window:
         offered = len(pickable(self.options.layers))
         return f"{chosen} of {offered} chosen" if offered else f"{chosen} chosen"
 
-    def _caption(self, parent: ttk.Frame, row: int, text: str) -> None:
+    def _caption(self, parent: ttk.Frame, row: int, text: str) -> ttk.Label:
         """What a whole study is, under the tick that turns it on.
 
         This one is still drawn. It is not the explanation of a control -- it
@@ -7482,9 +7492,9 @@ class Window:
         for, and a page whose studies are unlabelled until you point at one is
         a page you cannot scan.
         """
-        ttk.Label(parent, text=text, foreground=HINT, wraplength=620).grid(
-            row=row, column=0, columnspan=2, sticky="w", padx=(18, 0), pady=(0, 6)
-        )
+        caption = ttk.Label(parent, text=text, foreground=HINT, wraplength=620)
+        caption.grid(row=row, column=0, columnspan=2, sticky="w", padx=(18, 0), pady=(0, 6))
+        return caption
 
     def _combo(
         self, parent: ttk.Frame, row: int, label: str, hint: str, detail: str
@@ -8588,6 +8598,17 @@ class Window:
         for label, (filtered, optioned) in self.scenario_labels.items():
             label.configure(text=optioned if options else filtered)
 
+    def _drawn_words(self) -> None:
+        """Offer each row as worksheet fills or live only where this Archicad
+        can read a document out as fills, and say so under the tick: in 26
+        the run keeps every row live whatever the tiles say, and the tiles
+        offered a choice it did not make (D247)."""
+        caption = getattr(self, "shadow_drawn_caption", None)
+        if caption is not None:
+            readable = documents_readable(self.archicad_version)
+            caption.configure(text=SHADOW_CAPTION if readable else SHADOW_CAPTION_ALL_LIVE)
+        self._shadow_row_fields()
+
     def _scenarios(self) -> list[str]:
         """The project's options as this Archicad keeps them."""
         found = self.options
@@ -8660,15 +8681,17 @@ class Window:
 
     def _shadow_row_fields(self) -> None:
         """Show a compared row's name and option only once the row has
-        layers chosen: without them it is not drawn."""
+        layers chosen: without them it is not drawn. How a row is drawn is
+        asked only where the Archicad can draw it either way (D247)."""
         groups = getattr(self, "shadow_row_groups", None)
         if not groups:
             return
         chosen = {short for short, _role, picker in self.shadow_rows if self._listed(picker)}
         for short, widgets in groups.items():
             self._show_rows(self.shadow_documents_panel, widgets, short in chosen)
+        either = documents_readable(self.archicad_version)
         for short, widgets in getattr(self, "shadow_drawn_groups", {}).items():
-            self._show_rows(self.shadow_documents_panel, widgets, short in chosen)
+            self._show_rows(self.shadow_documents_panel, widgets, either and short in chosen)
 
     def _yield_rows(self) -> None:
         """Show the Yield page's rows the Slabs answer needs, and no others.
@@ -8949,6 +8972,7 @@ class Window:
         for box in self.shadow_row_filters.values():
             self._fill(box, ("", *scenarios), ())
         self._scenario_words()
+        self._drawn_words()
         for box in (self.qa_from_storey, self.qa_to_storey):
             self._fill(box, ("", *found.storey_names), ())
         for box in self.qa_copies.values():
@@ -10204,7 +10228,11 @@ class Window:
         Every row live is the command's own stacked mode and sends nothing.
         Otherwise ``--flat``, which draws the rows as worksheet fills, and a
         ``--live`` for each row kept live, by the name the run gives the row.
+        Nothing before Archicad 27, where the run keeps every row live: the
+        command sent says what is made (D247).
         """
+        if not documents_readable(self.archicad_version):
+            return []
         filled = [short for short, _role, box in self.shadow_rows if self._listed(box)]
         live = [short for short in filled if self.shadow_row_drawn[short].get() == "Live"]
         if filled and len(live) == len(filled):
@@ -11241,9 +11269,13 @@ class Window:
     # -- what a running study asks (D223) ------------------------------------
 
     def _on_message(self, message: asking.Message) -> None:
-        """A pop-up a study put up, or took down."""
+        """A pop-up a study put up, or took down, or a topic it settled
+        without asking (D247)."""
         if message.kind == "settled":
             self._close_notice(message.ident)
+            return
+        if message.kind == "decided":
+            asking.keep_decided(self.answers, message)
             return
         self._write(message.readable())
         if message.kind == "notice":

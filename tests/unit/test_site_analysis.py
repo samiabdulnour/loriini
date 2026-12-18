@@ -2527,6 +2527,44 @@ def test_a_fill_refused_on_a_layout_is_described_too() -> None:
     assert refused[0].startswith("'SA LEGEND' on ") and "3 vertices" in refused[0]
 
 
+def test_a_fill_on_paper_goes_without_vertices_closer_than_archicad_takes() -> None:
+    """D247: Flamingo's site legend reached the layout with five rings whose
+    vertices were a few thousandths of a millimetre apart, and Archicad
+    refused all five. On paper a ring now goes without them; a hole too small to print
+    is not sent, and a fill whose outline is too small is not sent at all."""
+    from sun_study.archicad.site_analysis import (
+        SHORTEST_PAPER_EDGE_M,
+        Drawing,
+        _Attributes,
+        _flush_on_paper,
+    )
+
+    near = SHORTEST_PAPER_EDGE_M / 20
+    drawing = Drawing(1.0, "Site Analysis")
+    drawing.fill(
+        "Legend",
+        [
+            [(0.0, 0.0), (near, 0.0), (0.002, 0.0), (0.002, 0.002), (0.002, 0.002 + near)],
+            [(0.0005, 0.0005), (0.0005 + near, 0.0005), (0.0005, 0.0005 + near)],
+        ],
+        "#3d8fd1",
+    )
+    drawing.fill("Legend", [[(0.0, 0.0), (near, 0.0), (near, near)]], "#3d8fd1")
+    connection, transport_ = _flush_project(drawing, 1)
+
+    _lines, _texts, refused = _flush_on_paper(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+
+    assert refused == []
+    (sent,) = transport_.parameters_for("CreateFills")["fills"]
+    (outline,) = sent["contours"]  # the hole is gone
+    points = [(p["x"], p["y"]) for p in outline["points"]]
+    assert len(points) == 3
+    edges = zip(points, [*points[1:], points[0]], strict=True)
+    assert min(math.dist(a, b) for a, b in edges) > SHORTEST_PAPER_EDGE_M
+
+
 def test_the_solid_line_type_is_found_by_its_names() -> None:
     from sun_study.archicad.site_analysis import SOLID_LINES, attribute_index
 

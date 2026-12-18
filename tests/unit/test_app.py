@@ -5877,6 +5877,40 @@ def test_each_legend_row_is_drawn_as_worksheet_fills_or_kept_live(
     assert "shadow_plan_route" not in saved
 
 
+def test_archicad_26_keeps_every_row_live_and_offers_no_choice(hidden_window: Any) -> None:
+    """D247: on the promo sample, in Archicad 26, the window offered each row
+    as worksheet fills, sent --flat, and the run kept every row live -- its
+    documents draw nothing until their layout is opened. Connected to 26 the
+    window no longer asks, sends neither flag, and says why under the tick."""
+    hidden_window.do_facade.set(False)
+    hidden_window.do_shadows.set(True)
+    hidden_window.terrain_layers.insert(0, "03 | Site Context.Terrain")
+    rows = {short: box for short, _role, box in hidden_window.shadow_rows}
+    rows["EXISTING"].insert(0, "03 | Site Context.Buildings")
+    rows["PROPOSED"].insert(0, "20 | Massing.Envelope")
+    drawn = hidden_window.shadow_drawn_groups
+
+    def asked(short: str) -> bool:
+        return all(widget.winfo_manager() == "grid" for widget in drawn[short])
+
+    hidden_window._sync()
+    assert asked("EXISTING") and asked("PROPOSED")
+    (job,) = hidden_window.jobs()
+    assert "--flat" in job.args
+
+    hidden_window.options = replace(hidden_window.options, archicad_version=26)
+    hidden_window._offer()
+    assert not asked("EXISTING") and not asked("PROPOSED")
+    (job,) = hidden_window.jobs()
+    assert "--flat" not in job.args and "--live" not in job.args
+    assert "Archicad 26" in str(hidden_window.shadow_drawn_caption.cget("text"))
+
+    hidden_window.options = replace(hidden_window.options, archicad_version=27)
+    hidden_window._offer()
+    assert asked("EXISTING") and asked("PROPOSED")
+    assert str(hidden_window.shadow_drawn_caption.cget("text")) == window.SHADOW_CAPTION
+
+
 def test_a_preset_drawn_one_way_for_every_row_is_read_as_that(hidden_window: Any) -> None:
     """D219: an older preset's one Drawn as row says how every row is drawn;
     a preset that says it row by row is taken as it stands."""
