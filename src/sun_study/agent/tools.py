@@ -71,7 +71,10 @@ INSTRUCTIONS = (
     "Before any study, ask the person to close any open dialog "
     "and put a floor plan in front: Archicad refuses the whole API while a dialog is open, "
     "and refuses the save a study ends with while the 3D window is in front, which leaves "
-    "the sheets without their tables."
+    "the sheets without their tables. In a Teamwork project a study reserves what it writes "
+    "-- Layer Settings, Pen Sets, the elements it rebuilds -- as it writes it, never takes "
+    "what a colleague holds and never releases or sends; teamwork_status says who holds "
+    "what, and `teamwork reserve` or `teamwork release` through run_loriini does it by hand."
 )
 
 T = TypeVar("T", bound="Arguments")
@@ -97,6 +100,17 @@ class ProjectArguments(Arguments):
         description=(
             f"Archicad's JSON API port: {DEFAULT_PORT} for the first Archicad started on the "
             "machine, one more for each after it. archicad_instances lists them."
+        ),
+    )
+
+
+class TeamworkArguments(ProjectArguments):
+    sets: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Object sets to look at -- layers, pens, fills, lines, surfaces, materials, "
+            "composites, profiles, zones, properties, project-info, location, preferences, "
+            "favorites, overrides, mep, mvo, markup -- or none for every one."
         ),
     )
 
@@ -946,6 +960,14 @@ def loriini_help(arguments: Mapping[str, Any], call: Call) -> ToolResult:
     return run_command([a.command, "--help"] if a.command else ["--help"], call)
 
 
+def teamwork_status(arguments: Mapping[str, Any], call: Call) -> ToolResult:
+    a = _validated(TeamworkArguments, arguments)
+    argv = ["teamwork", "status", "--port", str(a.port)]
+    for name in a.sets:
+        argv += ["--set", name]
+    return run_command(argv, call)
+
+
 def run_loriini(arguments: Mapping[str, Any], call: Call) -> ToolResult:
     a = _validated(RunArguments, arguments)
     if a.args[0] == "mcp":
@@ -994,6 +1016,16 @@ TOOLS: tuple[Tool, ...] = (
         ProjectArguments.model_json_schema(),
         project_options,
         title="The project's options",
+        read_only=True,
+    ),
+    Tool(
+        "teamwork_status",
+        "In a Teamwork project, who holds what: Layer Settings, Pen Sets and the other "
+        "object sets, free, reserved by this user or by a colleague by name. Reads only; "
+        "a study reserves what it writes itself.",
+        TeamworkArguments.model_json_schema(),
+        teamwork_status,
+        title="Teamwork reservations",
         read_only=True,
     ),
     Tool(

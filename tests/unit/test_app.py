@@ -6495,3 +6495,15 @@ def test_a_run_that_makes_no_sheet_asks_for_no_master(
     assert any(sheet.paper for sheet in hidden_window.planned())
     hidden_window._start()
     assert asked == ["master"], "the yield's sheet needs one"
+
+
+def test_a_run_reserves_in_teamwork_unless_the_window_says_otherwise(hidden_window: Any) -> None:
+    """D247. Saved with the rest, and handed to the run in its environment."""
+    assert hidden_window.teamwork_choice() == "reserve"
+    hidden_window.teamwork_mode.set("Only say what is not reserved")
+    assert hidden_window.teamwork_choice() == "check"
+    assert hidden_window.settings()["teamwork"] == "Only say what is not reserved"
+    hidden_window.apply({"teamwork": "Leave Teamwork alone"})
+    assert hidden_window.teamwork_choice() == "off"
+    hidden_window.apply({"teamwork": "Grab everything"})
+    assert hidden_window.teamwork_choice() == "off", "a value the list does not offer is ignored"
