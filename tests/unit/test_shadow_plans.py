@@ -22,6 +22,7 @@ from sun_study.archicad import naming
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
 from sun_study.archicad.read import GeoLocation
 from sun_study.archicad.shadow_plans import (
+    MADE_WHOLE,
     OVERHEAD_DEG,
     STACK_SURFACES,
     LegendRow,
@@ -75,6 +76,8 @@ class PlanTransport:
         self.documents: dict[str, str] = {name: f"NAV-{name}" for name in existing}
         self.has_set_command = has_set_command
         self.refuse_create = False
+        #: The add-on found the document showing part of the model (D248).
+        self.made_whole = False
         self.sent: list[tuple[str, dict[str, Any]]] = []
 
     def send(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -115,6 +118,7 @@ class PlanTransport:
                 "databaseId": {"guid": f"DB-{given['name']}"},
                 "effects3D": 7,
                 "shadowFill": {"fillIndex": 65, "fillPen": 3, "backgroundPen": 0, "contourPen": 3},
+                "madeWhole": self.made_whole,
             }
         if command == "SetDocumentFrom3D":
             if not self.has_set_command:
@@ -124,7 +128,11 @@ class PlanTransport:
                         "message": "does not have the registered Add-On command",
                     }
                 }
-            return {"success": True, "effects3D": given.get("effects3D", 3)}
+            return {
+                "success": True,
+                "effects3D": given.get("effects3D", 3),
+                "madeWhole": self.made_whole,
+            }
         if command == "GetDatabaseIdFromNavigatorItemId":
             navigator = given["navigatorItemIds"][0]["navigatorItemId"]["guid"]
             return {"databases": [{"databaseId": {"guid": f"DB-of-{navigator}"}}]}
@@ -834,8 +842,10 @@ def _stacked_command(
     monkeypatch: pytest.MonkeyPatch,
     *legend_args: str,
     ground_args: tuple[str, ...] = _UNDER_A_COMBINATION,
+    pen_set_made: bool = True,
 ) -> tuple[Any, PlanTransport, list[tuple[str, list[str], list[str], str]], list[Any]]:
-    """Run shadow-plans over the scripted project with the given legend."""
+    """Run shadow-plans over the scripted project with the given legend;
+    ``pen_set_made`` False is an Archicad before 27, which cannot make one."""
     from typer.testing import CliRunner
 
     from sun_study import cli
@@ -866,9 +876,9 @@ def _stacked_command(
 
     pen_sets: list[tuple[str, str, dict[int, Any]]] = []
 
-    def make_pen_set(_c: object, name: str, source: str, colours: Any) -> int:
+    def make_pen_set(_c: object, name: str, source: str, colours: Any) -> int | None:
         pen_sets.append((name, source, dict(colours)))
-        return 42
+        return 42 if pen_set_made else None
 
     monkeypatch.setattr(cli, "pen_table", lambda _c, **_k: ())
     monkeypatch.setattr(cli, "_pen_source", lambda _c, _p: ("PT-GUID", "Office Pens"))
@@ -1110,6 +1120,95 @@ def test_existing_and_proposed_still_make_a_stack_and_take_their_pens(
     assert 150 not in colours, "a pen somebody gave keeps its own colour"
     ((stack, _),) = sheets
     assert [label for label, _ in stack.piles] == ["Proposed 1", "Proposed 2", "Existing"]
+
+
+def test_a_row_given_a_colour_is_drawn_in_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D246. Asked on Darlinghurst, 17 Dec 2026: existing dark grey, the LEP
+    envelope mid grey, LEP + 30% orange and the proposal blue. By name the
+    legend makes EXISTING its lightest grey, and a row it does not know takes
+    the next grey or blue by its place, so the sheet came out the other way
+    round from the office's markup."""
+    result, transport, _, sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-source",
+        "LEP ENVELOPE=01 | Floor.Structural",
+        "--shadow-scenario",
+        "LEP + 30%=01 | Floor.Structural",
+        "--shadow-scenario",
+        "PROPOSED=01 | Floor.Structural",
+        "--row-colour",
+        "existing=#5a5a5a",
+        "--row-colour",
+        "LEP ENVELOPE=150,150,150",
+        "--row-colour",
+        "LEP + 30%=#f08c28",
+        "--row-colour",
+        "PROPOSED=#3c78c8",
+    )
+
+    assert result.exit_code == 0, result.output
+    ((_, kwargs),) = sheets
+    assert kwargs["legend"] == [
+        ("EXISTING NEIGHBOURING BUILDINGS", (90, 90, 90)),
+        ("LEP ENVELOPE", (150, 150, 150)),
+        ("LEP + 30%", (240, 140, 40)),
+        ("PROPOSED BUILDING ENVELOPE", (60, 120, 200)),
+    ], "the row's own colour on the legend, matched by the label however it is cased"
+    ((_, _, colours),) = cli_module()._PEN_SETS_MADE
+    assert set(colours.values()) == {(90, 90, 90), (150, 150, 150), (240, 140, 40), (60, 120, 200)}
+    created = transport.asked("CreateDocumentFrom3D")
+    assert len({c["shadowFill"]["fillPen"] for c in created[::2]}) == 4
+
+
+def test_with_no_pen_set_made_the_drawings_print_in_the_table_the_pens_came_from(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D246. Archicad 26 cannot make the stack's pen set, so each row's pen
+    is the nearest the source table has -- and a drawing on a layout prints
+    in the layout's pen set unless it is given one (D244). The sheets are
+    told the source table's index, so the pens print as they were matched."""
+    cli = cli_module()
+    monkeypatch.setattr(cli, "pen_table_index", lambda _c, guid: 7 if guid == "PT-GUID" else None)
+    result, _, _, sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "PROPOSED=20 | Massing.Envelope",
+    )
+    assert result.exit_code == 0, result.output
+    ((_, made),) = sheets
+    assert made["pen_table_index"] == 42, "the stack's own pen set, where one was made"
+
+    result, _, _, sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "PROPOSED=20 | Massing.Envelope",
+        pen_set_made=False,
+    )
+    assert result.exit_code == 0, result.output
+    assert "cannot make a pen set" in result.output
+    ((_, kwargs),) = sheets
+    assert kwargs["pen_table_index"] == 7
+
+
+def test_a_row_colour_names_a_row_and_a_colour(monkeypatch: pytest.MonkeyPatch) -> None:
+    for wrong in ("FUTURE=#808080", "EXISTING=grey"):
+        result, _, _, _ = _stacked_command(
+            monkeypatch,
+            "--shadow-source",
+            "EXISTING=03 | Site Context.Buildings",
+            "--shadow-scenario",
+            "PROPOSED=20 | Massing.Envelope",
+            "--row-colour",
+            wrong,
+        )
+        assert result.exit_code != 0, wrong
+        assert "--row-colour takes LABEL=COLOUR" in result.output or "a colour is" in result.output
 
 
 def test_the_two_ways_of_naming_the_legend_do_not_mix(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1473,19 +1572,29 @@ def test_a_live_design_lies_between_the_options_fills_and_the_contexts(
     assert sorted(scaled) == ["VIEW-TOP", "VIEW-UNDER"], "both worksheets' views get the scale"
 
 
-def test_archicad_26_keeps_every_row_live_since_its_drawings_cannot_be_read(
+def test_archicad_26_reads_the_documents_and_keeps_the_rows_live_if_none_reads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D240: before Archicad 27 a document's drawing is drawn only when its
-    layout is opened, so the documents read off the working layout as
-    nothing -- the promo sample's EXISTING row read 0 pieces every hour and
-    the sheet had no neighbours' shadow. The run keeps every row live there,
-    stacked, and says why."""
+    """D240 kept every row live before Archicad 27: a document's drawing is
+    drawn only when its layout is opened, and the promo sample's EXISTING row
+    read 0 pieces every hour. D246: Darlinghurst, on the same Archicad 26,
+    read thousands of pieces an hour, so the version alone does not say. The
+    run reads; only when every document reads as empty are the rows kept
+    live, stacked, and the run says why."""
+    from shapely.geometry import Polygon
+
+    from sun_study.archicad import shadow_flat
     from sun_study.archicad.connection import ArchicadConnection
 
+    cli = cli_module()
     monkeypatch.setattr(ArchicadConnection, "archicad_version", property(lambda _self: 26))
-    result, _transport, _combinations, sheets = _stacked_command(
-        monkeypatch,
+    asked: list[dict[str, Any]] = []
+
+    def reads(*_a: Any, **kwargs: Any) -> None:
+        asked.append(kwargs)
+
+    monkeypatch.setattr(cli, "_flat_shadow_plans", reads)
+    legend = (
         "--shadow-source",
         "EXISTING=03 | Site Context.Buildings",
         "--shadow-scenario",
@@ -1493,10 +1602,26 @@ def test_archicad_26_keeps_every_row_live_since_its_drawings_cannot_be_read(
         "--flat",
         "--live",
         "PROPOSED",
+        "--under-design",
     )
-
+    result, _transport, _combinations, sheets = _stacked_command(monkeypatch, *legend)
     assert result.exit_code == 0, result.output
-    assert "cannot be read out as fills: every row is kept live" in " ".join(result.output.split())
+    ((kwargs,),) = [asked]
+    assert kwargs["stack_if_unread"] is True, "read, and told to fall back if nothing reads"
+    assert not sheets, "drawn flat: no stacked sheets"
+
+    monkeypatch.undo()
+    monkeypatch.setattr(ArchicadConnection, "archicad_version", property(lambda _self: 26))
+
+    def nothing(_c: Any, rows: Any, **_k: Any) -> tuple[dict[Any, Any], dict[Any, Any]]:
+        return {(row.label, one.plan.when): Polygon() for row in rows for one in row.documents}, {}
+
+    monkeypatch.setattr(shadow_flat, "read_shadows", nothing)
+    monkeypatch.setattr(shadow_flat, "make_base_document", lambda *_a, **_k: None)
+    result, _transport, _combinations, sheets = _stacked_command(monkeypatch, *legend)
+    assert result.exit_code == 0, result.output
+    assert "every document read as empty" in result.output
+    assert "Every row is kept live" in " ".join(result.output.split())
     assert sheets, "the documents are stacked on the sheets"
 
 
@@ -1553,3 +1678,190 @@ def test_archicad_26_stops_an_every_hour_only_run_before_it_makes_anything(
     assert result.exit_code == 2, result.output
     assert "needs Archicad 27 or later" in " ".join(result.output.split())
     assert made == [], "nothing asked about the earlier output, and nothing made"
+
+
+def test_what_stands_is_cast_onto_the_live_designs_roofs_not_the_ground_under_it() -> None:
+    """D246. Asked on Darlinghurst, 17 Dec 2026: "existing neighbour shadow
+    should not look like its cast on all of our proposed design". The
+    neighbours' documents have no design in them, so their shadow across the
+    site lay on the ground under it, and the dark grey fill covered its roofs.
+    Every row drawn as fills comes off the design's footprint, and what
+    stands gets back only what falls on the roofs: the design's own
+    documents there, less the design's shadow on its own lower roofs."""
+
+    from shapely.geometry import box
+
+    from sun_study.archicad import shadow_flat
+
+    nine = dt.datetime(2024, 6, 21, 9, tzinfo=ZoneInfo("Australia/Sydney"))
+    footprint = box(0, 0, 20, 20)
+    whole = {
+        # The neighbour's shadow covers the whole site and runs on past it.
+        ("EXISTING", nine): box(-10, -10, 30, 10),
+        ("LEP", nine): box(-10, -10, 30, 12),
+        ("LEP + 30%", nine): box(0, -30, 20, 5),
+        # With the design built: the neighbour's shadow reaches its roofs
+        # only along the near edge (y 0..3), and the design's own shadow on
+        # a lower roof is y 15..20, x 0..5.
+        ("PROPOSED", nine): box(0, 0, 20, 3).union(box(0, 15, 5, 20)).union(box(0, -25, 20, 0)),
+    }
+    alone = {("PROPOSED", nine): box(0, 15, 5, 20).union(box(0, -25, 20, 0))}
+    out, on_roofs = shadow_flat.onto_design(
+        whole,
+        alone,
+        design="PROPOSED",
+        footprint=footprint,
+        receives="EXISTING",
+        cut=["EXISTING", "LEP", "LEP + 30%"],
+        hours=[nine],
+    )
+    existing = out[("EXISTING", nine)]
+    assert existing.intersection(footprint).area == pytest.approx(60.0), (
+        "on the footprint only the strip the neighbour shades on the roofs, 20 x 3"
+    )
+    assert existing.difference(footprint).area == pytest.approx(
+        whole[("EXISTING", nine)].difference(footprint).area
+    )
+    assert out[("LEP", nine)].intersection(footprint).area == pytest.approx(0.0)
+    assert out[("LEP + 30%", nine)].intersection(footprint).area == pytest.approx(0.0)
+    assert on_roofs == {nine: pytest.approx(60.0)}
+    assert out[("PROPOSED", nine)] is whole[("PROPOSED", nine)], "the live design is left alone"
+
+    unchanged, said = shadow_flat.onto_design(
+        whole,
+        alone,
+        design="PROPOSED",
+        footprint=box(0, 0, 0, 0),
+        receives="EXISTING",
+        cut=["EXISTING"],
+        hours=[nine],
+    )
+    assert unchanged == whole and said == {}, "no footprint read: drawn as the documents saw it"
+
+
+def test_a_live_design_gets_its_footprint_read_and_the_fills_taken_off_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D246, the run: with the design live and what stands drawn as fills,
+    the design's documents are read as well, and a document of it with no
+    ground, under its own filter, gives its footprint."""
+    from types import SimpleNamespace
+
+    from shapely.geometry import box
+
+    from sun_study.archicad import shadow_flat
+
+    footprints: list[dict[str, Any]] = []
+    read: list[list[str]] = []
+    drawn: list[dict[Any, Any]] = []
+
+    def footprint_document(_c: Any, _plan: Any, **kwargs: Any) -> Any:
+        footprints.append(kwargs)
+        return SimpleNamespace(view=SimpleNamespace(navigator_id="FOOT"))
+
+    def reads(_c: Any, rows: Any, **_k: Any) -> tuple[dict[Any, Any], dict[Any, Any]]:
+        read.append([row.label for row in rows if row.documents])
+        whole = {
+            (row.label, one.plan.when): box(-10, -10, 30, 10)
+            for row in rows
+            for one in row.documents
+        }
+        own = {(row.label, one.plan.when): box(0, -20, 20, 0) for row in rows for one in row.alone}
+        return whole, own
+
+    def worksheet(_c: Any, _rows: Any, _hours: Any, whole: Any, _own: Any, **_k: Any) -> Any:
+        drawn.append(dict(whole))
+        return "WS", 1, 0, 0.0
+
+    monkeypatch.setattr(shadow_flat, "make_roofs_document", footprint_document)
+    monkeypatch.setattr(shadow_flat, "read_shadows", reads)
+    monkeypatch.setattr(shadow_flat, "read_roofs", lambda *_a, **_k: box(0, 0, 20, 20))
+    monkeypatch.setattr(shadow_flat, "make_base_document", lambda *_a, **_k: None)
+    monkeypatch.setattr(shadow_flat, "draw_flat_worksheet", worksheet)
+    monkeypatch.setattr(shadow_flat, "make_flat_sheets", lambda *_a, **_k: ([], [], []))
+    result, _transport, _combinations, _sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "PROPOSED=20 | Massing.Envelope",
+        "--flat",
+        "--live",
+        "PROPOSED",
+    )
+
+    assert result.exit_code == 0, result.output
+    ((kwargs,),) = [footprints]
+    assert kwargs["standing"] == ("20 | Massing.Envelope",) or list(kwargs["standing"]) == [
+        "20 | Massing.Envelope"
+    ]
+    assert kwargs["label"] == "PROPOSED ROOFS"
+    assert read == [["EXISTING", "PROPOSED"]], "the live design's documents are read too"
+    assert "PROPOSED stands on 400 m2" in result.output
+    assert drawn, result.output
+    for (label, _when), shape in drawn[0].items():
+        if label == "EXISTING":
+            assert shape.intersection(box(0, 0, 20, 20)).area == pytest.approx(200.0), (
+                "on the footprint only what falls on the roofs, less the design's own"
+            )
+
+
+def test_the_grounds_combination_is_not_written_again_for_the_layer_nothing_hides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D246. The ground's combination hides every layer but the terrain,
+    and the ARCHICAD layer, asked hidden, stays shown: the combination never
+    matched what was asked and was written over on every run. In Teamwork
+    that is refused once the layer settings are not reserved ("Failed to
+    modify", Darlinghurst, 17 Dec 2026), though nothing in it was to change."""
+    from sun_study.archicad import views
+
+    def layer(guid: str, name: str, index: int, hidden: bool) -> dict[str, Any]:
+        return {
+            "attributeId": {"guid": guid},
+            "name": name,
+            "isHidden": hidden,
+            "isLocked": False,
+            "isWireframe": False,
+            "intersectionGroupNr": 1,
+            "index": index,
+        }
+
+    project = [
+        layer("A", "\x14", 1, False),
+        layer("G", "03 | Site.Mesh", 5, True),
+        layer("W", "01 | Wall.External", 6, False),
+    ]
+    monkeypatch.setattr(views, "_all_layers", lambda _c: [dict(one) for one in project])
+    monkeypatch.setattr(
+        views, "combination_states", lambda _c, _n: {"A": False, "G": False, "W": True}
+    )
+
+    class Refusing:
+        def run_tapir(self, command: str, _body: dict[str, Any]) -> dict[str, Any]:
+            raise AssertionError(f"{command} was asked of a combination that was already right")
+
+    name = views.ensure_layer_combination(
+        Refusing(),  # type: ignore[arg-type]
+        "Shadow | Shadow Plans Terrain",
+        show=["03 | Site.Mesh"],
+        hide=["\x14", "01 | Wall.External"],
+    )
+    assert name == "Shadow | Shadow Plans Terrain"
+
+
+def test_a_document_made_whole_by_the_add_on_is_said_once() -> None:
+    """D248: Archicad makes a document from the 3D window as it stands, and
+    on Darlinghurst a marquee round the building cut every one of a run to a
+    54 x 39 m box. The add-on now sets each to show the whole model, made or
+    re-aimed, and the run says it did, once."""
+    plans = _plans([9, 12, 15])
+    transport = PlanTransport(existing=(plans[0].name(),))
+    transport.made_whole = True
+
+    _made, said = make_shadow_plans(
+        ArchicadConnection(transport), plans, settings=ShadowPlanSettings("04 | Shadow Diagrams")
+    )
+
+    assert said.count(MADE_WHOLE) == 1
+    assert len(said) == 1
