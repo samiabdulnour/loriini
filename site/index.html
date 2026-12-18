@@ -164,12 +164,6 @@
     out.push(box(x, y + .008, z - deep, hw, .009, deep, 'slab'));
     out.push(box(x, y + .042, z - 2 * deep + .004, hw, .026, .004, rail || 'glass'));
   }
-  function gable(out, x, y, z, hx, hz, m, a) {
-    // a pitched roof, its ridge along x: two planes tilted about the ridge
-    var run = hz / Math.cos(a) / 2 + .014, rise = Math.tan(a) * hz / 2;
-    out.push(box(x, y + rise, z - hz / 2, run, .012, hx + .02, m, Math.PI / 2, -a));
-    out.push(box(x, y + rise, z + hz / 2, run, .012, hx + .02, m, Math.PI / 2, a));
-  }
   var KINDS = {
     // A mid-rise flat building as the Apartment Design Guide shapes it: a
     // glazed lobby, rendered floors with deep balconies to the north between
@@ -230,30 +224,33 @@
       tree(out, -n * hw - .3, -d - .1, .22); tree(out, n * hw + .25, .05, .18);
       return out;
     },
-    // A row of terraces, as in Paddington: two storeys, a verandah below and
-    // an iron-laced balcony above, the party walls up through the roof, a
-    // chimney each, low front fences.
-    terraces: function (o) {
-      var out = [], n = ri(4, 5), hw = rand(.19, .22), d = rand(.38, .44), k;
-      for (k = 0; k < n; k++) {
-        var x = (k - (n - 1) / 2) * hw * 2, top = 2 * F, m = pick(['brick', 'render', 'wall', 'brick']);
-        out.push(box(x, top / 2, 0, hw - .008, top / 2, d, m === 'render' ? o.render : m));
-        out.push(box(x, F + .006, -d - .08, hw - .01, .008, .08, 'slab'));
-        out.push(box(x, F + .045, -d - .156, hw - .01, .028, .004, 'frame'));
-        out.push(box(x, 2 * F + .02, -d - .07, hw - .01, .008, .075, 'tile'));
-        out.push(box(x - hw + .02, F * .5, -d - .15, .008, F * .5, .008, 'frame'));
-        out.push(box(x - hw * .35, F * .42, -d - .004, hw * .2, F * .42, .006, 'frame'));
-        out.push(box(x + hw * .55, top + .1, d * .3, .025, .07, .025, 'brick'));
-        out.push(box(x, .025, -d - .28, hw - .02, .025, .006, 'white'));
-        gable(out, x, top, 0, hw - .02, d + .02, 'tile', .45);
-      }
-      tree(out, -n * hw - .3, -d * .2, .2);
+    // A contemporary infill block, as on Sydney's inner streets: two flat
+    // roofed volumes slipped past each other either side of a glazed
+    // breezeway, one in brick and one in white render a storey taller, deep
+    // balconies to the north, thin roofs oversailing, a roof garden.
+    infill: function (o) {
+      var out = [], n = ri(4, 5), w = rand(.42, .48), d = rand(.36, .42), k, j;
+      [[-w - .05, 0, n, 'brick'], [w + .05, .14, n + 1, 'white']].forEach(function (v) {
+        var x = v[0], z = v[1], s = v[2];
+        out.push(box(x, F / 2, z + .03, w - .03, F / 2, d - .03, 'glass'));
+        out.push(box(x, F + (s - 1) * F / 2, z, w, (s - 1) * F / 2, d, v[3]));
+        for (k = 1; k < s; k++) {
+          slab(out, x, k * F, z, w + .01, d + .01);
+          for (j = -1; j <= 1; j += 2) balcony(out, x + j * w * .5, k * F, z - d, w * .4, .045);
+        }
+        out.push(box(x, s * F + .012, z - .03, w + .05, .012, d + .07, 'slab'));       // the roof, oversailing
+        out.push(box(x + w * .3, s * F + .05, z + d * .3, w * .35, .028, d * .35, 'green'));
+      });
+      out.push(box(0, (n * F) / 2, .1, .05, (n * F) / 2, d - .1, 'glass'));          // the breezeway
+      out.push(box(-w - .05, n * F + .08, -d * .2, w * .5, .006, d * .4, 'frame'));    // a pergola
+      for (k = 0; k < 4; k++) out.push(box(-.75 + k * .5, .03, -d - .3, .16, .03, .03, 'green'));
+      tree(out, -2 * w - .3, -d - .1, .22); tree(out, 2 * w + .3, -d, .18);
       return out;
     }
   };
   function building() {
     var o = { render: pick(['white', 'wall', 'slab']), blade: pick(['brick', 'frame', 'wall']), top: pick(['slab', 'green']) };
-    var kinds = ['adg', 'podium', 'townhouses', 'terraces'];
+    var kinds = ['adg', 'podium', 'townhouses', 'infill'];
     // the trees well inside the lawn only: one on its edge floats in the white
     var out = KINDS[pick(kinds)](o).filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
     // the walls of a storey or more take windows
