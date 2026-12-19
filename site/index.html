@@ -413,12 +413,14 @@
     // The new boxes in a shuffled order over the slots, so one view comes
     // apart and goes together as the next; spare slots shrink where they are.
     var free = slots.map(function (s, k) { return k; }).sort(function () { return Math.random() - .5; });
-    slots.forEach(function (s) { s.th = [0, 0, 0]; s.tc = [s.c[0], 0, s.c[2]]; s.at = now; s.pace = rand(3, 6); s.tb = null; });
+    slots.forEach(function (s) { s.th = [0, 0, 0]; s.tc = [s.c[0], 0, s.c[2]]; s.at = now; s.pace = rand(7, 11); s.tb = null; });
+    // floor on floor, the whole of it up in about a second whatever its height
+    var top = boxes.reduce(function (m, b) { return Math.max(m, b.c[1]); }, .5);
     boxes.forEach(function (b, k) {
       var s = slots[free[k]];
       s.tc = b.c; s.th = b.h; s.tr = b.r; s.tt = b.t; s.tm = b.m; s.tb = b;
-      s.at = now + (first ? 300 : 120) + (b.level !== undefined ? b.level * 380 : b.c[1] * (first ? 2600 : 1500)) + rand(0, first ? 500 : 250);
-      s.pace = rand(2.6, 5.5);
+      s.at = now + (first ? 200 : 60) + (b.level !== undefined ? b.level * 110 : b.c[1] / top * (first ? 900 : 600)) + rand(0, first ? 250 : 150);
+      s.pace = rand(6, 10);
       if (first) { s.c = [b.c[0], 0, b.c[2]]; s.h = [b.h[0], 0, b.h[2]]; s.r = b.r; s.t = b.t; s.m = b.m; s.b = b; }
     });
     words(now);
