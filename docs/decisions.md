@@ -9035,7 +9035,10 @@ the camera standing back to take all of it. From the sun's eye the model is
 white and only windows are coloured: the living rooms' glazing yellow, as in
 the analysis, a bay in three left plain (*"in sun eye view we want only yellow
 windows"*, *"some yellow and some not as we do in our analysis"*). Under the cut storey of the 3D plan the
-facade is white (*"in here outter facade should be white"*).
+facade is white (*"in here outter facade should be white"*). The tower comes
+down to 12 to 16 storeys (*"its maybe too big"*), and the sun's eye shows the
+site among the city's blocks, plain and white, those to the north kept low
+(*"show sun eye view in city contexxt"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

@@ -184,7 +184,7 @@
     // three or four floors with balconies to the street, a slim rendered
     // tower above, balconies wrapping its corner, a crown.
     podium: function (o) {
-      var out = [], p = ri(3, 4), n = ri(18, 24), w = rand(.62, .72), d = rand(.44, .5), k, j;
+      var out = [], p = ri(3, 4), n = ri(12, 16), w = rand(.62, .72), d = rand(.44, .5), k, j;
       // the tower 3 m in from every edge of the podium (a picture unit is 40 m)
       var tw = w - .075, td = d - .075, tx = 0;
       out.push(box(0, F / 2, .04, w - .06, F / 2, d - .04, 'glass'));
@@ -326,12 +326,21 @@
     suneye: {
       name: 'Sun’s eye',
       title: 'Sun’s eye view · the sun’s path, stopping on every hour, 9 am to 3 pm',
-      cam: { pitch: .5, zoom: .85, pivot: .55, sun: true },
+      cam: { pitch: .5, zoom: .4, pivot: .2, sun: true },
       make: function () {
-        var out = building();
+        var out = building(), i, j;
         out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
-        var g = lawn(); g.sun = true;
-        return { boxes: out, ground: g, tall: out.tall };
+        // the city about it: the eight blocks across its streets, plain and
+        // white, those to the north kept low so the sun still finds the site
+        for (i = -1; i <= 1; i++) for (j = -1; j <= 1; j++) {
+          if (!i && !j) continue;
+          var x = i * 2.5, z = j * 2.1, split = rand(-.25, .25), hi = j < 0 ? 3 : 8;
+          out.push(box(x - .42 + split / 2, 0, z, .4 + split / 2, 0, .6, 'white'));
+          out.push(box(x + .44 + split / 2, 0, z + rand(-.1, .1), .38 - split / 2, 0, rand(.4, .6), 'white'));
+          [1, 2].forEach(function (q) { var b = out[out.length - q], h = ri(1, hi) * F / 2; b.c[1] = h; b.h[1] = h; });
+        }
+        var g = box(0, -.03, 0, 3.5, .03, 2.95, 'lawn'); g.recv = true; g.sun = true;
+        return { boxes: out, ground: g };
       }
     },
     site: {
