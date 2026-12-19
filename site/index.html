@@ -362,7 +362,7 @@
           [1, 2].forEach(function (q) { var b = out[out.length - q], h = ri(1, hi) * F / 2; b.c[1] = h; b.h[1] = h; });
         }
         var g = lawn(); g.sun = true;
-        return { boxes: out, ground: g };
+        return { boxes: out, ground: g, tall: out.tall };
       }
     },
     city: {
@@ -623,7 +623,7 @@
   }
 
   // -- the canvas, the camera and the sun --------------------------------------------------
-  var inkm, FINE = true, slow = 0, timed = 0;
+  var inkm, FINE = 0, slow = 0, timed = 0;
   var W = 0, H = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
   var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
@@ -633,7 +633,7 @@
     if (!r.width || !r.height) return;
     // drawn fine, a line drawing and not a pixel picture: at the screen's own
     // fineness where the machine keeps up, at half of it where not
-    PXL = FINE ? 1 / Math.min(2, window.devicePixelRatio || 1) : 1;
+    PXL = 1 / Math.max(1, Math.min(2, window.devicePixelRatio || 1) - FINE * .5);
     var ow = W, oh = H;
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
     if (ow && oh) { sun.x *= W / ow; sun.y *= H / oh; if (want) { want.x *= W / ow; want.y *= H / oh; } }
@@ -672,7 +672,7 @@
     // The camera eases to the view's own; in the sun's eye view it rides
     // the sun from 9 to 3, stopping on each hour, then starts again.
     var V = scene.v.cam, tall = scene.made.tall;
-    if (tall) V = { pitch: V.pitch, zoom: V.zoom * Math.min(1, 1.7 / tall), pivot: tall * .5, sun: V.sun };
+    if (tall) V = { pitch: V.pitch, zoom: V.zoom * Math.min(1, (V.sun ? 2.1 : 1.7) / tall), pivot: tall * (V.sun ? .42 : .5), sun: V.sun };
     var ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
     eye = null;
     if (V.sun) {
@@ -982,7 +982,9 @@
     schedule(now);
     if (dirty) {
       dirty = false; var t0 = performance.now(); paint();
-      if (FINE && PXL < 1 && ++timed > 10) { if (performance.now() - t0 > 30) slow++; if (timed > 50) { if (slow > 20) { FINE = false; size(); } timed = 11; slow = 0; } }
+      // a slow machine is found out in a quarter of a second, and the picture
+      // steps down in fineness until it keeps up
+      if (PXL < 1 && ++timed > 2) { if (performance.now() - t0 > 20) slow++; if (timed > 14) { if (slow > 5) { FINE++; size(); } timed = 2; slow = 0; } }
     }
   }
   window.addEventListener('resize', size);
