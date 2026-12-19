@@ -472,9 +472,11 @@
     var html = '<p class="title">' + scene.v.title + '</p>', made = scene.made;
     if (scene.key === 'plan') {
       html += '<p class="legend"><span><i style="background:#ffd21e"></i>Sun</span><span><i style="background:#1846d6"></i>Shade</span></p>';
-    } else if (scene.key === 'solar' || scene.key === 'suneye') {
+    } else if (scene.key === 'suneye') {
+      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Windows the sun sees</span></p>';
+      html += '<p class="clock">21 June, <b>9:00</b></p>';
+    } else if (scene.key === 'solar') {
       html += '<p class="legend">' + BAND.map(function (c, k) { return '<span><i style="background:rgb(' + c.join(',') + ')"></i>' + BAND_LABEL[k] + '</span>'; }).join('') + '</p>';
-      if (scene.key === 'suneye') html += '<p class="clock">21 June, <b>9:00</b></p>';
     } else if (scene.key === 'site') {
       html += '<p class="legend"><span><i style="background:#ffe6c9"></i>Residential</span><span><i style="background:#dbe8ff"></i>Business</span><span><i style="background:#e6f7c4"></i>Open space</span><span><i style="background:#f0301e"></i>Site</span></p>';
     } else if (scene.key === 'yield') {
@@ -648,7 +650,8 @@
       var lit = wx * L[0] + ny * L[1] + wz * L[2];
       if (ny > .5) lit = Math.max(lit, .7);                        // a roof is in the sun whenever the sun is up
       var step = lit > .72 ? 0 : lit > .38 ? 1 : lit > .02 ? 2 : 3;
-      var colour = fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
+      // from the sun the model is white and only the windows it sees are yellow
+      var colour = eye ? M.white[0] : fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
       face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
       rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? 2 : 0) : 0;
       WU = 0;
@@ -657,7 +660,7 @@
         WVERT = Math.abs(WY[b] - WY[a]) > Math.abs(WY[d] - WY[a]) ? 1 : 0;
         WU = Math.max(1, Math.round(lu / (WVERT ? F_ : .13))); WV = Math.max(1, Math.round(lv / (WVERT ? .13 : F_)));
         WTALL = fl.win === 'tall' ? 1 : 0;
-        WINC = fl.win === 'pale' ? M.white[Math.min(step, 1)] : M.glass[Math.min(step + 1, 3)];
+        WINC = eye ? SUNLIT : fl.win === 'pale' ? M.white[Math.min(step, 1)] : M.glass[Math.min(step + 1, 3)];
       }
       WT = 0; tri(SX[a], SY[a], SZ[a], SX[b], SY[b], SZ[b], SX[c], SY[c], SZ[c], colour, tag);
       WT = 1; tri(SX[a], SY[a], SZ[a], SX[c], SY[c], SZ[c], SX[d], SY[d], SZ[d], colour, tag);
