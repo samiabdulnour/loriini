@@ -9053,7 +9053,11 @@ it shoud disappear and show again after 1 sec on the other side"*). The site
 analysis is a bird's view of what the site import brings: the context
 analysis's zones lot by lot in its legend's colours, the streets white, the
 buildings plain white masses, the site in red (*"city taken from birds view,
-pretty much imported site-analysis and context analysis"*).
+pretty much imported site-analysis and context analysis"*). Both stay, six
+views in all: the city in perspective is the import of Sydney's data, the
+top view the import of the whole analysis (*"keep both there"*). The sun's
+rays are clean bars with square ends, drawn in a layer of their own over
+the pixels (*"the sun shines dont have rounded edges"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

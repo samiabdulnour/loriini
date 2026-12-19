@@ -46,7 +46,7 @@
   <div class="picture">
     <canvas class="building" aria-hidden="true"></canvas>
     <div class="readout" aria-hidden="true"></div>
-    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">3D plan</button><button type="button">Sun's eye</button><button type="button">Site analysis</button><button type="button">Yield</button></nav>
+    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">3D plan</button><button type="button">Sun's eye</button><button type="button">Site import</button><button type="button">Site analysis</button><button type="button">Yield</button></nav>
     <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click for the next view</span><span class="coarse">Drag to turn · tap for the next view</span></p>
   </div>
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
@@ -63,7 +63,7 @@
 /* The front's picture: what Loriini makes, in pixels, one view after
    another (D245).
 
-   Five views, a click apart: the solar access of a residential building,
+   Six views, a click apart: the solar access of a residential building,
    its facades and the ground coloured by hours of sun on 21 June between
    9 am and 3 pm in the program's own seven bands (draw.BANDS: 0 hours
    navy through blue, lilac, green, yellow and orange to 5 hours and more
@@ -345,10 +345,40 @@
         return { boxes: out, ground: g };
       }
     },
+    city: {
+      name: 'Site import',
+      title: 'Import data in Sydney · the streets, buildings and trees about the site',
+      cam: { pitch: .8, zoom: 1.08, pivot: .05 },
+      make: function () {
+        var out = [], xs = [-.94, 0, .94], zs = [-.8, 0, .8], bw = .4, bd = .33, i, j, k;
+        // the streets, their centre lines and the footpaths' kerbs
+        zs.slice(0, 2).forEach(function (z) { out.push(flatbox(0, z + .4, 1.35, .07, 'road')); for (k = -6; k <= 6; k++) out.push(flatbox(k * .2, z + .4, .05, .005, 'paint', .009)); });
+        xs.slice(0, 2).forEach(function (x) { out.push(flatbox(x + .47, 0, .07, 1.15, 'road')); });
+        for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) {
+          var x0 = xs[i], z0 = zs[j];
+          if (i === 1 && j === 1) {
+            out.push(flatbox(x0, z0, bw - .02, bd - .02, 'zoneR'));
+            [[0, -bd + .03, bw - .03, .006], [0, bd - .03, bw - .03, .006], [-bw + .03, 0, .006, bd - .03], [bw - .03, 0, .006, bd - .03]].forEach(function (l) { out.push(flatbox(x0 + l[0], z0 + l[1], l[2], l[3], 'site', .01)); });
+            var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); p.win = true; out.push(p);
+            out.push(box(x0, n * F + .02, z0, bw * .64, .02, bd * .57, 'roof'));
+            continue;
+          }
+          var zone = (i + j) % 3 === 0 ? 'zoneB' : (i === 2 && j === 0) || (i === 0 && j === 2) ? 'zoneG' : 'zoneR';
+          out.push(flatbox(x0, z0, bw - .02, bd - .02, zone));
+          if (zone === 'zoneG') { tree(out, x0 - .15, z0 - .1, .14); tree(out, x0 + .12, z0 + .08, .18); tree(out, x0 + .2, z0 - .15, .12); continue; }
+          var lots = ri(2, 3), lw = (bw * 2 - .08) / lots;
+          for (k = 0; k < lots; k++) {
+            var h = (zone === 'zoneB' ? ri(3, 6) : ri(1, 3)) * F, lx = x0 - bw + .04 + lw * (k + .5);
+            var b = box(lx, h / 2, z0 + rand(-.04, .04), lw / 2 - .025, h / 2, bd - rand(.06, .12), 'white'); b.win = true; out.push(b);
+          }
+        }
+        return { boxes: out, ground: lawn(), traffic: true };
+      }
+    },
     site: {
       name: 'Site analysis',
-      title: 'Site and context · the neighbourhood as imported, the site in red',
-      cam: { pitch: 1.2, zoom: 1.1, pivot: .02 },
+      title: 'Import the whole analysis · zones, lots and context, the site in red',
+      cam: { pitch: 1.42, zoom: 1.05, pivot: .02 },
       make: function () {
         // A bird's view of what the site import brings: the context
         // analysis's zones lot by lot on the ground, the streets left white
@@ -399,7 +429,7 @@
       }
     }
   };
-  var VIEW_ORDER = ['solar', 'plan', 'suneye', 'site', 'yield'];
+  var VIEW_ORDER = ['solar', 'plan', 'suneye', 'city', 'site', 'yield'];
   function flatbox(x, z, hx, hz, m, y) { var b = box(x, y || .004, z, hx, y ? .003 : .004, hz, m); b.occ = false; b.recv = true; return b; }
 
   // -- the boxes, moving -------------------------------------------------------------------
@@ -490,6 +520,8 @@
       html += '<p class="clock">21 June, <b>9:00</b></p>';
     } else if (scene.key === 'solar') {
       html += '<p class="legend">' + BAND.map(function (c, k) { return '<span><i style="background:rgb(' + c.join(',') + ')"></i>' + BAND_LABEL[k] + '</span>'; }).join('') + '</p>';
+    } else if (scene.key === 'city') {
+      html += '<p class="legend"><span><i style="background:#ffe6c9"></i>Residential</span><span><i style="background:#dbe8ff"></i>Business</span><span><i style="background:#e6f7c4"></i>Open space</span><span><i style="background:#f0301e"></i>Site</span></p>';
     } else if (scene.key === 'site') {
       html += '<p class="legend"><span><i style="background:#e8402a"></i>Site</span><span><i style="background:#fce9e8"></i>R2</span><span><i style="background:#f7c1bd"></i>R3</span><span><i style="background:#f29e97"></i>R4</span><span><i style="background:#f0b3c8"></i>Local centre</span><span><i style="background:#93b7f2"></i>Education</span><span><i style="background:#e6f0d8"></i>Open space</span></p>';
     } else if (scene.key === 'yield') {
@@ -538,6 +570,7 @@
     PXL = r.width >= 900 ? 3 : 2;
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
     canvas.width = W; canvas.height = H;
+    DPR = Math.min(3, window.devicePixelRatio || 1); sunLayer.width = Math.round(W * PXL * DPR); sunLayer.height = Math.round(H * PXL * DPR);
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
     hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
@@ -765,43 +798,35 @@
       var p = SPARKS[j], c = p.life > p.span * .35 ? SUN_FULL : SUN_PALE, n = p.trail ? 1 : p.big ? 4 : 2, sp = Math.hypot(p.vx, p.vy) || 1, q;
       for (q = 0; q < n; q++) { x = Math.round(p.x - p.vx / sp * q); y = Math.round(p.y - p.vy / sp * q); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = c; }
     }
-    if (!eye && !sunDown) drawSun();
     ctx.putImageData(img, 0, 0);
+    drawSun();
   }
   // The sun, as drawn for it: a small disc that stays as it is, and its
   // light going out from it in dashes -- two on each of eight rays, one
   // between each pair -- that brighten in turn from the disc outwards.
   var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8'), SUN_SEED = [];
   for (var sd = 0; sd < 24; sd++) SUN_SEED.push(Math.random() * 6.28);
-  function dab(x0, y0, x1, y1, w, c) {
-    var n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1, i, x, y, u, v;
-    for (i = 0; i <= n; i++) {
-      x = x0 + (x1 - x0) * i / n; y = y0 + (y1 - y0) * i / n;
-      for (u = Math.round(x - w / 2); u < Math.round(x - w / 2) + Math.max(1, Math.round(w)); u++)
-        for (v = Math.round(y - w / 2); v < Math.round(y - w / 2) + Math.max(1, Math.round(w)); v++)
-          if (u >= 0 && v >= 0 && u < W && v < H) px[v * W + u] = c;
-    }
-  }
+  // It is drawn over the pixels in a layer of its own, at the screen's own
+  // fineness, so a ray is a clean bar with square ends at any angle.
+  var sunLayer = document.createElement('canvas'), sctx = sunLayer.getContext('2d'), DPR = 1;
+  sunLayer.className = 'sun'; sunLayer.setAttribute('aria-hidden', 'true');
+  canvas.parentNode.insertBefore(sunLayer, canvas.nextSibling);
   function drawSun() {
-    var R = 8 / PXL, x, y, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
-    function dash(a, r0, r1, k) {
+    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, sunLayer.width, sunLayer.height);
+    if (eye || sunDown) return;
+    var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
+    sctx.translate(sun.x * k, sun.y * k);
+    function dash(a, r0, r1, n) {
       // each dash twinkles to its own time, as a spark does
-      var on = still || Math.sin(t * (3 + SUN_SEED[k]) + SUN_SEED[k] * 5) + .6 * Math.sin(t * 7.3 + SUN_SEED[(k + 7) % 24] * 3) > -.35;
-      dab(sun.x + Math.cos(a) * r0 * R, sun.y + Math.sin(a) * r0 * R, sun.x + Math.cos(a) * r1 * R, sun.y + Math.sin(a) * r1 * R, R * .5, on ? SUN_FULL : SUN_PALE);
+      var on = still || Math.sin(t * (3 + SUN_SEED[n]) + SUN_SEED[n] * 5) + .6 * Math.sin(t * 7.3 + SUN_SEED[(n + 7) % 24] * 3) > -.35;
+      sctx.save(); sctx.rotate(a); sctx.fillStyle = on ? '#ffe93a' : '#fff7b8'; sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
     }
     for (i = 0; i < 8; i++) {
-      dash(i * Math.PI / 4, 1.9, 3.3, i); dash(i * Math.PI / 4, 4.2, 5.1, i + 8);
-      dash((i + .5) * Math.PI / 4, 3.5, 4.5, i + 16);
+      dash(i * Math.PI / 4, 1.7, 3.3, i); dash(i * Math.PI / 4, 4, 5, i + 8);
+      dash((i + .5) * Math.PI / 4, 3.5, 4.6, i + 16);
     }
-    // and a few glints past the rays' ends, there and gone
-    if (!still) for (i = 0; i < 12; i++) {
-      var ga = SUN_SEED[i] + Math.floor(t / 1.3 + SUN_SEED[i + 12]) * 2.4, gr = (5.6 + (SUN_SEED[i + 6] % 1) * 1.4) * R;
-      if (Math.sin(t * 6 + SUN_SEED[i] * 9) > .55) { x = Math.round(sun.x + Math.cos(ga) * gr); y = Math.round(sun.y + Math.sin(ga) * gr); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = i % 2 ? SUN_FULL : SUN_PALE; }
-    }
-    for (y = Math.floor(sun.y - R); y <= Math.ceil(sun.y + R); y++) for (x = Math.floor(sun.x - R); x <= Math.ceil(sun.x + R); x++)
-      if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x + .5 - sun.x - .5, y + .5 - sun.y - .5) <= R + .2) px[y * W + x] = SUN_FULL;
+    sctx.fillStyle = '#ffe93a'; sctx.beginPath(); sctx.arc(0, 0, R, 0, 2 * Math.PI); sctx.fill();
   }
-
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
