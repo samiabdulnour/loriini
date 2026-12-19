@@ -818,8 +818,10 @@
     sctx.translate(sun.x * k, sun.y * k);
     function dash(a, r0, r1, n) {
       // each dash twinkles to its own time, as a spark does
-      var on = still || Math.sin(t * (3 + SUN_SEED[n]) + SUN_SEED[n] * 5) + .6 * Math.sin(t * 7.3 + SUN_SEED[(n + 7) % 24] * 3) > -.35;
-      sctx.save(); sctx.rotate(a); sctx.fillStyle = on ? '#ffe93a' : '#fff7b8'; sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
+      // and is gone for a good part of it, so the rays never close a ring
+      var v = still ? (n % 3 ? 1 : -1) : Math.sin(t * (2 + SUN_SEED[n] * .6) + SUN_SEED[n] * 5) + .6 * Math.sin(t * 5.3 + SUN_SEED[(n + 7) % 24] * 3);
+      if (v < -.1) return;
+      sctx.save(); sctx.rotate(a); sctx.fillStyle = v > .45 ? '#ffe93a' : '#fff7b8'; sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
     }
     for (i = 0; i < 8; i++) {
       dash(i * Math.PI / 4, 1.7, 3.3, i); dash(i * Math.PI / 4, 4, 5, i + 8);
