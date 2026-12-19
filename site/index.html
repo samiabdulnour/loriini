@@ -826,6 +826,8 @@
   canvas.parentNode.insertBefore(sunLayer, canvas.nextSibling);
   function drawSun() {
     sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, sunLayer.width, sunLayer.height);
+    // the sun is the pointer; where there is no sun to move, the pointer shows
+    canvas.classList.toggle('pointer', !!eye);
     if (eye || sunDown) return;
     var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
     sctx.translate(sun.x * k, sun.y * k);
