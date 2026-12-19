@@ -831,8 +831,6 @@
     if (eye || sunDown) return;
     var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
     sctx.translate(sun.x * k, sun.y * k);
-    // in the drawing's own hand: yellow, with its thin black line
-    sctx.strokeStyle = '#1f1f1d'; sctx.lineWidth = DPR; sctx.lineJoin = 'miter';
     function dash(a, r0, r1, n) {
       // each dash holds a state for a moment and then draws another by
       // chance, so nothing runs round the disc
@@ -841,13 +839,13 @@
       var v = still ? (n % 3 ? 1 : -1) : d.v;
       if (v < (n < 8 ? -1.25 : -.55)) return;   // the inner ring mostly stays
       sctx.save(); sctx.rotate(a); sctx.fillStyle = v > .45 ? '#ffe93a' : '#fff7b8';
-      sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.strokeRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
+      sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
     }
     for (i = 0; i < 8; i++) {
       dash(i * Math.PI / 4, 1.7, 3.3, i); dash(i * Math.PI / 4, 4, 5, i + 8);
       dash((i + .5) * Math.PI / 4, 3.5, 4.6, i + 16);
     }
-    sctx.fillStyle = '#ffe93a'; sctx.beginPath(); sctx.arc(0, 0, R, 0, 2 * Math.PI); sctx.fill(); sctx.stroke();
+    sctx.fillStyle = '#ffe93a'; sctx.beginPath(); sctx.arc(0, 0, R, 0, 2 * Math.PI); sctx.fill();
   }
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
