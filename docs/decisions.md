@@ -9449,7 +9449,12 @@ sun and blue in shade, as the analysis does (*"show yellow and blue on com
 spaces"*). And the drawing is no longer cut at the picture's box: it runs
 to the top of the page behind the wordmark and the tabs, and out to the
 window's edges (*"dont crop the animation if possible and let it go to the
-top, behind the texts"*).
+top, behind the texts"*). And it is lighter, for a slower machine (*"make it
+less heavy, i am fearfull of lagging on slower machines"*): a triangle is
+filled span by span and not over its whole box, the contours are found in
+one pass, no more than three million dots are drawn however fine the
+screen, a machine that still cannot keep up steps down to half the
+screen's pitch, and left alone the picture draws thirty times a second.
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
