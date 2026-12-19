@@ -53,12 +53,21 @@
 
 <!-- The promo (docs/website.md, "The demo videos"): site/promo.mp4, cut
      from the screen takes of the real window and Archicad. Under the
-     picture, its own block, so the picture above can change freely. -->
+     picture, its own block, so the picture above can change freely. It
+     plays as an animation: no player, no timeline, silent, round and round
+     (still on its poster where the reader asks for less motion). -->
 <section class="wrap wide promo">
-  <video class="demo" controls muted playsinline preload="metadata" poster="promo-poster.png" width="1280" height="720" aria-label="The Loriini wordmark, and a lorikeet flying in to land on it; then Loriini at work in Archicad: set up from the project's own zones and layers, solar analysis, shadow diagrams, views from the sun, site analysis and yield.">
+  <video class="demo loop" autoplay loop muted playsinline disablepictureinpicture disableremoteplayback preload="metadata" poster="promo-poster.png" width="1280" height="720" aria-label="The Loriini wordmark, and a lorikeet flying in to land on it; then Loriini at work in Archicad: set up from the project's own zones and layers, solar analysis, shadow diagrams, views from the sun, site analysis and yield.">
     <source src="promo.mp4" type="video/mp4">
   </video>
 </section>
+<script>
+(function () {
+  // the promo is an animation: still on its poster for a reader who asks for less motion
+  var v = document.querySelector('video.demo.loop');
+  if (v && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
+})();
+</script>
 
 <footer class="slim">
   <div class="wrap wide cols">
