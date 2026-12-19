@@ -199,6 +199,24 @@ The video block on `works.html` stays commented out until the Archicad
 clips are recorded and the cut committed; the cut list already names them,
 and `--skip-missing` cuts the demo of what there is meanwhile.
 
+**What it makes: the page (19 December 2026).** One block per study --
+site from an address, solar analysis, shadow diagrams, sun views, yield,
+your sheets, ask Claude -- because the page is to *"show real examples and
+present all options in more detailed way ... be clear that everything is
+quick and customazible"*. A block holds, in this order: screenshots of the
+Loriini window and of Archicad beside the output sheets themselves
+(`site/out/*.webp`, the sheets rendered from their vector PDFs; an image
+with a `-full` twin opens the whole sheet); a reel of clips
+(`site/clips/NAME.mp4` with `NAME.jpg` as its poster: 1280 x 720, silent,
+a few seconds, a few hundred kilobytes, cut from the screen takes with no
+caption on them); the choices the study's page offers, in the window's own
+words, the ones lit to begin with in yellow; and what is left in Archicad.
+The clips load only when they come into view, play as loops with nothing
+to press and stop when they leave it; images are `loading="lazy"`. No
+subtitles on anything, no small label above a heading, and the black site
+analysis drawing is not shown (Sami, the same day). The old fifteen-second
+animation (`demo-makes.mp4`) is no longer on the page.
+
 **The front page: the promo.** `site/promo.mp4`, with `site/promo-poster.png`
 as its poster, on the front page, under the picture (19 December 2026): fifty-three
 seconds, the wordmark with the lorikeet flying in and landing on the L, then

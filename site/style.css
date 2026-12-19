@@ -143,6 +143,7 @@ video.demo.loop::-webkit-media-controls { display: none !important; }
 /* The outputs themselves, sharp, beside the window that made them: an
    image opens the whole sheet where there is one. */
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 2rem 1.4rem; margin-top: 2rem; align-items: start; }
+.shots.strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 1.2rem 1rem; margin-top: 1.2rem; }
 .shot { margin: 0; }
 .shot img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; object-position: left top; border: 1px solid var(--line); background: #fff; }
 .shot a { display: block; cursor: zoom-in; }
