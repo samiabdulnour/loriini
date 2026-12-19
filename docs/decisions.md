@@ -9039,7 +9039,10 @@ facade is white (*"in here outter facade should be white"*). The tower comes
 down to 12 to 16 storeys (*"its maybe too big"*), and the sun's eye shows the
 site among the city's blocks, plain and white, those to the north kept low
 (*"show sun eye view in city contexxt"*). A view is built in about a second,
-whatever its height (*"it takes too long to build"*).
+whatever its height (*"it takes too long to build"*). The sun is drawn from
+his sketch: a small disc that stays as it is, its light going out in dashes
+that brighten and pale in turn (*"the small circle remains the same and the
+sun light would be casted in direction from the sun"*); the sparks go.
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
