@@ -46,7 +46,7 @@
   <div class="picture">
     <canvas class="building" aria-hidden="true"></canvas>
     <div class="readout" aria-hidden="true"></div>
-    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">Site import</button><button type="button">3D plan</button><button type="button">Site analysis</button><button type="button">Sun's eye</button><button type="button">Yield</button></nav>
+    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">Site import</button><button type="button">Solar access plan</button><button type="button">Site analysis</button><button type="button">Sun's eye</button><button type="button">Yield</button></nav>
     <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click for the next view</span><span class="coarse">Drag to turn · tap for the next view</span></p>
   </div>
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
@@ -67,7 +67,7 @@
    its facades and the ground coloured by hours of sun on 21 June between
    9 am and 3 pm in the program's own seven bands (draw.BANDS: 0 hours
    navy through blue, lilac, green, yellow and orange to 5 hours and more
-   red); a 3D plan, one storey cut through, looking down into the
+   red); a solar access plan, one storey cut through, looking down into the
    apartments, the floors in the same bands through the windows; the sun's
    eye view, the camera riding the sun's path from 9 to 3 so that
    everything it sees is lit; the site and its context, a piece of the
@@ -283,37 +283,55 @@
       }
     },
     plan: {
-      name: '3D plan',
-      title: '3D plan · a storey high up cut, sun and shade through its windows',
-      cam: { pitch: .9, zoom: 1.1, pivot: .5 },
+      name: 'Solar access plan',
+      title: 'Solar access plan · a storey cut open, sun and shade through its windows',
+      cam: { pitch: 1.05, zoom: 1.55, pivot: .5 },
       make: function () {
-        var out = [], occ = [], w = 1.02, d = .42, hw = .072, t = .014, x, k;
-        function wall(x0, z0, hx, hz, cut) {
-          var b = box(x0, hw, z0, hx, hw, hz, 'white'); b.cut = true; out.push(b);
-          var o = box(x0, F / 2, z0, hx, F / 2, hz, 'white'); o.hide = true; occ.push(o);
+        // An apartment floor as it is drawn: a corridor down the middle with
+        // the lifts and stair off it, apartments either side, each with its
+        // door, bathroom, kitchen, bedroom and living room, glazing to the
+        // facade and a balcony beyond; walls cut low and black on top, the
+        // furniture in outline.
+        var out = [], occ = [], w = .9, d = .28, hw = .026, t = .005, cz = .024, ad = d - cz, aw = .3, k;
+        function wall(xa, xb, za, zb) {
+          var b = box((xa + xb) / 2, hw, (za + zb) / 2, Math.abs(xb - xa) / 2, hw, Math.abs(zb - za) / 2, 'white'); b.cut = true; out.push(b);
+          var o = box(b.c[0], F / 2, b.c[2], b.h[0], F / 2, b.h[2], 'white'); o.hide = true; occ.push(o);
         }
-        // the long facades, north and south, walls and windows by turns
-        [-d, d].forEach(function (z0, side) {
-          for (x = -w; x < w - .01;) {
-            var solid = side ? .2 : .08, gap = side ? .1 : .22;
-            wall(x + solid / 2, z0, solid / 2, t); x += solid;
-            if (x < w - .05) { var g = box(x + gap / 2, .03, z0, gap / 2, .03, .004, 'glass'); g.occ = false; out.push(g); }
-            x += gap;
-          }
-        });
-        wall(-w, 0, t, d); wall(w, 0, t, d);
-        // a corridor along the middle, the apartments either side of it
-        wall(-.2, .06, w * .78, t); wall(.2, -.06, w * .78, t);
-        for (k = -2; k <= 2; k++) { wall(k * .4 + .2, -d / 2 - .03, t, d / 2 - .09); wall(k * .4, d / 2 + .03, t, d / 2 - .09); }
-        // furniture: beds, sofas, tables and kitchens, low
-        for (k = -2; k < 3; k++) {
-          var fx = k * .4 + .02;
-          [[fx - .06, -.32, .07, .012, .05, pick(['tile', 'frame', 'brick'])], [fx + .08, -.17, .05, .02, .03, 'slab'],
-           [fx - .05, .33, .08, .014, .035, pick(['wall', 'green', 'glass'])], [fx + .1, .2, .03, .03, .06, 'slab']].forEach(function (f) {
-            if (Math.abs(f[0]) > w - .08) return;
-            var b = box(f[0], f[3], f[1], f[2], f[3], f[4], f[5]); b.occ = false; out.push(b);
-          });
+        function thing(xa, xb, za, zb, h, m) { var b = box((xa + xb) / 2, h / 2 + .012, (za + zb) / 2, Math.abs(xb - xa) / 2, h / 2, Math.abs(zb - za) / 2, m || 'white'); b.occ = false; out.push(b); }
+        function apt(x0, s, flip) {
+          // u across the apartment from its entry side, v from the corridor out to the facade
+          function X(u) { return flip ? x0 + aw - u : x0 + u; }
+          function Z(v) { return s * (cz + v); }
+          function W(ua, ub, va, vb) { wall(X(ua), X(ub), Z(va), Z(vb)); }
+          function T(ua, ub, va, vb, h, m) { thing(X(ua), X(ub), Z(va), Z(vb), h, m); }
+          W(0, .03, -t, t); W(.068, aw, -t, t);                                   // the corridor wall, the door in it
+          W(.078 - t, .078 + t, 0, .085); W(.165 - t, .165 + t, 0, .085);         // the bathroom
+          W(.078, .1, .085 - t, .085 + t); W(.128, .165, .085 - t, .085 + t);
+          T(.135, .158, .012, .045, .016); T(.088, .108, .012, .03, .02);
+          T(.172, aw - .012, .008, .03, .03, 'slab');                             // the kitchen bench
+          T(.2, .245, .052, .085, .022);                                          // the table
+          W(.172 - t, .172 + t, .112, ad); W(.172, .182, .112 - t, .112 + t); W(.21, aw, .112 - t, .112 + t);   // the bedroom
+          T(.205, .275, .15, .23, .016); T(.205, .275, .215, .23, .022, 'slab');  // its bed and pillows
+          T(.014, .042, .12, .2, .02, 'slab'); T(.075, .1, .14, .18, .012);       // the sofa and its table
+          W(0, .018, ad - t, ad + t); W(.152, .2, ad - t, ad + t); W(.272, aw, ad - t, ad + t);                 // the facade's piers
+          var g1 = box(X(.085), .03 , Z(ad), .067, .018, .003, 'glass'), g2 = box(X(.236), .034, Z(ad), .036, .014, .003, 'glass');
+          g1.occ = false; g2.occ = false; out.push(g1, g2);
+          T(.004, .168, ad + .006, ad + .058, .006, 'slab');                      // the balcony and its rail
+          var rail = box(X(.086), .03, Z(ad + .058), .082, .016, .003, 'glass'); rail.occ = false; out.push(rail);
         }
+        for (k = 0; k < 6; k++) {
+          var x0 = -w + k * aw;
+          wall(x0 - t, x0 + t, -d, -cz); apt(x0, -1, k % 2 === 1);
+          if (k === 3) continue;                                                  // the core stands in one bay to the south
+          wall(x0 - t, x0 + t, cz, d); apt(x0, 1, k % 2 === 0);
+        }
+        wall(w - t, w + t, -d, d); wall(-w - t, -w + t, -cz, cz);
+        // the core: two lifts and a stair behind the corridor
+        var cx0 = -w + 3 * aw;
+        wall(cx0 - t, cx0 + t, cz, d); wall(cx0, cx0 + aw, d - t, d + t);
+        wall(cx0, cx0 + .1, cz + .07 - t, cz + .07 + t); wall(cx0 + .1 - t, cx0 + .1 + t, cz, cz + .07); wall(cx0 + .05 - t, cx0 + .05 + t, cz + .015, cz + .07);
+        wall(cx0 + .14, cx0 + aw, cz - t, cz + t); wall(cx0 + .21 - t, cx0 + .21 + t, cz + .04, d);
+        for (k = 0; k < 7; k++) thing(cx0 + .145, cx0 + .2, cz + .05 + k * .028, cz + .068 + k * .028, .008 + k * .004, 'slab');
         var floor = box(0, .006, 0, w, .006, d, 'slab'); floor.light = true; floor.recv = true; floor.occ = false; out.push(floor);
         var ceiling = box(0, F + .01, 0, w + .02, .01, d + .02, 'white'); ceiling.hide = true; occ.push(ceiling);
         // the storey cut is the fourth or fifth: everything so far lifted to
@@ -322,7 +340,7 @@
         out.concat(occ).forEach(function (b) { b.c[1] += base; });
         var under = box(0, base / 2, 0, w, base / 2, d, 'white'); under.win = 'pale'; out.push(under);
         for (k = 1; k < level - 1; k++) slab(out, 0, k * F, 0, w + .015, d + .015);
-        tree(out, -w - .3, -d - .25, .2); tree(out, w + .32, d + .2, .24); tree(out, .3, -d - .35, .16);
+        tree(out, -w - .3, -d - .3, .2); tree(out, w + .32, d + .25, .24); tree(out, .3, -d - .45, .16);
         var g = lawn();
         return { boxes: out, ground: g, occ: occ, floorAt: base, level: level };
       }
@@ -352,20 +370,20 @@
       title: 'Import data in Sydney · the streets, buildings and trees about the site',
       cam: { pitch: .8, zoom: 1.25, pivot: .05 },
       make: function () {
-        var out = [], xs = [-1.88, -.94, 0, .94, 1.88], zs = [-.8, 0, .8], bw = .4, bd = .33, i, j, k;
+        var out = [], xs = [-1.88, -.94, 0, .94, 1.88], zs = [-1.6, -.8, 0, .8, 1.6], bw = .4, bd = .33, i, j, k;
         // the streets, their centre lines and the footpaths' kerbs
-        zs.slice(0, 2).forEach(function (z) { out.push(flatbox(0, z + .4, 2.3, .07, 'road')); for (k = -11; k <= 11; k++) out.push(flatbox(k * .2, z + .4, .05, .005, 'paint', .009)); });
-        xs.slice(0, 4).forEach(function (x) { out.push(flatbox(x + .47, 0, .07, 1.15, 'road')); });
-        for (i = 0; i < 5; i++) for (j = 0; j < 3; j++) {
+        zs.slice(0, 4).forEach(function (z) { out.push(flatbox(0, z + .4, 2.3, .07, 'road')); for (k = -10; k <= 10; k += 2) out.push(flatbox(k * .2, z + .4, .05, .005, 'paint', .009)); });
+        xs.slice(0, 4).forEach(function (x) { out.push(flatbox(x + .47, 0, .07, 1.95, 'road')); });
+        for (i = 0; i < 5; i++) for (j = 0; j < 5; j++) {
           var x0 = xs[i], z0 = zs[j];
-          if (i === 2 && j === 1) {
+          if (i === 2 && j === 2) {
             out.push(flatbox(x0, z0, bw - .02, bd - .02, 'zoneR'));
             [[0, -bd + .03, bw - .03, .006], [0, bd - .03, bw - .03, .006], [-bw + .03, 0, .006, bd - .03], [bw - .03, 0, .006, bd - .03]].forEach(function (l) { out.push(flatbox(x0 + l[0], z0 + l[1], l[2], l[3], 'site', .01)); });
             var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); p.win = true; out.push(p);
             out.push(box(x0, n * F + .02, z0, bw * .64, .02, bd * .57, 'roof'));
             continue;
           }
-          var zone = (i + j) % 3 === 0 ? 'zoneB' : (i === 3 && j === 0) || (i === 0 && j === 2) || (i === 4 && j === 1) ? 'zoneG' : 'zoneR';
+          var zone = (i + j) % 3 === 0 ? 'zoneB' : (i === 3 && j === 0) || (i === 0 && j === 3) || (i === 4 && j === 2) || (i === 1 && j === 4) ? 'zoneG' : 'zoneR';
           out.push(flatbox(x0, z0, bw - .02, bd - .02, zone));
           if (zone === 'zoneG') { tree(out, x0 - .15, z0 - .1, .14); tree(out, x0 + .12, z0 + .08, .18); tree(out, x0 + .2, z0 - .15, .12); continue; }
           var lots = ri(2, 3), lw = (bw * 2 - .08) / lots;
@@ -385,9 +403,9 @@
         // A bird's view of what the site import brings: the context
         // analysis's zones lot by lot on the ground, the streets left white
         // between them, the buildings standing on it as plain white masses.
-        var out = [], xs = [-1.88, -.94, 0, .94, 1.88], zs = [-.8, 0, .8], bw = .4, bd = .33, i, j, k, q;
-        var zones = [['r2', 'r3', 'r4', 'centre', 'centre'], ['open', 'r2', 'r3', 'r4', 'r4'], ['r2', 'open', 'r2', 'edu', 'r3']];
-        for (i = 0; i < 5; i++) for (j = 0; j < 3; j++) {
+        var out = [], xs = [-1.88, -.94, 0, .94, 1.88], zs = [-1.6, -.8, 0, .8, 1.6], bw = .4, bd = .33, i, j, k, q;
+        var zones = [['r2', 'r2', 'r3', 'open', 'r2'], ['r2', 'r3', 'r4', 'centre', 'centre'], ['open', 'r2', 'r3', 'r4', 'r4'], ['r2', 'r3', 'r2', 'edu', 'r3'], ['r3', 'open', 'r2', 'r2', 'r3']];
+        for (i = 0; i < 5; i++) for (j = 0; j < 5; j++) {
           var x0 = xs[i], z0 = zs[j], zone = zones[j][i];
           if (zone === 'open') { out.push(flatbox(x0, z0, bw, bd, zone)); tree(out, x0 - .2, z0 - .12, .14); tree(out, x0 + .1, z0 + .1, .18); tree(out, x0 + .24, z0 - .16, .12); tree(out, x0 - .08, z0 + .2, .13); continue; }
           if (zone === 'edu') {
@@ -397,7 +415,7 @@
           }
           var lots = zone === 'r2' ? 4 : zone === 'r4' ? 2 : 3, lw = bw * 2 / lots;
           for (k = 0; k < lots; k++) for (q = -1; q <= 1; q += 2) {
-            var lx = x0 - bw + lw * (k + .5), lz = z0 + q * bd / 2, here = i === 2 && j === 1 && q === -1 && k < 2;
+            var lx = x0 - bw + lw * (k + .5), lz = z0 + q * bd / 2, here = i === 2 && j === 2 && q === -1 && k < 2;
             out.push(flatbox(lx, lz, lw / 2 - .008, bd / 2 - .008, here ? 'lot' : zone));
             if (here || Math.random() < .12) continue;
             var h = (zone === 'r2' ? 1 : zone === 'r3' ? ri(1, 2) : zone === 'centre' ? ri(1, 3) : ri(3, 5)) * .045;
@@ -435,7 +453,7 @@
   function flatbox(x, z, hx, hz, m, y) { var b = box(x, y || .004, z, hx, y ? .003 : .004, hz, m); b.occ = false; b.recv = true; return b; }
 
   // -- the boxes, moving -------------------------------------------------------------------
-  var N = 280;
+  var N = 560;
   var slots = [];
   for (var i = 0; i < N; i++) slots.push({ c: [0, 0, 0], h: [0, 0, 0], r: 0, t: 0, m: 'white', b: null, tc: [0, 0, 0], th: [0, 0, 0], tr: 0, tt: 0, tm: 'white', tb: null, at: 0, pace: 3 });
   var view = -1, scene = null, ground = lawn(), sceneAt = 0;
@@ -481,20 +499,20 @@
     CARS = []; PEOPLE = [];
     if (!on) return;
     var k, col = ['brick', 'frame', 'roof', 'tile', 'wall', 'green'];
-    for (k = 0; k < 22; k++) {
+    for (k = 0; k < 34; k++) {
       var along = k % 2 ? 'x' : 'z', lane = k % 4 < 2 ? 1 : -1;
-      var line = along === 'x' ? pick([-.4, .4]) : pick([-1.41, -.47, .47, 1.41]);
+      var line = along === 'x' ? pick([-1.2, -.4, .4, 1.2]) : pick([-1.41, -.47, .47, 1.41]);
       CARS.push({ along: along, line: line + lane * .032, dir: lane, p: rand(-2.2, 2.2), v: rand(.12, .22), m: pick(col) });
     }
-    for (k = 0; k < 40; k++) {
-      var cx0 = pick([-1.88, -.94, 0, .94, 1.88]), cz0 = pick([-.8, 0, .8]);
+    for (k = 0; k < 60; k++) {
+      var cx0 = pick([-1.88, -.94, 0, .94, 1.88]), cz0 = pick([-1.6, -.8, 0, .8, 1.6]);
       PEOPLE.push({ x: cx0, z: cz0, edge: ri(0, 3), p: rand(-1, 1), v: rand(.02, .05) * pick([-1, 1]), m: pick(['brick', 'frame', 'tile', 'roof']) });
     }
   }
   function street(dt) {
     var out = [];
     CARS.forEach(function (c) {
-      if (!still) { c.p += c.v * c.dir * dt; var lim = c.along === 'x' ? 2.3 : 1.15; if (c.p > lim) c.p = -lim; if (c.p < -lim) c.p = lim; }
+      if (!still) { c.p += c.v * c.dir * dt; var lim = c.along === 'x' ? 2.3 : 1.95; if (c.p > lim) c.p = -lim; if (c.p < -lim) c.p = lim; }
       var x = c.along === 'x' ? c.p : c.line, z = c.along === 'x' ? c.line : c.p;
       out.push({ c: [x, .03, z], h: c.along === 'x' ? [.07, .022, .03] : [.03, .022, .07], m: c.m, r: 0, t: 0, car: true });
       out.push({ c: [x, .062, z], h: c.along === 'x' ? [.036, .012, .026] : [.026, .012, .036], m: 'glass', r: 0, t: 0, car: true });
