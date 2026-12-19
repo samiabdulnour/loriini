@@ -645,6 +645,7 @@
   var W = 0, H = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
   var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
+  var T = { x: 0, y: 0, w: 100, h: 100 }, snap = true;
   var sun = { x: 0, y: 0 }, want = null, held = false, dirty = true, eye = null;
   function size() {
     // the drawing runs past the picture's box: up to the top of the page,
@@ -671,7 +672,15 @@
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
     inkm = new Int32Array(W * H); hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
-    base = Math.min(br.height * .4, br.width * .28) / PXL * D / 1.3; cx = (br.left - r.left + br.width * .5) / PXL; cy = (br.top - r.top + br.height * .46) / PXL;
+    // where the model sits: on a wide page, beside the wordmark -- from its
+    // right end to the page's edge, from its middle down to the tabs; on a
+    // narrow one, the picture's own box. Every view is fitted inside it.
+    var mk = document.querySelector('header.top.front .mark img'), tb = box.querySelector('.views');
+    var mr = mk && mk.getBoundingClientRect(), tr = tb && tb.getBoundingClientRect();
+    if (br.width > 700 && mr && tr && mr.width) T = { x0: mr.right - mr.width * .06, x1: br.right + br.left * .4, y0: mr.top + mr.height * .55, y1: tr.top - 14 };
+    else T = { x0: br.left, x1: br.right, y0: br.top + br.height * .36, y1: (tr ? tr.top : br.bottom) - 8 };
+    T = { x: (T.x0 + T.x1) / 2 - r.left, y: (T.y0 + T.y1) / 2 - r.top, w: Math.max(40, T.x1 - T.x0), h: Math.max(40, T.y1 - T.y0) };
+    if (scene) scene.fit = null; snap = true;
     dirty = true;
   }
   function day(now) {
@@ -717,8 +726,33 @@
     var moved = Math.abs(ty - cam.yaw) + Math.abs(tp - cam.pitch) + Math.abs(V.zoom - cam.zoom) + Math.abs(V.pivot - cam.pivot);
     cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
     cam.zoom += (V.zoom - cam.zoom) * k; cam.pivot += (V.pivot - cam.pivot) * k;
-    f = base * cam.zoom;
+    // the scale and the place that keep the whole view inside its area
+    var ft = scene.fit || (scene.fit = fit(V)), tf = ft.s / PXL, tx = (T.x - ft.s * ft.mx) / PXL, tcy = (T.y + ft.s * ft.my) / PXL;
+    moved += (Math.abs(tf - f) + Math.abs(tx - cx) + Math.abs(tcy - cy)) / Math.max(1, W) * .5;
+    if (snap) { f = tf; cx = tx; cy = tcy; snap = false; } else { f += (tf - f) * k; cx += (tx - cx) * k; cy += (tcy - cy) * k; }
     return moved > .0005;
+  }
+  function fit(V) {
+    // The view's boxes seen from every side it can be turned to (in the
+    // sun's eye view, from each hour's sun), at a scale of one: the frame
+    // that holds them all, and the scale that puts that frame in the area.
+    var looks = [], i, j, k, bs = scene.made.boxes, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    if (V.sun) for (i = 9; i <= 15; i++) { var s = solar(i); looks.push([s.az, s.alt]); }
+    else for (i = 0; i < 16; i++) looks.push([i * Math.PI / 8, V.pitch]);
+    for (j = 0; j < looks.length; j++) {
+      var ct = Math.cos(looks[j][0]), st = Math.sin(looks[j][0]), ce = Math.cos(looks[j][1]), se = Math.sin(looks[j][1]);
+      for (i = 0; i < bs.length; i++) {
+        corners(bs[i]);
+        for (k = 0; k < 8; k++) {
+          var a = WX[k] * ct + WZ[k] * st, z1 = -WX[k] * st + WZ[k] * ct, y = WY[k] - V.pivot;
+          var z2 = -y * se + z1 * ce + D; if (z2 < .2) continue;
+          var X = a / z2, Y = (y * ce + z1 * se) / z2;
+          if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+        }
+      }
+    }
+    if (x1 < x0) return { s: base, mx: 0, my: 0 };
+    return { s: Math.min(T.w / (x1 - x0), T.h / (y1 - y0)) * .88, mx: (x0 + x1) / 2, my: (y0 + y1) / 2 };
   }
 
   // -- drawing ------------------------------------------------------------------------------------
