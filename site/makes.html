@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loriini — what it makes</title>
-<meta name="description" content="Solar access hours against the Apartment Design Guide, shadow diagrams, site and context analysis and yield, drawn into the Archicad project as native sheets and schedules.">
+<meta name="description" content="Site and context analysis from an address, solar access against the Apartment Design Guide, shadow diagrams, sun views and yield, each a few choices and one run, drawn into the Archicad project as native sheets and schedules.">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
@@ -23,55 +23,227 @@
 
 <main class="wrap wide page">
   <div class="kicker">What it makes</div>
-  <h1>The sheets a DA needs, inside the project they belong to.</h1>
-  <p class="lead">Solar access hours against the Apartment Design Guide, shadow diagrams, site and context analysis and the area calculation, drawn straight into your Archicad project as native sheets, fills and schedules. No export to another program, no hand-typed table.</p>
-  <p>Loriini is a program for Windows and macOS and an Archicad add-on, for Archicad 26 to 30. It reads the open project, works out the sun, and writes what it finds back into Archicad as the things Archicad already knows: Zone properties, fills, worksheets, 3D Documents, layouts.</p>
+  <h1>Every study in minutes, drawn the way your office draws.</h1>
+  <p class="lead">Site and context analysis, solar access, shadow diagrams, views from the sun and the yield, written straight into your Archicad project as native sheets, fills and schedules. Each one is a few choices and one press of Run. Change a choice, press Run again, and the sheets are redrawn.</p>
+  <p>Everything below is the real program at work on real projects: the Loriini window, and what it left in Archicad. Loriini is a program for Windows and macOS with an Archicad add-on, for Archicad 26 to 30.</p>
 
-  <!-- Fifteen seconds of what the solar analysis does, drawn from the
-       engine's own run on the sample building (docs/website.md, "The demo
-       videos"): assets/demo/makes.html, rendered by scripts/demo_render.py.
-       Muted, looping, no sound to miss; the verdict is its poster, for a
-       browser that does not play it. A reader who asks for less motion
-       gets the poster and a play button instead. -->
-  <video class="demo" autoplay muted loop playsinline preload="metadata" poster="demo-makes.png" width="1280" height="720" aria-label="The sun swept over a sample building from 09:00 to 15:00 on 21 June, every face banded by its hours of sun, and the four apartments assessed against the Apartment Design Guide: three of four receive two hours, and the building complies.">
-    <source src="demo-makes.mp4" type="video/mp4">
-  </video>
-  <script>
-  (function () {
-    var v = document.querySelector("video.demo");
-    if (v && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      v.removeAttribute("autoplay"); v.removeAttribute("loop"); v.controls = true;
-    }
-  })();
-  </script>
+  <!-- The page (docs/website.md, "What it makes"): one block per study,
+       each with short clips cut from the screen takes, the choices its
+       page in the window offers, in the window's own words, and what is
+       left in Archicad. The clips are silent loops with nothing to press,
+       loaded only when they come into view and paused when they leave
+       it; a reader who asks for less motion sees their posters. -->
+  <nav class="jump" aria-label="On this page">
+    <a href="#site">From an address</a>
+    <a href="#solar">Solar analysis</a>
+    <a href="#shadow">Shadow diagrams</a>
+    <a href="#views">Sun views</a>
+    <a href="#yield">Yield</a>
+    <a href="#sheets">Your sheets</a>
+    <a href="#agent">Ask Claude</a>
+  </nav>
 
-  <div class="grid">
-    <div class="card">
-      <h3>Solar access, by apartment</h3>
-      <p>Hours of direct sun on each apartment's living room windows and private open space on 21 June between 09:00 and 15:00, assessed against the NSW Apartment Design Guide's 2-hour and 3-hour criteria, written onto the Zones so the ADG table is a native Archicad schedule.</p>
-      <p class="tag">Pure astronomy from latitude, longitude and time. No weather file.</p>
+  <section class="study" id="site">
+    <div class="kicker">01 · Site analysis</div>
+    <h2>Type an address. Get the site.</h2>
+    <p class="lead">A NSW street address is all it needs. Loriini fetches the open data and, in a few minutes, builds the 3D context around the site and draws the context analysis, the site analysis and the summary of planning controls.</p>
+    <div class="reel">
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/address.jpg" width="1280" height="720" aria-label="The Loriini window: a street address typed into the Site analysis page and Run pressed."><source src="clips/address.mp4" type="video/mp4"></video>
+        <figcaption>One address, then Run.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/site-3d.jpg" width="1280" height="720" aria-label="A 3D model of a city block in Archicad, turning: the neighbouring buildings, streets and trees around the site."><source src="clips/site-3d.mp4" type="video/mp4"></video>
+        <figcaption>The streets and buildings around the site, as a 3D model in Archicad.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/context.jpg" width="1280" height="720" aria-label="A context analysis sheet in Archicad, zooming from the whole sheet into the map around the site."><source src="clips/context.mp4" type="video/mp4"></video>
+        <figcaption>Context analysis: zoning, transport, open space, heritage.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/site-analysis.jpg" width="1280" height="720" aria-label="A site analysis sheet in Archicad, zooming into the site with its sun path and surroundings."><source src="clips/site-analysis.mp4" type="video/mp4"></video>
+        <figcaption>Site analysis: sun path, winds, views, noise, trees.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/controls.jpg" width="1280" height="720" aria-label="A summary of planning controls drawn as a table on its own layout."><source src="clips/controls.mp4" type="video/mp4"></video>
+        <figcaption>Summary of controls: zone, height, FSR, lot size, heritage, ADG figures.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/styles.jpg" width="1280" height="720" aria-label="One context analysis drawing switching between four colour styles."><source src="clips/styles.mp4" type="video/mp4"></video>
+        <figcaption>The same sheet in four drawing styles.</figcaption>
+      </figure>
     </div>
-    <div class="card">
-      <h3>Shadow diagrams and shadow plans</h3>
-      <p>The hourly shadows cast by the model, drawn as fills in the legend's own colours, with what stands and what the proposal adds told apart. Or the same hours as one 3D Document each, with Archicad's own vectorial shadows, on sheets by day.</p>
+    <h3>What you set</h3>
+    <dl class="options">
+      <div><dt>Address</dt><dd><span>Any NSW street address</span></dd></div>
+      <div><dt>Site lot</dt><dd><span>Picked for you</span><span>Or name the lot</span></dd></div>
+      <div><dt>Outputs</dt><dd><span class="on">Controls</span><span class="on">Location</span><span class="on">3D context</span><span class="on">Context Analysis</span><span class="on">Site Analysis</span></dd></div>
+      <div><dt>Style</dt><dd><span class="on">Flamingo</span><span>Kingfisher</span><span>Heron</span><span>Canary</span></dd></div>
+      <div><dt>Scale</dt><dd><span>Per sheet</span></dd></div>
+      <div><dt>Site lands at</dt><dd><span class="on">Project location</span><span>Project origin</span></dd></div>
+    </dl>
+    <p class="tag">Left in Archicad: a 3D context model on its own layers, three layouts, and the project location set from the address. Every sheet credits the publishers whose open data reached it.</p>
+  </section>
+
+  <section class="study" id="solar">
+    <div class="kicker">02 · Solar analysis</div>
+    <h2>Hours of sun, apartment by apartment.</h2>
+    <p class="lead">Hours of direct sun on every living room and balcony, on the facade and on the communal open space, measured against the Apartment Design Guide. Pure astronomy from the project location; no weather file.</p>
+    <div class="reel">
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/window-solar.jpg" width="1280" height="720" aria-label="The Solar analysis page of the Loriini window, with its days, plans, glass and ADG choices."><source src="clips/window-solar.mp4" type="video/mp4"></video>
+        <figcaption>The whole study is one page of choices.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/solar-apartments.jpg" width="1280" height="720" aria-label="Floor plans with every apartment coloured by its hours of sun, level by level."><source src="clips/solar-apartments.mp4" type="video/mp4"></video>
+        <figcaption>Each apartment coloured by its hours, with the ADG table beside it.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/solar-facade.jpg" width="1280" height="720" aria-label="A building in the Archicad 3D window, its facades coloured in bands by hours of sun, turning."><source src="clips/solar-facade.mp4" type="video/mp4"></video>
+        <figcaption>The facade in bands of sun hours, in the model itself.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/cos-bands.jpg" width="1280" height="720" aria-label="A plan of communal open space banded by hours of sun beside a table of areas."><source src="clips/cos-bands.mp4" type="video/mp4"></video>
+        <figcaption>Communal open space: hours of sun by area, with its schedule.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/cos-hours.jpg" width="1280" height="720" aria-label="A plan of communal open space stepping through the hours, with the share in sun and in shade at each."><source src="clips/cos-hours.mp4" type="video/mp4"></video>
+        <figcaption>The same space hour by hour: how much is in sun at each time.</figcaption>
+      </figure>
     </div>
-    <div class="card">
-      <h3>Site and context analysis</h3>
-      <p>Give it a NSW street address and it draws the context analysis, the site analysis and the summary of controls from open data: NSW cadastre, ePlanning, topography, Transport for NSW, OpenStreetMap, and inside the City of Sydney the council's own contours and trees. Each sheet credits the publishers whose data reached it.</p>
+    <h3>What you set</h3>
+    <dl class="options">
+      <div><dt>Days</dt><dd><span class="on">Winter solstice</span><span>Spring equinox</span><span>Summer solstice</span><span>Custom day</span></dd></div>
+      <div><dt>Plans</dt><dd><span class="on">Sun at each hour</span><span class="on">Hours on the floor</span></dd></div>
+      <div><dt>Glass</dt><dd><span class="on">Solid</span><span>All glass</span><span>Clear only</span></dd></div>
+      <div><dt>Sun on a wall</dt><dd><span class="on">From 5°</span><span>From 0°</span></dd></div>
+      <div><dt>ADG minimum</dt><dd><span class="on">2 hours</span><span>3 hours</span></dd></div>
+      <div><dt>Apartments</dt><dd><span>Apartment zones</span><span>Balcony zones</span><span>Living-room glazing</span></dd></div>
+      <div><dt>Communal</dt><dd><span>Communal zones</span><span>Hours assessed</span><span>Minimum hours</span></dd></div>
+      <div><dt>Quality</dt><dd><span>Rough</span><span class="on">Normal</span><span>Detailed</span><span>Finest</span></dd></div>
+    </dl>
+    <p class="tag">Left in Archicad: the hours written onto your Zones, so the ADG table is a native schedule; fills on the plans; layouts ready to print.</p>
+  </section>
+
+  <section class="study" id="shadow">
+    <div class="kicker">03 · Shadow diagrams</div>
+    <h2>Every hour, every scheme.</h2>
+    <p class="lead">Archicad’s own shadows of each massing, hour by hour, stacked in the legend’s colours: what stands today, what is approved, and what each proposal adds.</p>
+    <div class="reel">
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/window-shadow.jpg" width="1280" height="720" aria-label="The Shadow diagram page of the Loriini window, with rows for terrain, existing, future and three proposals, and the hours to draw."><source src="clips/window-shadow.mp4" type="video/mp4"></video>
+        <figcaption>A row of layers for each thing that casts a shadow, and up to three proposals.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/shadow-plans.jpg" width="1280" height="720" aria-label="A sheet of four shadow plans of a city block at different hours."><source src="clips/shadow-plans.mp4" type="video/mp4"></video>
+        <figcaption>A plan per hour, dealt onto the sheet.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/shadow-compare.jpg" width="1280" height="720" aria-label="A shadow plan switching between scheme A and scheme B at the same hour."><source src="clips/shadow-compare.mp4" type="video/mp4"></video>
+        <figcaption>Two schemes, the same hour, side by side.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/shadow-new.jpg" width="1280" height="720" aria-label="A shadow plan with the additional shadow of the proposal outlined in blue."><source src="clips/shadow-new.mp4" type="video/mp4"></video>
+        <figcaption>The new shadow told apart from the existing one.</figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/shadow-any-time.jpg" width="1280" height="720" aria-label="A shadow plan drawn at 11:12 am."><source src="clips/shadow-any-time.mp4" type="video/mp4"></video>
+        <figcaption>Any time you ask for, not only the hours.</figcaption>
+      </figure>
     </div>
-    <div class="card">
-      <h3>The area calculation</h3>
-      <p>GBA, GFA, FSR and the yield from the massing slabs, before there are any apartments, worked the way the office's own calculation does it. And a massing mode that reports the share of facade and ground reaching two hours of sun, the metric a massing optimisation maximises.</p>
+    <h3>What you set</h3>
+    <dl class="options">
+      <div><dt>Days</dt><dd><span class="on">Winter solstice</span><span>Spring equinox</span><span>Summer solstice</span><span>Custom day</span></dd></div>
+      <div><dt>Layers</dt><dd><span>Terrain</span><span>Existing</span><span>Future</span><span>Existing on site</span><span>Proposed</span><span>Proposed 2</span><span>Proposed 3</span></dd></div>
+      <div><dt>Hours</dt><dd><span>6</span><span>7</span><span>8</span><span class="on">9</span><span class="on">10</span><span class="on">11</span><span class="on">12</span><span class="on">13</span><span class="on">14</span><span class="on">15</span><span>16</span><span>17</span></dd></div>
+      <div><dt>Every</dt><dd><span class="on">1 hour</span><span>30 min</span><span>15 min</span></dd></div>
+      <div><dt>Each row</dt><dd><span class="on">Worksheet</span><span>Live</span></dd></div>
+      <div><dt>Draw on storey</dt><dd><span>Any storey</span></dd></div>
+    </dl>
+    <p class="tag">Left in Archicad: 3D Documents from overhead with vectorial shadows, or fills on a worksheet, on layouts by day.</p>
+  </section>
+
+  <section class="study" id="views">
+    <div class="kicker">04 · Sun views</div>
+    <h2>The building as the sun sees it.</h2>
+    <p class="lead">A view from the sun’s own bearing for each hour: what the sun can see, it lights. The living-room glazing is painted so the reader finds it at once.</p>
+    <div class="reel">
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/sun-views.jpg" width="1280" height="720" aria-label="A residential building seen from the sun’s position, stepping through the hours from 9 am to 3 pm."><source src="clips/sun-views.mp4" type="video/mp4"></video>
+        <figcaption>From 9 am to 3 pm, one view an hour.</figcaption>
+      </figure>
     </div>
-    <div class="card">
-      <h3>A reference image over the 3D window</h3>
-      <p>Set a view up from the corner a photograph was taken at, or match an earlier rendering, by laying the picture over Archicad's 3D window while the view is adjusted under it.</p>
+    <h3>What you set</h3>
+    <dl class="options">
+      <div><dt>Hours</dt><dd><span class="on">9</span><span class="on">10</span><span class="on">11</span><span class="on">12</span><span class="on">13</span><span class="on">14</span><span class="on">15</span></dd></div>
+      <div><dt>Every</dt><dd><span class="on">1 hour</span><span>30 min</span><span>15 min</span></dd></div>
+      <div><dt>Scale</dt><dd><span>1:500</span><span>Or your own</span></dd></div>
+      <div><dt>Layers, from</dt><dd><span>A layer combination of yours</span></dd></div>
+      <div><dt>Graphic override</dt><dd><span>Your rule for the glazing</span></dd></div>
+    </dl>
+    <p class="tag">Left in Archicad: one 3D Document per view, on two sheets.</p>
+  </section>
+
+  <section class="study" id="yield">
+    <div class="kicker">05 · Yield</div>
+    <h2>GFA, FSR and the yield, before there are apartments.</h2>
+    <p class="lead">The area calculation from the massing slabs, worked the way an office’s own spreadsheet does it, and written back as a table on a layout.</p>
+    <div class="reel">
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/yield.jpg" width="1280" height="720" aria-label="A preliminary yield analysis table: site area, permissible and proposed FSR and GFA, and the apartment mix."><source src="clips/yield.mp4" type="video/mp4"></video>
+        <figcaption>The preliminary yield analysis, per design option.</figcaption>
+      </figure>
     </div>
-    <div class="card">
-      <h3>Driven by an agent, if you like</h3>
-      <p>Every study is also a tool an AI agent can run. Claude Desktop, Claude Code or any client of the Model Context Protocol starts <code>Loriini.exe mcp</code> and works the open project through it.</p>
+    <h3>What you set</h3>
+    <dl class="options">
+      <div><dt>Floor use</dt><dd><span class="on">By level</span><span>By layer</span></dd></div>
+      <div><dt>Permissible FSR</dt><dd><span>Residential</span><span>Commercial</span></dd></div>
+      <div><dt>Efficiencies</dt><dd><span>BEA to GFA</span><span>GFA to NLA</span></dd></div>
+      <div><dt>Design options</dt><dd><span>Option 01</span><span>Option 02</span><span>…</span></dd></div>
+      <div><dt>Also</dt><dd><span>Basement site ratio</span><span>View beside the table</span><span>Workbook</span></dd></div>
+    </dl>
+    <p class="tag">Left in Archicad: the table on a layout, and the same figures in a workbook if you ask for one.</p>
+  </section>
+
+  <section class="study" id="sheets">
+    <div class="kicker">06 · Your sheets</div>
+    <h2>On your master layout, in your pen set.</h2>
+    <p class="lead">Loriini does not bring a template. It reads the project and asks which of its own things to use, once, on one page.</p>
+    <h3>What you set</h3>
+    <dl class="options">
+      <div><dt>Master layout</dt><dd><span>Any master in the project</span></dd></div>
+      <div><dt>Layout Book subset</dt><dd><span>Any subset</span></dd></div>
+      <div><dt>Pen set</dt><dd><span>Any pen set</span></dd></div>
+      <div><dt>Sheets</dt><dd><span class="on">One layout</span><span>Two layouts</span><span>One per drawing</span></dd></div>
+      <div><dt>Layer combination</dt><dd><span>Yours</span></dd></div>
+      <div><dt>Renovation filter</dt><dd><span>Yours</span></dd></div>
+      <div><dt>Neighbouring buildings</dt><dd><span>The layers that hold them</span></dd></div>
+      <div><dt>Measure from storey</dt><dd><span>Any storey</span></dd></div>
+    </dl>
+    <p class="tag">Run again after a design change and the same sheets are redrawn in place.</p>
+  </section>
+
+  <section class="study" id="agent">
+    <div class="kicker">07 · Ask Claude</div>
+    <h2>Or ask for something nobody made a button for.</h2>
+    <p class="lead">Every study is also a tool an AI agent can run. Claude Desktop, Claude Code or any client of the Model Context Protocol starts <code>Loriini.exe mcp</code> and works the open project through it.</p>
+    <div class="reel">
+      <figure class="clip">
+        <video class="loop" muted loop playsinline preload="none" poster="clips/ask-claude.jpg" width="1280" height="720" aria-label="Requests typed to Claude, connected to Loriini, and the tables and drawings that came back."><source src="clips/ask-claude.mp4" type="video/mp4"></video>
+        <figcaption>Three asks in plain words, three real results.</figcaption>
+      </figure>
     </div>
-  </div>
+    <div class="grid">
+      <div class="card">
+        <h3>A reference image over the 3D window</h3>
+        <p>Set a view up from the corner a photograph was taken at, or match an earlier rendering, by laying the picture over Archicad’s 3D window while the view is adjusted under it.</p>
+      </div>
+      <div class="card">
+        <h3>IFC export, by apartment</h3>
+        <p>The apartments and balconies grouped and named, sent out through the IFC translator you pick, for a consultant’s own tools.</p>
+      </div>
+    </div>
+  </section>
 
   <div class="notice">
     <strong>Prototype, not validated for submission.</strong> Loriini is for design-stage iteration. Its figures have not yet been validated against a reference implementation on a real project, and must not be used as a compliance figure in a DA submission. A DA submission rests on a consultant's report. This notice stays until the validation is done.
@@ -98,5 +270,21 @@
     </div>
   </div>
 </footer>
+<script>
+(function () {
+  // The clips play only while they are on the screen, and not at all for a
+  // reader who asks for less motion: the poster stands in.
+  var clips = document.querySelectorAll("video.loop");
+  if (!clips.length || !window.IntersectionObserver) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target;
+      if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+    });
+  }, { rootMargin: "200px 0px" });
+  Array.prototype.forEach.call(clips, function (v) { io.observe(v); });
+})();
+</script>
 </body>
 </html>
