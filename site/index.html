@@ -655,11 +655,14 @@
     box.style.setProperty('--up', Math.round(br.top + window.scrollY) + 'px');
     box.style.setProperty('--side', Math.round(br.left) + 'px');
     box.style.setProperty('--down', Math.round(Math.min(72, br.height * .12)) + 'px');
-    var r = canvas.getBoundingClientRect();
+    var r = canvas.getBoundingClientRect(), cr = r;
     if (!r.width || !r.height) return;
     // drawn fine, a line drawing and not a pixel picture: at the screen's own
     // fineness where the machine keeps up, at half of it where not
-    PXL = 1 / Math.max(1, Math.min(2, window.devicePixelRatio || 1) - FINE * .5);
+    // no more than three million dots to draw however large and fine the
+    // screen, and each step down for a slow machine a quarter fewer across,
+    // to half the screen's own pitch at the least
+    PXL = 1 / Math.max(.5, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3e6 / Math.max(1, cr.width * cr.height))) * Math.pow(.75, FINE));
     var ow = W, oh = H;
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
     if (ow && oh) { sun.x *= W / ow; sun.y *= H / oh; if (want) { want.x *= W / ow; want.y *= H / oh; } }
@@ -667,7 +670,7 @@
     DPR = Math.min(3, window.devicePixelRatio || 1); sunLayer.width = Math.round(W * PXL * DPR); sunLayer.height = Math.round(H * PXL * DPR);
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
-    inkm = new Uint8Array(W * H); hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
+    inkm = new Int32Array(W * H); hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
     base = Math.min(br.height * .4, br.width * .28) / PXL * D / 1.3; cx = (br.left - r.left + br.width * .5) / PXL; cy = (br.top - r.top + br.height * .46) / PXL;
     dirty = true;
   }
@@ -737,22 +740,35 @@
     return WTALL ? fs > .1 && fs < .94 && fb > .3 && fb < .7 : fs > .26 && fs < .8 && fb > .2 && fb < .8;
   }
   function tri(x0, y0, z0, x1, y1, z1, x2, y2, z2, colour, tag, onlyTag) {
+    // Row by row, only the span of the row that lies inside the triangle:
+    // its three weights run straight along a row, so where each crosses
+    // nought gives the span's ends, and the weights step by a constant.
     var area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (area === 0) return;
     var minX = Math.max(0, Math.floor(Math.min(x0, x1, x2))), maxX = Math.min(W - 1, Math.ceil(Math.max(x0, x1, x2)));
     var minY = Math.max(0, Math.floor(Math.min(y0, y1, y2))), maxY = Math.min(H - 1, Math.ceil(Math.max(y0, y1, y2)));
-    var inv = 1 / area, x, y, a, b, c, z, k, qx, qy;
+    if (minX > maxX || minY > maxY) return;
+    var inv = 1 / area, x, y, a, b, c, z, k, qy, lo, hi, t;
+    var da = (y1 - y2) * inv, db = (y2 - y0) * inv, dc = -da - db, dz = da * z0 + db * z1 + dc * z2, qx = minX + .5;
     for (y = minY; y <= maxY; y++) {
       qy = y + .5;
-      for (x = minX; x <= maxX; x++) {
-        qx = x + .5;
-        a = ((x1 - qx) * (y2 - qy) - (x2 - qx) * (y1 - qy)) * inv;
-        b = ((x2 - qx) * (y0 - qy) - (x0 - qx) * (y2 - qy)) * inv;
-        c = 1 - a - b;
-        if (a < 0 || b < 0 || c < 0) continue;
-        k = y * W + x;
-        if (onlyTag) { if (mark[k] === onlyTag && stamp[k] !== pass && (shadowKind < 0 ? shadowKind === -1 || kind[k] < 3 : kind[k] === shadowKind)) { stamp[k] = pass; hits[k]++; } continue; }
-        z = a * z0 + b * z1 + c * z2;
+      a = ((x1 - qx) * (y2 - qy) - (x2 - qx) * (y1 - qy)) * inv;
+      b = ((x2 - qx) * (y0 - qy) - (x0 - qx) * (y2 - qy)) * inv;
+      c = 1 - a - b;
+      lo = 0; hi = maxX - minX;
+      if (da > 0) { t = -a / da; if (t > lo) lo = t; } else if (da < 0) { t = -a / da; if (t < hi) hi = t; } else if (a < 0) continue;
+      if (db > 0) { t = -b / db; if (t > lo) lo = t; } else if (db < 0) { t = -b / db; if (t < hi) hi = t; } else if (b < 0) continue;
+      if (dc > 0) { t = -c / dc; if (t > lo) lo = t; } else if (dc < 0) { t = -c / dc; if (t < hi) hi = t; } else if (c < 0) continue;
+      lo = Math.ceil(lo - 1e-9); hi = Math.floor(hi + 1e-9);
+      if (lo > hi) continue;
+      k = y * W + minX + lo;
+      if (onlyTag) {
+        for (x = lo; x <= hi; x++, k++)
+          if (mark[k] === onlyTag && stamp[k] !== pass && (shadowKind < 0 ? shadowKind === -1 || kind[k] < 3 : kind[k] === shadowKind)) { stamp[k] = pass; hits[k]++; }
+        continue;
+      }
+      a += da * lo; b += db * lo; c += dc * lo; z = a * z0 + b * z1 + c * z2;
+      for (x = lo; x <= hi; x++, k++, a += da, b += db, c += dc, z += dz) {
         if (z > depth[k]) {
           depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; kind[k] = rkind;
           // from the sun the living rooms' glazing is yellow, as in the analysis,
@@ -890,17 +906,15 @@
     // The contours, as Archicad draws them: a black pixel wherever two faces
     // meet, or a face meets the ground or the white.
     var x, y, k, j;
-    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
-      k = y * W + x;
-      if (soft[k]) { inkm[k] = 0; continue; }
+    var ni = 0, f0;
+    for (y = 0; y < H - 1; y++) for (x = 0, k = y * W; x < W - 1; x++, k++) {
+      f0 = fid[k];
+      if (f0 === fid[k + 1] && f0 === fid[k + W]) continue;
       // the ground has no edge: only what stands on it is outlined
-      inkm[k] = (mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2) && (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) ? 1 : 0;
+      if (!soft[k] && (mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2)) inkm[ni++] = k;
     }
     // a thin line, a screen pixel wide
-    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
-      k = y * W + x;
-      if (inkm[k]) { px[k] = INK; if (PXL < 1) px[k + 1] = px[k + W] = px[k + W + 1] = INK; }
-    }
+    for (j = 0; j < ni; j++) { k = inkm[j]; px[k] = INK; if (PXL < 1) px[k + 1] = px[k + W] = px[k + W + 1] = INK; }
     for (j = 0; j < SPARKS.length; j++) {
       // a spark of the sun's is a short streak along its ray
       var p = SPARKS[j], c = p.life > p.span * .35 ? SUN_FULL : SUN_PALE, n = p.trail ? 1 : p.big ? 4 : 2, sp = Math.hypot(p.vx, p.vy) || 1, q;
@@ -981,7 +995,7 @@
 
   // -- the frames ---------------------------------------------------------------------------
   var sunDown = false;
-  var last = 0, seen = true, lastGlint = 0, shownClock = '';
+  var last = 0, lastPaint = 0, seen = true, lastGlint = 0, shownClock = '';
   function frame(now) {
     window.requestAnimationFrame(frame);
     var dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
@@ -1006,11 +1020,14 @@
     cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];
     if (cars.length) dirty = true;
     schedule(now);
+    // left alone it draws thirty times a second, not sixty: the turn and
+    // the sun's own day are slow; under the pointer, every frame
+    if (dirty && !(now - lastUse < 400) && now - lastPaint < 30) return;
     if (dirty) {
-      dirty = false; var t0 = performance.now(); paint();
+      dirty = false; lastPaint = now; var t0 = performance.now(); paint();
       // a slow machine is found out in a quarter of a second, and the picture
       // steps down in fineness until it keeps up
-      if (PXL < 1 && ++timed > 2) { if (performance.now() - t0 > 20) slow++; if (timed > 14) { if (slow > 5) { FINE++; size(); } timed = 2; slow = 0; } }
+      if (PXL < 2 && ++timed > 2) { if (performance.now() - t0 > 20) slow++; if (timed > 14) { if (slow > 5) { FINE++; size(); } timed = 2; slow = 0; } }
     }
   }
   window.addEventListener('resize', size);
