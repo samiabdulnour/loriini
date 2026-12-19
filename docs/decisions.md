@@ -9032,8 +9032,9 @@ contemporary sydney"*). The tower over the podium reads upright, fins and
 tall window strips in place of balcony bands, and it stands 18 to 24 storeys
 (*"make it much higher"*, *"so the scale is different than other buildings"*),
 the camera standing back to take all of it. From the sun's eye the model is
-white and only the windows the sun sees are yellow (*"in sun eye view we want
-only yellow windows"*).
+white and only windows are coloured: the living rooms' glazing yellow, as in
+the analysis, a bay in three left plain (*"in sun eye view we want only yellow
+windows"*, *"some yellow and some not as we do in our analysis"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

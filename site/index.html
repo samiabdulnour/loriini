@@ -473,7 +473,7 @@
     if (scene.key === 'plan') {
       html += '<p class="legend"><span><i style="background:#ffd21e"></i>Sun</span><span><i style="background:#1846d6"></i>Shade</span></p>';
     } else if (scene.key === 'suneye') {
-      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Windows the sun sees</span></p>';
+      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Living room glazing the sun sees</span><span><i style="background:#dcded8"></i>Other windows</span></p>';
       html += '<p class="clock">21 June, <b>9:00</b></p>';
     } else if (scene.key === 'solar') {
       html += '<p class="legend">' + BAND.map(function (c, k) { return '<span><i style="background:rgb(' + c.join(',') + ')"></i>' + BAND_LABEL[k] + '</span>'; }).join('') + '</p>';
@@ -587,10 +587,11 @@
   // Windows, drawn into a wall's face: a grid of storeys and bays over the
   // face, each cell's middle in glass. WU and WV count the cells along the
   // face's two edges; WT is which of its two triangles is drawn.
-  var WU = 0, WV = 0, WT = 0, WVERT = 0, WINC = 0, WTALL = 0;
+  var WU = 0, WV = 0, WT = 0, WVERT = 0, WINC = 0, WTALL = 0, WBAY = 0;
   function windowAt(a, b, c) {
     var u = WT ? b : b + c, v = WT ? b + c : c, fu = u * WU % 1, fv = v * WV % 1;
     var fs = WVERT ? fu : fv, fb = WVERT ? fv : fu;           // across the storey, across the bay
+    WBAY = Math.floor(WVERT ? v * WV : u * WU);
     return WTALL ? fs > .1 && fs < .94 && fb > .3 && fb < .7 : fs > .26 && fs < .8 && fb > .2 && fb < .8;
   }
   function tri(x0, y0, z0, x1, y1, z1, x2, y2, z2, colour, tag, onlyTag) {
@@ -612,7 +613,9 @@
         z = a * z0 + b * z1 + c * z2;
         if (z > depth[k]) {
           depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; kind[k] = rkind;
-          px[k] = WU && windowAt(a, b, c) ? WINC : colour;
+          // from the sun the living rooms' glazing is yellow, as in the analysis,
+          // and a bay in three, the bedrooms', is left plain
+          px[k] = WU && windowAt(a, b, c) ? (eye && WBAY % 3 === 1 ? PLAIN : WINC) : colour;
         }
       }
     }
@@ -652,7 +655,7 @@
       var step = lit > .72 ? 0 : lit > .38 ? 1 : lit > .02 ? 2 : 3;
       // from the sun the model is white and only the windows it sees are yellow
       var colour = eye ? M.white[0] : fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
-      face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
+      face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car || (eye && Math.min(s.h[0], s.h[1], s.h[2]) < .03 && s.h[1] < .08) ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
       rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? 2 : 0) : 0;
       WU = 0;
       if (fl.win && Math.abs(ny) < .5) {
@@ -698,6 +701,7 @@
   // cast live); in the plan sun yellow and shade blue; elsewhere a blue
   // shade. Nothing is darkened.
   function litBand(lit) { return lit > .78 ? 6 : lit > .62 ? 5 : lit > .46 ? 4 : lit > .3 ? 3 : lit > .14 ? 2 : lit > 0 ? 1 : 0; }
+  var PLAIN = rgba('#dcded8');
   var SUNLIT = rgba('#ffd21e'), SHADE_BLUE = rgba('#1846d6'), HALF_BLUE = BANDS[2][0];
   function tint(c) { return (0xff000000 | ((c >> 16 & 255) * .5 + 214 * .5) << 16 | ((c >> 8 & 255) * .5 + 70 * .5) << 8 | ((c & 255) * .5 + 24 * .5)) >>> 0; }
   function colourShadows() {
