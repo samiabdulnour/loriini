@@ -130,7 +130,10 @@ def main() -> int:
         r"  var CELL = \{\n.*?\n  \};", lambda _match: table, page, flags=re.DOTALL
     )
     if found != 1:
-        raise SystemExit("site/index.html has no CELL table to rewrite")
+        # The front has not shown the birds since D245: the sheet is written,
+        # and there is no table on the page to rewrite.
+        print(f"no CELL table in {PAGE}; wrote the sheet only")
+        return 0
     size = f'<image href="lorikeet-sheet.png" width="{wide}" height="{high}"/>'
     page, found = re.subn(
         r'<image href="lorikeet-sheet\.png" width="\d+" height="\d+"/>', lambda _match: size, page
