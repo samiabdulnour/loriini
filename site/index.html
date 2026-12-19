@@ -778,7 +778,7 @@
     }
   }
   function drawSun() {
-    var R = 12 / PXL, x, y, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
+    var R = 8 / PXL, x, y, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
     function dash(a, r0, r1, k) {
       var on = still || Math.sin(t * 5 - r0 * 1.1 + SUN_SEED[k]) + .5 * Math.sin(t * 2.3 + SUN_SEED[(k + 7) % 24] * 3) > -.2;
       dab(sun.x + Math.cos(a) * r0 * R, sun.y + Math.sin(a) * r0 * R, sun.x + Math.cos(a) * r1 * R, sun.y + Math.sin(a) * r1 * R, R * .5, on ? SUN_FULL : SUN_PALE);
