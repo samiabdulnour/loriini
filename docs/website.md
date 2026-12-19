@@ -200,13 +200,26 @@ clips are recorded and the cut committed; the cut list already names them,
 and `--skip-missing` cuts the demo of what there is meanwhile.
 
 **The front page: the promo.** `site/promo.mp4`, with `site/promo-poster.png`
-as its poster, on the front page, under the picture (19 December 2026): fifty-three
-seconds, the wordmark with the lorikeet flying in and landing on the L, then
-the real window and Archicad in hard cuts under big green subtitles. Cut
-outside the repository from Sami's screen takes (Dropbox `LORIINI/Video`:
-`_tools/render.py` and the edit list `edit/lists/promo.json`, with the
-caption and opening scripts beside the project's files), then scaled to
-1280 x 720 for the site, about 2.5 MB. It plays as an animation, not a
+as its poster, on the front page, under the picture (19 December 2026): thirty-two
+seconds in hard cuts under big green subtitles, built round the address
+(*"you type address and you get whole site geometry, almost instantly, the
+same with the analysis ... from one address all you need"*). It opens on
+Archicad and the window side by side, then the address typed in, the
+neighbourhood turning in 3D, the context analysis, the site analysis and the
+planning controls zoomed into inside Archicad, the drawing styles, yield, sun
+hours per apartment and on the facade, the communal open space hour by hour,
+shadow diagrams for two schemes, the views from the sun, three questions
+asked of Claude, and the wordmark with the lorikeet landing on the L at the
+end. Cut outside the repository by one script from captures of the real
+window and Archicad on the sample building and a Sydney address (the build
+script and its sources are kept with the project's files, `promo_v12_build.py`),
+then scaled to 1280 x 720 for the site, about 2.9 MB. What is drawn in the
+edit and not by Loriini: the subtitles, the hour tags, the scheme labels, the
+blue outline round the proposal's shadow, the percentages beside the communal
+open space, and the Claude composer, which is a drawn likeness with real
+results behind it; the second scheme is a test mass. The sample building is
+credited on screen, *"Building design: Max Mohl"*, where it stands as a
+building and on the end card. It plays as an animation, not a
 player: no controls or timeline, silent, looping (*"not actual video player
 ... going in loop like an animation"*); a reader who asks for less motion
 sees the poster.
