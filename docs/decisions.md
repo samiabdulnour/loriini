@@ -9446,7 +9446,10 @@ instructions under it (*"no need for instructions"*). Then the ground lost its
 edge, so a shadow runs on with no boundary; and the balconies of the plan
 and the communal gardens, on the ground and on the roofs, show yellow in
 sun and blue in shade, as the analysis does (*"show yellow and blue on com
-spaces"*).
+spaces"*). And the drawing is no longer cut at the picture's box: it runs
+to the top of the page behind the wordmark and the tabs, and out to the
+window's edges (*"dont crop the animation if possible and let it go to the
+top, behind the texts"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
