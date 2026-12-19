@@ -28,6 +28,7 @@ birds, inline, talking to nothing.
 | `site/wordmark.png` | The wordmark, the same file the program's tool bar wears (`assets/loriini-wordmark.png`, D165, D171, D173), large on the front and small in every other page's top bar where the name was written: the logo as supplied, letter for letter -- its own pixels, the edges taken at sub-pixel precision and the whole set at twice its size, with the L cut to the x-height and, over the three i's, a round dot, a square one and a round one, as drawn -- black on nothing. Not set in any font: the faces tried (D165, D168, D169) had the logo's widths but not its letters. |
 | `site/lorikeet-sheet.png` | Not shown since D245, kept for the birds' return. Every pose of the front's birds on one sheet, at the bird's own pixels, shown at two picture units a pixel, facing right and mirrored for a bird going left: the perched bird, the six frames of the take-off from the crouch to the climb, the seven of the landing from the approach to the fold, and the nineteen of the turn from the perched bird to its mirror image (the turn back is the same frames reversed, so the page plays these, mirrored or not, for either turn). Written by `scripts/make_lorikeet_sheet.py` from `assets/lorikeet/` -- the perched drawing and the three animations supplied -- which also writes the page's table of where each cell is, where the artist placed it relative to the perched bird, and how long it holds. The page reads the sheet's pixels back for the birds' shadows, so the sheet is served from the site's own origin. Run the script when the artwork changes. |
 | `site/demo-makes.mp4`, `site/demo-makes.png` | The animation on *What it makes* and its poster, from the engine's own run on the sample building; `site/demo.mp4` and `site/demo-poster.png`, the recording on *How it works*, once cut. See "The demo videos" below. |
+| `site/promo.mp4`, `site/promo-poster.png` | The promo and its poster, on the front page under the picture. See "The demo videos" below. |
 | `site/download/` | The current builds' zips, `Loriini_Win.zip` and `Loriini_Mac.zip`, put there at deploy time and never committed. nginx answers the Windows build's old name, `Loriini_AC26_Win.zip`, with a redirect to it, because that address is in the licence service's recall notice and in mail already sent. |
 | `deploy/site/` | The Dockerfile, nginx's config, and `fly.toml` for the `loriini-site` app. |
 
@@ -197,6 +198,15 @@ part of the frame. The clips come from two scripts:
 The video block on `works.html` stays commented out until the Archicad
 clips are recorded and the cut committed; the cut list already names them,
 and `--skip-missing` cuts the demo of what there is meanwhile.
+
+**The front page: the promo.** `site/promo.mp4`, with `site/promo-poster.png`
+as its poster, on the front page, under the picture (19 December 2026): fifty-three
+seconds, the wordmark with the lorikeet flying in and landing on the L, then
+the real window and Archicad in hard cuts under big green subtitles. Cut
+outside the repository from Sami's screen takes (Dropbox `LORIINI/Video`:
+`_tools/render.py` and the edit list `edit/lists/promo.json`, with the
+caption and opening scripts beside the project's files), then scaled to
+1280 x 720 for the site, about 2.5 MB.
 
 Both videos are H.264 at 1280 x 720, a megabyte or so, muted, served from
 the site itself like everything on it: no third-party request. The
