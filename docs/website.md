@@ -242,14 +242,15 @@ shadow diagrams for two schemes, the views from the sun, three questions
 asked of Claude, and the wordmark with the lorikeet landing on the L at the
 end. Cut outside the repository by one script from captures of the real
 window and Archicad on the sample building and a Sydney address (the build
-script and its sources are kept with the project's files, `promo_v12_build.py`),
+script and its sources are kept with the project's files, `promo_v13_build.py`),
 then scaled to 1280 x 720 for the site, about 2.9 MB. What is drawn in the
 edit and not by Loriini: the subtitles, the hour tags, the scheme labels, the
 blue outline round the proposal's shadow, the percentages beside the communal
 open space, and the Claude composer, which is a drawn likeness with real
 results behind it; the second scheme is a test mass. The sample building is
-credited on screen, *"Building design: Max Mohl"*, where it stands as a
-building and on the end card. It plays as an animation, not a
+credited on screen, *"Building design: Max Mohl"*, on the two shots where it
+stands as a building (the facade and the views from the sun), and not on the
+end card (*"this should not be on the END screen"*). It plays as an animation, not a
 player: no controls or timeline, silent, looping (*"not actual video player
 ... going in loop like an animation"*); a reader who asks for less motion
 sees the poster.
