@@ -214,7 +214,13 @@ words, the ones lit to begin with in yellow; and what is left in Archicad.
 The clips load only when they come into view, play as loops with nothing
 to press and stop when they leave it; images are `loading="lazy"`. No
 subtitles on anything, no small label above a heading, and the black site
-analysis drawing is not shown (Sami, the same day). The old fifteen-second
+analysis drawing is not shown (Sami, the same day). The stills are of two kinds
+only, each under its own heading -- *the software* (the Loriini window, and
+Archicad where the result is a model) and *the layouts* (the drawing whole,
+on white, every one in a frame of the same shape) -- with nothing written
+onto an image in the edit, and a window's rounded corners white (*"its a
+bit of chaos ... unite the outputs ... the software and the layout. no more
+added texts in images"*). The old fifteen-second
 animation (`demo-makes.mp4`) is no longer on the page.
 
 **The front page: the promo.** `site/promo.mp4`, with `site/promo-poster.png`
