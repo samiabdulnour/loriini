@@ -9326,6 +9326,128 @@ table, since the same index can be another colour in another, and
 The documents' every-hour drawing, from Archicad 27, is built by the same
 call and is covered by it.
 
+### D245 — The front's picture is a residential building lit by the pointer
+
+15 December 2026. Asked for the first animation to be more colourful and
+responsive, after the entrance of Sami's portfolio site (a pixel-rendered
+model that turns on a drag and rebuilds on a click): *"residential building
+instead of the abstract art ... when you click it it become different
+building. colours of building should be from canary"*, *"the cursor is the
+sun"*, and *"you dont need to change overall design of the site"*.
+
+The skyline, the lorikeets and the sun-hours ground go; the page around the
+picture is unchanged. The picture is one residential building made of boxes,
+drawn in pixels on black in software (no library, nothing fetched), each
+face in four steps of its material's Canary colour by how far it turns to
+the sun, and the sun is the pointer: the building is lit from it and throws
+its shadow across the lawn away from it. A click builds another of six kinds
+of residential building from the same boxes, which move to their new places;
+a drag turns it.
+
+*What this does not change:* the page's design, the tabs, Sign in's address
+(D235), the other pages; the lorikeet sheet stays in the site for later.
+
+To reverse: the picture in `site/index.html` and the rules after D240's
+comment in `site/style.css`.
+
+17 December 2026, revised at Sami's ask: *"background is white. like it is in
+archicad, and colours are loriini type ... the sun maybe doesnt have to be
+that explicit. maybe just spark"*. The picture is on white with Archicad's
+black contours, the materials in the lorikeet's colours from the stylesheet,
+and the sun is no longer drawn: the pointer leaves a spark of coloured
+pixels, and the idle sun a glint of yellow ones.
+
+17 December 2026, revised again at Sami's ask: *"focus on actull outputs
+loriini can do? ... one click i see whole building with sun hour bands, for
+another click i see 3d plan ... sun eye view - camera moving in path of sun.
+site analysis ... cars and people moving, yeild showing calculations"*. The
+picture now cycles through five views of Loriini's work: solar access in
+sun-hour bands (21 June, 9 to 3, the bands' colours as the Archicad
+drawings use them), a 3D plan of one storey cut with its floors in bands, the
+sun's-eye view riding the sun, a site analysis with zones, streets, cars and
+people, and a yield that builds level by level beside its schedule. The yield
+numbers are illustrative, not a study. The pointer is still the sun.
+
+Later the same day: *"the colours should be somehow casted by the cursor,
+not the shadow ... dont draw bands for appartment. just draw a yellow light
+and blue light ... the shadow ... should be colour, not darken"*. Nothing is
+worked out ahead any more: faces take their band from the pointer's sun,
+the lawn's bands are the shadows of six suns either side of it, the plan's
+floor is yellow in sun and blue in shade, and the other views' shadows are
+blue.
+
+Then: *"make sparks yellow, like the sun and give the buildings and graphics
+little more clarity"*, *"this does not struct as a resi building"*, and the
+yield *"out of proportion"*. The spark is the sun's yellows; the pixels are
+finer (three screen pixels a pixel, two on a phone); walls carry windows by
+storey and bay, the city's blocks too; the yield's tower is slimmer over a
+deeper podium.
+
+Then: *"i was not taling about windows but building form ... does not look like
+a classic residental buildings in sydney"*. The buildings are now Sydney's
+forms: an ADG mid-rise with north balconies and a set-back top floor, a
+podium and tower, a 1960s brick walk-up with a pitched tiled roof, and a row
+of Paddington terraces.
+
+19 December 2026: the tower 3 m in from every edge of its podium (in the
+solar views and the yield), the yield's tower wider, the walk-up one block
+under one low roof, and the 3D plan's cut storey the fourth or fifth, the
+floors below it built and its sun cast at its own height. The yield's podium
+four storeys, in four colours (ground, podium, tower, top floor) and its
+schedule a row a part; the sun's eye stops on every hour. The walk-up gives way
+to a row of new townhouses (*"this is not new sydney house architecture"*). The sparks
+round and dense about the pointer, and the sun never a steady disc: a
+flickering star of sparkles, a round heart and eight rays. The
+terraces give way to a contemporary infill block (*"please do something
+contemporary sydney"*). The tower over the podium reads upright, fins and
+tall window strips in place of balcony bands, and it stands 18 to 24 storeys
+(*"make it much higher"*, *"so the scale is different than other buildings"*),
+the camera standing back to take all of it. From the sun's eye the model is
+white and only windows are coloured: the living rooms' glazing yellow, as in
+the analysis, a bay in three left plain (*"in sun eye view we want only yellow
+windows"*, *"some yellow and some not as we do in our analysis"*). Under the cut storey of the 3D plan the
+facade is white (*"in here outter facade should be white"*). The tower comes
+down to 12 to 16 storeys (*"its maybe too big"*), and the sun's eye shows the
+site among the city's blocks, plain and white, those to the north kept low
+(*"show sun eye view in city contexxt"*). A view is built in about a second,
+whatever its height (*"it takes too long to build"*). The sun is drawn from
+his sketch: a small disc that stays as it is, its light going out in dashes
+that brighten and pale in turn (*"the small circle remains the same and the
+sun light would be casted in direction from the sun"*); the sparks go. Then
+smaller, and between the two (*"something between sparks and sun we have
+now"*): the disc stays, and its rays are sparks that leave it as short
+streaks along sixteen rays, paling as they go. That movement was wrong
+(*"the previous sun was better somehow"*): the dashes come back, each
+twinkling to its own time, a few glints past their ends. Set, the sun is gone
+for a second and rises on the other side (*"after the sun reach the horizont
+it shoud disappear and show again after 1 sec on the other side"*). The site
+analysis is a bird's view of what the site import brings: the context
+analysis's zones lot by lot in its legend's colours, the streets white, the
+buildings plain white masses, the site in red (*"city taken from birds view,
+pretty much imported site-analysis and context analysis"*). Both stay, six
+views in all: the city in perspective is the import of Sydney's data, the
+top view the import of the whole analysis (*"keep both there"*). The sun's
+rays are clean bars with square ends, drawn in a layer of their own over
+the pixels (*"the sun shines dont have rounded edges"*). Its rays come and
+go by chance, a third of the outer ones away at a time, the inner ring mostly
+staying. And the picture is no longer of pixels: tried drawn fine, as a line
+drawing (*"can you try to do vector preview of this?"*), it was *"much
+better"*, so the same renderer now draws at the screen's own fineness (half
+of it on a machine that cannot keep up), its black line a screen pixel wide,
+and the ground is the page itself, white and without an edge (*"without
+ground slab? so the ground line would not be visible"*); ground in sun all
+day stays white. Seven views now: the city views five blocks each way and
+filling the picture, the site import and the site analysis apart in the
+order; the cut storey a real apartment plan, named the solar access plan; a
+view of the communal open space, green on the ground and on the roofs
+(*"a lot of green areas around and on the building"*); the sun's eye among
+two rings of blocks; no pointer over the picture and no line of
+instructions under it (*"no need for instructions"*). Then the ground lost its
+edge, so a shadow runs on with no boundary; and the balconies of the plan
+and the communal gardens, on the ground and on the roofs, show yellow in
+sun and blue in shade, as the analysis does (*"show yellow and blue on com
+spaces"*).
+
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
 Asked on Darlinghurst, 17 December 2026, from a hand sketch of the legend:

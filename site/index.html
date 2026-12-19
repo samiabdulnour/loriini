@@ -32,47 +32,23 @@
 
 <main class="wrap wide front">
   <p class="unseen">Sun studies from Archicad, for a NSW DA.</p>
-  <!-- The picture: the Sydney skyline in black under the sun, on a khaki
-       ground; a pixel lorikeet on a rooftop at each end, flying now and
-       then to another. Everything but the skyline and the birds is drawn
-       cell by cell on a small canvas, as the first front drew it, and
-       scaled up whole: the sky in the hour's colour, the sun with its
-       bands of glow shimmering round it, the ground coloured by how much
-       of the day the sun reaches each cell of it, as a sun-hours map is,
-       blue in the buildings' shade through to orange in the open, and on
-       it the shadows of the skyline and of the birds, perched or in the
-       air, all thrown away from the sun in one direction, short when the
-       sun is high and long when it is low. The birds take the hour's light,
-       warm and dim at the day's ends.
-       The sun crosses the day's arc by itself; the pointer takes it while
-       over the picture. The skyline is one outline a building, cut at the
-       ground line over the ground it stands on. Each bird is a window onto
-       one sheet of poses, moved from pose to pose by the script below. On
-       a narrow screen the left end shows, where a bird is. -->
+  <!-- The picture (D245): one residential building drawn in pixels on
+       white, as Archicad's 3D window shows a model, every edge in a black
+       contour, in the lorikeet's colours the site uses: walls in orange,
+       red or blue, glass in cyan, roofs in yellow or purple, planting in
+       lime and green, the slabs white, on a pale ground. The pointer is the
+       sun, shown only as a spark of pixels where it is: the
+       building is lit from where it is, a face in four steps from lit to
+       shade, and throws its shadow across the lawn away from it. A drag
+       turns the building; a click or a tap builds another, the old one's
+       blocks moving to make the new one. Left alone, the sun crosses the
+       sky by itself and now and then the building changes. -->
   <div class="picture">
-    <svg viewBox="0 0 1582 583" preserveAspectRatio="xMinYMid slice" role="img" aria-label="A black Sydney skyline under a pixel sun crossing the sky, its glow in bands, on a strip of khaki ground; the buildings' shadows follow the sun, and pixel lorikeets fly from rooftop to rooftop">
-      <defs>
-        <clipPath id="above-the-ground"><rect width="1582" height="459"/></clipPath>
-        <filter id="daylight" color-interpolation-filters="sRGB"><feColorMatrix id="light" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
-      </defs>
-      <rect width="1582" height="583" fill="#6bb9e7"/>
-      <rect y="459" width="1582" height="124" fill="#d5cf9a"/>
-      <circle id="sun-still" cx="692" cy="89.5" r="50.5" fill="#f9da49"/>
-      <image id="cells" width="1584" height="584" preserveAspectRatio="none" style="image-rendering: pixelated"/>
-      <g id="skyline" fill="#000" clip-path="url(#above-the-ground)">
-      <path d="M0 300h128v80h112v88h-240z"/>
-      <path d="M328 292v12h8v48h20v48h56v68h-156v-116h24v-48h8v-12z"/>
-      <path d="M476 88h12v60h20v24h-12v8h28v32h-12v12h-16v244h-28v-244h-16v-12h-12v-32h28v-8h-12v-24h20z"/>
-      <path d="M668 232v236h-136v-68h28v-32h40v-136z"/>
-      <path d="M956 204h68v36h8v148h28v80h-380v-100h40v-124h8v-16h36v-20h28v196h8v-64h24v-60h20v-4h12v-4h52v36h20v12h24v-80h4z"/>
-      <path d="M1068 248h68v92h16v128h-84z"/>
-      <path d="M1180 376h224v92h-224z"/>
-      <path d="M1456 224h80v16h16v228h-112v-16h-4v-212h20z"/>
-      </g>
-    <g id="bird-left" filter="url(#daylight)"><svg x="46.0" y="214" width="80" height="106" viewBox="0 0 40 53" preserveAspectRatio="none"><image href="lorikeet-sheet.png" width="1608" height="65"/></svg></g>
-    <g id="bird-right" filter="url(#daylight)" transform="translate(2952.0 0) scale(-1 1)"><svg x="1436.0" y="138" width="80" height="106" viewBox="0 0 40 53" preserveAspectRatio="none"><image href="lorikeet-sheet.png" width="1608" height="65"/></svg></g>
-    </svg>
+    <canvas class="building" aria-hidden="true"></canvas>
+    <div class="readout" aria-hidden="true"></div>
+    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">Site import</button><button type="button">Solar access plan</button><button type="button">Site analysis</button><button type="button">Communal open space</button><button type="button">Sun's eye</button><button type="button">Yield</button></nav>
   </div>
+  <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
 </main>
 
 <!-- The promo (docs/website.md, "The demo videos"): site/promo.mp4, cut
@@ -92,399 +68,943 @@
 </footer>
 
 <script>
-/* The front's picture, moving.
+/* The front's picture: what Loriini makes, in pixels, one view after
+   another (D245).
 
-   The sky, the sun and its glow are drawn cell by cell -- eight picture
-   units a cell -- on a small canvas behind the skyline, and scaled up
-   whole, as the first front drew them: a plain yellow disc, three uneven
-   bands of glow round it, tight at noon and spreading wide at sunrise and
-   sunset, on a sky that takes the hour's colour, pale at sunrise, blue at
-   noon, red at sunset; the bands' edges drift all the while, so the glow
-   shimmers as light on water does even when the sun stands still. The sun
-   keeps to the day's arc on its own, a day a minute;
-   the pointer takes it while it is over the picture, and it finds its way
-   back to the arc after. The ground is cells too, and on it the shadows
-   of the skyline and of the birds: a ground cell is in shadow when the
-   point the sun's light would carry onto it is solid, a building or a
-   bird, everything sheared away from the sun in one direction as sunlight
-   is, as far as the sun is low. Under the shadows the ground wears the
-   day's sun-hours map, as the program draws one: each cell coloured by the
-   share of the day's arc from which the sun reaches it, blue where the
-   skyline shades it most of the day through khaki and yellow to orange in
-   the open, in five flat steps, worked out once from the skyline alone;
-   the moving shadow is the shade's blue over it, a step deeper than the
-   map's. The birds take the hour's light: the sun's own colour, dimmer
-   as the sun is lower, through one colour matrix on both. A bird that
-   turns round, to look the other way or to fly off behind it, turns frame
-   by frame on its feet.
+   Seven views, a click apart: the solar access of a residential building,
+   its facades and the ground coloured by hours of sun on 21 June between
+   9 am and 3 pm in the program's own seven bands (draw.BANDS: 0 hours
+   navy through blue, lilac, green, yellow and orange to 5 hours and more
+   red); a solar access plan, one storey cut through, looking down into the
+   apartments, the floors in the same bands through the windows; the sun's
+   eye view, the camera riding the sun's path from 9 to 3 so that
+   everything it sees is lit; the site and its context, a piece of the
+   city with its zones, streets, cars and people; and the yield, the floors
+   going up one by one and the area schedule adding up beside them.
 
-   The birds sit, and every so often one flies to another rooftop. Every
-   pose is a cell of one sheet, lorikeet-sheet.png, at the bird's own
-   pixels, shown at two picture units a pixel: the perched drawing
-   supplied, and the frames of the take-off and the landing supplied, each
-   in the place the artist drew it relative to the perched bird, so the
-   rise and the approach are theirs; the cruise loops the four airborne
-   wing positions. The sheet faces right and is mirrored for a bird going
-   left. Picture units throughout, so it all scales with the picture.
+   Everything is boxes drawn in software into a small canvas, a few screen
+   pixels a pixel, with a depth buffer, and scaled up whole, on white with
+   a black contour wherever two faces meet, as Archicad's 3D window draws a
+   model. The colours are the lorikeet's, from style.css, and the bands.
+   The hours are worked out when a view is built: each cell of each face
+   asks, for every quarter hour from 9 to 3, whether the sun of Sydney's
+   winter solstice is in front of it and not behind another box.
 
-   With motion asked to be reduced: the birds stay as drawn and the sun
-   stays where the mock-up put it; the pointer may still take it. */
+   The pointer is the sun, shown only as a spark of pixels in the
+   lorikeet's colours behind it: the faces are shaded from where it is,
+   and the boxes throw their shadows on the ground away from it. Left
+   alone the sun crosses the picture by itself, a glint of yellow where it
+   stands. A click or tap goes to the next view, the boxes of one moving to
+   their places in the next; the names above the picture go straight to
+   one; a drag turns the model. Idle a while, it moves on by itself.
+
+   With motion asked to be reduced: each view stands, nothing moves by
+   itself, and the pointer may still move the sun. */
 (function () {
-  var W = 1582, GROUND = 459, PX = 8, COLS = 198, ROWS = 73, GROUND_ROW = 57;
-  var SKYLINE = [
-    'M0 300h128v80h112v88h-240z',
-    'M328 292v12h8v48h20v48h56v68h-156v-116h24v-48h8v-12z',
-    'M476 88h12v60h20v24h-12v8h28v32h-12v12h-16v244h-28v-244h-16v-12h-12v-32h28v-8h-12v-24h20z',
-    'M668 232v236h-136v-68h28v-32h40v-136z',
-    'M956 204h68v36h8v148h28v80h-380v-100h40v-124h8v-16h36v-20h28v196h8v-64h24v-60h20v-4h12v-4h52v36h20v12h24v-80h4z',
-    'M1068 248h68v92h16v128h-84z',
-    'M1180 376h224v92h-224z',
-    'M1456 224h80v16h16v228h-112v-16h-4v-212h20z'
-  ];
-  var GROUND_COLOUR = [213, 207, 154];
-  // The sun-hours map's colours, as the program's drawings have them, in
-  // five flat steps of the day's share in sun and no gradient between, so
-  // every edge is a cell's edge: a fifth or less, blue; all of it, orange.
-  var BANDS = [[84, 104, 198], [146, 164, 222], [206, 204, 168], [236, 222, 136], [232, 170, 72]];
-  var SHADOW = [62, 80, 178];                           // the hour's shadow on the map: the shade's blue, a step deeper
-  var light = document.getElementById('light');
-  function rampAt(f) { return BANDS[Math.min(BANDS.length - 1, Math.floor(f * BANDS.length))]; }
-  var sheetAlpha = null, sheetW = 0;                   // the birds' sheet, solid or clear a pixel
-  (function () {
-    var img = new Image();
-    img.onload = function () {
-      try {
-        var m = document.createElement('canvas'), mc = m.getContext('2d'), i;
-        m.width = img.width; m.height = img.height; mc.drawImage(img, 0, 0);
-        var data = mc.getImageData(0, 0, img.width, img.height).data, a = new Uint8Array(img.width * img.height);
-        for (i = 0; i < a.length; i++) a[i] = data[i * 4 + 3] > 64 ? 1 : 0;
-        sheetAlpha = a; sheetW = img.width;
-      } catch (e) { /* the sheet not ours to read: the birds throw no shadow */ }
-    };
-    img.src = 'lorikeet-sheet.png';
-  })();
+  var canvas = document.querySelector('.picture canvas.building');
+  var ctx = canvas && canvas.getContext('2d');
+  if (!ctx || !window.requestAnimationFrame) return;
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var picture = document.querySelector('.picture > svg');
-  function rand(a, b) { return a + Math.random() * (b - a); }
-  function ease(p) { return p * p * (3 - 2 * p); }
-  function mix(a, b, f) { return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+  var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var readout = document.querySelector('.picture .readout');
 
-  // -- the day --------------------------------------------------------------------
-  // The hour, the sky's colour and the glow nearest the sun: sunrise, noon
-  // and sunset held a while each, with the mock-up's blue at noon. Between
-  // them a nearly white sky, then in the evening an apricot and an orange.
-  var DAY = [
-    [0, [255, 255, 195], [255, 228, 80]], [.14, [255, 255, 195], [255, 228, 80]],
-    [.24, [222, 237, 245], [255, 250, 225]], [.34, [107, 185, 231], [205, 236, 248]],
-    [.66, [107, 185, 231], [205, 236, 248]], [.72, [224, 238, 245], [255, 252, 238]],
-    [.77, [247, 214, 180], [255, 244, 215]], [.83, [255, 160, 95], [255, 222, 135]],
-    [.89, [255, 88, 40], [255, 198, 55]], [1, [255, 88, 40], [255, 198, 55]]
-  ];
-  var SUN_COLOUR = [249, 218, 73], HOME = { x: 692, y: 89.5 }, RADIUS = 50.5;
-  var DAY_MS = 60000;                        // sunrise to sunset
-  function dayAt(hour) {
-    var i = 1;
-    while (i < DAY.length - 1 && hour > DAY[i][0]) i++;
-    var a = DAY[i - 1], b = DAY[i], f = ease(Math.min(Math.max((hour - a[0]) / (b[0] - a[0]), 0), 1));
-    return { sky: mix(a[1], b[1], f), glow: mix(a[2], b[2], f) };
-  }
-  // Where the sun is at an hour: across the picture, high at noon, at the
-  // horizon at either end.
-  function arc(hour) { return { x: hour * W, y: GROUND - 30 - Math.sin(Math.PI * hour) * (GROUND - 30 - HOME.y) }; }
-
-  // Smooth noise, for the bands' uneven edges.
-  var perm = [], i, j, swap;
-  for (i = 0; i < 256; i++) perm[i] = i;
-  for (i = 255; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); swap = perm[i]; perm[i] = perm[j]; perm[j] = swap; }
-  function lattice(x, y) { return perm[(perm[x & 255] + y) & 255] / 255; }
-  function noise(x, y) {
-    var xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
-    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-    var a = lattice(xi, yi), b = lattice(xi + 1, yi), c = lattice(xi, yi + 1), d = lattice(xi + 1, yi + 1);
-    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-  }
-
-  // -- the picture, drawn cell by cell -------------------------------------------------
-  var cellsImage = document.getElementById('cells'), sunStill = document.getElementById('sun-still');
-  var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-  canvas.width = COLS; canvas.height = ROWS;
-  var pixels = ctx.createImageData(COLS, ROWS);
-  // The skyline as cells, for the shadow: solid where a building is.
-  var solid = new Uint8Array(COLS * ROWS);
-  (function () {
-    var m = document.createElement('canvas'), mc = m.getContext('2d'), i;
-    m.width = COLS; m.height = ROWS;
-    if (!mc || !window.Path2D) return;
-    mc.scale(1 / PX, 1 / PX); mc.fillStyle = '#000';
-    for (i = 0; i < SKYLINE.length; i++) mc.fill(new Path2D(SKYLINE[i]));
-    var data = mc.getImageData(0, 0, COLS, ROWS).data;
-    for (i = 0; i < COLS * ROWS; i++) solid[i] = data[i * 4 + 3] > 64 ? 1 : 0;
-  })();
-  function shear(sun) {
-    // The shadow's shear for this sun: a point of the picture lands on the
-    // ground at (x + s h, G + d h) for its height h above the ground, one s
-    // and d for all because the light is parallel.
-    var up = Math.max(24, GROUND - sun.y);
-    return { d: Math.min(1.2, Math.max(.1, 55 / up)), s: Math.max(-3, Math.min(3, .6 * (W / 2 - sun.x) / up)) };
-  }
-  // The sun-hours map: for each ground cell, the share of the day's arc
-  // from which the skyline does not shade it, as a colour. Worked out once.
-  var ground = new Uint8Array(COLS * (ROWS - GROUND_ROW) * 3);
-  (function () {
-    var STEPS = 48, lit = new Uint16Array(COLS * (ROWS - GROUND_ROW)), n, sun, sh, x, y, j, h, X, Y, dark, idx, c;
-    for (n = 0; n < STEPS; n++) {
-      sun = arc((n + .5) / STEPS); sh = shear(sun);
-      for (y = GROUND_ROW; y < ROWS; y++) {
-        for (x = 0; x < COLS; x++) {
-          dark = 0;
-          for (j = 0; j < 9; j++) {
-            h = ((y + (j / 3 | 0) / 3 + 1 / 6) * PX - GROUND) / sh.d; X = (x + (j % 3) / 3 + 1 / 6) * PX - sh.s * h; Y = GROUND - h;
-            if (Y >= 0 && X >= 0 && X < W && solid[Math.floor(Y / PX) * COLS + Math.floor(X / PX)]) dark++;
-          }
-          if (dark < 5) lit[(y - GROUND_ROW) * COLS + x]++;
-        }
-      }
-    }
-    for (idx = 0; idx < lit.length; idx++) {
-      c = rampAt(lit[idx] / STEPS);
-      ground[idx * 3] = c[0]; ground[idx * 3 + 1] = c[1]; ground[idx * 3 + 2] = c[2];
-    }
-  })();
-  function paint(sun, hour, t) {
-    var day = dayAt(hour), bands = [mix(day.glow, day.sky, 0), mix(day.glow, day.sky, 1 / 3), mix(day.glow, day.sky, 2 / 3)];
-    var high = Math.sin(Math.PI * Math.min(Math.max(hour, 0), 1));          // 1 at noon, 0 at the horizon
-    var width = (1.3 + 2.6 * (1 - high));                                     // a band, in cells: tight at noon
-    var cx = sun.x / PX, cy = sun.y / PX, r = RADIUS / PX, data = pixels.data, k = 0, x, y, dx, dy, dist, c;
-    // The shadow: a ground cell is shaded when the skyline is solid at the
-    // point the light carries onto it, (x, y) <- (x - s h, G - h) with
-    // h = (y - G) / d; one s and d for all, the light being parallel.
-    var sh = shear(sun), d = sh.d, s = sh.s, h, X, Y, i, j, b, u, v, dark, g;
-    // The birds in the hour's light: the sun's colour, dimmer as it is low.
-    var glow = day.glow, top = Math.max(glow[0], glow[1], glow[2]), warm = .6 * (1 - high), dim = .7 + .3 * high;
-    light.setAttribute('values',
-      (dim * (1 - warm + warm * glow[0] / top)) + ' 0 0 0 0  0 ' + (dim * (1 - warm + warm * glow[1] / top)) + ' 0 0 0  0 0 ' +
-      (dim * (1 - warm + warm * glow[2] / top)) + ' 0 0  0 0 0 1 0');
-    for (y = 0; y < ROWS; y++) {
-      for (x = 0; x < COLS; x++) {
-        if (y >= GROUND_ROW) {
-          // Nine points of the cell, and the cell is shaded when most are:
-          // one point alone breaks a long shadow into dashes.
-          dark = 0;
-          for (j = 0; j < 9; j++) {
-            h = ((y + (j / 3 | 0) / 3 + 1 / 6) * PX - GROUND) / d; X = (x + (j % 3) / 3 + 1 / 6) * PX - s * h; Y = GROUND - h;
-            if (Y >= 0 && X >= 0 && X < W && solid[Math.floor(Y / PX) * COLS + Math.floor(X / PX)]) { dark++; continue; }
-            for (i = 0; sheetAlpha && i < BIRDS.length; i++) {
-              b = BIRDS[i];
-              if (X >= b.sx && X < b.sx + b.sw && Y >= b.sy && Y < b.sy + b.sh) {
-                u = Math.floor((X - b.sx) / K); v = Math.floor((Y - b.sy) / K);
-                if (b.m) u = b.cell[2] - 1 - u;
-                if (sheetAlpha[(b.cell[1] + v) * sheetW + b.cell[0] + u]) { dark++; break; }
-              }
-            }
-          }
-          g = ((y - GROUND_ROW) * COLS + x) * 3;
-          c = dark >= 5 ? SHADOW : [ground[g], ground[g + 1], ground[g + 2]];
-        } else {
-          dx = x + .5 - cx; dy = y + .5 - cy; dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < r) c = SUN_COLOUR;
-          else {
-            // The bands' edges, uneven and on the move: two drifts of noise,
-            // one slow and broad, one quicker and finer, as light on water.
-            dist += (noise(x * .55 + t * .9, y * .55 + t * .5) - .5) * 1.5 * width
-                  + (noise(x * 1.1 - t * 1.4, y * 1.1 + t * .3) - .5) * .7 * width;
-            c = dist < r + width ? bands[0] : dist < r + 2 * width ? bands[1] : dist < r + 3 * width ? bands[2] : day.sky;
-          }
-        }
-        data[k++] = c[0]; data[k++] = c[1]; data[k++] = c[2]; data[k++] = 255;
-      }
-    }
-    ctx.putImageData(pixels, 0, 0);
-    cellsImage.setAttribute('href', canvas.toDataURL());
-  }
-
-  // -- the sun's day, and the pointer -------------------------------------------------
-  var at = { x: HOME.x, y: HOME.y }, held = null, t0 = null, frames = 0;
-  function place(e) {
-    var p = picture.createSVGPoint(), m = picture.getScreenCTM();
-    if (!m) return;
-    p.x = e.clientX; p.y = e.clientY; p = p.matrixTransform(m.inverse());
-    held = { x: Math.min(Math.max(p.x, 0), W), y: Math.min(Math.max(p.y, 20), GROUND - 20) };
-  }
-  picture.addEventListener('pointermove', place);
-  picture.addEventListener('pointerdown', place);
-  picture.addEventListener('pointerleave', function () { held = null; });
-  function sunAt(now) {
-    if (t0 === null) t0 = now - DAY_MS * (HOME.x / W);          // start where the mock-up drew it
-    var hour = still ? HOME.x / W : ((now - t0) % DAY_MS) / DAY_MS;
-    var want = held || arc(hour);
-    at.x += (want.x - at.x) * (held ? .12 : .06); at.y += (want.y - at.y) * (held ? .12 : .06);
-    return { x: at.x, y: at.y, hour: Math.min(Math.max(at.x / W, 0), 1) };
-  }
-
-  // -- the birds ------------------------------------------------------------------------
-  var K = 2, FEET = { x: 23.5, y: 43 };   // where the bird stands, on the cell: the artist's axis of the turn
-  var CELL = {
-    perched: [0, 0, 40, 53, 0, 0, 0],
-    up1: [41, 0, 58, 42, -5, 4, 170],
-    up2: [100, 0, 63, 65, 2, -24, 120],
-    up3: [164, 0, 65, 63, 0, -35, 80],
-    up4: [230, 0, 65, 43, 6, -23, 80],
-    up5: [296, 0, 70, 44, 13, -30, 80],
-    up6: [367, 0, 63, 52, 27, -54, 80],
-    down5: [431, 0, 65, 43, -54, -27, 80],
-    down6: [497, 0, 70, 44, -40, -15, 80],
-    down7: [568, 0, 63, 65, -24, -31, 140],
-    down8: [632, 0, 63, 65, -26, -22, 120],
-    down9: [696, 0, 63, 65, -28, -14, 100],
-    down10: [760, 0, 59, 47, -14, 7, 140],
-    down11: [820, 0, 59, 47, -14, 5, 150],
-    turn1: [880, 0, 40, 53, 1, 1, 110],
-    turn2: [921, 0, 40, 53, 1, 1, 150],
-    turn3: [962, 0, 41, 49, -4, -2, 150],
-    turn4: [1004, 0, 41, 49, -4, -2, 110],
-    turn5: [1046, 0, 41, 49, -4, -2, 180],
-    turn6: [1088, 0, 41, 49, -5, -1, 110],
-    turn7: [1130, 0, 41, 49, -5, -1, 150],
-    turn8: [1172, 0, 28, 45, 7, -2, 150],
-    turn9: [1201, 0, 28, 45, 7, -2, 110],
-    turn10: [1230, 0, 28, 45, 7, -2, 180],
-    turn11: [1259, 0, 28, 44, 8, -1, 110],
-    turn12: [1288, 0, 28, 44, 8, -1, 150],
-    turn13: [1317, 0, 41, 49, 11, -2, 150],
-    turn14: [1359, 0, 41, 49, 11, -2, 110],
-    turn15: [1401, 0, 41, 49, 11, -2, 180],
-    turn16: [1443, 0, 41, 49, 10, -1, 110],
-    turn17: [1485, 0, 41, 49, 10, -1, 150],
-    turn18: [1527, 0, 40, 53, 7, 0, 150],
-    turn19: [1568, 0, 40, 53, 7, 0, 110]
+  // -- colours ---------------------------------------------------------------------------------
+  function rgba(hex) { var n = parseInt(hex.slice(1), 16); return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; }
+  function ramp(a) { return a.map(rgba); }
+  function flat(c) { return ramp([c, c, c, c]); }
+  var M = {
+    wall:  ramp(['#ffb35c', '#ff8a1f', '#e0700a', '#b85600']),   // orange
+    brick: ramp(['#ff6a55', '#f0301e', '#c42414', '#961a0d']),   // red
+    glass: ramp(['#a6edff', '#2fd3ff', '#1a9fd6', '#1846d6']),   // cyan to blue
+    roof:  ramp(['#ffe466', '#ffd21e', '#e6b800', '#bf9500']),   // yellow
+    tile:  ramp(['#9a52e0', '#6a1fb0', '#541890', '#3e1070']),   // purple
+    green: ramp(['#c8f53d', '#a8e000', '#12a84a', '#0c7a35']),   // lime to green
+    slab:  ramp(['#ffffff', '#f1f2ee', '#dcded8', '#c4c8c0']),   // Archicad's white
+    white: ramp(['#ffffff', '#f1f2ee', '#dcded8', '#c4c8c0']),
+    frame: ramp(['#5b7df0', '#1846d6', '#1236a8', '#0c267a']),   // blue
+    earth: ramp(['#c9a27a', '#a87c52', '#865c36', '#644020']),
+    road:  ramp(['#6b6d68', '#5a5c58', '#4a4c48', '#3c3e3a']),
+    paint: flat('#ffffff'),
+    site:  flat('#f0301e'),
+    ink:   flat('#1f1f1d'),
+    zoneR: flat('#ffe6c9'), zoneB: flat('#dbe8ff'), zoneG: flat('#e6f7c4'),
+    // the context analysis's legend, as the site analysis draws it
+    r2: flat('#fce9e8'), r3: flat('#f7c1bd'), r4: flat('#f29e97'), centre: flat('#f0b3c8'), open: flat('#e6f0d8'), grass: flat('#a9dc6c'), bed: ramp(['#6fbe4e', '#5fae40', '#4c9634', '#3c7c2a']), edu: flat('#93b7f2'), lot: flat('#e8402a'),
+    lawn:  flat('#f4f5f1')
   };
-  var TAKEOFF = ['up1', 'up2', 'up3', 'up4', 'up5', 'up6'];
-  var BEAT = ['up3', 'up4', 'up5', 'up6'];
-  var LANDING = ['down5', 'down6', 'down7', 'down8', 'down9', 'down10', 'down11'];
-  var TURN = ['turn1', 'turn2', 'turn3', 'turn4', 'turn5', 'turn6', 'turn7', 'turn8', 'turn9', 'turn10', 'turn11', 'turn12', 'turn13', 'turn14', 'turn15', 'turn16', 'turn17', 'turn18', 'turn19'];
-  var ROOFS = [
-    { y: 300, from: 14, to: 114 },
-    { y: 380, from: 142, to: 226 },
-    { y: 232, from: 614, to: 654 },
-    { y: 204, from: 970, to: 1010 },
-    { y: 248, from: 1082, to: 1122 },
-    { y: 376, from: 1194, to: 1390 },
-    { y: 224, from: 1470, to: 1522 }
-  ];
-  var BIRDS = [
-    { id: 'bird-left',  roof: 0, x: 93,   facing: 1 },
-    { id: 'bird-right', roof: 6, x: 1469, facing: -1 }
-  ];
-  var SPEED = .3, STEP = 80, HIGHEST = 150;
-  function show(b, name, x, y, mirrored) {
-    var c = CELL[name], w = c[2] * K, h = c[3] * K;
-    b.win.setAttribute('viewBox', c[0] + ' ' + c[1] + ' ' + c[2] + ' ' + c[3]);
-    b.win.setAttribute('width', w); b.win.setAttribute('height', h);
-    b.win.setAttribute('x', x); b.win.setAttribute('y', y);
-    b.node.setAttribute('transform', mirrored ? 'translate(' + (2 * x + w) + ' 0) scale(-1 1)' : '');
-    b.sx = x; b.sy = y; b.sw = w; b.sh = h; b.cell = c; b.m = mirrored;   // for its shadow
+  var INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
+  var SPARK = ['#ffd21e', '#ffe466', '#ffc21e', '#fff0a0'].map(rgba);   // the sun's yellows
+  var SUNNY = SPARK;
+  // The program's sun-hours bands (draw.BANDS), each in four steps of the
+  // pointer's light.
+  var BAND = [[20, 27, 112], [52, 64, 188], [133, 144, 238], [79, 154, 30], [255, 224, 74], [255, 160, 30], [255, 90, 61]];
+  var BAND_LABEL = ['0 hrs', '0–1', '1–2', '2–3', '3–4', '4–5', '5+ hrs'];
+  var SHADE = [1, .88, .76, .64];
+  var BANDS = BAND.map(function (c) {
+    return SHADE.map(function (k) { return (0xff000000 | Math.round(c[2] * k) << 16 | Math.round(c[1] * k) << 8 | Math.round(c[0] * k)) >>> 0; });
+  });
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function ri(a, b) { return Math.floor(rand(a, b + 1)); }
+
+  // -- the sun of 21 June in Sydney, 9 am to 3 pm --------------------------------------------
+  // North is towards the viewer (-z), east is +x; a sun's direction is the
+  // way to it. The camera looks along a sun when its yaw is the sun's
+  // azimuth and its pitch the sun's altitude.
+  var LAT = -33.87 * Math.PI / 180, DEC = 23.44 * Math.PI / 180;
+  function solar(hour) {
+    var H = (hour - 12) * 15 * Math.PI / 180;
+    var alt = Math.asin(Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(H));
+    var az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(DEC) * Math.cos(LAT)) + Math.PI;
+    return { alt: alt, az: az, d: [Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)] };
   }
-  function posed(b, name, px, py) {
-    var c = CELL[name], m = b.facing < 0;
-    show(b, name, m ? px + K * FEET.x - K * (c[4] + c[2]) : px - K * FEET.x + K * c[4], py - K * FEET.y + K * c[5], m);
+  // -- the buildings: each a list of boxes {c: centre, h: half sizes, r: turn,
+  //    t: tilt about the box's own x axis, m: material} on a lawn whose top is y 0 --
+  var F = .16, F_ = F;                                     // a storey
+  function box(x, y, z, hx, hy, hz, m, r, t) { return { c: [x, y, z], h: [hx, hy, hz], m: m, r: r || 0, t: t || 0 }; }
+  function slab(out, x, y, z, hx, hz, m) { out.push(box(x, y, z, hx, .012, hz, m || 'slab')); }
+  function tree(out, x, z, s) {
+    out.push(box(x, s * .5, z, .018, s * .5, .018, 'earth'));
+    out.push(box(x, s + s * .35, z, s * .42, s * .38, s * .42, 'green', rand(0, 1.5)));
   }
-  function centred(b, name, cx, cy) {
-    var c = CELL[name];
-    show(b, name, cx - c[2] * K / 2, cy - c[3] * K / 2, b.facing < 0);
+  // Sydney's residential forms, the street front (north, the sun's side)
+  // towards the viewer, -z.
+  function balcony(out, x, y, z, hw, deep, rail) {
+    out.push(box(x, y + .008, z - deep, hw, .009, deep, 'slab'));
+    out.push(box(x, y + .042, z - 2 * deep + .004, hw, .026, .004, rail || 'glass'));
   }
-  function middleOf(b, name, px, py) {
-    var c = CELL[name], m = b.facing < 0;
-    var x = m ? px + K * FEET.x - K * (c[4] + c[2]) : px - K * FEET.x + K * c[4];
-    return { x: x + c[2] * K / 2, y: py - K * FEET.y + K * c[5] + c[3] * K / 2 };
-  }
-  function sit(b, now) {
-    b.act = 'rest'; b.flyAt = now + rand(8000, 20000);
-    b.turnAt = Math.random() < .5 ? now + rand(2500, 6000) : Infinity;    // as often as not, a look the other way first
-    posed(b, 'perched', b.x, ROOFS[b.roof].y);
-  }
-  function turn(b, now, then) {                      // round on its feet, then 'rest' or 'takeoff'
-    b.act = 'turn'; b.t0 = now; b.then = then; b.px = b.x; b.py = ROOFS[b.roof].y;
-  }
-  function frameAt(names, t) {
-    for (var i = 0; i < names.length; i++) { t -= CELL[names[i]][6]; if (t < 0) return names[i]; }
-    return null;
-  }
-  function pick(b) {
-    var other = BIRDS[b === BIRDS[0] ? 1 : 0], far = [], any = [], i, mid;
-    for (i = 0; i < ROOFS.length; i++) {
-      if (i === b.roof || i === other.roof) continue;
-      any.push(i); mid = (ROOFS[i].from + ROOFS[i].to) / 2;
-      if (Math.abs(mid - b.x) >= 250) far.push(i);
+  var KINDS = {
+    // A mid-rise flat building as the Apartment Design Guide shapes it: a
+    // glazed lobby, rendered floors with deep balconies to the north between
+    // blade walls, the top floor set back, plant on the roof.
+    adg: function (o) {
+      var out = [], n = ri(6, 8), w = rand(.9, 1.08), d = rand(.4, .46), bays = 4, bw = w / bays, k, j;
+      out.push(box(0, F / 2, .04, w - .08, F / 2, d - .04, 'glass'));
+      out.push(box(0, F + (n - 2) * F / 2, 0, w, (n - 2) * F / 2, d, o.render));
+      out.push(box(0, (n - 1) * F + F / 2, .08, w - .16, F / 2, d - .08, 'white'));
+      for (k = 1; k <= n; k++) slab(out, k === n ? 0 : 0, k * F, k === n ? .08 : 0, k === n ? w - .12 : w + .015, k === n ? d - .05 : d + .015, k === n ? o.top : 'slab');
+      for (k = 1; k < n - 1; k++) for (j = 0; j < bays; j++) balcony(out, -w + bw * (2 * j + 1), k * F, -d, bw * .9, .045);
+      for (j = 0; j <= bays; j += 2) out.push(box(-w + bw * 2 * j, F + (n - 2) * F / 2, -d - .045, .014, (n - 2) * F / 2 + .01, .045, o.blade));
+      out.push(box(.35, n * F + .06, .15, .16, .05, .1, 'slab'));
+      tree(out, -w - .3, -d - .3, .2); tree(out, w + .3, -d - .2, .16); tree(out, w * .2, -d - .45, .14);
+      return out;
+    },
+    // A podium and tower, as in Green Square or Parramatta: a brick podium of
+    // three or four floors with balconies to the street, a slim rendered
+    // tower above, balconies wrapping its corner, a crown.
+    podium: function (o) {
+      var out = [], p = ri(3, 4), n = ri(12, 16), w = rand(.62, .72), d = rand(.44, .5), k, j;
+      // the tower 3 m in from every edge of the podium (a picture unit is 40 m)
+      var tw = w - .075, td = d - .075, tx = 0;
+      out.push(box(0, F / 2, .04, w - .06, F / 2, d - .04, 'glass'));
+      out.push(box(0, F + (p - 1) * F / 2, 0, w, (p - 1) * F / 2, d, 'brick'));
+      for (k = 1; k < p; k++) for (j = 0; j < 5; j++) if ((j + k) % 2) balcony(out, -w + w / 5 * (2 * j + 1), k * F, -d, w / 5 * .8, .04, 'frame');
+      slab(out, 0, p * F, 0, w + .02, d + .02, 'green');
+      // the tower reads upright: no floor bands, its windows in tall strips
+      // between fins that run its whole height on every face
+      var body = box(tx, p * F + n * F / 2, 0, tw - .03, n * F / 2, td - .03, o.render); body.win = 'tall'; out.push(body);
+      var fins = Math.round(tw * 2 / .4), fz = Math.max(2, Math.round(td * 2 / .4));
+      for (j = 0; j <= fins; j++) [-1, 1].forEach(function (side) { out.push(box(tx - tw + .03 + (2 * tw - .06) * j / fins, p * F + n * F / 2 + .02, side * (td - .015), .012, n * F / 2 + .02, .018, o.blade)); });
+      for (j = 1; j < fz; j++) [-1, 1].forEach(function (side) { out.push(box(tx + side * (tw - .015), p * F + n * F / 2 + .02, -td + .03 + (2 * td - .06) * j / fz, .018, n * F / 2 + .02, .012, o.blade)); });
+      slab(out, tx, (p + n) * F + .03, 0, tw - .01, td - .01, o.top);
+      out.push(box(tx, (p + n) * F + .07, 0, tw * .5, .06, td * .5, 'white'));
+      tree(out, -w - .25, -d - .25, .2); tree(out, w + .25, -d - .1, .18);
+      // a tower is another scale: the camera stands back to take all of it
+      out.tall = (p + n) * F + .13;
+      return out;
+    },
+    // A row of new townhouses, as Sydney's low-rise housing code builds
+    // them: three storeys each, a garden and a glazed ground floor, the
+    // upper floors cantilevered by turns over it, deep window hoods, flat
+    // roofs with terraces and pergolas.
+    townhouses: function (o) {
+      var out = [], n = 4, hw = rand(.23, .26), d = rand(.4, .44), k;
+      for (k = 0; k < n; k++) {
+        var x = (k - (n - 1) / 2) * hw * 2, push = k % 2 ? .08 : 0, m = k % 2 ? 'white' : pick(['brick', 'frame', 'wall']);
+        out.push(box(x, F / 2, .03, hw - .012, F / 2, d - .03, 'glass'));
+        out.push(box(x, F + F, -push / 2, hw - .006, F, d + push / 2, m));
+        out.push(box(x, F * 1.5, -d - push - .014, hw * .7, F * .32, .014, 'frame'));        // a window hood
+        slab(out, x, F, -push / 2, hw - .004, d + push / 2);
+        out.push(box(x, 3 * F + .015, -push / 2, hw - .006, .015, d + push / 2, 'slab'));
+        out.push(box(x, 3 * F + .045, -d - push / 2 + .02, hw - .01, .02, .004, 'glass'));  // the roof terrace's rail
+        if (k % 2 === 0) out.push(box(x + hw * .3, 3 * F + .1, d * .3, hw * .45, .006, d * .4, 'frame'));   // a pergola
+        out.push(box(x, .025, -d - .3, hw - .03, .025, .006, 'white'));
+        out.push(box(x - hw * .5, .03, -d - .18, .06, .03, .05, 'green'));
+      }
+      tree(out, -n * hw - .3, -d - .1, .22); tree(out, n * hw + .25, .05, .18);
+      return out;
+    },
+    // A contemporary infill block, as on Sydney's inner streets: two flat
+    // roofed volumes slipped past each other either side of a glazed
+    // breezeway, one in brick and one in white render a storey taller, deep
+    // balconies to the north, thin roofs oversailing, a roof garden.
+    infill: function (o) {
+      var out = [], n = ri(4, 5), w = rand(.42, .48), d = rand(.36, .42), k, j;
+      [[-w - .05, 0, n, 'brick'], [w + .05, .14, n + 1, 'white']].forEach(function (v) {
+        var x = v[0], z = v[1], s = v[2];
+        out.push(box(x, F / 2, z + .03, w - .03, F / 2, d - .03, 'glass'));
+        out.push(box(x, F + (s - 1) * F / 2, z, w, (s - 1) * F / 2, d, v[3]));
+        for (k = 1; k < s; k++) {
+          slab(out, x, k * F, z, w + .01, d + .01);
+          for (j = -1; j <= 1; j += 2) balcony(out, x + j * w * .5, k * F, z - d, w * .4, .045);
+        }
+        out.push(box(x, s * F + .012, z - .03, w + .05, .012, d + .07, 'slab'));       // the roof, oversailing
+        out.push(box(x + w * .3, s * F + .05, z + d * .3, w * .35, .028, d * .35, 'green'));
+      });
+      out.push(box(0, (n * F) / 2, .1, .05, (n * F) / 2, d - .1, 'glass'));          // the breezeway
+      out.push(box(-w - .05, n * F + .08, -d * .2, w * .5, .006, d * .4, 'frame'));    // a pergola
+      for (k = 0; k < 4; k++) out.push(box(-.75 + k * .5, .03, -d - .3, .16, .03, .03, 'green'));
+      tree(out, -2 * w - .3, -d - .1, .22); tree(out, 2 * w + .3, -d, .18);
+      return out;
     }
-    var from = far.length ? far : any;
-    return from.length ? from[Math.floor(Math.random() * from.length)] : -1;
+  };
+  function building() {
+    var o = { render: pick(['white', 'wall', 'slab']), blade: pick(['brick', 'frame', 'wall']), top: pick(['slab', 'green']) };
+    var kinds = ['adg', 'podium', 'townhouses', 'infill'];
+    // the trees well inside the lawn only: one on its edge floats in the white
+    var all = KINDS[pick(kinds)](o), out = all.filter(function (b) { return (b.m !== 'green' && b.m !== 'earth') || (Math.abs(b.c[0]) < 1.1 && Math.abs(b.c[2]) < .9); });
+    // the walls of a storey or more take windows
+    out.forEach(function (b) { if (b.h[1] * 2 > F * .6 && Math.min(b.h[0], b.h[2]) > .05 && ['green', 'earth', 'slab'].indexOf(b.m) < 0 && (b.m !== 'glass' || b.h[1] > F * .45) && !b.t && !b.win) b.win = true; });
+    out.tall = all.tall;
+    return out;
   }
-  function takeOff(b, now) {
-    var to = pick(b);
-    if (to < 0) { b.flyAt = now + rand(4000, 9000); return; }
-    turn(b, now, 'takeoff');                         // where it stands, where it goes
-    b.roof = to; b.x = rand(ROOFS[to].from + 6, ROOFS[to].to - 6); b.qy = ROOFS[to].y;
-    if ((b.x > b.px ? 1 : -1) === b.facing) launch(b, now);    // already facing the way: off at once
+  // The ground is the page itself: white, wide past the picture's edges,
+  // and with no line about it, so only what falls on it shows.
+  function lawn() { var b = box(0, -.03, 0, 1.2, .03, 1.2, 'paint'); b.recv = true; return b; }
+
+  // -- the views -----------------------------------------------------------------------------
+  // Each gives its boxes, its ground, its camera, and what the words over
+  // the picture say. A box may be coloured by its hours of sun (sun), take
+  // the pointer's shadows (recv), show a black cut on top (cut), cast no
+  // shadow in the hours (occ false), or only cast one (hide).
+  var VIEWS = {
+    solar: {
+      name: 'Solar access',
+      title: 'Solar access · hours of sun, the pointer setting the day',
+      cam: { pitch: .38, zoom: 1.2, pivot: .62 },
+      make: function () {
+        var out = building();
+        out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
+        var g = lawn(); g.sun = true;
+        return { boxes: out, ground: g, tall: out.tall };
+      }
+    },
+    plan: {
+      name: 'Solar access plan',
+      title: 'Solar access plan · a storey cut open, sun and shade through its windows',
+      cam: { pitch: 1.05, zoom: 1.55, pivot: .5 },
+      make: function () {
+        // An apartment floor as it is drawn: a corridor down the middle with
+        // the lifts and stair off it, apartments either side, each with its
+        // door, bathroom, kitchen, bedroom and living room, glazing to the
+        // facade and a balcony beyond; walls cut low and black on top, the
+        // furniture in outline.
+        var out = [], occ = [], w = .9, d = .28, hw = .026, t = .005, cz = .024, ad = d - cz, aw = .3, k;
+        function wall(xa, xb, za, zb) {
+          var b = box((xa + xb) / 2, hw, (za + zb) / 2, Math.abs(xb - xa) / 2, hw, Math.abs(zb - za) / 2, 'white'); b.cut = true; out.push(b);
+          var o = box(b.c[0], F / 2, b.c[2], b.h[0], F / 2, b.h[2], 'white'); o.hide = true; occ.push(o);
+        }
+        function thing(xa, xb, za, zb, h, m) { var b = box((xa + xb) / 2, h / 2 + .012, (za + zb) / 2, Math.abs(xb - xa) / 2, h / 2, Math.abs(zb - za) / 2, m || 'white'); b.occ = false; out.push(b); }
+        function apt(x0, s, flip) {
+          // u across the apartment from its entry side, v from the corridor out to the facade
+          function X(u) { return flip ? x0 + aw - u : x0 + u; }
+          function Z(v) { return s * (cz + v); }
+          function W(ua, ub, va, vb) { wall(X(ua), X(ub), Z(va), Z(vb)); }
+          function T(ua, ub, va, vb, h, m) { thing(X(ua), X(ub), Z(va), Z(vb), h, m); }
+          W(0, .03, -t, t); W(.068, aw, -t, t);                                   // the corridor wall, the door in it
+          W(.078 - t, .078 + t, 0, .085); W(.165 - t, .165 + t, 0, .085);         // the bathroom
+          W(.078, .1, .085 - t, .085 + t); W(.128, .165, .085 - t, .085 + t);
+          T(.135, .158, .012, .045, .016); T(.088, .108, .012, .03, .02);
+          T(.172, aw - .012, .008, .03, .03, 'slab');                             // the kitchen bench
+          T(.2, .245, .052, .085, .022);                                          // the table
+          W(.172 - t, .172 + t, .112, ad); W(.172, .182, .112 - t, .112 + t); W(.21, aw, .112 - t, .112 + t);   // the bedroom
+          T(.205, .275, .15, .23, .016); T(.205, .275, .215, .23, .022, 'slab');  // its bed and pillows
+          T(.014, .042, .12, .2, .02, 'slab'); T(.075, .1, .14, .18, .012);       // the sofa and its table
+          W(0, .018, ad - t, ad + t); W(.152, .2, ad - t, ad + t); W(.272, aw, ad - t, ad + t);                 // the facade's piers
+          var g1 = box(X(.085), .03 , Z(ad), .067, .018, .003, 'glass'), g2 = box(X(.236), .034, Z(ad), .036, .014, .003, 'glass');
+          g1.occ = false; g2.occ = false; out.push(g1, g2);
+          // the balcony takes the sun and the shade as the floor does, and its rail
+          var bal = box(X(.086), .006, Z(ad + .032), .082, .006, .027, 'slab'); bal.light = true; bal.recv = true; bal.occ = false; out.push(bal);
+          var rail = box(X(.086), .03, Z(ad + .058), .082, .016, .003, 'glass'); rail.occ = false; out.push(rail);
+        }
+        for (k = 0; k < 6; k++) {
+          var x0 = -w + k * aw;
+          wall(x0 - t, x0 + t, -d, -cz); apt(x0, -1, k % 2 === 1);
+          if (k === 3) continue;                                                  // the core stands in one bay to the south
+          wall(x0 - t, x0 + t, cz, d); apt(x0, 1, k % 2 === 0);
+        }
+        wall(w - t, w + t, -d, d); wall(-w - t, -w + t, -cz, cz);
+        // the core: two lifts and a stair behind the corridor
+        var cx0 = -w + 3 * aw;
+        wall(cx0 - t, cx0 + t, cz, d); wall(cx0, cx0 + aw, d - t, d + t);
+        wall(cx0, cx0 + .1, cz + .07 - t, cz + .07 + t); wall(cx0 + .1 - t, cx0 + .1 + t, cz, cz + .07); wall(cx0 + .05 - t, cx0 + .05 + t, cz + .015, cz + .07);
+        wall(cx0 + .14, cx0 + aw, cz - t, cz + t); wall(cx0 + .21 - t, cx0 + .21 + t, cz + .04, d);
+        for (k = 0; k < 7; k++) thing(cx0 + .145, cx0 + .2, cz + .05 + k * .028, cz + .068 + k * .028, .008 + k * .004, 'slab');
+        var floor = box(0, .006, 0, w, .006, d, 'slab'); floor.light = true; floor.recv = true; floor.occ = false; out.push(floor);
+        var ceiling = box(0, F + .01, 0, w + .02, .01, d + .02, 'white'); ceiling.hide = true; occ.push(ceiling);
+        // the storey cut is the fourth or fifth: everything so far lifted to
+        // it, the floors under it built as a block with their slabs
+        var level = ri(4, 5), base = (level - 1) * F;
+        out.concat(occ).forEach(function (b) { b.c[1] += base; });
+        var under = box(0, base / 2, 0, w, base / 2, d, 'white'); under.win = 'pale'; out.push(under);
+        for (k = 1; k < level - 1; k++) slab(out, 0, k * F, 0, w + .015, d + .015);
+        tree(out, -w - .3, -d - .3, .2); tree(out, w + .32, d + .25, .24); tree(out, .3, -d - .45, .16);
+        var g = lawn();
+        return { boxes: out, ground: g, occ: occ, floorAt: base, level: level };
+      }
+    },
+    suneye: {
+      name: 'Sun’s eye',
+      title: 'Sun’s eye view · the sun’s path, stopping on every hour, 9 am to 3 pm',
+      cam: { pitch: .5, zoom: .52, pivot: .2, sun: true },
+      make: function () {
+        var out = building(), i, j;
+        out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
+        // the city about it: the blocks across its streets, two deep, plain and
+        // white, those to the north kept low so the sun still finds the site
+        for (i = -2; i <= 2; i++) for (j = -2; j <= 2; j++) {
+          if ((!i && !j) || (Math.abs(i) === 2 && Math.abs(j) === 2)) continue;
+          var x = i * 2.3, z = j * 1.9, split = rand(-.25, .25), hi = j < 0 ? 3 : 8;
+          out.push(box(x - .42 + split / 2, 0, z, .4 + split / 2, 0, .6, 'white'));
+          out.push(box(x + .44 + split / 2, 0, z + rand(-.1, .1), .38 - split / 2, 0, rand(.4, .6), 'white'));
+          [1, 2].forEach(function (q) { var b = out[out.length - q], h = ri(1, hi) * F / 2; b.c[1] = h; b.h[1] = h; });
+        }
+        var g = lawn(); g.sun = true;
+        return { boxes: out, ground: g, tall: out.tall };
+      }
+    },
+    city: {
+      name: 'Site import',
+      title: 'Import data in Sydney · the streets, buildings and trees about the site',
+      cam: { pitch: .8, zoom: 1.25, pivot: .05 },
+      make: function () {
+        var out = [], xs = [-1.88, -.94, 0, .94, 1.88], zs = [-1.6, -.8, 0, .8, 1.6], bw = .4, bd = .33, i, j, k;
+        // the streets, their centre lines and the footpaths' kerbs
+        zs.slice(0, 4).forEach(function (z) { out.push(flatbox(0, z + .4, 2.3, .07, 'road')); for (k = -10; k <= 10; k += 2) out.push(flatbox(k * .2, z + .4, .05, .005, 'paint', .009)); });
+        xs.slice(0, 4).forEach(function (x) { out.push(flatbox(x + .47, 0, .07, 1.95, 'road')); });
+        for (i = 0; i < 5; i++) for (j = 0; j < 5; j++) {
+          var x0 = xs[i], z0 = zs[j];
+          if (i === 2 && j === 2) {
+            out.push(flatbox(x0, z0, bw - .02, bd - .02, 'zoneR'));
+            [[0, -bd + .03, bw - .03, .006], [0, bd - .03, bw - .03, .006], [-bw + .03, 0, .006, bd - .03], [bw - .03, 0, .006, bd - .03]].forEach(function (l) { out.push(flatbox(x0 + l[0], z0 + l[1], l[2], l[3], 'site', .01)); });
+            var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); p.win = true; out.push(p);
+            out.push(box(x0, n * F + .02, z0, bw * .64, .02, bd * .57, 'roof'));
+            continue;
+          }
+          var zone = (i + j) % 3 === 0 ? 'zoneB' : (i === 3 && j === 0) || (i === 0 && j === 3) || (i === 4 && j === 2) || (i === 1 && j === 4) ? 'zoneG' : 'zoneR';
+          out.push(flatbox(x0, z0, bw - .02, bd - .02, zone));
+          if (zone === 'zoneG') { tree(out, x0 - .15, z0 - .1, .14); tree(out, x0 + .12, z0 + .08, .18); tree(out, x0 + .2, z0 - .15, .12); continue; }
+          var lots = ri(2, 3), lw = (bw * 2 - .08) / lots;
+          for (k = 0; k < lots; k++) {
+            var h = (zone === 'zoneB' ? ri(3, 6) : ri(1, 3)) * F, lx = x0 - bw + .04 + lw * (k + .5);
+            var b = box(lx, h / 2, z0 + rand(-.04, .04), lw / 2 - .025, h / 2, bd - rand(.06, .12), 'white'); b.win = true; out.push(b);
+          }
+        }
+        return { boxes: out, ground: lawn(), traffic: true };
+      }
+    },
+    site: {
+      name: 'Site analysis',
+      title: 'Import the whole analysis · zones, lots and context, the site in red',
+      cam: { pitch: 1.42, zoom: 1.3, pivot: .02 },
+      make: function () {
+        // A bird's view of what the site import brings: the context
+        // analysis's zones lot by lot on the ground, the streets left white
+        // between them, the buildings standing on it as plain white masses.
+        var out = [], xs = [-1.88, -.94, 0, .94, 1.88], zs = [-1.6, -.8, 0, .8, 1.6], bw = .4, bd = .33, i, j, k, q;
+        var zones = [['r2', 'r2', 'r3', 'open', 'r2'], ['r2', 'r3', 'r4', 'centre', 'centre'], ['open', 'r2', 'r3', 'r4', 'r4'], ['r2', 'r3', 'r2', 'edu', 'r3'], ['r3', 'open', 'r2', 'r2', 'r3']];
+        for (i = 0; i < 5; i++) for (j = 0; j < 5; j++) {
+          var x0 = xs[i], z0 = zs[j], zone = zones[j][i];
+          if (zone === 'open') { out.push(flatbox(x0, z0, bw, bd, zone)); tree(out, x0 - .2, z0 - .12, .14); tree(out, x0 + .1, z0 + .1, .18); tree(out, x0 + .24, z0 - .16, .12); tree(out, x0 - .08, z0 + .2, .13); continue; }
+          if (zone === 'edu') {
+            out.push(flatbox(x0, z0, bw, bd, zone));
+            out.push(box(x0 - .12, .09, z0 - .1, .2, .09, .08, 'white')); out.push(box(x0 + .16, .045, z0 + .12, .12, .045, .1, 'white'));
+            continue;
+          }
+          var lots = zone === 'r2' ? 4 : zone === 'r4' ? 2 : 3, lw = bw * 2 / lots;
+          for (k = 0; k < lots; k++) for (q = -1; q <= 1; q += 2) {
+            var lx = x0 - bw + lw * (k + .5), lz = z0 + q * bd / 2, here = i === 2 && j === 2 && q === -1 && k < 2;
+            out.push(flatbox(lx, lz, lw / 2 - .008, bd / 2 - .008, here ? 'lot' : zone));
+            if (here || Math.random() < .12) continue;
+            var h = (zone === 'r2' ? 1 : zone === 'r3' ? ri(1, 2) : zone === 'centre' ? ri(1, 3) : ri(3, 5)) * .045;
+            out.push(box(lx + rand(-.01, .01), h, lz + q * rand(0, .02), lw / 2 - rand(.04, .06), h, bd / 2 - rand(.05, .08), 'white'));
+          }
+        }
+        return { boxes: out, ground: lawn(), traffic: true };
+      }
+    },
+    cos: {
+      name: 'Communal open space',
+      title: 'Communal open space · sun and shade on the gardens, on the ground and on the roofs',
+      cam: { pitch: .62, zoom: 1.12, pivot: .42 },
+      make: function () {
+        // A courtyard block open to the north: a bar to the south, a lower
+        // wing either side, the garden between them, gardens on the roofs,
+        // planters on the balconies, trees all about.
+        var out = [], k, nb = ri(6, 7), nw = ri(3, 4), areas = [];
+        function green(x, y, z, hx, hz, name) {
+          // a communal space is yellow where the sun reaches it and blue where it does not
+          var b = y ? box(x, y + .006, z, hx, .006, hz, 'grass') : flatbox(x, z, hx, hz, 'grass');
+          b.light = true; b.recv = true; b.occ = false; if (y) b.lk = y > nw * F + .01 ? 4 : 3;
+          out.push(b); if (name) areas.push([name, Math.round(hx * 2 * 40 * hz * 2 * 40 / 10) * 10]);
+        }
+        function up(x, y, z, sz) { var n = out.length; tree(out, x, z, sz); out[n].c[1] += y; out[n + 1].c[1] += y; }
+        var bar = box(0, nb * F / 2, .4, .86, nb * F / 2, .15, 'white'); bar.win = true; out.push(bar);
+        [-1, 1].forEach(function (sd) { var w = box(sd * .7, nw * F / 2, -.03, .16, nw * F / 2, .28, 'white'); w.win = true; out.push(w); });
+        // the ground: the courtyard garden, the street's front garden, deep soil down the sides
+        green(0, 0, -.02, .5, .25, 'Courtyard garden'); green(0, 0, -.52, 1.0, .16, 'Front garden');
+        green(-1.02, 0, .12, .1, .46); green(1.02, 0, .12, .1, .46); green(0, 0, .68, 1.0, .08, 'Deep soil');
+        for (k = -2; k <= 2; k++) out.push(box(k * .2, .014, -.02 + (k % 2 ? .1 : -.1), .06, .014, .04, 'bed'));
+        up(-.36, 0, -.14, .17); up(.34, 0, .08, .2); up(.05, 0, -.5, .16); up(-.6, 0, -.55, .19); up(.72, 0, -.5, .15); up(-1.02, 0, .3, .16); up(1.02, 0, -.05, .18); up(-.3, 0, .68, .14); up(.5, 0, .68, .16);
+        // the roofs: a garden on each wing, a larger one on the bar with a pergola
+        [-1, 1].forEach(function (sd) {
+          green(sd * .7, nw * F, -.03, .14, .26, sd < 0 ? 'Roof gardens' : null);
+          out.push(box(sd * .7, nw * F + .03, -.25, .1, .02, .03, 'bed')); up(sd * .7, nw * F, .05, .1); up(sd * .7 + .04, nw * F, -.12, .08);
+        });
+        green(-.3, nb * F, .4, .5, .13); areas[areas.length - 1][1] += Math.round(.5 * 2 * 40 * .13 * 2 * 40 / 10) * 10 + Math.round(.14 * 2 * 40 * .26 * 2 * 40 / 10) * 10;
+        up(-.6, nb * F, .4, .1); up(-.2, nb * F, .36, .12); up(.05, nb * F, .44, .09);
+        out.push(box(.5, nb * F + .1, .4, .2, .006, .1, 'frame'));
+        [[.32, .32], [.68, .32], [.32, .48], [.68, .48]].forEach(function (p) { out.push(box(p[0], nb * F + .05, p[1], .008, .05, .008, 'frame')); });
+        // planters along the bar's balconies
+        for (k = 1; k < nb; k++) for (var q = -3; q <= 3; q += 2) { balcony(out, q * .12 - (k % 2 ? .0 : .12), k * F, .25, .09, .03, 'glass'); out.push(box(q * .12 - (k % 2 ? 0 : .12), k * F + .03, .2, .07, .014, .01, 'bed')); }
+        return { boxes: out, ground: lawn(), areas: areas, site: [2.3, 1.7], planes: [[nw * F + .012, 3], [nb * F + .012, 4]] };
+      }
+    },
+    yield: {
+      name: 'Yield',
+      title: 'Yield · gross floor area, part by part',
+      cam: { pitch: .38, zoom: .95, pivot: .85 },
+      make: function () {
+        // a podium of four storeys, the tower 3 m in from its edges, the top
+        // floor set back again; four colours: the ground floor, the rest of
+        // the podium, the tower, the top floor
+        var out = [], levels = [], pod = 4, tow = ri(7, 9), pw = rand(.8, .9), pd = rand(.45, .5), tw = pw - .075, td = pd - .075, k;
+        var colours = ['tile', 'wall', 'glass', 'green'];
+        [[0, -.75, 1.05, .006], [0, .75, 1.05, .006], [-1.05, 0, .006, .75], [1.05, 0, .006, .75]].forEach(function (l) { out.push(flatbox(l[0], l[1], l[2], l[3], 'site', .01)); });
+        for (k = 0; k < pod + tow; k++) {
+          var top = k === pod + tow - 1, group = k === 0 ? 0 : k < pod ? 1 : top ? 3 : 2;
+          var hx = k < pod ? pw : top ? tw - .06 : tw, hz = k < pod ? pd : top ? td - .06 : td, b = box(0, k * F + F * .46, 0, hx, F * .46, hz, colours[group]);
+          b.level = k; b.group = group; b.win = 'pale'; out.push(b); levels.push(b);
+          var before = out.length;
+          slab(out, 0, (k + 1) * F - .006, 0, hx + .01, hz + .01);
+          for (var j = before; j < out.length; j++) out[j].level = k + .6;
+        }
+        tree(out, .95, .45, .2); tree(out, -.95, .5, .16);
+        return { boxes: out, ground: lawn(), levels: levels, site: [2.1, 1.5] };
+      }
+    }
+  };
+  var VIEW_ORDER = ['solar', 'city', 'plan', 'site', 'cos', 'suneye', 'yield'];
+  function flatbox(x, z, hx, hz, m, y) { var b = box(x, y || .004, z, hx, y ? .003 : .004, hz, m); b.occ = false; b.recv = true; return b; }
+
+  // -- the boxes, moving -------------------------------------------------------------------
+  var N = 560;
+  var slots = [];
+  for (var i = 0; i < N; i++) slots.push({ c: [0, 0, 0], h: [0, 0, 0], r: 0, t: 0, m: 'white', b: null, tc: [0, 0, 0], th: [0, 0, 0], tr: 0, tt: 0, tm: 'white', tb: null, at: 0, pace: 3 });
+  var view = -1, scene = null, ground = lawn(), sceneAt = 0;
+  function show(k, now, first) {
+    view = (k + VIEW_ORDER.length) % VIEW_ORDER.length;
+    var V = VIEWS[VIEW_ORDER[view]], made = V.make(), boxes = made.boxes.slice(0, N);
+    scene = { v: V, key: VIEW_ORDER[view], made: made, boxes: boxes };
+    ground = made.ground; sceneAt = now;
+    // The new boxes in a shuffled order over the slots, so one view comes
+    // apart and goes together as the next; spare slots shrink where they are.
+    var free = slots.map(function (s, k) { return k; }).sort(function () { return Math.random() - .5; });
+    slots.forEach(function (s) { s.th = [0, 0, 0]; s.tc = [s.c[0], 0, s.c[2]]; s.at = now; s.pace = rand(7, 11); s.tb = null; });
+    // floor on floor, the whole of it up in about a second whatever its height
+    var top = boxes.reduce(function (m, b) { return Math.max(m, b.c[1]); }, .5);
+    boxes.forEach(function (b, k) {
+      var s = slots[free[k]];
+      s.tc = b.c; s.th = b.h; s.tr = b.r; s.tt = b.t; s.tm = b.m; s.tb = b;
+      s.at = now + (first ? 200 : 60) + (b.level !== undefined ? b.level * 110 : b.c[1] / top * (first ? 900 : 600)) + rand(0, first ? 250 : 150);
+      s.pace = rand(6, 10);
+      if (first) { s.c = [b.c[0], 0, b.c[2]]; s.h = [b.h[0], 0, b.h[2]]; s.r = b.r; s.t = b.t; s.m = b.m; s.b = b; }
+    });
+    words(now);
+    traffic(made.traffic);
+    if (still) settle();             // reduced motion: the new view stands at once
   }
-  function launch(b, now) {
-    b.act = 'takeoff'; b.t0 = now;
-    b.from = middleOf(b, 'up6', b.px, b.py); b.to = middleOf(b, 'down5', b.x, b.qy);
-    b.cruise = Math.min(HIGHEST, b.from.y, b.to.y);
-    b.dur = Math.max(900, Math.abs(b.to.x - b.from.x) / SPEED);
-  }
-  function fly(b, now) {
-    var name, p, q, up, down;
-    if (b.act === 'turn') {
-      name = frameAt(TURN, now - b.t0);
-      if (name) { posed(b, name, b.px, b.py); return; }
-      b.facing = -b.facing;                          // turned: the frames end at the mirror image
-      if (b.then === 'takeoff') { launch(b, now); }
-      else { b.act = 'rest'; b.turnAt = Infinity; b.flyAt = Math.max(b.flyAt, now + 1500); posed(b, 'perched', b.x, b.py); return; }
-    }
-    if (b.act === 'takeoff') {
-      name = frameAt(TAKEOFF, now - b.t0);
-      if (name) { posed(b, name, b.px, b.py); return; }
-      b.act = 'cruise'; b.t0 = now;
-    }
-    if (b.act === 'cruise') {
-      p = Math.min(1, (now - b.t0) / b.dur); q = ease(p);
-      up = p < .2 ? ease(p / .2) : 1; down = p > .8 ? ease((p - .8) / .2) : 0;
-      centred(b, BEAT[Math.floor((now - b.t0) / STEP) % BEAT.length],
-        b.from.x + (b.to.x - b.from.x) * q,
-        b.from.y + (b.cruise - b.from.y) * up + (b.to.y - b.cruise) * down + Math.sin((now - b.t0) / 420) * 9 * up * (1 - down));
-      if (p < 1) return;
-      b.act = 'landing'; b.t0 = now;
-    }
-    name = frameAt(LANDING, now - b.t0);
-    if (name) { posed(b, name, b.x, b.qy); return; }
-    sit(b, now);
-  }
-  function birds(now) {
-    for (var i = 0; i < BIRDS.length; i++) {
-      var b = BIRDS[i];
-      if (b.act !== 'rest') fly(b, now);
-      else if (now >= b.flyAt) takeOff(b, now);
-      else if (now >= b.turnAt) turn(b, now, 'rest');
-    }
+  function settle() { slots.forEach(function (s) { s.c = s.tc.slice(); s.h = s.th.slice(); s.r = s.tr; s.t = s.tt; s.m = s.tm; s.b = s.tb; }); }
+  function move(now, dt) {
+    var busy = false;
+    slots.forEach(function (s) {
+      if (now < s.at) { busy = true; return; }
+      var f = 1 - Math.exp(-dt * s.pace), k, gap = 0;
+      for (k = 0; k < 3; k++) { s.c[k] += (s.tc[k] - s.c[k]) * f; s.h[k] += (s.th[k] - s.h[k]) * f; gap += Math.abs(s.tc[k] - s.c[k]) + Math.abs(s.th[k] - s.h[k]); }
+      s.r += (s.tr - s.r) * f; s.t += (s.tt - s.t) * f;
+      if ((s.m !== s.tm || s.b !== s.tb) && (s.h[1] < .02 || gap < .2)) { s.m = s.tm; s.b = s.tb; }
+      if (gap > .001) busy = true;
+    });
+    return busy;
   }
 
-  // -- the frames -------------------------------------------------------------------------
-  function step(now) {
-    var sun = sunAt(now);
-    if (!still) birds(now);
-    if (frames++ % 3 === 0) paint(sun, sun.hour, still ? 0 : now / 1000);   // twenty times a second is plenty for cells
-    window.requestAnimationFrame(step);
+  // -- the street: cars and people, in the site view -----------------------------------------
+  var CARS = [], PEOPLE = [];
+  function traffic(on) {
+    CARS = []; PEOPLE = [];
+    if (!on) return;
+    var k, col = ['brick', 'frame', 'roof', 'tile', 'wall', 'green'];
+    for (k = 0; k < 34; k++) {
+      var along = k % 2 ? 'x' : 'z', lane = k % 4 < 2 ? 1 : -1;
+      var line = along === 'x' ? pick([-1.2, -.4, .4, 1.2]) : pick([-1.41, -.47, .47, 1.41]);
+      CARS.push({ along: along, line: line + lane * .032, dir: lane, p: rand(-2.2, 2.2), v: rand(.12, .22), m: pick(col) });
+    }
+    for (k = 0; k < 60; k++) {
+      var cx0 = pick([-1.88, -.94, 0, .94, 1.88]), cz0 = pick([-1.6, -.8, 0, .8, 1.6]);
+      PEOPLE.push({ x: cx0, z: cz0, edge: ri(0, 3), p: rand(-1, 1), v: rand(.02, .05) * pick([-1, 1]), m: pick(['brick', 'frame', 'tile', 'roof']) });
+    }
   }
-  for (i = 0; i < BIRDS.length; i++) {
-    BIRDS[i].node = document.getElementById(BIRDS[i].id);
-    BIRDS[i].win = BIRDS[i].node && BIRDS[i].node.querySelector('svg');
+  function street(dt) {
+    var out = [];
+    CARS.forEach(function (c) {
+      if (!still) { c.p += c.v * c.dir * dt; var lim = c.along === 'x' ? 2.3 : 1.95; if (c.p > lim) c.p = -lim; if (c.p < -lim) c.p = lim; }
+      var x = c.along === 'x' ? c.p : c.line, z = c.along === 'x' ? c.line : c.p;
+      out.push({ c: [x, .03, z], h: c.along === 'x' ? [.07, .022, .03] : [.03, .022, .07], m: c.m, r: 0, t: 0, car: true });
+      out.push({ c: [x, .062, z], h: c.along === 'x' ? [.036, .012, .026] : [.026, .012, .036], m: 'glass', r: 0, t: 0, car: true });
+    });
+    PEOPLE.forEach(function (p) {
+      if (!still) { p.p += p.v * dt; if (p.p > 1) p.p = -1; if (p.p < -1) p.p = 1; }
+      var bw = .43, bd = .36, x = p.x, z = p.z;
+      if (p.edge === 0) { x += p.p * bw; z -= bd; } else if (p.edge === 1) { x += p.p * bw; z += bd; }
+      else if (p.edge === 2) { x -= bw; z += p.p * bd; } else { x += bw; z += p.p * bd; }
+      out.push({ c: [x, .03, z], h: [.014, .03, .014], m: p.m, r: 0, t: 0, car: true });
+    });
+    return out;
   }
-  if (!window.requestAnimationFrame || !ctx || !cellsImage || !light || !BIRDS[0].win || !BIRDS[1].win) return;
-  sunStill.setAttribute('display', 'none');            // the plain disc stands in only without the script
-  var start = window.performance && performance.now ? performance.now() : Date.now();
-  BIRDS[0].act = 'rest'; BIRDS[0].flyAt = start + rand(7000, 14000); BIRDS[0].turnAt = start + rand(2500, 4000);
-  BIRDS[1].act = 'rest'; BIRDS[1].flyAt = start + rand(14000, 26000); BIRDS[1].turnAt = start + rand(7000, 11000);
-  window.requestAnimationFrame(step);
+
+  // -- the words over the picture ---------------------------------------------------------
+  var tabs = document.querySelectorAll('.picture .views button');
+  function words(now) {
+    if (!readout) return;
+    Array.prototype.forEach.call(tabs, function (b, k) { b.setAttribute('aria-pressed', k === view ? 'true' : 'false'); });
+    var html = '<p class="title">' + scene.v.title + '</p>', made = scene.made;
+    if (scene.key === 'plan') {
+      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Sun</span><span><i style="background:#1846d6"></i>Shade</span></p>';
+    } else if (scene.key === 'suneye') {
+      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Living room glazing the sun sees</span><span><i style="background:#dcded8"></i>Other windows</span></p>';
+      html += '<p class="clock">21 June, <b>9:00</b></p>';
+    } else if (scene.key === 'solar') {
+      html += '<p class="legend">' + BAND.map(function (c, k) { return '<span><i style="background:rgb(' + c.join(',') + ')"></i>' + BAND_LABEL[k] + '</span>'; }).join('') + '</p>';
+    } else if (scene.key === 'city') {
+      html += '<p class="legend"><span><i style="background:#ffe6c9"></i>Residential</span><span><i style="background:#dbe8ff"></i>Business</span><span><i style="background:#e6f7c4"></i>Open space</span><span><i style="background:#f0301e"></i>Site</span></p>';
+    } else if (scene.key === 'site') {
+      html += '<p class="legend"><span><i style="background:#e8402a"></i>Site</span><span><i style="background:#fce9e8"></i>R2</span><span><i style="background:#f7c1bd"></i>R3</span><span><i style="background:#f29e97"></i>R4</span><span><i style="background:#f0b3c8"></i>Local centre</span><span><i style="background:#93b7f2"></i>Education</span><span><i style="background:#e6f0d8"></i>Open space</span></p>';
+    } else if (scene.key === 'cos') {
+      // the gardens' areas, a picture unit being forty metres
+      var cosT = 0, cosR = '', siteA = Math.round(made.site[0] * 40 * made.site[1] * 40 / 10) * 10;
+      made.areas.forEach(function (a) { cosT += a[1]; cosR += '<tr><td>' + a[0] + '</td><td>' + a[1].toLocaleString('en-AU') + ' m²</td></tr>'; });
+      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Sun</span><span><i style="background:#1846d6"></i>Shade</span></p>';
+      html += '<table class="schedule"><tbody>' + cosR + '</tbody><tfoot><tr><td>Communal open space</td><td>' + cosT.toLocaleString('en-AU') + ' m²</td></tr><tr><td>Share of the site</td><td>' + Math.round(cosT / siteA * 100) + '%</td></tr></tfoot></table>';
+    } else if (scene.key === 'yield') {
+      html += '<table class="schedule"><tbody></tbody><tfoot></tfoot></table>';
+    }
+    readout.innerHTML = html;
+  }
+  // The yield's schedule: one row a level as the level lands, then the sums.
+  // A picture unit is forty metres; the gross floor area is 85 per cent of
+  // the floor plate, an apartment 90 m² of it.
+  var shownLevels = -1;
+  function schedule(now) {
+    if (!scene || scene.key !== 'yield' || !readout) return;
+    var made = scene.made, landed = 0;
+    made.levels.forEach(function (b) { slots.forEach(function (s) { if (s.tb === b && s.b === b && Math.abs(s.c[1] - b.c[1]) < .02) landed++; }); });
+    if (landed === shownLevels) return;
+    shownLevels = landed;
+    var body = readout.querySelector('tbody'), foot = readout.querySelector('tfoot'), total = 0, rows = '';
+    if (!body) return;
+    // a row a part of the building, in its colour: the levels it spans and
+    // their floor area; the ground floor is shops, the rest homes
+    var parts = [], homes = 0, names = ['Ground, retail', 'Podium', 'Tower', 'Top floor'];
+    made.levels.slice(0, landed).forEach(function (b, k) {
+      var gfa = Math.round(b.h[0] * 2 * 40 * b.h[2] * 2 * 40 * .85 / 5) * 5, g = parts[b.group];
+      total += gfa; if (b.group) homes += gfa;
+      if (!g) g = parts[b.group] = { from: k + 1, to: k + 1, gfa: 0, m: b.m };
+      g.to = k + 1; g.gfa += gfa;
+    });
+    parts.forEach(function (g, i) {
+      var c = M[g.m][0], hex = '#' + [c & 255, c >> 8 & 255, c >> 16 & 255].map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+      rows += '<tr><td><i style="background:' + hex + '"></i>' + names[i] + ' <span class="lv">' + (g.from === g.to ? 'L' + g.from : 'L' + g.from + '–' + g.to) + '</span></td><td>' + g.gfa.toLocaleString('en-AU') + ' m²</td></tr>';
+    });
+    body.innerHTML = rows;
+    var site = Math.round(made.site[0] * 40 * made.site[1] * 40 / 10) * 10;
+    foot.innerHTML = landed ? '<tr><td>GFA</td><td>' + total.toLocaleString('en-AU') + ' m²</td></tr><tr><td>FSR</td><td>' + (total / site).toFixed(2) + ' : 1</td></tr><tr><td>Apartments</td><td>' + Math.round(homes / 90) + '</td></tr>' : '';
+  }
+
+  // -- the canvas, the camera and the sun --------------------------------------------------
+  var inkm, FINE = 0, slow = 0, timed = 0;
+  var W = 0, H = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
+  var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
+  var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
+  var sun = { x: 0, y: 0 }, want = null, held = false, dirty = true, eye = null;
+  function size() {
+    var r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    // drawn fine, a line drawing and not a pixel picture: at the screen's own
+    // fineness where the machine keeps up, at half of it where not
+    PXL = 1 / Math.max(1, Math.min(2, window.devicePixelRatio || 1) - FINE * .5);
+    var ow = W, oh = H;
+    W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
+    if (ow && oh) { sun.x *= W / ow; sun.y *= H / oh; if (want) { want.x *= W / ow; want.y *= H / oh; } }
+    canvas.width = W; canvas.height = H;
+    DPR = Math.min(3, window.devicePixelRatio || 1); sunLayer.width = Math.round(W * PXL * DPR); sunLayer.height = Math.round(H * PXL * DPR);
+    img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
+    depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
+    inkm = new Uint8Array(W * H); hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
+    base = Math.min(H * .4, W * .28) * D / 1.3; cx = W * .5; cy = H * .46;
+    dirty = true;
+  }
+  function day(now) {
+    // The sun's own day across the picture, sunrise to sunset in 24 seconds.
+    // At the horizon it is gone, and a second on it rises on the other side.
+    var p = still ? .3 : (now / 25000) % 1 * 25 / 24;
+    if (p > 1) return { x: W * .08, y: H * .82, down: true };
+    return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) };
+  }
+  // The light, from the sun on the screen: the point under it a little in
+  // front of the model, back in the world, gives the sun's bearing from the
+  // model's middle, and the pointer's height its altitude. In the sun's eye
+  // view, the sun.
+  var L = [0, 1, 0];
+  function light() {
+    if (eye) { L = eye.d; return; }
+    var zc = D - .7, x1 = (sun.x - cx) / f * zc, y2 = -(sun.y - cy) / f * zc, z2 = zc - D;
+    var ce = Math.cos(cam.pitch), se = Math.sin(cam.pitch), ct = Math.cos(cam.yaw), st = Math.sin(cam.yaw);
+    var Y = y2 * ce - z2 * se, z1 = y2 * se + z2 * ce;
+    var X = x1 * ct - z1 * st, Z = x1 * st + z1 * ct;
+    // the way round from the point under the sun; the height from how high
+    // the pointer is on the picture, 14 degrees at its foot to 72 at its top
+    var n = Math.hypot(X, Z) || 1, alt = .25 + 1 * Math.max(0, Math.min(1, 1 - sun.y / H));
+    L = [X / n * Math.cos(alt), Math.sin(alt), Z / n * Math.cos(alt)];
+  }
+  function aim(now, dt) {
+    // The camera eases to the view's own; in the sun's eye view it rides
+    // the sun from 9 to 3, stopping on each hour, then starts again.
+    var V = scene.v.cam, tall = scene.made.tall;
+    if (tall) V = { pitch: V.pitch, zoom: V.zoom * Math.min(1, (V.sun ? 2.1 : 1.7) / tall), pivot: tall * (V.sun ? .42 : .5), sun: V.sun };
+    var ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
+    eye = null;
+    if (V.sun) {
+      // a stop on every hour, 9 to 3: a second and a half there, half a
+      // second on to the next, and from 3 back to 9
+      var q = (now - sceneAt) / 2000, seg = Math.floor(q) % 7, fr = q % 1, e = Math.max(0, (fr - .7) / .3);
+      e = e * e * (3 - 2 * e);
+      var hour = still ? 12 : seg < 6 ? 9 + seg + e : 15 - 6 * e, s = solar(hour);
+      eye = s; eye.hour = hour;
+      ty = s.az > Math.PI ? s.az - 2 * Math.PI : s.az; tp = s.alt;
+      if (now - sceneAt < 1200) k = 1 - Math.exp(-dt * 3); else k = 1;
+    }
+    var moved = Math.abs(ty - cam.yaw) + Math.abs(tp - cam.pitch) + Math.abs(V.zoom - cam.zoom) + Math.abs(V.pivot - cam.pivot);
+    cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
+    cam.zoom += (V.zoom - cam.zoom) * k; cam.pivot += (V.pivot - cam.pivot) * k;
+    f = base * cam.zoom;
+    return moved > .0005;
+  }
+
+  // -- drawing ------------------------------------------------------------------------------------
+  var FACES = [
+    { k: [1, 3, 7, 5], n: [1, 0, 0] }, { k: [0, 4, 6, 2], n: [-1, 0, 0] },
+    { k: [2, 6, 7, 3], n: [0, 1, 0] }, { k: [0, 1, 5, 4], n: [0, -1, 0] },
+    { k: [4, 5, 7, 6], n: [0, 0, 1] }, { k: [0, 2, 3, 1], n: [0, 0, -1] }
+  ];
+  var WX = new Float32Array(8), WY = new Float32Array(8), WZ = new Float32Array(8);
+  var SX = new Float32Array(8), SY = new Float32Array(8), SZ = new Float32Array(8), CZ = new Float32Array(8);
+  // Windows, drawn into a wall's face: a grid of storeys and bays over the
+  // face, each cell's middle in glass. WU and WV count the cells along the
+  // face's two edges; WT is which of its two triangles is drawn.
+  var WU = 0, WV = 0, WT = 0, WVERT = 0, WINC = 0, WTALL = 0, WBAY = 0;
+  function windowAt(a, b, c) {
+    var u = WT ? b : b + c, v = WT ? b + c : c, fu = u * WU % 1, fv = v * WV % 1;
+    var fs = WVERT ? fu : fv, fb = WVERT ? fv : fu;           // across the storey, across the bay
+    WBAY = Math.floor(WVERT ? v * WV : u * WU);
+    return WTALL ? fs > .1 && fs < .94 && fb > .3 && fb < .7 : fs > .26 && fs < .8 && fb > .2 && fb < .8;
+  }
+  function tri(x0, y0, z0, x1, y1, z1, x2, y2, z2, colour, tag, onlyTag) {
+    var area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (area === 0) return;
+    var minX = Math.max(0, Math.floor(Math.min(x0, x1, x2))), maxX = Math.min(W - 1, Math.ceil(Math.max(x0, x1, x2)));
+    var minY = Math.max(0, Math.floor(Math.min(y0, y1, y2))), maxY = Math.min(H - 1, Math.ceil(Math.max(y0, y1, y2)));
+    var inv = 1 / area, x, y, a, b, c, z, k, qx, qy;
+    for (y = minY; y <= maxY; y++) {
+      qy = y + .5;
+      for (x = minX; x <= maxX; x++) {
+        qx = x + .5;
+        a = ((x1 - qx) * (y2 - qy) - (x2 - qx) * (y1 - qy)) * inv;
+        b = ((x2 - qx) * (y0 - qy) - (x0 - qx) * (y2 - qy)) * inv;
+        c = 1 - a - b;
+        if (a < 0 || b < 0 || c < 0) continue;
+        k = y * W + x;
+        if (onlyTag) { if (mark[k] === onlyTag && stamp[k] !== pass && (shadowKind < 0 ? shadowKind === -1 || kind[k] < 3 : kind[k] === shadowKind)) { stamp[k] = pass; hits[k]++; } continue; }
+        z = a * z0 + b * z1 + c * z2;
+        if (z > depth[k]) {
+          depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; kind[k] = rkind;
+          // from the sun the living rooms' glazing is yellow, as in the analysis,
+          // and a bay in three, the bedrooms', is left plain
+          px[k] = WU && windowAt(a, b, c) ? (eye && WBAY % 3 === 1 ? PLAIN : WINC) : colour;
+        }
+      }
+    }
+  }
+  function corners(s) {
+    var cr = Math.cos(s.r), sr = Math.sin(s.r), ct = Math.cos(s.t), stt = Math.sin(s.t), k, x, y, z, x2, y2;
+    for (k = 0; k < 8; k++) {
+      x = k & 1 ? s.h[0] : -s.h[0]; y = k & 2 ? s.h[1] : -s.h[1]; z = k & 4 ? s.h[2] : -s.h[2];
+      x2 = x * ct - y * stt; y2 = x * stt + y * ct;                 // the tilt, about the box's own z
+      WX[k] = x2 * cr + z * sr + s.c[0]; WY[k] = y2 + s.c[1]; WZ[k] = -x2 * sr + z * cr + s.c[2];
+    }
+  }
+  function project(X, Y, Z, out, k) {
+    var ct = Math.cos(cam.yaw), st = Math.sin(cam.yaw), ce = Math.cos(cam.pitch), se = Math.sin(cam.pitch);
+    var x1 = X * ct + Z * st, z1 = -X * st + Z * ct, y = Y - cam.pivot;
+    var y2 = y * ce + z1 * se, z2 = -y * se + z1 * ce + D;
+    out.x = cx + f * x1 / z2; out.y = cy - f * y2 / z2; out.z = 1 / z2; out.c = z2;
+    if (k !== undefined) { SX[k] = out.x; SY[k] = out.y; SZ[k] = out.z; CZ[k] = z2; }
+  }
+  var P = {};
+  function drawBox(s, tag) {
+    var fl = s.b || s;
+    if (fl.hide || s.h[0] < .002 || s.h[1] < .002 || s.h[2] < .002) return;
+    corners(s);
+    var k, near = false;
+    for (k = 0; k < 8; k++) { project(WX[k], WY[k], WZ[k], P, k); if (CZ[k] < .5) near = true; }
+    if (near) return;
+    var cr = Math.cos(s.r), sr = Math.sin(s.r), ct = Math.cos(s.t), stt = Math.sin(s.t), ramp = M[s.m] || M.white;
+    FACES.forEach(function (F, fi) {
+      var a = F.k[0], b = F.k[1], c = F.k[2], d = F.k[3];
+      // seen from the front only
+      if ((SX[b] - SX[a]) * (SY[c] - SY[a]) - (SX[c] - SX[a]) * (SY[b] - SY[a]) <= 0) return;
+      var nx = F.n[0] * ct - F.n[1] * stt, ny = F.n[0] * stt + F.n[1] * ct, nz = F.n[2];
+      var wx = nx * cr + nz * sr, wz = -nx * sr + nz * cr;
+      var lit = wx * L[0] + ny * L[1] + wz * L[2];
+      if (ny > .5) lit = Math.max(lit, .7);                        // a roof is in the sun whenever the sun is up
+      var step = lit > .72 ? 0 : lit > .38 ? 1 : lit > .02 ? 2 : 3;
+      // from the sun the model is white and only the windows it sees are yellow
+      var colour = eye ? M.white[0] : fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
+      face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car || (eye && Math.min(s.h[0], s.h[2]) < .006 && s.h[1] < .03) ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
+      rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? fl.lk || 2 : 0) : 0;
+      WU = 0;
+      if (fl.win && Math.abs(ny) < .5) {
+        var lu = Math.hypot(WX[b] - WX[a], WY[b] - WY[a], WZ[b] - WZ[a]), lv = Math.hypot(WX[d] - WX[a], WY[d] - WY[a], WZ[d] - WZ[a]);
+        WVERT = Math.abs(WY[b] - WY[a]) > Math.abs(WY[d] - WY[a]) ? 1 : 0;
+        WU = Math.max(1, Math.round(lu / (WVERT ? F_ : .13))); WV = Math.max(1, Math.round(lv / (WVERT ? .13 : F_)));
+        WTALL = fl.win === 'tall' ? 1 : 0;
+        WINC = eye ? SUNLIT : fl.win === 'pale' ? M.white[Math.min(step, 1)] : M.glass[Math.min(step + 1, 3)];
+      }
+      WT = 0; tri(SX[a], SY[a], SZ[a], SX[b], SY[b], SZ[b], SX[c], SY[c], SZ[c], colour, tag);
+      WT = 1; tri(SX[a], SY[a], SZ[a], SX[c], SY[c], SZ[c], SX[d], SY[d], SZ[d], colour, tag);
+      WU = 0;
+    });
+  }
+  function hull(pts) {
+    pts.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    var lo = [], up = [], i;
+    for (i = 0; i < pts.length; i++) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], pts[i]) <= 0) lo.pop(); lo.push(pts[i]); }
+    for (i = pts.length - 1; i >= 0; i--) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], pts[i]) <= 0) up.pop(); up.push(pts[i]); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  var shadowY = 0, shadowKind = -1;
+  function shadow(s) {
+    // The box's corners carried along the light onto the ground, and the
+    // hull of them counted on whatever takes shadow.
+    var fl = s.b || s;
+    if (fl.hide || fl.recv || s.h[0] < .002 || s.h[1] < .007 || s.h[2] < .002) return;
+    corners(s);
+    if (shadowY && Math.max.apply(null, WY) <= shadowY + .001) return;   // nothing above the plane to cast
+    var pts = [], k, h, q = [];
+    for (k = 0; k < 8; k++) { h = Math.max(0, WY[k] - shadowY) / L[1]; pts.push([WX[k] - L[0] * h, WZ[k] - L[2] * h]); }
+    pts = hull(pts);
+    if (pts.length < 3) return;
+    for (k = 0; k < pts.length; k++) { project(pts[k][0], shadowY, pts[k][1], P); q.push([P.x, P.y]); }
+    for (k = 1; k < q.length - 1; k++) tri(q[0][0], q[0][1], 0, q[k][0], q[k][1], 0, q[k + 1][0], q[k + 1][1], 0, 0, 0, 1);
+  }
+  var SPARKS = [], cars = [];
+  // The colours the sun throws. A face turned to the pointer's sun is in the
+  // warm bands, one turned away in the cool; the ground takes its colour
+  // from the shadows: in the solar view six suns either side of the
+  // pointer's, a day's worth, each shadow a band cooler (the sun-hours,
+  // cast live); in the plan sun yellow and shade blue; elsewhere a blue
+  // shade. Nothing is darkened.
+  function litBand(lit) { return lit > .78 ? 6 : lit > .62 ? 5 : lit > .46 ? 4 : lit > .3 ? 3 : lit > .14 ? 2 : lit > 0 ? 1 : 0; }
+  var PLAIN = rgba('#dcded8');
+  var SUNLIT = rgba('#ffd21e'), SHADE_BLUE = rgba('#1846d6'), HALF_BLUE = BANDS[2][0];
+  function tint(c) { return (0xff000000 | ((c >> 16 & 255) * .5 + 214 * .5) << 16 | ((c >> 8 & 255) * .5 + 70 * .5) << 8 | ((c & 255) * .5 + 24 * .5)) >>> 0; }
+  function colourShadows() {
+    var key = scene.key, spread = key === 'solar' ? [-.75, -.45, -.15, .15, .45, .75] : key === 'plan' ? [-.06, 0, .06] : [0];
+    var L0 = L, n = spread.length, k, j;
+    hits.fill(0);
+    for (j = 0; j < n; j++) {
+      var a = spread[j], ca = Math.cos(a), sa = Math.sin(a);
+      L = [L0[0] * ca + L0[2] * sa, L0[1], -L0[0] * sa + L0[2] * ca];
+      if (++pass > 65000) { stamp.fill(0); pass = 1; }
+      // a raised floor takes the shadows cast down to its own height, the
+      // ground those cast to the ground
+      var up = scene.made.floorAt || 0;
+      // a roof garden takes the shadows cast down to its own height
+      var planes = scene.made.planes;
+      if (planes) {
+        planes.forEach(function (pl) { shadowY = pl[0]; shadowKind = pl[1]; slots.forEach(function (s) { shadow(s); }); if (++pass > 65000) { stamp.fill(0); pass = 1; } });
+        shadowY = 0; shadowKind = -2; slots.forEach(function (s) { shadow(s); }); shadowKind = -1; continue;
+      }
+      if (up) { shadowY = up; shadowKind = 2; slots.forEach(function (s) { shadow(s); }); shadowKind = 0; shadowY = 0; if (++pass > 65000) { stamp.fill(0); pass = 1; } }
+      slots.forEach(function (s) { shadow(s); }); cars.forEach(function (s) { shadow(s); });
+      shadowKind = -1;
+    }
+    L = L0;
+    for (k = 0; k < px.length; k++) {
+      if (mark[k] !== 1) continue;
+      if (kind[k] === 1) { if (hits[k]) px[k] = BANDS[6 - Math.round(hits[k] * 6 / n)][0]; }   // ground in sun all day stays the page's white
+      else if (kind[k] >= 2) px[k] = !hits[k] ? SUNLIT : hits[k] < n ? HALF_BLUE : SHADE_BLUE;
+      else if (hits[k]) px[k] = tint(px[k]);
+    }
+  }
+  function paint() {
+    if (!img) return;
+    px.fill(BG); depth.fill(0); mark.fill(0); fid.fill(0); soft.fill(0); kind.fill(0); face = 0; faceSoft = 0; rkind = 0;
+    light();
+    // the ground laid in tiles far past the picture, so no shadow meets an
+    // edge; a tile too near the eye is left out by itself
+    for (var gi = -3; gi <= 3; gi++) for (var gj = -3; gj <= 3; gj++)
+      drawBox({ c: [gi * 2.4, ground.c[1], gj * 2.4], h: [1.2, ground.h[1], 1.2], m: ground.m, r: 0, t: 0, recv: true, sun: ground.sun, light: ground.light }, 1);
+    slots.forEach(function (s) { if ((s.b || s).recv) drawBox(s, 1); });
+    if (!eye) colourShadows();
+    slots.forEach(function (s) { if (!(s.b || s).recv) drawBox(s, 2); });
+    cars.forEach(function (s) { drawBox(s, 2); });
+    // The contours, as Archicad draws them: a black pixel wherever two faces
+    // meet, or a face meets the ground or the white.
+    var x, y, k, j;
+    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
+      k = y * W + x;
+      if (soft[k]) { inkm[k] = 0; continue; }
+      // the ground has no edge: only what stands on it is outlined
+      inkm[k] = (mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2) && (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) ? 1 : 0;
+    }
+    // a thin line, a screen pixel wide
+    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
+      k = y * W + x;
+      if (inkm[k]) { px[k] = INK; if (PXL < 1) px[k + 1] = px[k + W] = px[k + W + 1] = INK; }
+    }
+    for (j = 0; j < SPARKS.length; j++) {
+      // a spark of the sun's is a short streak along its ray
+      var p = SPARKS[j], c = p.life > p.span * .35 ? SUN_FULL : SUN_PALE, n = p.trail ? 1 : p.big ? 4 : 2, sp = Math.hypot(p.vx, p.vy) || 1, q;
+      for (q = 0; q < n; q++) { x = Math.round(p.x - p.vx / sp * q); y = Math.round(p.y - p.vy / sp * q); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = c; }
+    }
+    ctx.putImageData(img, 0, 0);
+    drawSun();
+  }
+  // The sun, as drawn for it: a small disc that stays as it is, and its
+  // light going out from it in dashes -- two on each of eight rays, one
+  // between each pair -- that brighten in turn from the disc outwards.
+  var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8'), SUN_SEED = [];
+  var SUN_DASH = [];
+  for (var sd = 0; sd < 24; sd++) SUN_SEED.push(Math.random() * 6.28);
+  // It is drawn over the pixels in a layer of its own, at the screen's own
+  // fineness, so a ray is a clean bar with square ends at any angle.
+  var sunLayer = document.createElement('canvas'), sctx = sunLayer.getContext('2d'), DPR = 1;
+  sunLayer.className = 'sun'; sunLayer.setAttribute('aria-hidden', 'true');
+  canvas.parentNode.insertBefore(sunLayer, canvas.nextSibling);
+  function drawSun() {
+    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, sunLayer.width, sunLayer.height);
+    // the sun is the pointer; where there is no sun to move, the pointer shows
+    canvas.classList.toggle('pointer', !!eye);
+    if (eye || sunDown) return;
+    var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
+    sctx.translate(sun.x * k, sun.y * k);
+    function dash(a, r0, r1, n) {
+      // each dash holds a state for a moment and then draws another by
+      // chance, so nothing runs round the disc
+      var d = SUN_DASH[n] || (SUN_DASH[n] = { v: 1, until: 0 }), now = performance.now();
+      if (!still && now > d.until) { d.v = rand(-1.6, 1.6); d.until = now + rand(160, 900); }
+      var v = still ? (n % 3 ? 1 : -1) : d.v;
+      if (v < (n < 8 ? -1.25 : -.55)) return;   // the inner ring mostly stays
+      sctx.save(); sctx.rotate(a); sctx.fillStyle = v > .45 ? '#ffe93a' : '#fff7b8';
+      sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
+    }
+    for (i = 0; i < 8; i++) {
+      dash(i * Math.PI / 4, 1.7, 3.3, i); dash(i * Math.PI / 4, 4, 5, i + 8);
+      dash((i + .5) * Math.PI / 4, 3.5, 4.6, i + 16);
+    }
+    sctx.fillStyle = '#ffe93a'; sctx.beginPath(); sctx.arc(0, 0, R, 0, 2 * Math.PI); sctx.fill();
+  }
+  // -- the pointer ----------------------------------------------------------------------------
+  var down = null, lastUse = 0;
+  function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
+  function spark(p, trail) {
+    if (still) return;
+    var R = 8 / PXL, ray = ri(0, 15), a = ray * Math.PI / 8, span, v, r0;
+    if (trail) { a = rand(0, 6.28); r0 = rand(0, R); v = rand(2, 8); span = rand(.25, .6); }
+    else { r0 = R * 2.1; span = rand(.2, ray % 2 ? .4 : .7); v = R * (ray % 2 ? 3.2 : 4.6) / .6; }
+    SPARKS.push({ x: p.x + Math.cos(a) * r0, y: p.y + Math.sin(a) * r0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: span, span: span, big: ray % 2 === 0, trail: trail });
+    if (SPARKS.length > 420) SPARKS.shift();
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    down = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId };
+    lastUse = performance.now();
+    if (!fine) { want = at(e); held = true; }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    lastUse = performance.now();
+    if (down && down.id === e.pointerId && (e.buttons || !fine)) {
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
+      if (fine && !eye) { yaw += dx * .007; dirty = true; return; }
+    }
+    want = at(e); held = true; dirty = true;
+  });
+  window.addEventListener('pointerup', function (e) {
+    if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) { show(view + 1, performance.now(), false); shownLevels = -1; }
+    if (down && !fine) held = false;
+    down = null; dirty = true;
+  });
+  canvas.addEventListener('pointerleave', function () { if (fine) held = false; });
+  window.addEventListener('pointercancel', function () { down = null; if (!fine) held = false; });
+  Array.prototype.forEach.call(tabs, function (b, k) {
+    b.addEventListener('click', function () { lastUse = performance.now(); if (k !== view) { show(k, performance.now(), false); shownLevels = -1; } });
+  });
+
+  // -- the frames ---------------------------------------------------------------------------
+  var sunDown = false;
+  var last = 0, seen = true, lastGlint = 0, shownClock = '';
+  function frame(now) {
+    window.requestAnimationFrame(frame);
+    var dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
+    if (!seen || document.hidden) return;
+    var target = held && want ? want : day(now), e = 1 - Math.exp(-dt * (held ? 14 : 3));
+    // set, it stays down; risen, it is at once on the other side, not sliding back across
+    if (!!target.down !== sunDown) { sunDown = !!target.down; if (!sunDown && !held) { sun.x = target.x; sun.y = target.y; } dirty = true; }
+    if (sunDown) target = sun;
+    if (Math.abs(target.x - sun.x) + Math.abs(target.y - sun.y) > .05) { sun.x += (target.x - sun.x) * e; sun.y += (target.y - sun.y) * e; dirty = true; }
+    if (aim(now, dt)) dirty = true;
+    if (eye) {
+      var hh = Math.floor(eye.hour), mm = Math.floor((eye.hour - hh) * 4) * 15, clock = hh + ':' + (mm < 10 ? '0' : '') + mm;
+      if (clock !== shownClock) { shownClock = clock; var b = readout && readout.querySelector('.clock b'); if (b) b.textContent = clock; }
+    }
+    if (!still) {
+      if (!eye && now - lastGlint > 100) { lastGlint = now; dirty = true; }   // the sun twinkles
+      if (move(now, dt)) dirty = true;
+      if (!down && !eye) { spin += dt * .05; dirty = true; }
+      if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 14000 : 11000)) { show(view + 1, now, false); shownLevels = -1; }
+      for (var j = SPARKS.length - 1; j >= 0; j--) { SPARKS[j].life -= dt; SPARKS[j].x += SPARKS[j].vx * dt; SPARKS[j].y += SPARKS[j].vy * dt; if (SPARKS[j].life <= 0) SPARKS.splice(j, 1); dirty = true; }
+    }
+    cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];
+    if (cars.length) dirty = true;
+    schedule(now);
+    if (dirty) {
+      dirty = false; var t0 = performance.now(); paint();
+      // a slow machine is found out in a quarter of a second, and the picture
+      // steps down in fineness until it keeps up
+      if (PXL < 1 && ++timed > 2) { if (performance.now() - t0 > 20) slow++; if (timed > 14) { if (slow > 5) { FINE++; size(); } timed = 2; slow = 0; } }
+    }
+  }
+  window.addEventListener('resize', size);
+  if (window.ResizeObserver) new ResizeObserver(size).observe(canvas);
+  if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(canvas);
+  size();
+  var start = performance.now();
+  show(0, start, true);
+  if (still) settle();
+  var s0 = day(start); sun.x = s0.x; sun.y = s0.y;
+  window.requestAnimationFrame(frame);
 })();
 </script>
 </body>
