@@ -262,7 +262,7 @@
   }
   // The ground is the page itself: white, wide past the picture's edges,
   // and with no line about it, so only what falls on it shows.
-  function lawn() { var b = box(0, -.03, 0, 4, .03, 4, 'paint'); b.recv = true; return b; }
+  function lawn() { var b = box(0, -.03, 0, 1.2, .03, 1.2, 'paint'); b.recv = true; return b; }
 
   // -- the views -----------------------------------------------------------------------------
   // Each gives its boxes, its ground, its camera, and what the words over
@@ -843,7 +843,10 @@
     if (!img) return;
     px.fill(BG); depth.fill(0); mark.fill(0); fid.fill(0); soft.fill(0); kind.fill(0); face = 0; faceSoft = 0; rkind = 0;
     light();
-    drawBox(ground, 1);
+    // the ground laid in tiles far past the picture, so no shadow meets an
+    // edge; a tile too near the eye is left out by itself
+    for (var gi = -3; gi <= 3; gi++) for (var gj = -3; gj <= 3; gj++)
+      drawBox({ c: [gi * 2.4, ground.c[1], gj * 2.4], h: [1.2, ground.h[1], 1.2], m: ground.m, r: 0, t: 0, recv: true, sun: ground.sun, light: ground.light }, 1);
     slots.forEach(function (s) { if ((s.b || s).recv) drawBox(s, 1); });
     if (!eye) colourShadows();
     slots.forEach(function (s) { if (!(s.b || s).recv) drawBox(s, 2); });
