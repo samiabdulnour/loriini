@@ -209,8 +209,10 @@ Loriini window and of Archicad beside the output sheets themselves
 with a `-full` twin opens the whole sheet); a reel of clips
 (`site/clips/NAME.mp4` with `NAME.jpg` as its poster: 1280 x 720, silent,
 a few seconds, a few hundred kilobytes, cut from the screen takes with no
-caption on them); the choices the study's page offers, in the window's own
-words, the ones lit to begin with in yellow; and what is left in Archicad.
+caption on them); and one short line of what is yours to change and what
+you are left with. The page sells, it is not the manual: a table of the
+window's tiles and then a list of options were both tried and cut
+(*"keep it please more brief and promotional"*).
 The clips load only when they come into view, play as loops with nothing
 to press and stop when they leave it; images are `loading="lazy"`. No
 subtitles on anything, no small label above a heading, and the black site

@@ -132,8 +132,8 @@ video.demo.loop { pointer-events: none; border: 0; }
 video.demo.loop::-webkit-media-controls { display: none !important; }
 
 /* What it makes: a block per study. Its clips in a reel, silent loops with
-   nothing to press; under them the choices the study's page offers, as the
-   window's own tiles, the ones lit to begin with in yellow. */
+   nothing to press; under them what the study lets you change, in plain
+   words. */
 .jump { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; font-size: var(--s); margin: 2rem 0 0; padding: .8rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .jump a { text-decoration: none; }
 .study { margin-top: 4.5rem; scroll-margin-top: 1.5rem; }
@@ -158,14 +158,8 @@ video.demo.loop::-webkit-media-controls { display: none !important; }
 .clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #f3f3f1; border: 1px solid var(--line); pointer-events: none; }
 .clip video::-webkit-media-controls { display: none !important; }
 .clip figcaption { font-size: var(--s); margin-top: .5rem; max-width: 34em; }
-.options { margin: 0; border-top: 1px solid var(--line); }
-.options > div { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr; gap: .4rem 1rem; padding: .55rem 0; border-bottom: 1px solid var(--line); align-items: baseline; }
-.options dt { font-size: var(--s); color: var(--muted); }
-.options dd { margin: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
-.options dd span { font-size: var(--s); border: 1px solid var(--line); border-radius: 6px; padding: .12rem .55rem; background: #fff; white-space: nowrap; }
-.options dd span.on { background: #fdf08a; border-color: #fdf08a; }
+.pitch { font-size: clamp(1.15rem, 1.7vw, 1.5rem); line-height: 1.35; max-width: 46ch; margin: 2rem 0 0; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 .study .tag { margin-top: 1.2rem; max-width: 46rem; }
-@media (max-width: 560px) { .options > div { grid-template-columns: 1fr; } }
 
 .notice { border: 1px solid var(--line); background: var(--notice); padding: 1.1rem 1.3rem; margin: 2.5rem 0 0; }
 .notice strong { color: var(--red); }
