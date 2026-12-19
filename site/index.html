@@ -551,33 +551,42 @@
   // -- the street: cars and people, in the site view -----------------------------------------
   var CARS = [], PEOPLE = [];
   function traffic(on) {
+    // quiet, so the city is read and not the traffic: all in white like the
+    // buildings, slow, and never there or gone at once -- each grows out of
+    // the street in its own time and sinks back into it at the city's edge
     CARS = []; PEOPLE = [];
     if (!on) return;
-    var k, col = ['brick', 'frame', 'roof', 'tile', 'wall', 'green'];
-    for (k = 0; k < 34; k++) {
+    var k;
+    for (k = 0; k < 24; k++) {
       var along = k % 2 ? 'x' : 'z', lane = k % 4 < 2 ? 1 : -1;
       var line = along === 'x' ? pick([-1.2, -.4, .4, 1.2]) : pick([-1.41, -.47, .47, 1.41]);
-      CARS.push({ along: along, line: line + lane * .032, dir: lane, p: rand(-2.2, 2.2), v: rand(.12, .22), m: pick(col) });
+      CARS.push({ along: along, line: line + lane * .032, dir: lane, p: rand(-2, 2), v: rand(.07, .12), at: rand(0, 1.6) });
     }
-    for (k = 0; k < 60; k++) {
+    for (k = 0; k < 40; k++) {
       var cx0 = pick([-1.88, -.94, 0, .94, 1.88]), cz0 = pick([-1.6, -.8, 0, .8, 1.6]);
-      PEOPLE.push({ x: cx0, z: cz0, edge: ri(0, 3), p: rand(-1, 1), v: rand(.02, .05) * pick([-1, 1]), m: pick(['brick', 'frame', 'tile', 'roof']) });
+      PEOPLE.push({ x: cx0, z: cz0, edge: ri(0, 3), p: rand(-.8, .8), v: rand(.012, .03) * pick([-1, 1]), at: rand(0, 1.6) });
     }
   }
-  function street(dt) {
+  function ease01(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
+  function street(dt, age) {
     var out = [];
     CARS.forEach(function (c) {
-      if (!still) { c.p += c.v * c.dir * dt; var lim = c.along === 'x' ? 2.3 : 1.95; if (c.p > lim) c.p = -lim; if (c.p < -lim) c.p = lim; }
+      var lim = c.along === 'x' ? 2.3 : 1.95;
+      if (!still) { c.p += c.v * c.dir * dt; if (c.p > lim) c.p = -lim; if (c.p < -lim) c.p = lim; }
+      var g = ease01((age - c.at) / .9) * ease01((lim - Math.abs(c.p)) / .3);
+      if (g < .02) return;
       var x = c.along === 'x' ? c.p : c.line, z = c.along === 'x' ? c.line : c.p;
-      out.push({ c: [x, .03, z], h: c.along === 'x' ? [.07, .022, .03] : [.03, .022, .07], m: c.m, r: 0, t: 0, car: true });
-      out.push({ c: [x, .062, z], h: c.along === 'x' ? [.036, .012, .026] : [.026, .012, .036], m: 'glass', r: 0, t: 0, car: true });
+      out.push({ c: [x, .03 * g, z], h: c.along === 'x' ? [.07 * g, .022 * g, .03 * g] : [.03 * g, .022 * g, .07 * g], m: 'white', r: 0, t: 0, car: true });
+      out.push({ c: [x, .062 * g, z], h: c.along === 'x' ? [.036 * g, .012 * g, .026 * g] : [.026 * g, .012 * g, .036 * g], m: 'white', r: 0, t: 0, car: true });
     });
     PEOPLE.forEach(function (p) {
       if (!still) { p.p += p.v * dt; if (p.p > 1) p.p = -1; if (p.p < -1) p.p = 1; }
+      var g = ease01((age - p.at) / .9) * ease01((1 - Math.abs(p.p)) / .15);
+      if (g < .02) return;
       var bw = .43, bd = .36, x = p.x, z = p.z;
       if (p.edge === 0) { x += p.p * bw; z -= bd; } else if (p.edge === 1) { x += p.p * bw; z += bd; }
       else if (p.edge === 2) { x -= bw; z += p.p * bd; } else { x += bw; z += p.p * bd; }
-      out.push({ c: [x, .03, z], h: [.014, .03, .014], m: p.m, r: 0, t: 0, car: true });
+      out.push({ c: [x, .03 * g, z], h: [.014 * g, .03 * g, .014 * g], m: 'white', r: 0, t: 0, car: true });
     });
     return out;
   }
@@ -710,12 +719,13 @@
     if (V.sun) {
       // a stop on every hour, 9 to 3: a second and a half there, half a
       // second on to the next, and from 3 back to 9
-      var q = (now - sceneAt) / 2000, seg = Math.floor(q) % 7, fr = q % 1, e = Math.max(0, (fr - .7) / .3);
+      var q = Math.max(0, now - sceneAt - 1200) / 2000, seg = Math.floor(q) % 7, fr = q % 1, e = Math.max(0, (fr - .7) / .3);
       e = e * e * (3 - 2 * e);
       var hour = still ? 12 : seg < 6 ? 9 + seg + e : 15 - 6 * e, s = solar(hour);
       eye = s; eye.hour = hour;
       ty = s.az > Math.PI ? s.az - 2 * Math.PI : s.az; tp = s.alt;
-      if (now - sceneAt < 1200) k = 1 - Math.exp(-dt * 3); else k = 1;
+      // it swings to the 9 o'clock sun first, and the hours start once it is there; no jump at the end of the swing
+      k = 1 - Math.exp(-dt * (now - sceneAt < 1200 ? 5 : 14));
     }
     var moved = Math.abs(ty - cam.yaw) + Math.abs(tp - cam.pitch) + Math.abs(V.zoom - cam.zoom) + Math.abs(V.pivot - cam.pivot);
     cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
@@ -1017,10 +1027,10 @@
       if (!eye && now - lastGlint > 100) { lastGlint = now; dirty = true; }   // the sun twinkles
       if (move(now, dt)) dirty = true;
       if (!down && !eye) { spin += dt * .05; dirty = true; }
-      if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 14000 : 11000)) { show(view + 1, now, false); shownLevels = -1; }
+      if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 15200 : 11000)) { show(view + 1, now, false); shownLevels = -1; }
       for (var j = SPARKS.length - 1; j >= 0; j--) { SPARKS[j].life -= dt; SPARKS[j].x += SPARKS[j].vx * dt; SPARKS[j].y += SPARKS[j].vy * dt; if (SPARKS[j].life <= 0) SPARKS.splice(j, 1); dirty = true; }
     }
-    cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];
+    cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt, still ? 9 : (now - sceneAt - 1800) / 1000) : [];
     if (cars.length) dirty = true;
     schedule(now);
     // left alone it draws thirty times a second, not sixty: the turn and
