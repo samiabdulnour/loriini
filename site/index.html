@@ -805,6 +805,7 @@
   // light going out from it in dashes -- two on each of eight rays, one
   // between each pair -- that brighten in turn from the disc outwards.
   var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8'), SUN_SEED = [];
+  var SUN_DASH = [];
   for (var sd = 0; sd < 24; sd++) SUN_SEED.push(Math.random() * 6.28);
   // It is drawn over the pixels in a layer of its own, at the screen's own
   // fineness, so a ray is a clean bar with square ends at any angle.
@@ -817,9 +818,11 @@
     var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
     sctx.translate(sun.x * k, sun.y * k);
     function dash(a, r0, r1, n) {
-      // each dash twinkles to its own time, as a spark does
-      // and is gone for a good part of it, so the rays never close a ring
-      var v = still ? (n % 3 ? 1 : -1) : Math.sin(t * (2 + SUN_SEED[n] * .6) + SUN_SEED[n] * 5) + .6 * Math.sin(t * 5.3 + SUN_SEED[(n + 7) % 24] * 3);
+      // each dash holds a state for a moment and then draws another by
+      // chance, so nothing runs round the disc
+      var d = SUN_DASH[n] || (SUN_DASH[n] = { v: 1, until: 0 }), now = performance.now();
+      if (!still && now > d.until) { d.v = rand(-1.6, 1.6); d.until = now + rand(160, 900); }
+      var v = still ? (n % 3 ? 1 : -1) : d.v;
       if (v < (n < 8 ? -1.25 : -.55)) return;   // the inner ring mostly stays
       sctx.save(); sctx.rotate(a); sctx.fillStyle = v > .45 ? '#ffe93a' : '#fff7b8'; sctx.fillRect(r0 * R, -R * .3, (r1 - r0) * R, R * .6); sctx.restore();
     }
