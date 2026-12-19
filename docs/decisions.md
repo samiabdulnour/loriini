@@ -9049,7 +9049,11 @@ streaks along sixteen rays, paling as they go. That movement was wrong
 (*"the previous sun was better somehow"*): the dashes come back, each
 twinkling to its own time, a few glints past their ends. Set, the sun is gone
 for a second and rises on the other side (*"after the sun reach the horizont
-it shoud disappear and show again after 1 sec on the other side"*).
+it shoud disappear and show again after 1 sec on the other side"*). The site
+analysis is a bird's view of what the site import brings: the context
+analysis's zones lot by lot in its legend's colours, the streets white, the
+buildings plain white masses, the site in red (*"city taken from birds view,
+pretty much imported site-analysis and context analysis"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

@@ -120,6 +120,8 @@
     site:  flat('#f0301e'),
     ink:   flat('#1f1f1d'),
     zoneR: flat('#ffe6c9'), zoneB: flat('#dbe8ff'), zoneG: flat('#e6f7c4'),
+    // the context analysis's legend, as the site analysis draws it
+    r2: flat('#fce9e8'), r3: flat('#f7c1bd'), r4: flat('#f29e97'), centre: flat('#f0b3c8'), open: flat('#e6f0d8'), edu: flat('#93b7f2'), lot: flat('#e8402a'),
     lawn:  flat('#f4f5f1')
   };
   var INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
@@ -345,32 +347,32 @@
     },
     site: {
       name: 'Site analysis',
-      title: 'Site and context · zones, streets, the site in red',
-      cam: { pitch: .8, zoom: 1.08, pivot: .05 },
+      title: 'Site and context · the neighbourhood as imported, the site in red',
+      cam: { pitch: 1.2, zoom: 1.1, pivot: .02 },
       make: function () {
-        var out = [], xs = [-.94, 0, .94], zs = [-.8, 0, .8], bw = .4, bd = .33, i, j, k;
-        // the streets, their centre lines and the footpaths' kerbs
-        zs.slice(0, 2).forEach(function (z) { out.push(flatbox(0, z + .4, 1.35, .07, 'road')); for (k = -6; k <= 6; k++) out.push(flatbox(k * .2, z + .4, .05, .005, 'paint', .009)); });
-        xs.slice(0, 2).forEach(function (x) { out.push(flatbox(x + .47, 0, .07, 1.15, 'road')); });
+        // A bird's view of what the site import brings: the context
+        // analysis's zones lot by lot on the ground, the streets left white
+        // between them, the buildings standing on it as plain white masses.
+        var out = [], xs = [-.94, 0, .94], zs = [-.8, 0, .8], bw = .4, bd = .33, i, j, k, q;
+        var zones = [['r3', 'r4', 'centre'], ['r2', 'r3', 'r4'], ['open', 'r2', 'edu']];
         for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) {
-          var x0 = xs[i], z0 = zs[j];
-          if (i === 1 && j === 1) {
-            out.push(flatbox(x0, z0, bw - .02, bd - .02, 'zoneR'));
-            [[0, -bd + .03, bw - .03, .006], [0, bd - .03, bw - .03, .006], [-bw + .03, 0, .006, bd - .03], [bw - .03, 0, .006, bd - .03]].forEach(function (l) { out.push(flatbox(x0 + l[0], z0 + l[1], l[2], l[3], 'site', .01)); });
-            var n = ri(4, 7), p = box(x0, n * F / 2, z0, bw * .62, n * F / 2, bd * .55, 'wall'); p.win = true; out.push(p);
-            out.push(box(x0, n * F + .02, z0, bw * .64, .02, bd * .57, 'roof'));
+          var x0 = xs[i], z0 = zs[j], zone = zones[j][i];
+          if (zone === 'open') { out.push(flatbox(x0, z0, bw, bd, zone)); tree(out, x0 - .2, z0 - .12, .14); tree(out, x0 + .1, z0 + .1, .18); tree(out, x0 + .24, z0 - .16, .12); tree(out, x0 - .08, z0 + .2, .13); continue; }
+          if (zone === 'edu') {
+            out.push(flatbox(x0, z0, bw, bd, zone));
+            out.push(box(x0 - .12, .09, z0 - .1, .2, .09, .08, 'white')); out.push(box(x0 + .16, .045, z0 + .12, .12, .045, .1, 'white'));
             continue;
           }
-          var zone = (i + j) % 3 === 0 ? 'zoneB' : (i === 2 && j === 0) || (i === 0 && j === 2) ? 'zoneG' : 'zoneR';
-          out.push(flatbox(x0, z0, bw - .02, bd - .02, zone));
-          if (zone === 'zoneG') { tree(out, x0 - .15, z0 - .1, .14); tree(out, x0 + .12, z0 + .08, .18); tree(out, x0 + .2, z0 - .15, .12); continue; }
-          var lots = ri(2, 3), lw = (bw * 2 - .08) / lots;
-          for (k = 0; k < lots; k++) {
-            var h = (zone === 'zoneB' ? ri(3, 6) : ri(1, 3)) * F, lx = x0 - bw + .04 + lw * (k + .5);
-            var b = box(lx, h / 2, z0 + rand(-.04, .04), lw / 2 - .025, h / 2, bd - rand(.06, .12), 'white'); b.win = true; out.push(b);
+          var lots = zone === 'r2' ? 4 : zone === 'r4' ? 2 : 3, lw = bw * 2 / lots;
+          for (k = 0; k < lots; k++) for (q = -1; q <= 1; q += 2) {
+            var lx = x0 - bw + lw * (k + .5), lz = z0 + q * bd / 2, here = i === 1 && j === 1 && q === -1 && k < 2;
+            out.push(flatbox(lx, lz, lw / 2 - .008, bd / 2 - .008, here ? 'lot' : zone));
+            if (here || Math.random() < .12) continue;
+            var h = (zone === 'r2' ? 1 : zone === 'r3' ? ri(1, 2) : zone === 'centre' ? ri(1, 3) : ri(3, 5)) * .045;
+            out.push(box(lx + rand(-.01, .01), h, lz + q * rand(0, .02), lw / 2 - rand(.04, .06), h, bd / 2 - rand(.05, .08), 'white'));
           }
         }
-        return { boxes: out, ground: lawn(), traffic: true };
+        return { boxes: out, ground: lawn('paint'), traffic: true };
       }
     },
     yield: {
@@ -489,7 +491,7 @@
     } else if (scene.key === 'solar') {
       html += '<p class="legend">' + BAND.map(function (c, k) { return '<span><i style="background:rgb(' + c.join(',') + ')"></i>' + BAND_LABEL[k] + '</span>'; }).join('') + '</p>';
     } else if (scene.key === 'site') {
-      html += '<p class="legend"><span><i style="background:#ffe6c9"></i>Residential</span><span><i style="background:#dbe8ff"></i>Business</span><span><i style="background:#e6f7c4"></i>Open space</span><span><i style="background:#f0301e"></i>Site</span></p>';
+      html += '<p class="legend"><span><i style="background:#e8402a"></i>Site</span><span><i style="background:#fce9e8"></i>R2</span><span><i style="background:#f7c1bd"></i>R3</span><span><i style="background:#f29e97"></i>R4</span><span><i style="background:#f0b3c8"></i>Local centre</span><span><i style="background:#93b7f2"></i>Education</span><span><i style="background:#e6f0d8"></i>Open space</span></p>';
     } else if (scene.key === 'yield') {
       html += '<table class="schedule"><tbody></tbody><tfoot></tfoot></table>';
     }
