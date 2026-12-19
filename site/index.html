@@ -757,52 +757,32 @@
           (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) && (mark[k] || mark[k + 1] || mark[k + W])) px[k] = INK;
     }
     for (j = 0; j < SPARKS.length; j++) {
-      var p = SPARKS[j], sz = p.life > .25 ? 2 : 1;
-      for (y = p.y; y < p.y + sz; y++) for (x = p.x; x < p.x + sz; x++) if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = p.c;
+      // a spark of the sun's is a short streak along its ray
+      var p = SPARKS[j], c = p.life > p.span * .35 ? SUN_FULL : SUN_PALE, n = p.trail ? 1 : p.big ? 4 : 2, sp = Math.hypot(p.vx, p.vy) || 1, q;
+      for (q = 0; q < n; q++) { x = Math.round(p.x - p.vx / sp * q); y = Math.round(p.y - p.vy / sp * q); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = c; }
     }
     if (!eye) drawSun();
     ctx.putImageData(img, 0, 0);
   }
-  // The sun, as drawn for it: a small disc that stays as it is, and its
-  // light going out from it in dashes -- two on each of eight rays, one
-  // between each pair -- that brighten in turn from the disc outwards.
-  var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8'), SUN_SEED = [];
-  for (var sd = 0; sd < 24; sd++) SUN_SEED.push(Math.random() * 6.28);
-  function dab(x0, y0, x1, y1, w, c) {
-    var n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1, i, x, y, u, v;
-    for (i = 0; i <= n; i++) {
-      x = x0 + (x1 - x0) * i / n; y = y0 + (y1 - y0) * i / n;
-      for (u = Math.round(x - w / 2); u < Math.round(x - w / 2) + Math.max(1, Math.round(w)); u++)
-        for (v = Math.round(y - w / 2); v < Math.round(y - w / 2) + Math.max(1, Math.round(w)); v++)
-          if (u >= 0 && v >= 0 && u < W && v < H) px[v * W + u] = c;
-    }
-  }
+  // The sun: a small disc that stays as it is, and its light as sparks
+  // that leave it along sixteen rays, bright and thick near it, thin and
+  // pale as they go, so the rays are never twice the same.
+  var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8');
   function drawSun() {
-    var R = 8 / PXL, x, y, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
-    function dash(a, r0, r1, k) {
-      var on = still || Math.sin(t * 5 - r0 * 1.1 + SUN_SEED[k]) + .5 * Math.sin(t * 2.3 + SUN_SEED[(k + 7) % 24] * 3) > -.2;
-      dab(sun.x + Math.cos(a) * r0 * R, sun.y + Math.sin(a) * r0 * R, sun.x + Math.cos(a) * r1 * R, sun.y + Math.sin(a) * r1 * R, R * .5, on ? SUN_FULL : SUN_PALE);
-    }
-    for (i = 0; i < 8; i++) {
-      dash(i * Math.PI / 4, 1.9, 3.3, i); dash(i * Math.PI / 4, 4.2, 5.1, i + 8);
-      dash((i + .5) * Math.PI / 4, 3.5, 4.5, i + 16);
-    }
+    var R = 8 / PXL, x, y;
     for (y = Math.floor(sun.y - R); y <= Math.ceil(sun.y + R); y++) for (x = Math.floor(sun.x - R); x <= Math.ceil(sun.x + R); x++)
-      if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x + .5 - sun.x - .5, y + .5 - sun.y - .5) <= R + .2) px[y * W + x] = SUN_FULL;
+      if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x - sun.x, y - sun.y) <= R + .2) px[y * W + x] = SUN_FULL;
   }
 
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
-  function spark(p) {
+  function spark(p, trail) {
     if (still) return;
-    // The sun is only sparkles, never a disc: most of them thick in a
-    // round heart, the rest out along eight rays that turn slowly, so it
-    // reads as a star flickering. The pointer's is the same, smaller.
-    var size = (p.sunny ? 7 : 4.5) * 4 / PXL, a, r;
-    if (Math.random() < .6) { a = rand(0, 2 * Math.PI); r = Math.random() * size * .9; }
-    else { a = ri(0, 7) * Math.PI / 4 + performance.now() / 2600 + rand(-.05, .05); r = size * rand(.7, 2); }
-    SPARKS.push({ x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r), life: rand(.1, .36), c: pick(SPARK) });
+    var R = 8 / PXL, ray = ri(0, 15), a = ray * Math.PI / 8, span, v, r0;
+    if (trail) { a = rand(0, 6.28); r0 = rand(0, R); v = rand(2, 8); span = rand(.25, .6); }
+    else { r0 = R * 2.1; span = rand(.2, ray % 2 ? .4 : .7); v = R * (ray % 2 ? 3.2 : 4.6) / .6; }
+    SPARKS.push({ x: p.x + Math.cos(a) * r0, y: p.y + Math.sin(a) * r0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: span, span: span, big: ray % 2 === 0, trail: trail });
     if (SPARKS.length > 420) SPARKS.shift();
   }
   canvas.addEventListener('pointerdown', function (e) {
@@ -817,7 +797,7 @@
       down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
       if (fine && !eye) { yaw += dx * .007; dirty = true; return; }
     }
-    want = at(e); held = true; dirty = true;
+    want = at(e); held = true; spark(want, true); spark(want, true); dirty = true;
   });
   window.addEventListener('pointerup', function (e) {
     if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) { show(view + 1, performance.now(), false); shownLevels = -1; }
@@ -844,11 +824,11 @@
       if (clock !== shownClock) { shownClock = clock; var b = readout && readout.querySelector('.clock b'); if (b) b.textContent = clock; }
     }
     if (!still) {
-      if (!eye && now - lastGlint > 100) { lastGlint = now; dirty = true; }   // the sun's dashes flicker
+      if (!eye && now - lastGlint > 30) { lastGlint = now; for (var g = 0; g < 4; g++) spark(sun); }
       if (move(now, dt)) dirty = true;
       if (!down && !eye) { spin += dt * .05; dirty = true; }
       if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 14000 : 11000)) { show(view + 1, now, false); shownLevels = -1; }
-      for (var j = SPARKS.length - 1; j >= 0; j--) { SPARKS[j].life -= dt; if (SPARKS[j].life <= 0) SPARKS.splice(j, 1); dirty = true; }
+      for (var j = SPARKS.length - 1; j >= 0; j--) { SPARKS[j].life -= dt; SPARKS[j].x += SPARKS[j].vx * dt; SPARKS[j].y += SPARKS[j].vy * dt; if (SPARKS[j].life <= 0) SPARKS.splice(j, 1); dirty = true; }
     }
     cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];
     if (cars.length) dirty = true;

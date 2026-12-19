@@ -9042,7 +9042,10 @@ site among the city's blocks, plain and white, those to the north kept low
 whatever its height (*"it takes too long to build"*). The sun is drawn from
 his sketch: a small disc that stays as it is, its light going out in dashes
 that brighten and pale in turn (*"the small circle remains the same and the
-sun light would be casted in direction from the sun"*); the sparks go.
+sun light would be casted in direction from the sun"*); the sparks go. Then
+smaller, and between the two (*"something between sparks and sun we have
+now"*): the disc stays, and its rays are sparks that leave it as short
+streaks along sixteen rays, paling as they go.
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
