@@ -9034,7 +9034,8 @@ tall window strips in place of balcony bands, and it stands 18 to 24 storeys
 the camera standing back to take all of it. From the sun's eye the model is
 white and only windows are coloured: the living rooms' glazing yellow, as in
 the analysis, a bay in three left plain (*"in sun eye view we want only yellow
-windows"*, *"some yellow and some not as we do in our analysis"*).
+windows"*, *"some yellow and some not as we do in our analysis"*). Under the cut storey of the 3D plan the
+facade is white (*"in here outter facade should be white"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

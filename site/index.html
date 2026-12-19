@@ -316,7 +316,7 @@
         // it, the floors under it built as a block with their slabs
         var level = ri(4, 5), base = (level - 1) * F;
         out.concat(occ).forEach(function (b) { b.c[1] += base; });
-        var under = box(0, base / 2, 0, w, base / 2, d, pick(['brick', 'wall'])); under.win = true; out.push(under);
+        var under = box(0, base / 2, 0, w, base / 2, d, 'white'); under.win = 'pale'; out.push(under);
         for (k = 1; k < level - 1; k++) slab(out, 0, k * F, 0, w + .015, d + .015);
         tree(out, -w - .3, -d - .25, .2); tree(out, w + .32, d + .2, .24); tree(out, .3, -d - .35, .16);
         var g = lawn();
