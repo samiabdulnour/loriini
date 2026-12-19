@@ -213,7 +213,11 @@ caption on them); and one short line of what is yours to change and what
 you are left with. The page sells, it is not the manual: a table of the
 window's tiles and then a list of options were both tried and cut
 (*"keep it please more brief and promotional"*).
-The clips load only when they come into view, play as loops with nothing
+The apartment building in the examples carries its credit at the foot
+of the page (*building design by Max Mohl*, asked 19 December), and the
+shadow layouts show each envelope in its own legend colour with no
+terrain edge; the two height envelopes there are test masses, and the
+caption says so. The clips load only when they come into view, play as loops with nothing
 to press and stop when they leave it; images are `loading="lazy"`. No
 subtitles on anything, no small label above a heading, and the black site
 analysis drawing is not shown (Sami, the same day). The stills are of two kinds
