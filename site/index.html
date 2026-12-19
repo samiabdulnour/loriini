@@ -315,7 +315,8 @@
           W(0, .018, ad - t, ad + t); W(.152, .2, ad - t, ad + t); W(.272, aw, ad - t, ad + t);                 // the facade's piers
           var g1 = box(X(.085), .03 , Z(ad), .067, .018, .003, 'glass'), g2 = box(X(.236), .034, Z(ad), .036, .014, .003, 'glass');
           g1.occ = false; g2.occ = false; out.push(g1, g2);
-          T(.004, .168, ad + .006, ad + .058, .006, 'slab');                      // the balcony and its rail
+          // the balcony takes the sun and the shade as the floor does, and its rail
+          var bal = box(X(.086), .006, Z(ad + .032), .082, .006, .027, 'slab'); bal.light = true; bal.recv = true; bal.occ = false; out.push(bal);
           var rail = box(X(.086), .03, Z(ad + .058), .082, .016, .003, 'glass'); rail.occ = false; out.push(rail);
         }
         for (k = 0; k < 6; k++) {
