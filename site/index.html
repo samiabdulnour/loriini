@@ -46,7 +46,7 @@
   <div class="picture">
     <canvas class="building" aria-hidden="true"></canvas>
     <div class="readout" aria-hidden="true"></div>
-    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">3D plan</button><button type="button">Sun's eye</button><button type="button">Site import</button><button type="button">Site analysis</button><button type="button">Yield</button></nav>
+    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">Site import</button><button type="button">3D plan</button><button type="button">Site analysis</button><button type="button">Sun's eye</button><button type="button">Yield</button></nav>
     <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click for the next view</span><span class="coarse">Drag to turn · tap for the next view</span></p>
   </div>
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
@@ -431,7 +431,7 @@
       }
     }
   };
-  var VIEW_ORDER = ['solar', 'plan', 'suneye', 'city', 'site', 'yield'];
+  var VIEW_ORDER = ['solar', 'city', 'plan', 'site', 'suneye', 'yield'];
   function flatbox(x, z, hx, hz, m, y) { var b = box(x, y || .004, z, hx, y ? .003 : .004, hz, m); b.occ = false; b.recv = true; return b; }
 
   // -- the boxes, moving -------------------------------------------------------------------
