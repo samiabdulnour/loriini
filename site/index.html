@@ -544,7 +544,9 @@
   }
   function day(now) {
     // The sun's own day across the picture, sunrise to sunset in 24 seconds.
-    var p = still ? .3 : (now / 24000) % 1;
+    // At the horizon it is gone, and a second on it rises on the other side.
+    var p = still ? .3 : (now / 25000) % 1 * 25 / 24;
+    if (p > 1) return { x: W * .08, y: H * .82, down: true };
     return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) };
   }
   // The light, from the sun on the screen: the point under it a little in
@@ -761,17 +763,41 @@
       var p = SPARKS[j], c = p.life > p.span * .35 ? SUN_FULL : SUN_PALE, n = p.trail ? 1 : p.big ? 4 : 2, sp = Math.hypot(p.vx, p.vy) || 1, q;
       for (q = 0; q < n; q++) { x = Math.round(p.x - p.vx / sp * q); y = Math.round(p.y - p.vy / sp * q); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = c; }
     }
-    if (!eye) drawSun();
+    if (!eye && !sunDown) drawSun();
     ctx.putImageData(img, 0, 0);
   }
-  // The sun: a small disc that stays as it is, and its light as sparks
-  // that leave it along sixteen rays, bright and thick near it, thin and
-  // pale as they go, so the rays are never twice the same.
-  var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8');
+  // The sun, as drawn for it: a small disc that stays as it is, and its
+  // light going out from it in dashes -- two on each of eight rays, one
+  // between each pair -- that brighten in turn from the disc outwards.
+  var SUN_FULL = rgba('#ffe93a'), SUN_PALE = rgba('#fff7b8'), SUN_SEED = [];
+  for (var sd = 0; sd < 24; sd++) SUN_SEED.push(Math.random() * 6.28);
+  function dab(x0, y0, x1, y1, w, c) {
+    var n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1, i, x, y, u, v;
+    for (i = 0; i <= n; i++) {
+      x = x0 + (x1 - x0) * i / n; y = y0 + (y1 - y0) * i / n;
+      for (u = Math.round(x - w / 2); u < Math.round(x - w / 2) + Math.max(1, Math.round(w)); u++)
+        for (v = Math.round(y - w / 2); v < Math.round(y - w / 2) + Math.max(1, Math.round(w)); v++)
+          if (u >= 0 && v >= 0 && u < W && v < H) px[v * W + u] = c;
+    }
+  }
   function drawSun() {
-    var R = 8 / PXL, x, y;
+    var R = 8 / PXL, x, y, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
+    function dash(a, r0, r1, k) {
+      // each dash twinkles to its own time, as a spark does
+      var on = still || Math.sin(t * (3 + SUN_SEED[k]) + SUN_SEED[k] * 5) + .6 * Math.sin(t * 7.3 + SUN_SEED[(k + 7) % 24] * 3) > -.35;
+      dab(sun.x + Math.cos(a) * r0 * R, sun.y + Math.sin(a) * r0 * R, sun.x + Math.cos(a) * r1 * R, sun.y + Math.sin(a) * r1 * R, R * .5, on ? SUN_FULL : SUN_PALE);
+    }
+    for (i = 0; i < 8; i++) {
+      dash(i * Math.PI / 4, 1.9, 3.3, i); dash(i * Math.PI / 4, 4.2, 5.1, i + 8);
+      dash((i + .5) * Math.PI / 4, 3.5, 4.5, i + 16);
+    }
+    // and a few glints past the rays' ends, there and gone
+    if (!still) for (i = 0; i < 12; i++) {
+      var ga = SUN_SEED[i] + Math.floor(t / 1.3 + SUN_SEED[i + 12]) * 2.4, gr = (5.6 + (SUN_SEED[i + 6] % 1) * 1.4) * R;
+      if (Math.sin(t * 6 + SUN_SEED[i] * 9) > .55) { x = Math.round(sun.x + Math.cos(ga) * gr); y = Math.round(sun.y + Math.sin(ga) * gr); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = i % 2 ? SUN_FULL : SUN_PALE; }
+    }
     for (y = Math.floor(sun.y - R); y <= Math.ceil(sun.y + R); y++) for (x = Math.floor(sun.x - R); x <= Math.ceil(sun.x + R); x++)
-      if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x - sun.x, y - sun.y) <= R + .2) px[y * W + x] = SUN_FULL;
+      if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(x + .5 - sun.x - .5, y + .5 - sun.y - .5) <= R + .2) px[y * W + x] = SUN_FULL;
   }
 
   // -- the pointer ----------------------------------------------------------------------------
@@ -797,7 +823,7 @@
       down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
       if (fine && !eye) { yaw += dx * .007; dirty = true; return; }
     }
-    want = at(e); held = true; spark(want, true); spark(want, true); dirty = true;
+    want = at(e); held = true; dirty = true;
   });
   window.addEventListener('pointerup', function (e) {
     if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) { show(view + 1, performance.now(), false); shownLevels = -1; }
@@ -811,12 +837,16 @@
   });
 
   // -- the frames ---------------------------------------------------------------------------
+  var sunDown = false;
   var last = 0, seen = true, lastGlint = 0, shownClock = '';
   function frame(now) {
     window.requestAnimationFrame(frame);
     var dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
     if (!seen || document.hidden) return;
     var target = held && want ? want : day(now), e = 1 - Math.exp(-dt * (held ? 14 : 3));
+    // set, it stays down; risen, it is at once on the other side, not sliding back across
+    if (!!target.down !== sunDown) { sunDown = !!target.down; if (!sunDown && !held) { sun.x = target.x; sun.y = target.y; } dirty = true; }
+    if (sunDown) target = sun;
     if (Math.abs(target.x - sun.x) + Math.abs(target.y - sun.y) > .05) { sun.x += (target.x - sun.x) * e; sun.y += (target.y - sun.y) * e; dirty = true; }
     if (aim(now, dt)) dirty = true;
     if (eye) {
@@ -824,7 +854,7 @@
       if (clock !== shownClock) { shownClock = clock; var b = readout && readout.querySelector('.clock b'); if (b) b.textContent = clock; }
     }
     if (!still) {
-      if (!eye && now - lastGlint > 30) { lastGlint = now; for (var g = 0; g < 4; g++) spark(sun); }
+      if (!eye && now - lastGlint > 100) { lastGlint = now; dirty = true; }   // the sun twinkles
       if (move(now, dt)) dirty = true;
       if (!down && !eye) { spin += dt * .05; dirty = true; }
       if (now - lastUse > 11000 && now - sceneAt > (scene.key === 'suneye' ? 14000 : 11000)) { show(view + 1, now, false); shownLevels = -1; }

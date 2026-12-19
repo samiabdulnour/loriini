@@ -9045,7 +9045,11 @@ that brighten and pale in turn (*"the small circle remains the same and the
 sun light would be casted in direction from the sun"*); the sparks go. Then
 smaller, and between the two (*"something between sparks and sun we have
 now"*): the disc stays, and its rays are sparks that leave it as short
-streaks along sixteen rays, paling as they go.
+streaks along sixteen rays, paling as they go. That movement was wrong
+(*"the previous sun was better somehow"*): the dashes come back, each
+twinkling to its own time, a few glints past their ends. Set, the sun is gone
+for a second and rises on the other side (*"after the sun reach the horizont
+it shoud disappear and show again after 1 sec on the other side"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
