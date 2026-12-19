@@ -9057,7 +9057,15 @@ pretty much imported site-analysis and context analysis"*). Both stay, six
 views in all: the city in perspective is the import of Sydney's data, the
 top view the import of the whole analysis (*"keep both there"*). The sun's
 rays are clean bars with square ends, drawn in a layer of their own over
-the pixels (*"the sun shines dont have rounded edges"*).
+the pixels (*"the sun shines dont have rounded edges"*). Its rays come and
+go by chance, a third of the outer ones away at a time, the inner ring mostly
+staying. And the picture is no longer of pixels: tried drawn fine, as a line
+drawing (*"can you try to do vector preview of this?"*), it was *"much
+better"*, so the same renderer now draws at the screen's own fineness (half
+of it on a machine that cannot keep up), its black line a screen pixel wide,
+and the ground is the page itself, white and without an edge (*"without
+ground slab? so the ground line would not be visible"*); ground in sun all
+day stays white.
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

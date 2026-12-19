@@ -175,7 +175,7 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
    black, lit by the pointer (index.html). The canvas is a few screen
    pixels a pixel and scaled up whole. */
 .picture:has(canvas.building) { background: #fff; aspect-ratio: auto; height: max(300px, calc((100vw - 2 * max(16px, 5.6vw)) * 583 / 1582)); }
-.picture canvas.building { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: pan-y; cursor: grab; }
+.picture canvas.building { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
 .picture canvas.building:active { cursor: grabbing; }
 .picture canvas.sun { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .picture .hint { position: absolute; right: 12px; bottom: 10px; margin: 0; font-size: var(--s); color: var(--muted); pointer-events: none; }

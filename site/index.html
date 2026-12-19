@@ -261,7 +261,9 @@
     out.tall = all.tall;
     return out;
   }
-  function lawn(m) { var b = box(0, -.03, 0, 1.35, .03, 1.15, m || 'lawn'); b.recv = true; return b; }
+  // The ground is the page itself: white, wide past the picture's edges,
+  // and with no line about it, so only what falls on it shows.
+  function lawn() { var b = box(0, -.03, 0, 4, .03, 4, 'paint'); b.recv = true; return b; }
 
   // -- the views -----------------------------------------------------------------------------
   // Each gives its boxes, its ground, its camera, and what the words over
@@ -272,7 +274,7 @@
     solar: {
       name: 'Solar access',
       title: 'Solar access · hours of sun, the pointer setting the day',
-      cam: { pitch: .38, zoom: 1, pivot: .62 },
+      cam: { pitch: .38, zoom: 1.2, pivot: .62 },
       make: function () {
         var out = building();
         out.forEach(function (b) { if (b.m !== 'green' && b.m !== 'earth') b.sun = true; });
@@ -283,7 +285,7 @@
     plan: {
       name: '3D plan',
       title: '3D plan · a storey high up cut, sun and shade through its windows',
-      cam: { pitch: .9, zoom: .95, pivot: .5 },
+      cam: { pitch: .9, zoom: 1.1, pivot: .5 },
       make: function () {
         var out = [], occ = [], w = 1.02, d = .42, hw = .072, t = .014, x, k;
         function wall(x0, z0, hx, hz, cut) {
@@ -402,13 +404,13 @@
             out.push(box(lx + rand(-.01, .01), h, lz + q * rand(0, .02), lw / 2 - rand(.04, .06), h, bd / 2 - rand(.05, .08), 'white'));
           }
         }
-        return { boxes: out, ground: lawn('paint'), traffic: true };
+        return { boxes: out, ground: lawn(), traffic: true };
       }
     },
     yield: {
       name: 'Yield',
       title: 'Yield · gross floor area, part by part',
-      cam: { pitch: .38, zoom: .86, pivot: .85 },
+      cam: { pitch: .38, zoom: .95, pivot: .85 },
       make: function () {
         // a podium of four storeys, the tower 3 m in from its edges, the top
         // floor set back again; four colours: the ground floor, the rest of
@@ -560,6 +562,7 @@
   }
 
   // -- the canvas, the camera and the sun --------------------------------------------------
+  var inkm, FINE = true, slow = 0, timed = 0;
   var W = 0, H = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
   var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
@@ -567,13 +570,17 @@
   function size() {
     var r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    PXL = r.width >= 900 ? 3 : 2;
+    // drawn fine, a line drawing and not a pixel picture: at the screen's own
+    // fineness where the machine keeps up, at half of it where not
+    PXL = FINE ? 1 / Math.min(2, window.devicePixelRatio || 1) : 1;
+    var ow = W, oh = H;
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
+    if (ow && oh) { sun.x *= W / ow; sun.y *= H / oh; if (want) { want.x *= W / ow; want.y *= H / oh; } }
     canvas.width = W; canvas.height = H;
     DPR = Math.min(3, window.devicePixelRatio || 1); sunLayer.width = Math.round(W * PXL * DPR); sunLayer.height = Math.round(H * PXL * DPR);
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
-    hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
+    inkm = new Uint8Array(W * H); hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
     base = Math.min(H * .4, W * .28) * D / 1.3; cx = W * .5; cy = H * .46;
     dirty = true;
   }
@@ -770,7 +777,7 @@
     L = L0;
     for (k = 0; k < px.length; k++) {
       if (mark[k] !== 1) continue;
-      if (kind[k] === 1) px[k] = BANDS[6 - Math.round(hits[k] * 6 / n)][0];
+      if (kind[k] === 1) { if (hits[k]) px[k] = BANDS[6 - Math.round(hits[k] * 6 / n)][0]; }   // ground in sun all day stays the page's white
       else if (kind[k] === 2) px[k] = !hits[k] ? SUNLIT : hits[k] < n ? HALF_BLUE : SHADE_BLUE;
       else if (hits[k]) px[k] = tint(px[k]);
     }
@@ -789,9 +796,14 @@
     var x, y, k, j;
     for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
       k = y * W + x;
-      if (soft[k]) continue;
-      if ((mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2 || mark[k] !== mark[k + 1] || mark[k] !== mark[k + W]) &&
-          (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) && (mark[k] || mark[k + 1] || mark[k + W])) px[k] = INK;
+      if (soft[k]) { inkm[k] = 0; continue; }
+      // the ground has no edge: only what stands on it is outlined
+      inkm[k] = (mark[k] === 2 || mark[k + 1] === 2 || mark[k + W] === 2) && (fid[k] !== fid[k + 1] || fid[k] !== fid[k + W]) ? 1 : 0;
+    }
+    // a thin line, a screen pixel wide
+    for (y = 0; y < H - 1; y++) for (x = 0; x < W - 1; x++) {
+      k = y * W + x;
+      if (inkm[k]) { px[k] = INK; if (PXL < 1) px[k + 1] = px[k + W] = px[k + W + 1] = INK; }
     }
     for (j = 0; j < SPARKS.length; j++) {
       // a spark of the sun's is a short streak along its ray
@@ -895,7 +907,10 @@
     cars = scene.made.traffic && now - sceneAt > 1800 ? street(dt) : [];
     if (cars.length) dirty = true;
     schedule(now);
-    if (dirty) { dirty = false; paint(); }
+    if (dirty) {
+      dirty = false; var t0 = performance.now(); paint();
+      if (FINE && PXL < 1 && ++timed > 10) { if (performance.now() - t0 > 30) slow++; if (timed > 50) { if (slow > 20) { FINE = false; size(); } timed = 11; slow = 0; } }
+    }
   }
   window.addEventListener('resize', size);
   if (window.ResizeObserver) new ResizeObserver(size).observe(canvas);
