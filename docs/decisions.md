@@ -9065,7 +9065,13 @@ better"*, so the same renderer now draws at the screen's own fineness (half
 of it on a machine that cannot keep up), its black line a screen pixel wide,
 and the ground is the page itself, white and without an edge (*"without
 ground slab? so the ground line would not be visible"*); ground in sun all
-day stays white.
+day stays white. Seven views now: the city views five blocks each way and
+filling the picture, the site import and the site analysis apart in the
+order; the cut storey a real apartment plan, named the solar access plan; a
+view of the communal open space, green on the ground and on the roofs
+(*"a lot of green areas around and on the building"*); the sun's eye among
+two rings of blocks; no pointer over the picture and no line of
+instructions under it (*"no need for instructions"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 

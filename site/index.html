@@ -46,8 +46,7 @@
   <div class="picture">
     <canvas class="building" aria-hidden="true"></canvas>
     <div class="readout" aria-hidden="true"></div>
-    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">Site import</button><button type="button">Solar access plan</button><button type="button">Site analysis</button><button type="button">Sun's eye</button><button type="button">Yield</button></nav>
-    <p class="hint" aria-hidden="true"><span class="fine">Move the sun · drag to turn · click for the next view</span><span class="coarse">Drag to turn · tap for the next view</span></p>
+    <nav class="views" aria-label="Views"><button type="button">Solar access</button><button type="button">Site import</button><button type="button">Solar access plan</button><button type="button">Site analysis</button><button type="button">Communal open space</button><button type="button">Sun's eye</button><button type="button">Yield</button></nav>
   </div>
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
 </main>
@@ -63,7 +62,7 @@
 /* The front's picture: what Loriini makes, in pixels, one view after
    another (D245).
 
-   Six views, a click apart: the solar access of a residential building,
+   Seven views, a click apart: the solar access of a residential building,
    its facades and the ground coloured by hours of sun on 21 June between
    9 am and 3 pm in the program's own seven bands (draw.BANDS: 0 hours
    navy through blue, lilac, green, yellow and orange to 5 hours and more
@@ -121,7 +120,7 @@
     ink:   flat('#1f1f1d'),
     zoneR: flat('#ffe6c9'), zoneB: flat('#dbe8ff'), zoneG: flat('#e6f7c4'),
     // the context analysis's legend, as the site analysis draws it
-    r2: flat('#fce9e8'), r3: flat('#f7c1bd'), r4: flat('#f29e97'), centre: flat('#f0b3c8'), open: flat('#e6f0d8'), edu: flat('#93b7f2'), lot: flat('#e8402a'),
+    r2: flat('#fce9e8'), r3: flat('#f7c1bd'), r4: flat('#f29e97'), centre: flat('#f0b3c8'), open: flat('#e6f0d8'), grass: flat('#a9dc6c'), bed: ramp(['#6fbe4e', '#5fae40', '#4c9634', '#3c7c2a']), edu: flat('#93b7f2'), lot: flat('#e8402a'),
     lawn:  flat('#f4f5f1')
   };
   var INK = rgba('#1f1f1d'), BG = rgba('#ffffff');
@@ -425,6 +424,41 @@
         return { boxes: out, ground: lawn(), traffic: true };
       }
     },
+    cos: {
+      name: 'Communal open space',
+      title: 'Communal open space · the gardens on the ground and on the roofs, and their sun',
+      cam: { pitch: .62, zoom: 1.12, pivot: .42 },
+      make: function () {
+        // A courtyard block open to the north: a bar to the south, a lower
+        // wing either side, the garden between them, gardens on the roofs,
+        // planters on the balconies, trees all about.
+        var out = [], k, nb = ri(6, 7), nw = ri(3, 4), areas = [];
+        function green(x, y, z, hx, hz, name) {
+          var b = y ? box(x, y + .006, z, hx, .006, hz, 'grass') : flatbox(x, z, hx, hz, 'grass');
+          out.push(b); if (name) areas.push([name, Math.round(hx * 2 * 40 * hz * 2 * 40 / 10) * 10]);
+        }
+        function up(x, y, z, sz) { var n = out.length; tree(out, x, z, sz); out[n].c[1] += y; out[n + 1].c[1] += y; }
+        var bar = box(0, nb * F / 2, .4, .86, nb * F / 2, .15, 'white'); bar.win = true; out.push(bar);
+        [-1, 1].forEach(function (sd) { var w = box(sd * .7, nw * F / 2, -.03, .16, nw * F / 2, .28, 'white'); w.win = true; out.push(w); });
+        // the ground: the courtyard garden, the street's front garden, deep soil down the sides
+        green(0, 0, -.02, .5, .25, 'Courtyard garden'); green(0, 0, -.52, 1.0, .16, 'Front garden');
+        green(-1.02, 0, .12, .1, .46); green(1.02, 0, .12, .1, .46); green(0, 0, .68, 1.0, .08, 'Deep soil');
+        for (k = -2; k <= 2; k++) out.push(box(k * .2, .014, -.02 + (k % 2 ? .1 : -.1), .06, .014, .04, 'bed'));
+        up(-.36, 0, -.14, .17); up(.34, 0, .08, .2); up(.05, 0, -.5, .16); up(-.6, 0, -.55, .19); up(.72, 0, -.5, .15); up(-1.02, 0, .3, .16); up(1.02, 0, -.05, .18); up(-.3, 0, .68, .14); up(.5, 0, .68, .16);
+        // the roofs: a garden on each wing, a larger one on the bar with a pergola
+        [-1, 1].forEach(function (sd) {
+          green(sd * .7, nw * F, -.03, .14, .26, sd < 0 ? 'Roof gardens' : null);
+          out.push(box(sd * .7, nw * F + .03, -.25, .1, .02, .03, 'bed')); up(sd * .7, nw * F, .05, .1); up(sd * .7 + .04, nw * F, -.12, .08);
+        });
+        green(-.3, nb * F, .4, .5, .13); areas[areas.length - 1][1] += Math.round(.5 * 2 * 40 * .13 * 2 * 40 / 10) * 10 + Math.round(.14 * 2 * 40 * .26 * 2 * 40 / 10) * 10;
+        up(-.6, nb * F, .4, .1); up(-.2, nb * F, .36, .12); up(.05, nb * F, .44, .09);
+        out.push(box(.5, nb * F + .1, .4, .2, .006, .1, 'frame'));
+        [[.32, .32], [.68, .32], [.32, .48], [.68, .48]].forEach(function (p) { out.push(box(p[0], nb * F + .05, p[1], .008, .05, .008, 'frame')); });
+        // planters along the bar's balconies
+        for (k = 1; k < nb; k++) for (var q = -3; q <= 3; q += 2) { balcony(out, q * .12 - (k % 2 ? .0 : .12), k * F, .25, .09, .03, 'glass'); out.push(box(q * .12 - (k % 2 ? 0 : .12), k * F + .03, .2, .07, .014, .01, 'bed')); }
+        return { boxes: out, ground: lawn(), areas: areas, site: [2.3, 1.7] };
+      }
+    },
     yield: {
       name: 'Yield',
       title: 'Yield · gross floor area, part by part',
@@ -449,7 +483,7 @@
       }
     }
   };
-  var VIEW_ORDER = ['solar', 'city', 'plan', 'site', 'suneye', 'yield'];
+  var VIEW_ORDER = ['solar', 'city', 'plan', 'site', 'cos', 'suneye', 'yield'];
   function flatbox(x, z, hx, hz, m, y) { var b = box(x, y || .004, z, hx, y ? .003 : .004, hz, m); b.occ = false; b.recv = true; return b; }
 
   // -- the boxes, moving -------------------------------------------------------------------
@@ -544,6 +578,11 @@
       html += '<p class="legend"><span><i style="background:#ffe6c9"></i>Residential</span><span><i style="background:#dbe8ff"></i>Business</span><span><i style="background:#e6f7c4"></i>Open space</span><span><i style="background:#f0301e"></i>Site</span></p>';
     } else if (scene.key === 'site') {
       html += '<p class="legend"><span><i style="background:#e8402a"></i>Site</span><span><i style="background:#fce9e8"></i>R2</span><span><i style="background:#f7c1bd"></i>R3</span><span><i style="background:#f29e97"></i>R4</span><span><i style="background:#f0b3c8"></i>Local centre</span><span><i style="background:#93b7f2"></i>Education</span><span><i style="background:#e6f0d8"></i>Open space</span></p>';
+    } else if (scene.key === 'cos') {
+      // the gardens' areas, a picture unit being forty metres
+      var cosT = 0, cosR = '', siteA = Math.round(made.site[0] * 40 * made.site[1] * 40 / 10) * 10;
+      made.areas.forEach(function (a) { cosT += a[1]; cosR += '<tr><td><i style="background:#a9dc6c"></i>' + a[0] + '</td><td>' + a[1].toLocaleString('en-AU') + ' m²</td></tr>'; });
+      html += '<table class="schedule"><tbody>' + cosR + '</tbody><tfoot><tr><td>Communal open space</td><td>' + cosT.toLocaleString('en-AU') + ' m²</td></tr><tr><td>Share of the site</td><td>' + Math.round(cosT / siteA * 100) + '%</td></tr></tfoot></table>';
     } else if (scene.key === 'yield') {
       html += '<table class="schedule"><tbody></tbody><tfoot></tfoot></table>';
     }
