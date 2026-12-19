@@ -9455,6 +9455,12 @@ filled span by span and not over its whole box, the contours are found in
 one pass, no more than three million dots are drawn however fine the
 screen, a machine that still cannot keep up steps down to half the
 screen's pitch, and left alone the picture draws thirty times a second.
+And on a wide page the model sits a little higher and to the right of the
+picture's middle, beside the wordmark, at the size it had (*"would be nice
+if the animation would sit a little higher and slightly on the right"*;
+fitting every view inside a marked area made them small, and was undone:
+*"keep the geometries large. as they were before. just slightly shift
+them"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
