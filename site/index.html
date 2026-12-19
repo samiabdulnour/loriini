@@ -427,7 +427,7 @@
     },
     cos: {
       name: 'Communal open space',
-      title: 'Communal open space · the gardens on the ground and on the roofs, and their sun',
+      title: 'Communal open space · sun and shade on the gardens, on the ground and on the roofs',
       cam: { pitch: .62, zoom: 1.12, pivot: .42 },
       make: function () {
         // A courtyard block open to the north: a bar to the south, a lower
@@ -435,7 +435,9 @@
         // planters on the balconies, trees all about.
         var out = [], k, nb = ri(6, 7), nw = ri(3, 4), areas = [];
         function green(x, y, z, hx, hz, name) {
+          // a communal space is yellow where the sun reaches it and blue where it does not
           var b = y ? box(x, y + .006, z, hx, .006, hz, 'grass') : flatbox(x, z, hx, hz, 'grass');
+          b.light = true; b.recv = true; b.occ = false; if (y) b.lk = y > nw * F + .01 ? 4 : 3;
           out.push(b); if (name) areas.push([name, Math.round(hx * 2 * 40 * hz * 2 * 40 / 10) * 10]);
         }
         function up(x, y, z, sz) { var n = out.length; tree(out, x, z, sz); out[n].c[1] += y; out[n + 1].c[1] += y; }
@@ -457,7 +459,7 @@
         [[.32, .32], [.68, .32], [.32, .48], [.68, .48]].forEach(function (p) { out.push(box(p[0], nb * F + .05, p[1], .008, .05, .008, 'frame')); });
         // planters along the bar's balconies
         for (k = 1; k < nb; k++) for (var q = -3; q <= 3; q += 2) { balcony(out, q * .12 - (k % 2 ? .0 : .12), k * F, .25, .09, .03, 'glass'); out.push(box(q * .12 - (k % 2 ? 0 : .12), k * F + .03, .2, .07, .014, .01, 'bed')); }
-        return { boxes: out, ground: lawn(), areas: areas, site: [2.3, 1.7] };
+        return { boxes: out, ground: lawn(), areas: areas, site: [2.3, 1.7], planes: [[nw * F + .012, 3], [nb * F + .012, 4]] };
       }
     },
     yield: {
@@ -582,7 +584,8 @@
     } else if (scene.key === 'cos') {
       // the gardens' areas, a picture unit being forty metres
       var cosT = 0, cosR = '', siteA = Math.round(made.site[0] * 40 * made.site[1] * 40 / 10) * 10;
-      made.areas.forEach(function (a) { cosT += a[1]; cosR += '<tr><td><i style="background:#a9dc6c"></i>' + a[0] + '</td><td>' + a[1].toLocaleString('en-AU') + ' m²</td></tr>'; });
+      made.areas.forEach(function (a) { cosT += a[1]; cosR += '<tr><td>' + a[0] + '</td><td>' + a[1].toLocaleString('en-AU') + ' m²</td></tr>'; });
+      html += '<p class="legend"><span><i style="background:#ffd21e"></i>Sun</span><span><i style="background:#1846d6"></i>Shade</span></p>';
       html += '<table class="schedule"><tbody>' + cosR + '</tbody><tfoot><tr><td>Communal open space</td><td>' + cosT.toLocaleString('en-AU') + ' m²</td></tr><tr><td>Share of the site</td><td>' + Math.round(cosT / siteA * 100) + '%</td></tr></tfoot></table>';
     } else if (scene.key === 'yield') {
       html += '<table class="schedule"><tbody></tbody><tfoot></tfoot></table>';
@@ -722,7 +725,7 @@
         c = 1 - a - b;
         if (a < 0 || b < 0 || c < 0) continue;
         k = y * W + x;
-        if (onlyTag) { if (mark[k] === onlyTag && stamp[k] !== pass && (shadowKind < 0 || kind[k] === shadowKind)) { stamp[k] = pass; hits[k]++; } continue; }
+        if (onlyTag) { if (mark[k] === onlyTag && stamp[k] !== pass && (shadowKind < 0 ? shadowKind === -1 || kind[k] < 3 : kind[k] === shadowKind)) { stamp[k] = pass; hits[k]++; } continue; }
         z = a * z0 + b * z1 + c * z2;
         if (z > depth[k]) {
           depth[k] = z; mark[k] = tag; fid[k] = face; soft[k] = faceSoft; kind[k] = rkind;
@@ -769,7 +772,7 @@
       // from the sun the model is white and only the windows it sees are yellow
       var colour = eye ? M.white[0] : fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
       face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car || (eye && Math.min(s.h[0], s.h[2]) < .006 && s.h[1] < .03) ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
-      rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? 2 : 0) : 0;
+      rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? fl.lk || 2 : 0) : 0;
       WU = 0;
       if (fl.win && Math.abs(ny) < .5) {
         var lu = Math.hypot(WX[b] - WX[a], WY[b] - WY[a], WZ[b] - WZ[a]), lv = Math.hypot(WX[d] - WX[a], WY[d] - WY[a], WZ[d] - WZ[a]);
@@ -828,6 +831,12 @@
       // a raised floor takes the shadows cast down to its own height, the
       // ground those cast to the ground
       var up = scene.made.floorAt || 0;
+      // a roof garden takes the shadows cast down to its own height
+      var planes = scene.made.planes;
+      if (planes) {
+        planes.forEach(function (pl) { shadowY = pl[0]; shadowKind = pl[1]; slots.forEach(function (s) { shadow(s); }); if (++pass > 65000) { stamp.fill(0); pass = 1; } });
+        shadowY = 0; shadowKind = -2; slots.forEach(function (s) { shadow(s); }); shadowKind = -1; continue;
+      }
       if (up) { shadowY = up; shadowKind = 2; slots.forEach(function (s) { shadow(s); }); shadowKind = 0; shadowY = 0; if (++pass > 65000) { stamp.fill(0); pass = 1; } }
       slots.forEach(function (s) { shadow(s); }); cars.forEach(function (s) { shadow(s); });
       shadowKind = -1;
@@ -836,7 +845,7 @@
     for (k = 0; k < px.length; k++) {
       if (mark[k] !== 1) continue;
       if (kind[k] === 1) { if (hits[k]) px[k] = BANDS[6 - Math.round(hits[k] * 6 / n)][0]; }   // ground in sun all day stays the page's white
-      else if (kind[k] === 2) px[k] = !hits[k] ? SUNLIT : hits[k] < n ? HALF_BLUE : SHADE_BLUE;
+      else if (kind[k] >= 2) px[k] = !hits[k] ? SUNLIT : hits[k] < n ? HALF_BLUE : SHADE_BLUE;
       else if (hits[k]) px[k] = tint(px[k]);
     }
   }

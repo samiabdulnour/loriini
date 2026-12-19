@@ -9071,7 +9071,11 @@ order; the cut storey a real apartment plan, named the solar access plan; a
 view of the communal open space, green on the ground and on the roofs
 (*"a lot of green areas around and on the building"*); the sun's eye among
 two rings of blocks; no pointer over the picture and no line of
-instructions under it (*"no need for instructions"*).
+instructions under it (*"no need for instructions"*). Then the ground lost its
+edge, so a shadow runs on with no boundary; and the balconies of the plan
+and the communal gardens, on the ground and on the roofs, show yellow in
+sun and blue in shade, as the analysis does (*"show yellow and blue on com
+spaces"*).
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
