@@ -53,12 +53,21 @@
 
 <!-- The promo (docs/website.md, "The demo videos"): site/promo.mp4, cut
      from the screen takes of the real window and Archicad. Under the
-     picture, its own block, so the picture above can change freely. -->
+     picture, its own block, so the picture above can change freely. It
+     plays as an animation: no player, no timeline, silent, round and round
+     (still on its poster where the reader asks for less motion). -->
 <section class="wrap wide promo">
-  <video class="demo" controls muted playsinline preload="metadata" poster="promo-poster.png" width="1280" height="720" aria-label="The Loriini wordmark, and a lorikeet flying in to land on it; then Loriini at work in Archicad: set up from the project's own zones and layers, solar analysis, shadow diagrams, views from the sun, site analysis and yield.">
+  <video class="demo loop" autoplay loop muted playsinline disablepictureinpicture disableremoteplayback preload="metadata" poster="promo-poster.png" width="1280" height="720" aria-label="The Loriini wordmark, and a lorikeet flying in to land on it; then Loriini at work in Archicad: set up from the project's own zones and layers, solar analysis, shadow diagrams, views from the sun, site analysis and yield.">
     <source src="promo.mp4" type="video/mp4">
   </video>
 </section>
+<script>
+(function () {
+  // the promo is an animation: still on its poster for a reader who asks for less motion
+  var v = document.querySelector('video.demo.loop');
+  if (v && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
+})();
+</script>
 
 <footer class="slim">
   <div class="wrap wide cols">
@@ -638,6 +647,14 @@
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
   var sun = { x: 0, y: 0 }, want = null, held = false, dirty = true, eye = null;
   function size() {
+    // the drawing runs past the picture's box: up to the top of the page,
+    // out to the window's edges and a little below; the model keeps its
+    // place and size in the box
+    var box = canvas.parentNode, br = box.getBoundingClientRect();
+    if (!br.width || !br.height) return;
+    box.style.setProperty('--up', Math.round(br.top + window.scrollY) + 'px');
+    box.style.setProperty('--side', Math.round(br.left) + 'px');
+    box.style.setProperty('--down', Math.round(Math.min(72, br.height * .12)) + 'px');
     var r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     // drawn fine, a line drawing and not a pixel picture: at the screen's own
@@ -651,7 +668,7 @@
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
     inkm = new Uint8Array(W * H); hits = new Uint8Array(W * H); stamp = new Uint16Array(W * H); kind = new Uint8Array(W * H); pass = 0;
-    base = Math.min(H * .4, W * .28) * D / 1.3; cx = W * .5; cy = H * .46;
+    base = Math.min(br.height * .4, br.width * .28) / PXL * D / 1.3; cx = (br.left - r.left + br.width * .5) / PXL; cy = (br.top - r.top + br.height * .46) / PXL;
     dirty = true;
   }
   function day(now) {

@@ -206,7 +206,10 @@ the real window and Archicad in hard cuts under big green subtitles. Cut
 outside the repository from Sami's screen takes (Dropbox `LORIINI/Video`:
 `_tools/render.py` and the edit list `edit/lists/promo.json`, with the
 caption and opening scripts beside the project's files), then scaled to
-1280 x 720 for the site, about 2.5 MB.
+1280 x 720 for the site, about 2.5 MB. It plays as an animation, not a
+player: no controls or timeline, silent, looping (*"not actual video player
+... going in loop like an animation"*); a reader who asks for less motion
+sees the poster.
 
 Both videos are H.264 at 1280 x 720, a megabyte or so, muted, served from
 the site itself like everything on it: no third-party request. The
