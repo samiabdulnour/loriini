@@ -20,7 +20,7 @@ birds, inline, talking to nothing.
 | | |
 |---|---|
 | `site/index.html` | The front, as the mock-up of 31 October 2026 (D166): the wordmark, large, at the top left, with three tabs beside its top -- How it works, Plans, Sign in -- and the picture the width of the page under it, on white; every page runs the same width, its margins a share of the window. Since D245 the picture shows what Loriini makes, one view after another, drawn in pixels on white as Archicad's 3D window shows a model: software boxes rasterised into a small canvas (three screen pixels a pixel, two on a phone, with a depth buffer) and scaled up whole, every edge where faces meet a black contour pixel. The buildings are Sydney's residential forms, their street fronts to the north: a mid-rise flat building as the Apartment Design Guide shapes it (balconies between blade walls, the top floor set back), a brick podium under a tower set 3 m in from its every edge (the tower upright and 12 to 16 storeys, the camera standing back for it: full-height fins on every face, windows in tall strips, no floor bands), a row of new three-storey townhouses (flat roofs with terraces, the upper floors cantilevered by turns over glazed ground floors), and a contemporary infill block (two flat-roofed volumes, brick and white render, slipped past each other either side of a glazed breezeway, balconies to the north, a roof garden); their walls carry windows by storey and bay. **Seven views** (solar access, site import, solar access plan, site analysis, communal open space, sun's eye, yield), drawn fine as a line drawing, a click or tap apart (the tabs under the picture jump to one; after 11 idle seconds the next comes by itself), the boxes of one view moving to their places in the next: *Solar access*, a residential building in Loriini's sun-hour band colours (from `src/sun_study/archicad/draw.py`), cast live by the pointer: each face takes a warm or cool band by how far it turns to the pointer's sun, and the lawn counts the shadows of six suns either side of it, a day's worth, each shadow a band cooler; *3D plan*, the fourth or fifth storey cut over the floors below it, walls black on top, with furniture, its floors only yellow where the pointer's sun falls through the windows and blue in shade; *Sun's eye*, the camera riding the sun's path, stopping on every hour from 9 to 3, a clock over it; *Site analysis*, a city block of nine lots in zone fills, streets with cars and people moving, the site outlined red and its building in colour; *Yield*, a four-storey podium and a tower 3 m in from its edges landing level by level in four colours (the ground floor, the rest of the podium, the tower, the top floor) while a schedule beside it adds up each part's gross floor area, the FSR and the apartments (above the shops) (a picture unit is 40 m, GFA 85 per cent of the plate, an apartment 90 m²; illustrative figures). Words over the picture name the view and its legend. **The pointer is the sun**, shown only as sparkles in the sun's yellows, never a disc: thick in a round heart and out along eight slowly turning rays, a flickering star (left alone, a larger one crossing the picture); the light comes from it (its bearing from where it stands over the model, its height from how high it is on the picture), and every shadow is a colour, never a darkening: bands in the solar view, blue elsewhere. A drag turns the model. A reader who asks for reduced motion gets the view standing and nothing moving by itself. The foot is one line: the small print with Terms of use on the left, the copyright from the middle. |
-| `site/makes.html`, `site/learn.html`, `site/about.html`, `site/download.html`, `site/price.html` | The tabs: what it makes, learn, about us, try, buy (`works.html` sends on to learn). Contact lives in every footer. |
+| `site/makes.html`, `site/learn.html`, `site/download.html`, `site/price.html` | The tabs: what it makes, learn, try, buy (`works.html` sends on to learn). Contact lives in every footer. |
 | `site/terms.html`, `site/privacy.html` | The licence terms and the privacy note, **drafts for a lawyer's hour** (licence-model.md §7). |
 | `site/style.css` | The one stylesheet. One typeface in two weights (400, 600) and three sizes (`--s`, `--m`, `--l`) and nothing else; thin 1px lines, flat buttons, a white page. |
 | `site/fonts/` | Inter, regular and semibold, Latin and Latin Extended, self-hosted, with its licence (SIL OFL 1.1). |
@@ -237,6 +237,8 @@ on to `learn.html`. The price page keeps how seats are counted. No page
 has a small label with the three squares above its heading any more
 (*"header, dont use it anywhere"*). The demo video block that was commented
 out on `works.html` went with the page; `scripts/demo_cut.py` still cuts it.
+About us was taken out again the same day (*"remove about us section"*): the tab
+is gone from every page and `about.html` only sends on to the front page.
 
 The video block that was on `works.html` stayed commented out until the Archicad
 clips are recorded and the cut committed; the cut list already names them,
@@ -256,9 +258,10 @@ caption on them); and one short line of what is yours to change and what
 you are left with. The page sells, it is not the manual: a table of the
 window's tiles and then a list of options were both tried and cut
 (*"keep it please more brief and promotional"*).
-The apartment building in the examples carries its credit at the foot
-of the page (*building design by Max Mohl*, asked 19 December), and the
-shadow layouts show each envelope in its own legend colour with no
+The apartment building in the examples carries no design credit: the
+credit to Max Mohl that stood at the foot of the page was wrong for this
+building and was removed on 20 December (his design is another sample, not
+shown on this page). The shadow layouts show each envelope in its own legend colour with no
 terrain edge; the two height envelopes there are test masses, and the
 caption says so. The clips load only when they come into view, play as loops with nothing
 to press and stop when they leave it; images are `loading="lazy"`. No
