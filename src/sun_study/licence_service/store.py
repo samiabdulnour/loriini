@@ -23,7 +23,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-__all__ = ["Computer", "Event", "Licence", "Store", "Subscription"]
+__all__ = ["Account", "Computer", "Event", "Licence", "Link", "Store", "Subscription"]
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS licences (
@@ -73,9 +73,21 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     paid_to TEXT,
     ended INTEGER NOT NULL DEFAULT 0
 );
-CREATE TABLE IF NOT EXISTS sign_in_links (
+DROP TABLE IF EXISTS sign_in_links;
+CREATE TABLE IF NOT EXISTS accounts (
+    email TEXT PRIMARY KEY COLLATE NOCASE,
+    name TEXT NOT NULL DEFAULT '',
+    company TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    password TEXT NOT NULL,
+    made TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS account_links (
     hash TEXT PRIMARY KEY,
     email TEXT NOT NULL COLLATE NOCASE,
+    purpose TEXT NOT NULL,
+    browser TEXT NOT NULL DEFAULT '',
+    payload TEXT NOT NULL DEFAULT '',
     made TEXT NOT NULL,
     expires TEXT NOT NULL,
     used TEXT
@@ -184,6 +196,29 @@ class Computer:
             "last_seen": self.last_seen.isoformat(),
             "freed": _iso(self.freed),
         }
+
+
+@dataclass(frozen=True)
+class Account:
+    """A customer's account: who signs in. Its licences are those issued to
+    its email address."""
+
+    email: str
+    name: str
+    company: str
+    password: str
+    phone: str = ""
+    """Its digits, after a ``+`` if it was given with one; a trial asks for it."""
+    # ``password`` is its salted hash (``account.hash_password``), never the password.
+
+
+@dataclass(frozen=True)
+class Link:
+    """An emailed link, while it can still be used."""
+
+    email: str
+    browser: str
+    payload: str
 
 
 @dataclass(frozen=True)
@@ -410,24 +445,71 @@ class Store:
                 ),
             )
 
-    # -- a customer's sign-in (``licence_service.account``) ----------------------------
+    # -- customers' accounts (``licence_service.account``) ----------------------------
     #
-    # Only a hash of each link and each session is kept: the database leaking
-    # would sign nobody in.
+    # A password is kept as a salted scrypt hash, and only a hash of each
+    # emailed link and each session: the database leaking would sign nobody in.
 
-    def add_link(self, digest: str, email: str, made: dt.datetime, expires: dt.datetime) -> None:
+    def account(self, email: str) -> Account | None:
+        with self.lock:
+            row = self._db.execute(
+                "SELECT * FROM accounts WHERE email = ?", (email.strip(),)
+            ).fetchone()
+        return _account(row) if row is not None else None
+
+    def accounts_with_phone(self, phone: str) -> list[Account]:
+        """The accounts that gave this phone number, however they wrote its
+        country code: matched on its last nine digits."""
+        tail = "".join(c for c in phone if c.isdigit())[-9:]
+        if len(tail) < 8:
+            return []
+        with self.lock:
+            rows = self._db.execute(
+                "SELECT * FROM accounts WHERE phone LIKE ?", (f"%{tail}",)
+            ).fetchall()
+        return [_account(row) for row in rows]
+
+    def save_account(self, account: Account, now: dt.datetime) -> None:
         with self._writing() as db:
-            db.execute("DELETE FROM sign_in_links WHERE expires < ?", (_stamp(made),))
             db.execute(
-                "INSERT INTO sign_in_links (hash, email, made, expires) VALUES (?, ?, ?, ?)",
-                (digest, email, _stamp(made), _stamp(expires)),
+                "INSERT INTO accounts (email, name, company, phone, password, made) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO UPDATE SET "
+                "name = excluded.name, company = excluded.company, phone = excluded.phone, "
+                "password = excluded.password",
+                (
+                    account.email,
+                    account.name,
+                    account.company,
+                    account.phone,
+                    account.password,
+                    _stamp(now),
+                ),
+            )
+
+    def add_link(
+        self,
+        digest: str,
+        email: str,
+        purpose: str,
+        made: dt.datetime,
+        expires: dt.datetime,
+        *,
+        browser: str = "",
+        payload: str = "",
+    ) -> None:
+        with self._writing() as db:
+            db.execute("DELETE FROM account_links WHERE expires < ?", (_stamp(made),))
+            db.execute(
+                "INSERT INTO account_links (hash, email, purpose, browser, payload, made, "
+                "expires) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (digest, email, purpose, browser, payload, _stamp(made), _stamp(expires)),
             )
 
     def links_since(self, email: str, since: dt.datetime) -> int:
-        """How many sign-in links ``email`` was sent since ``since``."""
+        """How many links ``email`` was sent since ``since``."""
         with self.lock:
             row = self._db.execute(
-                "SELECT COUNT(*) FROM sign_in_links WHERE email = ? AND made >= ?",
+                "SELECT COUNT(*) FROM account_links WHERE email = ? AND made >= ?",
                 (email, _stamp(since)),
             ).fetchone()
         return int(row[0])
@@ -435,22 +517,30 @@ class Store:
     def all_links_since(self, since: dt.datetime) -> int:
         with self.lock:
             row = self._db.execute(
-                "SELECT COUNT(*) FROM sign_in_links WHERE made >= ?", (_stamp(since),)
+                "SELECT COUNT(*) FROM account_links WHERE made >= ?", (_stamp(since),)
             ).fetchone()
         return int(row[0])
 
-    def take_link(self, digest: str, now: dt.datetime) -> str | None:
-        """The email a link signs in, once: ``None`` when it is unknown, used
-        or out of date."""
-        with self._writing() as db:
-            row = db.execute(
-                "SELECT email FROM sign_in_links WHERE hash = ? AND used IS NULL AND expires >= ?",
-                (digest, _stamp(now)),
+    def link(self, digest: str, purpose: str, now: dt.datetime) -> Link | None:
+        """A link that could still be used, without using it."""
+        with self.lock:
+            row = self._db.execute(
+                "SELECT email, browser, payload FROM account_links WHERE hash = ? "
+                "AND purpose = ? AND used IS NULL AND expires >= ?",
+                (digest, purpose, _stamp(now)),
             ).fetchone()
-            if row is None:
-                return None
-            db.execute("UPDATE sign_in_links SET used = ? WHERE hash = ?", (_stamp(now), digest))
-        return str(row["email"])
+        if row is None:
+            return None
+        return Link(email=row["email"], browser=row["browser"], payload=row["payload"])
+
+    def use_link(self, digest: str, now: dt.datetime) -> bool:
+        """Use a link up; False when another request got there first."""
+        with self._writing() as db:
+            cursor = db.execute(
+                "UPDATE account_links SET used = ?, payload = '' WHERE hash = ? AND used IS NULL",
+                (_stamp(now), digest),
+            )
+        return cursor.rowcount == 1
 
     def add_session(self, digest: str, email: str, made: dt.datetime, expires: dt.datetime) -> None:
         with self._writing() as db:
@@ -492,6 +582,16 @@ class Store:
 def _stamp(when: dt.datetime) -> str:
     """A moment as text that sorts as it should: UTC, to the second."""
     return when.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _account(row: sqlite3.Row) -> Account:
+    return Account(
+        email=row["email"],
+        name=row["name"],
+        company=row["company"],
+        password=row["password"],
+        phone=row["phone"],
+    )
 
 
 def _licence(row: sqlite3.Row) -> Licence:
