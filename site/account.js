@@ -39,14 +39,24 @@
     forms.forEach(function (id) { $(id).hidden = id !== which; });
     $("out-title").textContent = TITLES[which];
     var selling = which === "signin" || which === "signup";
-    $("terms-try").hidden = !(selling && intent === "try");
-    $("terms-buy").hidden = !(selling && intent === "buy");
+    var landing = selling && (intent === "try" || intent === "buy");
+    $("land-try").hidden = !(landing && intent === "try");
+    $("land-buy").hidden = !(landing && intent === "buy");
+    $("about-try").hidden = $("land-try").hidden;
+    $("about-buy").hidden = $("land-buy").hidden;
+    $("out-title").hidden = landing;
+    $("form-title").hidden = !landing;
+    $("form-title").textContent = which === "signin" ? "Sign in to carry on" : "Create your account";
+    $("form-note").hidden = !landing;
+    $("form-note").textContent = intent === "try"
+      ? "The trial starts from your account, on the day you choose."
+      : "You choose monthly or yearly, and the number of seats, once you are signed in.";
     $("portal-note").hidden = which !== "signin";
     $("up-phone").required = intent === "try";
     $("up-phone-note").textContent = intent === "try" ? "needed for the free trial" : "optional, needed for a free trial";
     show("signed-out");
     var first = $(which).querySelector("input:not([hidden])");
-    if (first) first.focus();
+    if (first && !landing) first.focus();
   }
 
   function ask(method, path, body) {
@@ -388,6 +398,14 @@
 
   // The forms' own links (#signup, #forgot) and a second emailed link opened
   // in the same tab change only the address's fragment.
+  Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (button) {
+    button.addEventListener("click", function () {
+      $("form-title").scrollIntoView({ behavior: "smooth", block: "start" });
+      var shown = forms.filter(function (id) { return !$(id).hidden; })[0];
+      var first = shown && $(shown).querySelector("input:not([hidden])");
+      if (first) first.focus({ preventScroll: true });
+    });
+  });
   window.addEventListener("hashchange", start);
   start();
 })();
