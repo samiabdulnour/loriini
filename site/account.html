@@ -35,14 +35,60 @@
   <section id="signed-out" hidden>
     <h1 id="out-title">Sign in.</h1>
 
-    <div class="terms" id="terms-try" hidden>
-      <h2>Try Loriini free for 14 days.</h2>
-      <p>The whole program, on your own Archicad project, with no card. Create an account with your phone number and start the trial from it when you are ready.</p>
+    <!-- Try and Buy open as a page of their own: the offer beside a clip of
+         real output, sheets Loriini made, what is included, then the form
+         and the questions. -->
+    <div class="land" id="land-try" hidden>
+      <div class="feature">
+        <div>
+          <h1>Try Loriini free for 14 days.</h1>
+          <p class="lead">The whole program on your own Archicad project. No card, and nothing to cancel when the fortnight is over.</p>
+          <p class="cta-row"><button type="button" class="button" data-go>Start the free trial</button></p>
+        </div>
+        <figure class="clip"><video autoplay muted loop playsinline poster="clips/sun-views.jpg?v=4" width="1280" height="720" aria-label="A residential building seen from the sun’s position, stepping through the hours of the day."><source src="clips/sun-views.mp4?v=4" type="video/mp4"></video></figure>
+      </div>
+      <div class="shots layouts">
+        <figure class="shot"><img src="out/site-analysis.webp" alt="A site analysis drawing: the site on an aerial photograph with zoning colours, tree canopies and the arc of the sun." width="1800" height="1052" loading="lazy" decoding="async"><figcaption>Site analysis from one address.</figcaption></figure>
+        <figure class="shot"><img src="out/solar-apartments.webp" alt="Eight floor plans with each apartment coloured by its hours of sun." width="2000" height="1429" loading="lazy" decoding="async"><figcaption>Solar access, apartment by apartment.</figcaption></figure>
+        <figure class="shot"><img src="out/shadow-sheet.webp" alt="A sheet of shadow plans of a city block, one per hour." width="1700" height="1277" loading="lazy" decoding="async"><figcaption>Shadow plans for every hour.</figcaption></figure>
+      </div>
+      <h2>What the free trial includes</h2>
+      <ul>
+        <li>Every study Loriini makes: site analysis, solar access, shadows, sun views and yield.</li>
+        <li>Your own project, title block and pen set. Nothing is a demo file.</li>
+        <li>Up to five computers in your practice.</li>
+        <li>Updates and help by email while you try it.</li>
+      </ul>
     </div>
-    <div class="terms" id="terms-buy" hidden>
-      <h2>A$75 a seat a month, or A$750 a seat a year.</h2>
-      <p>Prices are in Australian dollars, before tax. Create an account or sign in, then pay by card through Stripe. You can cancel any time.</p>
+    <div class="land" id="land-buy" hidden>
+      <div class="feature">
+        <div>
+          <h1>Loriini for your practice, by the seat.</h1>
+          <p class="lead">A$75 a seat a month, or A$750 a seat a year, in Australian dollars before tax. Cancel any time.</p>
+          <p class="cta-row"><button type="button" class="button" data-go>Subscribe</button></p>
+        </div>
+        <figure class="clip"><video autoplay muted loop playsinline poster="clips/yield.jpg" width="1280" height="720" aria-label="A preliminary yield analysis table: site area, FSR, GFA and the apartment mix."><source src="clips/yield.mp4" type="video/mp4"></video></figure>
+      </div>
+      <div class="shots layouts">
+        <figure class="shot"><img src="out/site-analysis.webp" alt="A site analysis drawing: the site on an aerial photograph with zoning colours, tree canopies and the arc of the sun." width="1800" height="1052" loading="lazy" decoding="async"><figcaption>Site analysis from one address.</figcaption></figure>
+        <figure class="shot"><img src="out/solar-apartments.webp" alt="Eight floor plans with each apartment coloured by its hours of sun." width="2000" height="1429" loading="lazy" decoding="async"><figcaption>Solar access, apartment by apartment.</figcaption></figure>
+        <figure class="shot"><img src="out/shadow-sheet.webp" alt="A sheet of shadow plans of a city block, one per hour." width="1700" height="1277" loading="lazy" decoding="async"><figcaption>Shadow plans for every hour.</figcaption></figure>
+      </div>
+      <h2>Two ways to pay</h2>
+      <dl class="plans">
+        <dt>Monthly</dt><dd>A$75 a seat a month. For a practice that needs Loriini for one DA.</dd>
+        <dt>Yearly</dt><dd>A$750 a seat a year. Two months free against the monthly price.</dd>
+      </dl>
+      <h2>What every seat includes</h2>
+      <ul>
+        <li>Every study Loriini makes: site analysis, solar access, shadows, sun views and yield.</li>
+        <li>Windows and macOS, Archicad 26 to 30.</li>
+        <li>Every update while you subscribe.</li>
+        <li>Help by email on business days.</li>
+      </ul>
     </div>
+    <h2 id="form-title" hidden></h2>
+    <p class="fine" id="form-note" hidden></p>
 
     <form id="signin" class="ask" hidden>
       <label for="in-email">Email address</label>
@@ -110,13 +156,6 @@
          and Buy open: what is included, then the questions people ask. The
          facts are those of terms.html. -->
     <div class="about" id="about-try" hidden>
-      <h2>What the free trial includes</h2>
-      <ul>
-        <li>Every study Loriini makes: site analysis, solar access, shadows, sun views and yield.</li>
-        <li>Your own project, title block and pen set. Nothing is a demo file.</li>
-        <li>Up to five computers in your practice.</li>
-        <li>Updates and help by email while you try it.</li>
-      </ul>
       <h2>Questions about the trial</h2>
       <div class="faq">
         <details><summary>How long does the trial last?</summary><p>Fourteen days, counted from the day you start it in your account, so signing up early costs you nothing. It ends by itself.</p></details>
@@ -130,18 +169,6 @@
     </div>
 
     <div class="about" id="about-buy" hidden>
-      <h2>Two ways to pay</h2>
-      <dl class="plans">
-        <dt>Monthly</dt><dd>A$75 a seat a month. For a practice that needs Loriini for one DA.</dd>
-        <dt>Yearly</dt><dd>A$750 a seat a year. Two months free against the monthly price.</dd>
-      </dl>
-      <h2>What every seat includes</h2>
-      <ul>
-        <li>Every study Loriini makes: site analysis, solar access, shadows, sun views and yield.</li>
-        <li>Windows and macOS, Archicad 26 to 30.</li>
-        <li>Every update while you subscribe.</li>
-        <li>Help by email on business days.</li>
-      </ul>
       <h2>Questions about buying</h2>
       <div class="faq">
         <details><summary>What is a seat?</summary><p>A computer that has used Loriini in the last fortnight. You can install it on as many computers as you like and pay for the number in use at once.</p></details>
