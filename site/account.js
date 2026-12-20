@@ -1,27 +1,52 @@
-/* The account page (account.html, D249).
+/* The account page (account.html, D250).
 
-   It talks to the licence service, which holds the licences, over
-   /v1/account (src/sun_study/licence_service/account.py). The service sets
-   its own session cookie, HttpOnly, so this script never sees it: it only
-   asks, and shows what comes back. Everything shown is put in as text,
-   never as HTML, and a key is fetched only when it is shown or copied. */
+   It talks to the licence service, which holds the accounts and the
+   licences, over /v1/account (src/sun_study/licence_service/account.py).
+   The service sets its own cookies, HttpOnly, so this script never sees
+   them: it only asks, and shows what comes back. Everything shown is put in
+   as text, never as HTML, and a key is fetched only when it is shown or
+   copied. A link from an email carries its token after the #, which leaves
+   the address bar as soon as it is read. */
 
 (function () {
   "use strict";
 
   var SERVICE = "https://licence.loriini.app/v1/account";
   var $ = function (id) { return document.getElementById(id); };
-  var sections = ["signed-out", "signing-in", "signed-in", "trouble"];
+  var sections = ["signed-out", "working", "signed-in", "trouble"];
+  var forms = ["signin", "signup", "forgot", "reset", "confirm", "sent"];
+  var TITLES = {
+    signin: "Sign in.", signup: "Create your account.", forgot: "Forgot password.",
+    reset: "Set a new password.", confirm: "Confirm your email.", sent: "Sign in."
+  };
   var STATES = {
     active: "Active", trial: "Trial", ending: "Cancelled",
     payment_failed: "Payment needed", lapsed: "Lapsed", withdrawn: "Withdrawn"
   };
+  var token = "";      // of the emailed link being finished
+  var intent = "";     // "try" or "buy": which tab brought the visitor here
 
   function show(which) {
     sections.forEach(function (id) { $(id).hidden = id !== which; });
     $("nav-sign-out").hidden = which !== "signed-in";
     $("nav-sign-in").hidden = which === "signed-in";
     document.title = which === "signed-in" ? "Loriini — your account" : "Loriini — sign in";
+  }
+
+  /* One of the signed-out forms, with the conditions of Try or Buy over the
+     two that somebody new meets. */
+  function form(which) {
+    forms.forEach(function (id) { $(id).hidden = id !== which; });
+    $("out-title").textContent = TITLES[which];
+    var selling = which === "signin" || which === "signup";
+    $("terms-try").hidden = !(selling && intent === "try");
+    $("terms-buy").hidden = !(selling && intent === "buy");
+    $("portal-note").hidden = which !== "signin";
+    $("up-phone").required = intent === "try";
+    $("up-phone-note").textContent = intent === "try" ? "needed for the free trial" : "optional, needed for a free trial";
+    show("signed-out");
+    var first = $(which).querySelector("input:not([hidden])");
+    if (first) first.focus();
   }
 
   function ask(method, path, body) {
@@ -45,6 +70,30 @@
   function offline() {
     trouble("We could not reach your account just now. Please try again in a minute.");
   }
+
+  /* A form's submit: its fields sent, its button held meanwhile, and what
+     went wrong said under it. `then` gets the answer when it is a 200. */
+  function on(id, path, fields, then) {
+    var node = $(id);
+    node.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var submit = node.querySelector("button[type=submit]");
+      var said = node.querySelector(".said");
+      var body = fields(node);
+      submit.disabled = true;
+      said.textContent = "";
+      ask("POST", path, body).then(function (a) {
+        submit.disabled = false;
+        if (a.status === 200) return then(a.said, body, said);
+        said.textContent = a.said.error || "Something went wrong. Please try again.";
+      }, function () {
+        submit.disabled = false;
+        said.textContent = "We could not reach the service just now. Please try again in a minute.";
+      });
+    });
+  }
+
+  function value(node, name) { return node.elements[name].value; }
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -183,27 +232,44 @@
 
   function render(account) {
     $("who").textContent = account.email;
-    $("profile-email").textContent = account.email;
-    var holders = [];
-    account.licences.forEach(function (l) { if (l.holder && holders.indexOf(l.holder) < 0) holders.push(l.holder); });
-    $("profile-holder").textContent = holders.join(", ") || "Not given";
+    $("pf-name").value = account.name;
+    $("pf-company").value = account.company;
+    $("pf-phone").value = account.phone;
+    $("pw-email").value = account.email;
 
     var list = $("licences");
     list.textContent = "";
-    if (!account.licences.length) {
-      list.appendChild(el("p", "", "There is no licence on this address any more."));
-    }
     account.licences.forEach(function (l) { list.appendChild(licenceBlock(l)); });
+
+    // The trial while it is open to this account, and the subscriptions
+    // unless one is already running.
+    var paying = account.licences.some(function (l) { return !l.trial && (l.state === "active" || l.state === "payment_failed"); });
+    var trying = account.trial !== "no";
+    $("offer-try").hidden = !trying;
+    $("offer-buy").hidden = paying;
+    $("offers").hidden = !trying && paying;
+    $("trial-phone-row").hidden = account.trial !== "phone";
+    $("trial-phone").required = account.trial === "phone";
+    $("trial-phone").value = account.phone;
+    ["buy-monthly", "buy-yearly"].forEach(function (id) {
+      var link = $(id);
+      link.href = link.getAttribute("data-link") + "?prefilled_email=" + encodeURIComponent(account.email) + "&locked_prefilled_email=true";
+    });
 
     var go = $("billing-go");
     if (account.portal) {
       $("billing-said").textContent = "Change your card or the number of seats, download invoices, or cancel. Billing is handled by Stripe: sign in there with the same email address.";
       go.textContent = "Open billing";
       go.href = account.portal;
-    } else {
+      go.hidden = false;
+    } else if (account.licences.some(function (l) { return !l.trial; })) {
       $("billing-said").textContent = "This licence is not billed by card. For an invoice or a change of seats, write to us.";
       go.textContent = "Email hi@loriini.app";
       go.href = "mailto:hi@loriini.app?subject=Loriini%20billing";
+      go.hidden = false;
+    } else {
+      $("billing-said").textContent = "Nothing to pay yet. Once you subscribe, your card, seats and invoices are managed here.";
+      go.hidden = true;
     }
     show("signed-in");
   }
@@ -211,63 +277,117 @@
   function load() {
     return ask("GET", "").then(function (a) {
       if (a.status === 200) return render(a.said);
-      if (a.status === 401) return show("signed-out");
+      if (a.status === 401) return form(intent ? "signup" : "signin");
       trouble(a.said.error || "Something went wrong. Please try again in a minute.");
     }, offline);
   }
 
+  /* What the address's # asks for: a link from an email (confirm, reset),
+     a form (signin, signup, forgot), or the tab that led here (try, buy). */
   function start() {
-    var match = /signin=([A-Za-z0-9_-]+)/.exec(window.location.hash);
-    if (!match) return load();
-    // The token leaves the address bar at once, so it is in no history or bookmark.
-    window.history.replaceState(null, "", window.location.pathname);
-    show("signing-in");
-    ask("POST", "/session", { token: match[1] }).then(function (a) {
-      if (a.status === 200) return load();
-      show("signed-out");
-      $("ask-said").textContent = a.said.error || "That link did not work. Ask for another.";
-    }, offline);
+    var hash = window.location.hash.replace(/^#/, "");
+    var link = /^(confirm|reset)=([A-Za-z0-9_-]+)$/.exec(hash);
+    if (hash) window.history.replaceState(null, "", window.location.pathname);
+    if (link && link[1] === "reset") {
+      token = link[2];
+      return form("reset");
+    }
+    if (link) {
+      token = link[2];
+      show("working");
+      return ask("POST", "/confirm", { token: token }).then(function (a) {
+        if (a.status === 200 && a.said.confirmed) return load();
+        if (a.status === 200 && a.said.password_needed) return form("confirm");
+        form("signin");
+        $("signin").querySelector(".said").textContent = a.said.error || "That link did not work.";
+      }, offline);
+    }
+    if (hash === "try" || hash === "buy") intent = hash;
+    if (hash === "signin" || hash === "signup" || hash === "forgot") return form(hash);
+    return load();
   }
 
-  $("ask").addEventListener("submit", function (event) {
-    event.preventDefault();
-    var submit = event.target.querySelector("button");
-    var email = $("email").value.trim();
-    submit.disabled = true;
-    $("ask-said").textContent = "";
-    ask("POST", "/link", { email: email }).then(function (a) {
-      submit.disabled = false;
-      if (a.status !== 200) {
-        $("ask-said").textContent = a.said.error || "Something went wrong. Please try again.";
-        return;
-      }
-      $("sent-to").textContent = email;
-      $("ask").hidden = true;
-      $("sent").hidden = false;
-    }, function () { submit.disabled = false; offline(); });
+  on("signin", "/signin", function (f) {
+    return { email: value(f, "email").trim(), password: value(f, "password") };
+  }, function () { $("in-password").value = ""; load(); });
+
+  on("signup", "/signup", function (f) {
+    return {
+      name: value(f, "name"), company: value(f, "company"), email: value(f, "email").trim(),
+      phone: value(f, "phone"), password: value(f, "password")
+    };
+  }, function (said, sent) {
+    $("up-password").value = "";
+    $("sent-said").textContent = "We have sent a link to " + sent.email + ". Open it to confirm the address and finish creating your account. It works for an hour.";
+    form("sent");
   });
 
-  $("again").addEventListener("click", function (event) {
+  on("forgot", "/forgot", function (f) {
+    return { email: value(f, "email").trim() };
+  }, function (said, sent) {
+    $("sent-said").textContent = "If " + sent.email + " has an account, a link to set a new password is on its way. It works for an hour.";
+    form("sent");
+  });
+
+  on("reset", "/reset", function (f) {
+    return { token: token, password: value(f, "password") };
+  }, function () { token = ""; $("rs-password").value = ""; load(); });
+
+  on("confirm", "/confirm", function (f) {
+    return { token: token, password: value(f, "password") };
+  }, function () { token = ""; $("cf-password").value = ""; load(); });
+
+  on("profile", "/profile", function (f) {
+    return { name: value(f, "name"), company: value(f, "company"), phone: value(f, "phone") };
+  }, function (said, sent, note) { note.textContent = "Saved."; load(); });
+
+  on("password", "/password", function (f) {
+    return { current: value(f, "current"), password: value(f, "password") };
+  }, function (said, sent, note) {
+    $("pw-current").value = "";
+    $("pw-new").value = "";
+    note.textContent = "Password changed. Other devices have been signed out.";
+  });
+
+  /* The trial: the phone number saved first where the account has none. */
+  $("trial").addEventListener("submit", function (event) {
     event.preventDefault();
-    $("sent").hidden = true;
-    $("ask").hidden = false;
-    $("email").focus();
+    var node = event.target;
+    var submit = node.querySelector("button[type=submit]");
+    var said = node.querySelector(".said");
+    var fail = function (a) {
+      submit.disabled = false;
+      said.textContent = (a && a.said && a.said.error) || "Something went wrong. Please try again.";
+    };
+    submit.disabled = true;
+    said.textContent = "";
+    var first = $("trial-phone-row").hidden ? Promise.resolve({ status: 200 }) : ask("POST", "/profile", {
+      name: $("pf-name").value, company: $("pf-company").value, phone: $("trial-phone").value
+    });
+    first.then(function (a) {
+      if (a.status !== 200) return fail(a);
+      return ask("POST", "/trial", { seats: Number(value(node, "seats")) }).then(function (b) {
+        if (b.status !== 200) return fail(b);
+        submit.disabled = false;
+        load();
+      });
+    }).catch(function () { fail(); });
   });
 
   function signOut(everywhere) {
     return function (event) {
       event.preventDefault();
       ask("POST", "/signout", { everywhere: everywhere }).then(function () {
-        $("sent").hidden = true;
-        $("ask").hidden = false;
-        show("signed-out");
+        intent = "";
+        form("signin");
       }, offline);
     };
   }
   $("nav-sign-out").addEventListener("click", signOut(false));
   $("sign-out-everywhere").addEventListener("click", signOut(true));
 
-  // A second link opened in the same tab changes only the address's fragment.
+  // The forms' own links (#signup, #forgot) and a second emailed link opened
+  // in the same tab change only the address's fragment.
   window.addEventListener("hashchange", start);
   start();
 })();

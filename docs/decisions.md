@@ -9716,3 +9716,71 @@ the portal. `/manage` is the address to give it from now on.
 would need a Stripe secret key on the licence service, which today holds only
 the webhook's secret. Changing the email or the practice's name is by
 writing to the vendor, since the key is signed over both.
+
+### D250 — Accounts the classic way: sign up, confirm, a password; try and buy from inside
+
+Asked 20 December 2026, the afternoon D249's emailed link went live: *"is it
+possible to just make it classic? first sign up with password? get a
+comfirmation link to activate the acc. after that have possibility to buy
+loriini?"*, *"also with registration do name and name of company"*, and of
+the Try and Buy tabs, *"these two will direct you to log in. and explain you
+the condition. if you want to try it. you need to register with phone too"*.
+Chosen on the cards: passwords, and a trial started by a button in the
+account with the phone number taken as given, not checked by SMS.
+
+This replaces D249's way in. What D249 said of where the account lives (the
+licence service; an account's licences are those issued to its address), of
+the page, of the cookie, CORS and the `Origin` check, and of D235, stands.
+
+**Signing up.** Name, company, email, password, and a phone number (asked
+for by a trial, optional otherwise). The service mails a link; opening it
+makes the account and signs in. Until then there is none. The licence holders
+from before sign up with the address their key went to and find the licence
+in the account; asking for a forgotten password on such an address mails
+them how.
+
+**Signing in** is the address and the password. **A forgotten password** is
+set again through an emailed link, which ends every session. Signed in, the
+name, the company, the phone number and the password can be changed; a
+changed password ends every other session.
+
+**Trying.** An account with a phone number and no licence starts its own
+14-day trial, for up to five computers: the key is issued at once, shown in
+the account and mailed. One trial an account and one a phone number, matched
+on its last nine digits so that `+61 400 ...` and `0400 ...` are one. The
+number is not verified; that needs an SMS provider and can come later if
+trials are abused. A practice wanting a second trial writes in, as before.
+
+**Buying.** The account shows the two subscriptions as buttons to Stripe's
+existing payment links, with the account's address filled in and locked
+(`prefilled_email`, `locked_prefilled_email`), so the licence Stripe's
+webhook makes is issued to that address and appears in the account. It
+carries the company's name as the account gives it. No Stripe key on the
+service; nothing new in Stripe.
+
+**Try and Buy lead here.** `account.html#try` and `#buy` open the page on
+*Create your account* with that tab's conditions over the form: the trial's
+(14 days, everything works, marked as a trial, no card, one a practice), or
+the price (A$75 a seat a month, A$750 a year, before tax, by card through
+Stripe, cancel any time).
+
+**What keeps it safe.**
+
+- Passwords are kept as salted scrypt hashes (N=2^15, r=8, p=3, the cost
+  written beside each so it can be raised), at least 10 characters, hashed
+  one at a time so the small machine's memory holds.
+- What somebody signing up typed waits on the emailed link, the password's
+  hash with it, and the account is made only by whoever opens that link. A
+  confirming link works by itself only in the browser that signed up;
+  anywhere else it asks for the password. So signing up with somebody else's
+  address gets nothing, whether or not they click.
+- Signing up with an address that has an account answers the same as with
+  one that has none, and mails the holder that somebody tried. A wrong
+  password takes as long, and says the same, for an address with no account.
+- Limits: 8 wrong passwords an hour for an address; 40 tries and 10 emails an
+  hour for a connection; 3 emails in 15 minutes for an address.
+- Links last an hour, work once, and each does only what it was made for.
+
+**Not done.** Changing the account's email address (write in: the keys are
+signed over it). Two-step sign-in. Checking a password against lists of
+leaked ones, which would mean a request to somebody else's service.

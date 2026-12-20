@@ -49,8 +49,10 @@ comment beside it:
    subscriber changes the card and the seats, or cancels, and
    `loriini.app/manage` (with `/cancel`) goes on to it with a 302. Since
    20 December 2026 (D249) *Sign in* on every page is the account page,
-   `site/account.html` at `loriini.app/account`, which signs a customer in
-   with an emailed link and links the portal by the same address. The
+   `site/account.html` at `loriini.app/account`, where a customer signs up
+   or signs in with a password (D250), starts a trial or subscribes, and
+   which links the portal by the same address. `account.html#try` and
+   `#buy` open it with the trial's or the price's conditions over the form. The
    address in those places (`site/account.html`,
    `site/price.html` twice, `site/terms.html` and `deploy/site/default.conf`)
    is Stripe's own login link, `https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00`,
@@ -276,24 +278,25 @@ added texts in images"*). The old fifteen-second
 animation (`demo-makes.mp4`) is no longer on the page.
 
 **The front page: the promo.** `site/promo.mp4`, with `site/promo-poster.png`
-as its poster, on the front page, under the picture (19 December 2026): fifty-four
+as its poster, on the front page, under the picture (19 December 2026): sixty-two
 seconds in hard cuts under big green subtitles, built round the address
 (*"you type address and you get whole site geometry, almost instantly, the
 same with the analysis ... from one address all you need"*). It opens on
 Archicad and the window side by side, then the address typed in, the
 neighbourhood turning in 3D, the context analysis, the site analysis and the
-planning controls zoomed into inside Archicad, the drawing styles, yield, sun
-hours per apartment and on the facade, the communal open space hour by hour,
-shadow diagrams for two schemes, the views from the sun, three questions
-asked of Claude, and the wordmark with the lorikeet landing on the L at the
-end. Cut outside the repository by one script from captures of the real
+planning controls zoomed into inside Archicad, the drawing styles, the yield
+as a spreadsheet, sun hours per apartment and on the facade, the communal
+open space hour by hour, shadow diagrams for two schemes, the views from the
+sun at any time of day, a second project turning in 3D with its
+overshadowing and its views from the sun, three questions asked of Claude,
+and the wordmark with the lorikeet landing on the L at the end. Cut outside the repository by one script from captures of the real
 window and Archicad on the sample building and a Sydney address (the build
-script and its sources are kept with the project's files, `promo_v15_build.py`),
-then scaled to 1280 x 720 for the site, about 3.7 MB.
+script and its sources are kept with the project's files, `promo_v16_build.py`),
+then scaled to 1280 x 720 for the site, about 5.4 MB.
 
 There are two cuts of it, the same pictures at two paces (*"one slower for
 web, and one like you have for social media"*, 20 December): the site's holds
-every still twice as long as the thirty-two second cut for social media,
+every still twice as long as the thirty-eight second cut for social media,
 which is not in the repository.
 
 No text in it sits in a pill or on a plate (*"no text there should be in
@@ -308,7 +311,34 @@ Max Mohl"*. That was wrong: the sample building is not his (*"this building
 is not by max mohl! please remove it"*, 20 December), and the credit came
 off every shot of it, the video's description and the Product page. His
 building is another project, three volumes, filmed separately; only shots of
-that building may carry his name, and never an end card.
+that building may carry his name, and never an end card. The cut of 20
+December (evening) shows that project under *"On any project."*: the model
+turning, its overshadowing at 9 am, 12 pm and 3 pm with the sheet's own
+legend, and its views from the sun. Those three shots carry the credit, on
+every frame, and no other shot does (*"be sure the max mohl is written only
+with right building"*); a script checks every frame of a cut for it
+(`promo_creditcheck.py`, with the build script).
+
+**The whole Archicad window, or none of it.** The sheets used to be shown in
+a crop of the Archicad window that kept the toolbox and lost the toolbar
+(*"you can see the left panel of archicad but not the top one ... so you can
+see whole archicad window? or none of archicad"*, 20 December). Every sheet
+shot now shows the whole window on the grey ground; the turning models and
+the close drawings show no Archicad at all.
+
+**The yield is a spreadsheet.** The yield shot, and the first answer in the
+Claude beat, is the workbook Loriini writes (`Preliminary Yield
+Analysis.xlsx`) for the sample, open in Numbers, the whole window (*"some
+sheet loking program like excell"*, *"we can produce whole sheet with
+numbers"*).
+
+**Any time of day.** The views from the sun step through 9 am, 10:15, 11:30,
+12 pm, 1:15, 1:30, 2:45 and 3 pm (*"show you are awailible to show what ever
+time 1:30 or 1:15"*).
+
+**Hours on white.** With no edge round the type, an hour does not read on a
+dark shadow, so on the shadow plans the drawing stands square at the right
+and the hour on the white paper beside it.
 
 The views from the sun are Archicad's white model with the living rooms'
 glazing yellow, as the analysis shows them (*"white building graphic overrite
@@ -326,7 +356,7 @@ real results behind it; the second scheme is a test mass.
 It plays as an animation, not a player: no controls or timeline, silent,
 looping (*"not actual video player ... going in loop like an animation"*); a
 reader who asks for less motion sees the poster. **Its link carries a
-version**, `promo.mp4?v=15`, and so does the poster's: the server lets a
+version**, `promo.mp4?v=16`, and so does the poster's: the server lets a
 browser keep an `.mp4` for a day (`deploy/site/default.conf`), so a new cut
 under the old address looks unchanged to anyone who saw the old one that day
 (the end card's credit was still seen a day after it had been taken off).

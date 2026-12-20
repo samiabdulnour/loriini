@@ -16,8 +16,8 @@
   <nav class="main">
     <a href="product.html">Product</a>
     <a href="learn.html">Learn</a>
-    <a href="download.html">Try</a>
-    <a href="price.html" aria-current="page">Buy</a>
+    <a href="account.html#try">Try</a>
+    <a href="account.html#buy">Buy</a>
     <a href="account.html">Sign in</a>
   </nav>
 </header>
@@ -25,20 +25,21 @@
 <main class="wrap wide page">
   <h1>Per seat, monthly or yearly.</h1>
   <p class="lead">Prices in Australian dollars, before tax. The number of seats is chosen at checkout and can be changed any time in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>, along with the card.</p>
-  <!-- Stripe's live payment links, made on 10 October 2026 (docs/website.md). -->
+  <!-- Buying starts from an account (D250): the account page holds Stripe's
+       payment links and fills in the account's email address. -->
   <div class="grid">
     <div class="price">
       <div class="amount">A$75 <small>a seat a month</small></div>
       <p class="fine">For a practice that needs Loriini for one DA. Cancel any time; the subscription runs to the end of the month paid.</p>
-      <a class="button" href="https://buy.stripe.com/5kQ4gz2Axh1L9EM6Okffy00">Subscribe monthly</a>
+      <a class="button" href="account.html#buy">Subscribe monthly</a>
     </div>
     <div class="price featured">
       <div class="amount">A$750 <small>a seat a year</small></div>
       <p class="fine">Two months free against the monthly price. Paid by card, with a tax invoice from the vendor.</p>
-      <a class="button" href="https://buy.stripe.com/bJe4gzcb77rb6sA8Wsffy01">Subscribe yearly</a>
+      <a class="button" href="account.html#buy">Subscribe yearly</a>
     </div>
   </div>
-  <p style="margin-top:1.5rem"><strong>Trying it first.</strong> A 14-day trial key needs no card: <a href="mailto:hi@loriini.app?subject=Loriini%20trial&body=Practice%20name%3A%0AHow%20many%20computers%3A%0A">ask for one</a> with the practice's name and the number of computers. The key arrives by email.</p>
+  <p style="margin-top:1.5rem"><strong>Trying it first.</strong> A 14-day trial needs no card: <a href="account.html#try">create an account</a> and start it from there. The key arrives by email.</p>
   <!-- Stripe's customer portal, by its own address (D235): the one place a
        subscriber cancels, and it answers whether or not this site does. -->
   <p><strong>Already subscribed?</strong> Change the card or the seats, or cancel, in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>: sign in with the email address the subscription was bought with.</p>

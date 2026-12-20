@@ -66,7 +66,9 @@ def test_every_page_sends_sign_in_to_the_account_page() -> None:
     for page in pages():
         for href, words in links(page):
             if words.casefold() == "sign in":
-                assert href == "account.html", f"{page}: Sign in goes to {href}"
+                # The account page's own forms turn to one another with "#signin".
+                ours = ("account.html", "#signin") if page == "account.html" else ("account.html",)
+                assert href in ours, f"{page}: Sign in goes to {href}"
 
 
 def test_the_account_page_links_the_portal_without_the_service() -> None:
