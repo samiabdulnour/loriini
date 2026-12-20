@@ -158,3 +158,10 @@
   .lit { animation: none; background: #fff3b0; }
   .card-link img { transition: none; }
 }
+
+/* Plain numbers, no boxes (Sami, 20 Dec: the yellow squares went). */
+.chapters .steps li { padding-left: 2rem; }
+.chapters .steps li::before { background: none; width: auto; height: auto; display: block; top: 0; font-size: inherit; line-height: inherit; color: var(--muted); font-weight: 600; }
+.tour-notes li::before, .film-steps li::before { background: none; border-radius: 0; width: auto; height: auto; display: block; top: .5rem; font-size: inherit; line-height: inherit; color: var(--muted); }
+.tour-notes li.on::before, .film-steps li.on::before { background: none; color: var(--ink); }
+.tour-notes li, .film-steps li { padding-left: 1.8rem; }
