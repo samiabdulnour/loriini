@@ -278,25 +278,49 @@ html:has(canvas.building) { overflow-x: clip; }
 .faq p { margin: 0 0 1.2rem; max-width: 44rem; color: var(--muted); }
 .closing .cta-row { margin-top: 0; }
 
-/* The account page (account.html, D249). */
-.account h2 { margin-top: 2.6rem; }
+/* The account page (account.html, D249): the site's own lines and type,
+   nothing new but a bar for the seats. */
+.wrap.wide.account { max-width: 84rem; margin-left: 0; }
 .account .fine { font-size: var(--s); color: var(--muted); max-width: 40rem; }
-.ask { max-width: 34rem; margin: 2rem 0 2.4rem; }
-.ask label { display: block; font-size: var(--s); font-weight: 600; margin-bottom: .4rem; }
+.account [hidden] { display: none; }
+.ask { max-width: 34rem; margin: 2.2rem 0 2.6rem; }
+.ask label { display: block; font-size: var(--s); font-weight: 600; margin-bottom: .45rem; }
 .ask .row { display: flex; gap: .6rem; flex-wrap: wrap; }
-.ask input { flex: 1 1 16rem; font: inherit; padding: .62rem .8rem; border: 1px solid var(--ink); background: var(--bg); color: var(--ink); }
-.ask .said { margin-top: .8rem; min-height: 1.5em; }
-.licence { border-top: 1px solid var(--line); padding-top: 1.4rem; margin-top: 2rem; }
-.licence h2 { margin-top: 0; }
-.licence .state { font-weight: 600; }
-.licence.payment_failed .state, .licence.lapsed .state, .licence.withdrawn .state { background: var(--notice); display: inline-block; padding: .15rem .4rem; }
-.computers { border-collapse: collapse; width: 100%; max-width: 52rem; font-size: var(--s); margin: .6rem 0 .6rem; }
-.computers th, .computers td { text-align: left; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--line); }
-.computers th { font-weight: 600; }
+.ask input { flex: 1 1 16rem; min-width: 0; font: inherit; padding: .62rem .8rem; border: 1px solid var(--ink); border-radius: 0; background: var(--bg); color: var(--ink); }
+.ask input:focus-visible, .account .button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ask .said { margin: .8rem 0 0; }
+.ask .said:empty { display: none; }
+.sent { max-width: 34rem; margin: 2.2rem 0 2.6rem; padding: 1.4rem 1.4rem .6rem; border: 1px solid var(--line); }
+.account button.button { font-family: inherit; cursor: pointer; border-radius: 0; }
+.account button.button:disabled { opacity: .5; cursor: default; }
+
+.licence { border: 1px solid var(--line); margin-top: 2.4rem; }
+.licence > header { display: flex; align-items: baseline; gap: .4rem 1rem; flex-wrap: wrap; padding: 1.2rem 1.4rem; }
+.licence > header h2 { margin: 0; }
+.licence .facts { margin-top: 0; border-left: 0; }
+.licence .facts > :last-child { border-right: 0; }
+.fact strong { display: block; margin: .25rem 0 .35rem; font-size: var(--m); }
+.fact .fine { margin: 0; }
+.licence.payment_failed .fact:first-child, .licence.lapsed .fact:first-child, .licence.withdrawn .fact:first-child { background: var(--notice); }
+.licence.payment_failed .fact:first-child .fine, .licence.lapsed .fact:first-child .fine, .licence.withdrawn .fact:first-child .fine { color: var(--ink); }
+.meter { height: 4px; background: var(--tint); margin-top: .7rem; max-width: 14rem; }
+.meter span { display: block; height: 100%; background: var(--ink); }
+.licence .part { padding: 1.4rem 1.4rem 1.2rem; border-bottom: 1px solid var(--line); }
+.licence .part:last-child { border-bottom: 0; }
+.licence .part h3 { margin-bottom: .8rem; }
+.licence .part .fine { margin: .8rem 0 0; }
+.computers { border-collapse: collapse; width: 100%; font-size: var(--s); }
+.computers th, .computers td { text-align: left; padding: .55rem 1rem .55rem 0; border-top: 1px solid var(--line); }
+.computers tr:first-child th { border-top: 0; padding-top: 0; color: var(--muted); font-weight: 400; }
+.computers td.do { text-align: right; padding-right: 0; width: 1%; white-space: nowrap; }
 .computers .button { padding: .35rem .7rem; }
-.licence .actions { margin-top: 1rem; }
-.licence pre.key { margin-top: .8rem; max-width: 52rem; white-space: pre-wrap; word-break: break-all; }
-.profile { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.4rem; margin: 0 0 1rem; }
-.profile dt { font-weight: 600; }
-.profile dd { margin: 0; }
-#billing .button { margin-top: .7rem; }
+.licence pre.key { margin: 0 0 .8rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--s); line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.account .extras { margin-top: 2.4rem; }
+.account .extras h2 { margin-bottom: .6rem; }
+.account .extras p:last-child { margin-bottom: 0; }
+.profile { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.2rem; margin: 0 0 1rem; }
+.profile dt { color: var(--muted); }
+.profile dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .computers th:nth-child(2), .computers td:nth-child(2) { display: none; }
+}

@@ -276,7 +276,8 @@ card, the key arriving by email, installed on a computer, and the licence under
 | `POST /v1/stripe` | Stripe | an event, signed with the webhook secret |
 | `POST /v1/account/link` | the account page | `{email}`: mail it a sign-in link if it has a licence; the same answer either way |
 | `POST /v1/account/session` | the account page | `{token}` from the link: sets the session cookie |
-| `GET /v1/account` | a signed-in customer | their licences: state, seats, computers, key; the portal |
+| `GET /v1/account` | a signed-in customer | their licences: state, seats, computers; the portal |
+| `POST /v1/account/key` | a signed-in customer | `{number}`: that licence's key, to show or copy |
 | `POST /v1/account/free` | a signed-in customer | `{number, machine}`: free that computer's seat |
 | `POST /v1/account/send` | a signed-in customer | `{number}`: the key's email, again |
 | `POST /v1/account/signout` | a signed-in customer | `{everywhere}`: end this session, or every one |

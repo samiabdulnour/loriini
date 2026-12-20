@@ -4,7 +4,7 @@
    /v1/account (src/sun_study/licence_service/account.py). The service sets
    its own session cookie, HttpOnly, so this script never sees it: it only
    asks, and shows what comes back. Everything shown is put in as text,
-   never as HTML. */
+   never as HTML, and a key is fetched only when it is shown or copied. */
 
 (function () {
   "use strict";
@@ -12,9 +12,16 @@
   var SERVICE = "https://licence.loriini.app/v1/account";
   var $ = function (id) { return document.getElementById(id); };
   var sections = ["signed-out", "signing-in", "signed-in", "trouble"];
+  var STATES = {
+    active: "Active", trial: "Trial", ending: "Cancelled",
+    payment_failed: "Payment needed", lapsed: "Lapsed", withdrawn: "Withdrawn"
+  };
 
   function show(which) {
     sections.forEach(function (id) { $(id).hidden = id !== which; });
+    $("nav-sign-out").hidden = which !== "signed-in";
+    $("nav-sign-in").hidden = which === "signed-in";
+    document.title = which === "signed-in" ? "Loriini — your account" : "Loriini — sign in";
   }
 
   function ask(method, path, body) {
@@ -36,7 +43,7 @@
   }
 
   function offline() {
-    trouble("The licence service did not answer just now. Try again in a minute.");
+    trouble("We could not reach your account just now. Please try again in a minute.");
   }
 
   function el(tag, cls, text) {
@@ -52,74 +59,125 @@
     return d.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
   }
 
-  function button(text, ghost) {
-    var b = el("button", "button" + (ghost ? " ghost" : ""), text);
+  function button(text) {
+    var b = el("button", "button ghost", text);
     b.type = "button";
     return b;
   }
 
-  function licenceBlock(licence) {
-    var box = el("article", "licence " + licence.state);
-    var title = "Licence " + licence.number + (licence.holder ? " · " + licence.holder : "");
-    box.appendChild(el("h2", "", title));
-    box.appendChild(el("p", "state", licence.said));
+  function fact(label, value, note) {
+    var cell = el("div", "fact");
+    cell.appendChild(el("div", "tag", label));
+    cell.appendChild(el("strong", "", value));
+    if (note) cell.appendChild(el("p", "fine", note));
+    return cell;
+  }
 
-    var seats = licence.in_use + " of " + licence.seats + (licence.seats === 1 ? " seat" : " seats") + " in use";
-    box.appendChild(el("p", "seats", seats + (licence.online ? "" : " (an offline key: seats are not counted)")));
-
-    if (licence.computers.length) {
-      var table = el("table", "computers");
-      var head = el("tr");
-      ["Computer", "Version", "Last checked in", ""].forEach(function (h) { head.appendChild(el("th", "", h)); });
-      table.appendChild(head);
-      licence.computers.forEach(function (c) {
-        var row = el("tr");
-        row.appendChild(el("td", "", c.name));
-        row.appendChild(el("td", "", c.build));
-        row.appendChild(el("td", "", day(c.last_seen)));
-        var cell = el("td");
-        var free = button("Free this seat", true);
-        free.addEventListener("click", function () {
-          if (!window.confirm("Free the seat of " + c.name + "? It takes a seat again the next time Loriini runs there.")) return;
-          free.disabled = true;
-          ask("POST", "/free", { number: licence.number, machine: c.machine }).then(function (a) {
-            if (a.status === 401) return start();
-            load();
-          }, offline);
-        });
-        cell.appendChild(free);
-        row.appendChild(cell);
-        table.appendChild(row);
-      });
-      box.appendChild(table);
-      box.appendChild(el("p", "fine", "A computer frees its seat by itself a fortnight after it stops using Loriini."));
+  function computers(licence) {
+    var wrap = el("div", "part");
+    wrap.appendChild(el("h3", "", "Computers"));
+    if (!licence.computers.length) {
+      wrap.appendChild(el("p", "fine", "No computer is using this licence yet. Paste the key into Loriini on each computer and it appears here."));
+      return wrap;
     }
+    var table = el("table", "computers");
+    var head = el("tr");
+    ["Computer", "Version", "Last used", ""].forEach(function (h) { head.appendChild(el("th", "", h)); });
+    table.appendChild(head);
+    licence.computers.forEach(function (c) {
+      var row = el("tr");
+      row.appendChild(el("td", "", c.name));
+      row.appendChild(el("td", "", c.build));
+      row.appendChild(el("td", "", day(c.last_seen)));
+      var cell = el("td", "do");
+      var free = button("Free seat");
+      free.addEventListener("click", function () {
+        if (!window.confirm("Free the seat used by " + c.name + "?\n\nThe computer takes a seat again the next time Loriini runs on it.")) return;
+        free.disabled = true;
+        ask("POST", "/free", { number: licence.number, machine: c.machine }).then(function () { load(); }, offline);
+      });
+      cell.appendChild(free);
+      row.appendChild(cell);
+      table.appendChild(row);
+    });
+    wrap.appendChild(table);
+    wrap.appendChild(el("p", "fine", "A seat frees itself a fortnight after its computer last used Loriini."));
+    return wrap;
+  }
 
-    var keyRow = el("div", "actions");
-    var showKey = button("Show the key", true);
-    var copy = button("Copy the key", true);
-    var send = button("Email it to me again", true);
-    var keyText = el("pre", "key", licence.key);
-    keyText.hidden = true;
-    showKey.addEventListener("click", function () {
-      keyText.hidden = !keyText.hidden;
-      showKey.textContent = keyText.hidden ? "Show the key" : "Hide the key";
+  function keyPart(licence) {
+    var wrap = el("div", "part");
+    wrap.appendChild(el("h3", "", "Licence key"));
+    var hidden = "•••••-•••••-•••••-•••••-•••••";
+    var text = el("pre", "key", hidden);
+    var actions = el("div", "actions");
+    var reveal = button("Show");
+    var copy = button("Copy");
+    var send = button("Email it to me");
+    var key = null;
+
+    function fetchKey() {
+      if (key) return Promise.resolve(key);
+      return ask("POST", "/key", { number: licence.number }).then(function (a) {
+        if (a.status !== 200) throw new Error(a.said.error || "");
+        key = a.said.key;
+        return key;
+      });
+    }
+    reveal.addEventListener("click", function () {
+      if (reveal.textContent === "Hide") {
+        text.textContent = hidden;
+        reveal.textContent = "Show";
+        return;
+      }
+      fetchKey().then(function (k) { text.textContent = k; reveal.textContent = "Hide"; }, start);
     });
     copy.addEventListener("click", function () {
-      navigator.clipboard.writeText(licence.key).then(function () {
+      fetchKey().then(function (k) { return navigator.clipboard.writeText(k); }).then(function () {
         copy.textContent = "Copied";
-        setTimeout(function () { copy.textContent = "Copy the key"; }, 2000);
-      });
+        setTimeout(function () { copy.textContent = "Copy"; }, 2000);
+      }, function () { copy.textContent = "Show it and copy by hand"; });
     });
     send.addEventListener("click", function () {
       send.disabled = true;
       ask("POST", "/send", { number: licence.number }).then(function (a) {
-        send.textContent = a.said.sent ? "Sent" : "Could not send it: write to hi@loriini.app";
+        send.textContent = a.said.sent ? "Sent" : "Not sent";
+        if (!a.said.sent) note.textContent = a.said.error || "We could not send it. Write to hi@loriini.app and we will.";
       }, offline);
     });
-    [showKey, copy, send].forEach(function (b) { keyRow.appendChild(b); });
-    box.appendChild(keyRow);
-    box.appendChild(keyText);
+    [reveal, copy, send].forEach(function (b) { actions.appendChild(b); });
+    var note = el("p", "fine", "Paste it once into Loriini on each computer. Keep it within the practice.");
+    wrap.appendChild(text);
+    wrap.appendChild(actions);
+    wrap.appendChild(note);
+    return wrap;
+  }
+
+  function licenceBlock(licence) {
+    var box = el("article", "licence " + licence.state);
+    var head = el("header");
+    head.appendChild(el("h2", "", "Licence " + licence.number));
+    if (licence.holder) head.appendChild(el("span", "tag", licence.holder));
+    box.appendChild(head);
+
+    var facts = el("div", "grid facts");
+    facts.appendChild(fact("Status", STATES[licence.state] || licence.state, licence.said));
+    var seats = fact("Seats", licence.online ? licence.in_use + " of " + licence.seats + " in use" : String(licence.seats),
+      licence.online ? "" : "An offline key. Seats are not counted.");
+    if (licence.online) {
+      var meter = el("div", "meter");
+      var fill = el("span");
+      fill.style.width = Math.min(100, Math.round(100 * licence.in_use / Math.max(1, licence.seats))) + "%";
+      meter.appendChild(fill);
+      seats.appendChild(meter);
+    }
+    facts.appendChild(seats);
+    var plan = licence.trial ? "Trial" : licence.subscription ? "Subscription" : "Paid by invoice";
+    facts.appendChild(fact("Plan", plan, licence.issued ? "Since " + day(licence.issued) + "." : ""));
+    box.appendChild(facts);
+
+    if (licence.online) box.appendChild(computers(licence));
+    box.appendChild(keyPart(licence));
     return box;
   }
 
@@ -128,7 +186,7 @@
     $("profile-email").textContent = account.email;
     var holders = [];
     account.licences.forEach(function (l) { if (l.holder && holders.indexOf(l.holder) < 0) holders.push(l.holder); });
-    $("profile-holder").textContent = holders.join(", ") || "—";
+    $("profile-holder").textContent = holders.join(", ") || "Not given";
 
     var list = $("licences");
     list.textContent = "";
@@ -137,20 +195,15 @@
     }
     account.licences.forEach(function (l) { list.appendChild(licenceBlock(l)); });
 
-    var billing = $("billing");
-    billing.textContent = "";
+    var go = $("billing-go");
     if (account.portal) {
-      billing.appendChild(document.createTextNode("Change the card or the number of seats, download invoices and receipts, or cancel, in Stripe's customer portal. Sign in there with this same email address. "));
-      var go = el("a", "button", "Open the customer portal");
+      $("billing-said").textContent = "Change your card or the number of seats, download invoices, or cancel. Billing is handled by Stripe: sign in there with the same email address.";
+      go.textContent = "Open billing";
       go.href = account.portal;
-      billing.appendChild(el("br"));
-      billing.appendChild(go);
     } else {
-      billing.appendChild(document.createTextNode("This licence is not billed through Stripe. For an invoice, a change of seats or anything else, write to "));
-      var mail = el("a", "", "hi@loriini.app");
-      mail.href = "mailto:hi@loriini.app?subject=Loriini%20invoice";
-      billing.appendChild(mail);
-      billing.appendChild(document.createTextNode("."));
+      $("billing-said").textContent = "This licence is not billed by card. For an invoice or a change of seats, write to us.";
+      go.textContent = "Email hi@loriini.app";
+      go.href = "mailto:hi@loriini.app?subject=Loriini%20billing";
     }
     show("signed-in");
   }
@@ -159,7 +212,7 @@
     return ask("GET", "").then(function (a) {
       if (a.status === 200) return render(a.said);
       if (a.status === 401) return show("signed-out");
-      trouble(a.said.error || "Something went wrong. Try again in a minute.");
+      trouble(a.said.error || "Something went wrong. Please try again in a minute.");
     }, offline);
   }
 
@@ -179,20 +232,39 @@
   $("ask").addEventListener("submit", function (event) {
     event.preventDefault();
     var submit = event.target.querySelector("button");
+    var email = $("email").value.trim();
     submit.disabled = true;
-    ask("POST", "/link", { email: $("email").value }).then(function (a) {
+    $("ask-said").textContent = "";
+    ask("POST", "/link", { email: email }).then(function (a) {
       submit.disabled = false;
-      $("ask-said").textContent = a.said.said || a.said.error || "";
+      if (a.status !== 200) {
+        $("ask-said").textContent = a.said.error || "Something went wrong. Please try again.";
+        return;
+      }
+      $("sent-to").textContent = email;
+      $("ask").hidden = true;
+      $("sent").hidden = false;
     }, function () { submit.disabled = false; offline(); });
+  });
+
+  $("again").addEventListener("click", function (event) {
+    event.preventDefault();
+    $("sent").hidden = true;
+    $("ask").hidden = false;
+    $("email").focus();
   });
 
   function signOut(everywhere) {
     return function (event) {
       event.preventDefault();
-      ask("POST", "/signout", { everywhere: everywhere }).then(function () { show("signed-out"); }, offline);
+      ask("POST", "/signout", { everywhere: everywhere }).then(function () {
+        $("sent").hidden = true;
+        $("ask").hidden = false;
+        show("signed-out");
+      }, offline);
     };
   }
-  $("sign-out").addEventListener("click", signOut(false));
+  $("nav-sign-out").addEventListener("click", signOut(false));
   $("sign-out-everywhere").addEventListener("click", signOut(true));
 
   // A second link opened in the same tab changes only the address's fragment.

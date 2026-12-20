@@ -41,7 +41,9 @@ class Customer:
             settings,
             clock=lambda: self.now[0],
             send=lambda message, **_how: self.sent.append(message),
+            defer=lambda work: work(),
         )
+        self.address = "203.0.113.7"
         self.cookie = ""
         self.headers: dict[str, str] = {}
 
@@ -55,6 +57,7 @@ class Customer:
             "CONTENT_LENGTH": str(len(data)),
             "wsgi.input": io.BytesIO(data),
         }
+        environ["HTTP_FLY_CLIENT_IP"] = self.address
         if origin is not None:
             environ["HTTP_ORIGIN"] = origin
         if self.cookie:
@@ -77,7 +80,9 @@ class Customer:
         return self.service.issue(licence_issue.Order(**order))
 
     def link(self) -> str:
-        found = re.search(r"#signin=([A-Za-z0-9_-]+)", self.sent[-1].get_content())
+        plain = self.sent[-1].get_body(("plain",))
+        assert plain is not None
+        found = re.search(r"#signin=([A-Za-z0-9_-]+)", plain.get_content())
         assert found is not None
         return found[1]
 
@@ -100,7 +105,10 @@ def test_a_link_is_mailed_to_the_licences_address_and_signs_in_once(customer: Cu
     assert status == 200 and answer["sent"]
     [mail] = customer.sent
     assert mail["To"] == "office@practice.example"
-    assert f"{SITE}/account#signin=" in mail.get_content()
+    for kind in ("plain", "html"):
+        body = mail.get_body((kind,))
+        assert body is not None
+        assert f"{SITE}/account#signin=" in body.get_content()
     token = customer.link()
     assert customer("POST", "/v1/account/session", {"token": token})[0] == 200
     cookie = customer.headers["Set-Cookie"]
@@ -137,6 +145,35 @@ def test_an_address_is_sent_only_a_few_links_at_a_time(customer: Customer) -> No
     assert len(customer.sent) == account.LINKS_PER_EMAIL + 1
 
 
+def test_one_connection_may_ask_for_only_so_many_links_an_hour(customer: Customer) -> None:
+    customer.issue()
+    for n in range(account.LINKS_PER_CONNECTION):
+        assert customer("POST", "/v1/account/link", {"email": f"a{n}@else.example"})[0] == 200
+    status, answer = customer("POST", "/v1/account/link", {"email": "office@practice.example"})
+    assert status == 429 and "Too many" in answer["error"]
+    assert customer.sent == []
+    # Another office is not held up by it, and an hour later nor is this one.
+    customer.address = "198.51.100.9"
+    assert customer("POST", "/v1/account/link", {"email": "office@practice.example"})[0] == 200
+    customer.address = "203.0.113.7"
+    customer.now[0] += dt.timedelta(hours=1, seconds=1)
+    assert customer("POST", "/v1/account/link", {"email": "office@practice.example"})[0] == 200
+    assert len(customer.sent) == 2
+
+
+def test_the_link_is_mailed_after_the_answer(tmp_path: Path) -> None:
+    """So that how long the answer takes does not say whether the address
+    has a licence."""
+    customer = Customer(tmp_path)
+    waiting: list[Any] = []
+    customer.service._defer = waiting.append
+    customer.issue()
+    assert customer("POST", "/v1/account/link", {"email": "office@practice.example"})[0] == 200
+    assert customer.sent == [] and len(waiting) == 1
+    waiting[0]()
+    assert len(customer.sent) == 1
+
+
 def test_only_the_sites_own_page_may_post(customer: Customer) -> None:
     customer.issue()
     for origin in (None, "https://evil.example", "https://licence.loriini.app"):
@@ -168,7 +205,10 @@ def test_signed_in_a_customer_sees_their_licences_and_no_one_elses(customer: Cus
     assert licence["computers"][0]["name"] == "amy on PC-1"
     assert licence["state"] == "active"
     assert "30 June 2027" in licence["said"]
-    assert licence["key"] == mine.key
+    # The key is not in what the page loads: it is asked for when shown.
+    assert "key" not in licence
+    assert mine.key not in json.dumps(answer)
+    assert customer("POST", "/v1/account/key", {"number": mine.number}) == (200, {"key": mine.key})
 
 
 def test_a_customer_frees_a_seat_and_has_the_key_sent_again(customer: Customer) -> None:
@@ -195,6 +235,11 @@ def test_a_customer_frees_a_seat_and_has_the_key_sent_again(customer: Customer) 
     assert customer("POST", "/v1/account/send", {"number": mine.number}) == (200, {"sent": True})
     assert customer.sent[before]["To"] == "office@practice.example"
     assert customer("POST", "/v1/account/send", {"number": other.number})[0] == 404
+    assert customer("POST", "/v1/account/key", {"number": other.number})[0] == 404
+    # And only so many times an hour.
+    for _ in range(account.KEY_EMAILS_PER_HOUR - 1):
+        assert customer("POST", "/v1/account/send", {"number": mine.number})[0] == 200
+    assert customer("POST", "/v1/account/send", {"number": mine.number})[0] == 429
 
 
 def test_signing_out_ends_the_session_and_everywhere_ends_them_all(customer: Customer) -> None:
@@ -235,8 +280,8 @@ def test_only_hashes_are_kept(customer: Customer) -> None:
 @pytest.mark.parametrize(
     ("change", "state", "said"),
     [
-        ({}, "active", "renews"),
-        ({"grace_days": 0}, "ending", "Cancelled"),
+        ({}, "active", "Renews"),
+        ({"grace_days": 0}, "ending", "then ends"),
         ({"payment_failed": TODAY}, "payment_failed", "trying the card again"),
         ({"paid_to": TODAY - dt.timedelta(days=3)}, "payment_failed", "Payment is due"),
         ({"paid_to": TODAY - dt.timedelta(days=30)}, "lapsed", "Lapsed"),

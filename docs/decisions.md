@@ -9673,7 +9673,26 @@ page takes it out of the address bar at once.
   and the service are the same site on different origins, so the service
   answers CORS for `LORIINI_SITE` (`https://loriini.app`) alone, and refuses
   every `POST` whose `Origin` is not it.
+- The link is mailed after the request is answered, so the time an answer
+  takes does not say whether the address has a licence. One connection may
+  ask for 10 links an hour, and a licence's key may be emailed 3 times an
+  hour.
+- The key is not in what the page loads. It is fetched when the customer
+  presses *Show* or *Copy*, so it is in the page only while somebody looks.
+- nginx serves the account page with a Content-Security-Policy (scripts and
+  styles from the site alone, none inline; requests to the licence service
+  alone), never in a frame, never cached, and with no referrer.
 - It uses the mail server the keys already go out through; no new secret.
+  The mail is plain text with an HTML alternative: one button, no images.
+
+**The page.** Reviewed on the day at the owner's ask (*"review it
+graphically, context and also security. I need it to look professional"*,
+and of the tabs, *"maybe about us is not necessary there"*). Its bar is its
+own: the wordmark, Learn, Download, and Sign in or Sign out. Each licence is
+one ruled box: status, seats with a bar, and plan side by side, then the
+computers, then the key. Billing, download and profile sit in a row of three
+under it. A status that needs the customer (payment, lapsed, withdrawn) is
+on the notice colour.
 
 **What a signed-in customer sees.** Each licence on the address: its number
 and practice, where it stands in a sentence (paid to, renews, cancelled and

@@ -18,7 +18,9 @@ The requests, all under ``/v1/account``, from the site's own page:
   the same whether or not the address has a licence, so the page tells
   nobody whose address is whose.
 - ``POST /v1/account/session`` -- ``{token}``: the link's token, for a session.
-- ``GET /v1/account`` -- the licences of whoever is signed in.
+- ``GET /v1/account`` -- the licences of whoever is signed in, without keys.
+- ``POST /v1/account/key`` -- ``{number}``: that licence's key, when asked to
+  show or copy it, so a key is in the page only while somebody looks at it.
 - ``POST /v1/account/free`` -- ``{number, machine}``: free that computer's seat.
 - ``POST /v1/account/send`` -- ``{number}``: email that licence's key again.
 - ``POST /v1/account/signout`` -- ``{everywhere}``: end this session, or all.
@@ -30,15 +32,21 @@ and every ``POST`` must come with the site's ``Origin``, which a browser sets
 and a page cannot.
 
 Only hashes of links and sessions are kept (``Store.add_link``,
-``Store.add_session``).
+``Store.add_session``). The link is mailed after the request is answered, so
+an answer takes as long for an address with a licence as for one without.
+Links are limited by address in the database, and by the asking connection
+and key emails by licence in memory (``_Limit``): those two start again with
+the service, which is no loss.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import html
 import secrets
 import smtplib
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -53,6 +61,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     "COOKIE",
+    "KEY_EMAILS_PER_HOUR",
+    "LINKS_PER_CONNECTION",
     "LINKS_PER_EMAIL",
     "LINKS_PER_HOUR",
     "LINK_MINUTES",
@@ -73,6 +83,10 @@ SESSION_DAYS = 30
 LINKS_PER_EMAIL = 3
 LINK_WINDOW = dt.timedelta(minutes=15)
 LINKS_PER_HOUR = 60
+#: Links one connection (an office's address on the internet) may ask for in
+#: an hour, whoever they are for, and key emails one licence may ask for.
+LINKS_PER_CONNECTION = 10
+KEY_EMAILS_PER_HOUR = 3
 
 #: What the page is told after asking for a link, whatever happened.
 LINK_SENT = (
@@ -95,6 +109,33 @@ class Answer:
     status: int
     body: dict[str, Any]
     headers: tuple[tuple[str, str], ...] = ()
+
+
+class _Limit:
+    """So many of something an hour, counted in memory."""
+
+    def __init__(self, most: int) -> None:
+        self.most = most
+        self._seen: dict[str, list[dt.datetime]] = {}
+        self._lock = threading.Lock()
+
+    def allows(self, who: str, now: dt.datetime) -> bool:
+        """Whether ``who`` may do one more; counted if so."""
+        since = now - dt.timedelta(hours=1)
+        with self._lock:
+            for name in [name for name, times in self._seen.items() if times[-1] < since]:
+                del self._seen[name]
+            times = [when for when in self._seen.get(who, []) if when >= since]
+            if len(times) >= self.most:
+                return False
+            self._seen[who] = [*times, now]
+            return True
+
+
+def _connection(environ: Mapping[str, Any]) -> str:
+    """Who is asking, as the host's proxy saw them: ``Fly-Client-IP`` is set
+    by Fly's edge and cannot be sent by a client."""
+    return str(environ.get("HTTP_FLY_CLIENT_IP") or environ.get("REMOTE_ADDR") or "")
 
 
 def _digest(token: str) -> str:
@@ -125,6 +166,8 @@ class Accounts:
 
     def __init__(self, service: Service) -> None:
         self.service = service
+        self._links = _Limit(LINKS_PER_CONNECTION)
+        self._key_emails = _Limit(KEY_EMAILS_PER_HOUR)
 
     @property
     def store(self) -> Store:
@@ -159,12 +202,18 @@ class Accounts:
             raise AccountRefusedError(403, f"Sign in on {self.site}/account.")
         rest = path.removeprefix("/v1/account").strip("/")
         if rest == "link" and method == "POST":
+            if not self._links.allows(_connection(environ), self._now()):
+                raise AccountRefusedError(
+                    429, "Too many sign-in links have been asked for from here. Try in an hour."
+                )
             return Answer(200, self.send_link(str(body.get("email", ""))))
         if rest == "session" and method == "POST":
             return self.start_session(str(body.get("token", "")))
         email = self.signed_in(environ)
         if rest == "" and method == "GET":
             return Answer(200, self.overview(email))
+        if rest == "key" and method == "POST":
+            return Answer(200, {"key": self._own(email, body).key})
         if rest == "free" and method == "POST":
             return Answer(200, self.free(email, body))
         if rest == "send" and method == "POST":
@@ -195,7 +244,12 @@ class Accounts:
             return {"sent": True, "said": LINK_SENT}
         token = secrets.token_urlsafe(32)
         self.store.add_link(_digest(token), address, now, now + dt.timedelta(minutes=LINK_MINUTES))
-        self._mail(address, self._link_message(address, f"{self.site}/account#signin={token}"))
+        message = self._link_message(address, f"{self.site}/account#signin={token}")
+
+        def mail() -> None:
+            self._mail(address, message)
+
+        self.service._defer(mail)
         return {"sent": True, "said": LINK_SENT}
 
     def _link_message(self, email: str, link: str) -> EmailMessage:
@@ -206,14 +260,36 @@ class Accounts:
         message["Message-ID"] = make_msgid(domain="loriini.app")
         message.set_content(
             "Hello,\n\n"
-            "Here is the link to sign in to your Loriini account:\n\n"
+            "Use this link to sign in to your Loriini account:\n\n"
             f"    {link}\n\n"
-            f"It works once, for the next {LINK_MINUTES} minutes, in the browser it is\n"
-            "opened in.\n\n"
-            "If you did not ask for it, there is nothing to do: nobody can sign in\n"
-            "without this link, and it stops working by itself.\n\n"
+            f"It works once, for the next {LINK_MINUTES} minutes.\n\n"
+            "If you did not ask for it, you can ignore this email. Nobody can sign in\n"
+            "without the link, and it stops working by itself.\n\n"
             "Loriini\n"
             f"{self.site}\n"
+        )
+        # The same, for a mail program that shows HTML: one button, no images,
+        # nothing fetched from anywhere.
+        safe = html.escape(link, quote=True)
+        message.add_alternative(
+            '<!doctype html><html lang="en"><body style="margin:0;padding:32px 16px;'
+            "background:#ffffff;color:#1f1f1d;font-family:Inter,-apple-system,'Segoe UI',"
+            'Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5">'
+            '<div style="max-width:30em;margin:0 auto">'
+            '<p style="font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 24px">'
+            "Loriini</p>"
+            '<p style="margin:0 0 20px">Use this button to sign in to your Loriini account.</p>'
+            f'<p style="margin:0 0 20px"><a href="{safe}" style="display:inline-block;'
+            "padding:12px 20px;background:#1f1f1d;color:#ffffff;text-decoration:none;"
+            'font-size:14px;font-weight:600">Sign in to Loriini</a></p>'
+            f'<p style="margin:0 0 20px;font-size:14px;color:#6a6d67">It works once, for the '
+            f"next {LINK_MINUTES} minutes. If you did not ask for it, you can ignore this "
+            "email. Nobody can sign in without the link, and it stops working by itself.</p>"
+            '<p style="margin:0;font-size:14px;color:#6a6d67;border-top:1px solid #bfc4bb;'
+            f'padding-top:16px">Loriini · <a href="{html.escape(self.site, quote=True)}" '
+            'style="color:#6a6d67">loriini.app</a></p>'
+            "</div></body></html>",
+            subtype="html",
         )
         return message
 
@@ -306,7 +382,6 @@ class Accounts:
             "trial": licence.trial,
             "online": licence.online,
             "issued": licence.issued.isoformat() if licence.issued else None,
-            "key": licence.key,
         }
 
     @staticmethod
@@ -329,9 +404,9 @@ class Accounts:
             )
         if licence.paid_to >= today:
             if licence.subscription and licence.grace_days == 0:
-                return "ending", f"Cancelled: runs until {_day(licence.paid_to)}."
+                return "ending", f"Runs until {_day(licence.paid_to)}, then ends."
             if licence.subscription:
-                return "active", f"Paid to {_day(licence.paid_to)}, and renews."
+                return "active", f"Paid to {_day(licence.paid_to)}. Renews automatically."
             return "active", f"Paid to {_day(licence.paid_to)}."
         if good_to >= today:
             return "payment_failed", f"Payment is due. Loriini keeps working until {_day(good_to)}."
@@ -360,4 +435,8 @@ class Accounts:
 
     def send_key(self, email: str, body: Mapping[str, Any]) -> dict[str, Any]:
         licence = self._own(email, body)
+        if not self._key_emails.allows(licence.number, self._now()):
+            raise AccountRefusedError(
+                429, "The key has been emailed several times this hour. Check the inbox."
+            )
         return {"sent": self.service.send_key(licence)}

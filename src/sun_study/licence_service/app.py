@@ -38,6 +38,7 @@ import smtplib
 import socketserver
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from collections.abc import Callable, Iterable, Mapping
@@ -135,6 +136,10 @@ class Settings:
         )
 
 
+def _in_the_background(work: Callable[[], None]) -> None:
+    threading.Thread(target=work, daemon=True).start()
+
+
 def _utc_now() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
@@ -149,12 +154,16 @@ class Service:
         *,
         clock: Callable[[], dt.datetime] = _utc_now,
         send: Callable[..., None] = licence_issue.send,
+        defer: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
         self.settings = settings
         self.store = store if store is not None else Store(settings.database)
         self.public = signing.public_key(settings.seed)
         self._clock = clock
         self._send = send
+        # A sign-in link is mailed after its request is answered, so that the
+        # time an answer takes says nothing of whether the address is known.
+        self._defer = defer if defer is not None else _in_the_background
         self.accounts = Accounts(self)
 
     def today(self) -> dt.date:
@@ -209,7 +218,11 @@ class Service:
                 method, path, environ, _body(environ) if method == "POST" else {}
             )
             status, headers, body = _json(said.status, said.body)
-            return status, headers + list(said.headers), body
+            return (
+                status,
+                [*headers, ("X-Content-Type-Options", "nosniff"), *said.headers],
+                body,
+            )
         if path.startswith("/v1/admin/"):
             self._authorise(environ)
             return self._admin(method, path.removeprefix("/v1/admin/").split("/"), environ)

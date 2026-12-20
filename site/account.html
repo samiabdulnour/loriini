@@ -12,67 +12,88 @@
 </head>
 <body>
 
+<!-- The account page's own bar: a signed-in customer needs help, the
+     download and the way out, not the tabs that sell (D249). -->
 <header class="top wrap wide">
   <a class="home mark" href="/"><img src="wordmark.png" alt="Loriini" width="2072" height="604"></a>
   <nav class="main">
-    <a href="makes.html">Product</a>
     <a href="learn.html">Learn</a>
-    <a href="about.html">About us</a>
-    <a href="download.html">Try</a>
-    <a href="price.html">Buy</a>
-    <a href="account.html" aria-current="page">Sign in</a>
+    <a href="download.html">Download</a>
+    <a href="account.html" id="nav-sign-in" aria-current="page">Sign in</a>
+    <a href="account.html" id="nav-sign-out" hidden>Sign out</a>
   </nav>
 </header>
 
 <main class="wrap wide page account" id="account">
-  <h1>Your account.</h1>
 
-  <!-- Signed out: an emailed link, no password (D249). The page talks to the
+  <!-- Signed out: an emailed link, no password. The page talks to the
        licence service, which holds the licences; see account.js. -->
   <section id="signed-out" hidden>
-    <p class="lead">Sign in with the email address your licence key was sent to. We email you a link that signs you in; there is no password.</p>
+    <h1>Sign in.</h1>
+    <p class="lead">Enter the email address your licence key was sent to and we will email you a sign-in link. There is no password to remember.</p>
     <form id="ask" class="ask">
       <label for="email">Email address</label>
       <div class="row">
-        <input id="email" name="email" type="email" autocomplete="email" required placeholder="office@practice.com.au">
+        <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@practice.com.au">
         <button class="button" type="submit">Email me a link</button>
       </div>
-      <p class="said" id="ask-said" role="status"></p>
+      <p class="said" id="ask-said" role="alert"></p>
     </form>
+    <div id="sent" class="sent" hidden role="status">
+      <h2>Check your inbox.</h2>
+      <p>If <strong id="sent-to"></strong> has a Loriini licence, a sign-in link is on its way. It works once, for 20 minutes.</p>
+      <p class="fine">Nothing after a few minutes? Look in the junk folder, or <a href="account.html" id="again">try another address</a>.</p>
+    </div>
     <!-- Cancelling never waits on this page or the licence service (D235):
          Stripe's portal, by its own address. -->
-    <p class="fine">Only want to change the card or the seats, see an invoice, or cancel? Go straight to Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+    <p class="fine">To change your card, see an invoice or cancel, you can also go straight to Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+    <p class="fine">No licence yet? <a href="download.html">Try Loriini free for 14 days</a>.</p>
   </section>
 
   <section id="signing-in" hidden>
-    <p class="lead" id="signing-said">Signing you in…</p>
+    <h1>Signing you in.</h1>
   </section>
 
   <section id="signed-in" hidden>
-    <p class="lead">Signed in as <strong id="who"></strong>. <a href="#" id="sign-out">Sign out</a></p>
+    <h1>Your account.</h1>
+    <p class="lead">Signed in as <span id="who"></span>.</p>
+
     <div id="licences"></div>
 
-    <h2>Billing and invoices</h2>
-    <p id="billing"></p>
-
-    <h2>Downloads</h2>
-    <p>The current Loriini for Windows and macOS, and how to install it, is on the <a href="download.html">download page</a>. The same key works on every computer of the practice.</p>
-
-    <h2>Profile</h2>
-    <dl class="profile">
-      <dt>Email</dt><dd id="profile-email"></dd>
-      <dt>Practice</dt><dd id="profile-holder"></dd>
-    </dl>
-    <p class="fine">The key carries the practice's name and its email address, so changing either means a new key: write to <a href="mailto:hi@loriini.app?subject=Loriini%20account%20details">hi@loriini.app</a> and one is sent.</p>
-    <p><a href="#" id="sign-out-everywhere">Sign out on every browser</a></p>
+    <div class="grid extras">
+      <div>
+        <h2>Billing</h2>
+        <p id="billing-said"></p>
+        <p><a class="button ghost" id="billing-go" href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">Open billing</a></p>
+      </div>
+      <div>
+        <h2>Download</h2>
+        <p>The current Loriini for Windows and macOS. One key works on every computer in the practice.</p>
+        <p><a class="button ghost" href="download.html">Go to the download</a></p>
+      </div>
+      <div>
+        <h2>Profile</h2>
+        <dl class="profile">
+          <dt>Email</dt><dd id="profile-email"></dd>
+          <dt>Practice</dt><dd id="profile-holder"></dd>
+        </dl>
+        <p class="fine">To change either, write to <a href="mailto:hi@loriini.app?subject=Loriini%20account%20details">hi@loriini.app</a> and we will send a new key.</p>
+        <p class="fine"><a href="account.html" id="sign-out-everywhere">Sign out on every device</a></p>
+      </div>
+    </div>
   </section>
 
   <section id="trouble" hidden>
+    <h1>Your account.</h1>
     <p class="lead" id="trouble-said"></p>
-    <p class="fine">Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a> works meanwhile, for the card, the seats, invoices and cancelling.</p>
+    <p><a class="button" href="account.html">Try again</a></p>
+    <p class="fine">Billing still works meanwhile, in Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
   </section>
 
-  <noscript><p class="lead">Signing in needs JavaScript. Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a> works without it.</p></noscript>
+  <noscript>
+    <h1>Sign in.</h1>
+    <p class="lead">Signing in needs JavaScript. Billing works without it, in Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+  </noscript>
 </main>
 
 <script src="account.js"></script>
