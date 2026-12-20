@@ -21,6 +21,8 @@ birds, inline, talking to nothing.
 |---|---|
 | `site/index.html` | The front, as the mock-up of 31 October 2026 (D166): the wordmark, large, at the top left, with three tabs beside its top -- How it works, Plans, Sign in -- and the picture the width of the page under it, on white; every page runs the same width, its margins a share of the window. Since D245 the picture shows what Loriini makes, one view after another, drawn in pixels on white as Archicad's 3D window shows a model: software boxes rasterised into a small canvas (three screen pixels a pixel, two on a phone, with a depth buffer) and scaled up whole, every edge where faces meet a black contour pixel. The buildings are Sydney's residential forms, their street fronts to the north: a mid-rise flat building as the Apartment Design Guide shapes it (balconies between blade walls, the top floor set back), a brick podium under a tower set 3 m in from its every edge (the tower upright and 12 to 16 storeys, the camera standing back for it: full-height fins on every face, windows in tall strips, no floor bands), a row of new three-storey townhouses (flat roofs with terraces, the upper floors cantilevered by turns over glazed ground floors), and a contemporary infill block (two flat-roofed volumes, brick and white render, slipped past each other either side of a glazed breezeway, balconies to the north, a roof garden); their walls carry windows by storey and bay. **Seven views** (solar access, site import, solar access plan, site analysis, communal open space, sun's eye, yield), drawn fine as a line drawing, a click or tap apart (the tabs under the picture jump to one; after 11 idle seconds the next comes by itself), the boxes of one view moving to their places in the next: *Solar access*, a residential building in Loriini's sun-hour band colours (from `src/sun_study/archicad/draw.py`), cast live by the pointer: each face takes a warm or cool band by how far it turns to the pointer's sun, and the lawn counts the shadows of six suns either side of it, a day's worth, each shadow a band cooler; *3D plan*, the fourth or fifth storey cut over the floors below it, walls black on top, with furniture, its floors only yellow where the pointer's sun falls through the windows and blue in shade; *Sun's eye*, the camera riding the sun's path, stopping on every hour from 9 to 3, a clock over it; *Site analysis*, a city block of nine lots in zone fills, streets with cars and people moving, the site outlined red and its building in colour; *Yield*, a four-storey podium and a tower 3 m in from its edges landing level by level in four colours (the ground floor, the rest of the podium, the tower, the top floor) while a schedule beside it adds up each part's gross floor area, the FSR and the apartments (above the shops) (a picture unit is 40 m, GFA 85 per cent of the plate, an apartment 90 m²; illustrative figures). Words over the picture name the view and its legend. **The pointer is the sun**, shown only as sparkles in the sun's yellows, never a disc: thick in a round heart and out along eight slowly turning rays, a flickering star (left alone, a larger one crossing the picture); the light comes from it (its bearing from where it stands over the model, its height from how high it is on the picture), and every shadow is a colour, never a darkening: bands in the solar view, blue elsewhere. A drag turns the model. A reader who asks for reduced motion gets the view standing and nothing moving by itself. The foot is one line: the small print with Terms of use on the left, the copyright from the middle. |
 | `site/product.html`, `site/learn.html`, `site/download.html`, `site/price.html` | The tabs: what it makes, learn, try, buy (`works.html` sends on to learn). Contact lives in every footer. |
+| `site/install.html` | Installing, on a page of its own, apart from the manual (*"instalation should be very separete issue"*): Windows/Mac steps, the key, updating. |
+| `site/learn.html`, `site/learn.css`, `site/learn.js`, `site/learn/` | Learn, the manual (20 December 2026): one page, a contents column that follows the reader, a search box over every heading, setting, film step, part of the window and troubleshooting question (read from the page itself, so it never falls behind it; `#q=words` opens it with a search), it opens on the window itself, a tour with spots over `out/window-general.webp` (Sami: *"what i want at first to explain the program structure and layout"*; no step numbers anywhere, *"keep it simple"*), and the office tutorials of 14 to 18 December re-cut without captions, the licence line painted out as the original cuts did (`site/learn/*.mp4`, 1600 x 900, with a poster each). Each film's steps sit beside it as its chapters: a click seeks, the playing step is marked, films play silent while on screen unless paused. Clips of the three-volume sample say "Building design: Max Mohl" under them, never in the picture. Bump `?v=` on a film's src and poster when it is replaced. |
 | `site/terms.html`, `site/privacy.html` | The licence terms and the privacy note, **drafts for a lawyer's hour** (licence-model.md §7). |
 | `site/style.css` | The one stylesheet. One typeface in two weights (400, 600) and three sizes (`--s`, `--m`, `--l`) and nothing else; thin 1px lines, flat buttons, a white page. |
 | `site/fonts/` | Inter, regular and semibold, Latin and Latin Extended, self-hosted, with its licence (SIL OFL 1.1). |
@@ -291,8 +293,8 @@ sun at any time of day, a second project turning in 3D with its
 overshadowing and its views from the sun, three questions asked of Claude,
 and the wordmark with the lorikeet landing on the L at the end. Cut outside the repository by one script from captures of the real
 window and Archicad on the sample building and a Sydney address (the build
-script and its sources are kept with the project's files, `promo_v16_build.py`),
-then scaled to 1280 x 720 for the site, about 5.4 MB.
+script and its sources are kept with the project's files, `promo_v17_build.py`),
+then scaled to 1280 x 720 for the site, about 5.9 MB.
 
 There are two cuts of it, the same pictures at two paces (*"one slower for
 web, and one like you have for social media"*, 20 December): the site's holds
@@ -304,6 +306,15 @@ pill"*), and none has a white edge round it (*"anywhere. no white outline to
 text"*, 20 December): the hours are plain dark type, top left, and the shadow
 shots carry no scheme names (*"for shadow dont write there scheme A and
 B"*).
+
+**The building stays put in the views from the sun.** Each view is a capture
+from a different sun position, and the cut used to crop each one round the
+middle of its yellow windows, so the building sat somewhere else at every
+hour (*"is it possible to keep the building on the same spot?"*, 20
+December). Now the building's own outline is found in each capture and the
+crop is centred on it, so it holds one place while the hour and the angle
+change; the crop is never pushed back inside the capture, which is what would
+move it. The Product page's clip of the same views is cut the same way.
 
 **No designer's credit on the sample building.** The cuts of 19 and 20
 December credited the apartment building of the sample, *"Building design:
@@ -356,7 +367,7 @@ real results behind it; the second scheme is a test mass.
 It plays as an animation, not a player: no controls or timeline, silent,
 looping (*"not actual video player ... going in loop like an animation"*); a
 reader who asks for less motion sees the poster. **Its link carries a
-version**, `promo.mp4?v=16`, and so does the poster's: the server lets a
+version**, `promo.mp4?v=17`, and so does the poster's: the server lets a
 browser keep an `.mp4` for a day (`deploy/site/default.conf`), so a new cut
 under the old address looks unchanged to anyone who saw the old one that day
 (the end card's credit was still seen a day after it had been taken off).
