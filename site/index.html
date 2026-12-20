@@ -290,7 +290,7 @@
   var VIEWS = {
     solar: {
       name: 'Solar access',
-      title: 'Solar access · hours of sun, the pointer setting the day',
+      title: 'Solar access · hours of sun on the facades and the ground, through the day',
       cam: { pitch: .38, zoom: 1.2, pivot: .62 },
       make: function () {
         var out = building();
@@ -715,6 +715,8 @@
     var V = scene.v.cam, tall = scene.made.tall;
     if (tall) V = { pitch: V.pitch, zoom: V.zoom * Math.min(1, (V.sun ? 2.1 : 1.7) / tall), pivot: tall * (V.sun ? .42 : .5), sun: V.sun };
     var ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
+    var lk = 1 - Math.exp(-dt * 7), ld = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y);
+    if (ld > .0005) { lean.x += (lean.tx - lean.x) * lk; lean.y += (lean.ty - lean.y) * lk; }
     eye = null;
     if (V.sun) {
       // a stop on every hour, 9 to 3: a second and a half there, half a
@@ -729,6 +731,7 @@
     }
     var moved = Math.abs(ty - cam.yaw) + Math.abs(tp - cam.pitch) + Math.abs(V.zoom - cam.zoom) + Math.abs(V.pivot - cam.pivot);
     cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
+    cam.lyaw = V.sun ? 0 : lean.x * .3; cam.lpitch = V.sun ? 0 : Math.max(-.12, Math.min(.12, lean.y * .12)); if (ld > .0005) moved += ld;
     cam.zoom += (V.zoom - cam.zoom) * k; cam.pivot += (V.pivot - cam.pivot) * k;
     f = base * cam.zoom;
     return moved > .0005;
@@ -800,7 +803,7 @@
     }
   }
   function project(X, Y, Z, out, k) {
-    var ct = Math.cos(cam.yaw), st = Math.sin(cam.yaw), ce = Math.cos(cam.pitch), se = Math.sin(cam.pitch);
+    var cyw = cam.yaw + (cam.lyaw || 0), cpt = Math.min(1.5, cam.pitch + (cam.lpitch || 0)), ct = Math.cos(cyw), st = Math.sin(cyw), ce = Math.cos(cpt), se = Math.sin(cpt);
     var x1 = X * ct + Z * st, z1 = -X * st + Z * ct, y = Y - cam.pivot;
     var y2 = y * ce + z1 * se, z2 = -y * se + z1 * ce + D;
     out.x = cx + f * x1 / z2; out.y = cy - f * y2 / z2; out.z = 1 / z2; out.c = z2;
@@ -972,6 +975,17 @@
   }
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
+  // the model leans to the pointer: a little round as it goes left and right,
+  // a little over as it goes up and down, wherever on the page it is. A
+  // mouse only, and not for a reader who asks for less motion.
+  var lean = { x: 0, y: 0, tx: 0, ty: 0, at: 0 };
+  window.addEventListener('pointermove', function (e) {
+    if (still || e.pointerType !== 'mouse') return;
+    lean.tx = Math.max(-1, Math.min(1, e.clientX / Math.max(1, window.innerWidth) * 2 - 1));
+    lean.ty = Math.max(-1, Math.min(1, e.clientY / Math.max(1, window.innerHeight) * 2 - 1));
+    lean.at = performance.now();
+  });
+  document.documentElement.addEventListener('mouseleave', function () { lean.tx = 0; lean.ty = 0; });
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
   function spark(p, trail) {
     if (still) return;
@@ -984,7 +998,6 @@
   canvas.addEventListener('pointerdown', function (e) {
     down = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId };
     lastUse = performance.now();
-    if (!fine) { want = at(e); held = true; }
   });
   canvas.addEventListener('pointermove', function (e) {
     lastUse = performance.now();
@@ -993,7 +1006,7 @@
       down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
       if (fine && !eye) { yaw += dx * .007; dirty = true; return; }
     }
-    want = at(e); held = true; dirty = true;
+    dirty = true;
   });
   window.addEventListener('pointerup', function (e) {
     if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) { show(view + 1, performance.now(), false); shownLevels = -1; }
@@ -1035,7 +1048,7 @@
     schedule(now);
     // left alone it draws thirty times a second, not sixty: the turn and
     // the sun's own day are slow; under the pointer, every frame
-    if (dirty && !(now - lastUse < 400) && now - lastPaint < 30) return;
+    if (dirty && !(now - lastUse < 400 || now - lean.at < 400) && now - lastPaint < 30) return;
     if (dirty) {
       dirty = false; lastPaint = now; var t0 = performance.now(); paint();
       // a slow machine is found out in a quarter of a second, and the picture

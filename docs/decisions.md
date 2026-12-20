@@ -9461,6 +9461,14 @@ if the animation would sit a little higher and slightly on the right"*;
 fitting every view inside a marked area made them small, and was undone:
 *"keep the geometries large. as they were before. just slightly shift
 them"*).
+And the sun is no longer the pointer: it keeps its own day across the
+picture, and the model leans to the pointer instead -- a little round as
+the mouse goes left and right, a little over as it goes up and down,
+wherever on the page it is -- as his portfolio's entrance does (*"the
+geometry slightly moves if i hover left and right ... maybe sun should
+move on its own"*, 20 December). A mouse only; not in the sun's eye view,
+whose camera is the sun's; not for a reader who asks for less motion. The
+arrow is shown over the picture again, since it is no longer the sun.
 
 ### D246 — A legend row takes the colour it is given, and Archicad 26 reads before it gives up the fills
 
