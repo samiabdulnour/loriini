@@ -148,6 +148,8 @@ video.demo.loop::-webkit-media-controls { display: none !important; }
 .shots.layouts .shot img { aspect-ratio: 3 / 2; object-fit: contain; object-position: left center; }
 .study .reel { margin-top: 0; }
 .study .shots { margin-top: 0; }
+.study .shots + .shots, .study .shots + .reel, .study .reel + .shots, .study .tag + .two { margin-top: 2.5rem; }
+.study .lead + .shots, .study .lead + .reel, .study .lead + .two { margin-top: 1.8rem; }
 .shot { margin: 0; }
 .shot img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; object-position: left top; background: #fff; }
 .shot a { display: block; cursor: zoom-in; }
