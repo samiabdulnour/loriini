@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loriini — your account</title>
-<meta name="description" content="Sign in to your Loriini account with the email address your licence key was sent to: your key, your seats and the computers using them, your invoices.">
+<meta name="description" content="Sign in to your Loriini account or create one: start a free trial, subscribe, and see your key, your seats and the computers using them.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -26,32 +26,87 @@
 
 <main class="wrap wide page account" id="account">
 
-  <!-- Signed out: an emailed link, no password. The page talks to the
-       licence service, which holds the licences; see account.js. -->
+  <!-- Signed out (D250): sign in with a password, create an account, or set a
+       forgotten password again. The page talks to the licence service, which
+       holds the accounts and the licences; see account.js. Try and Buy on
+       every page come here, each with its conditions said first. -->
   <section id="signed-out" hidden>
-    <h1>Sign in.</h1>
-    <p class="lead">Enter the email address your licence key was sent to and we will email you a sign-in link. There is no password to remember.</p>
-    <form id="ask" class="ask">
-      <label for="email">Email address</label>
-      <div class="row">
-        <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@practice.com.au">
-        <button class="button" type="submit">Email me a link</button>
-      </div>
-      <p class="said" id="ask-said" role="alert"></p>
+    <h1 id="out-title">Sign in.</h1>
+
+    <div class="terms" id="terms-try" hidden>
+      <h2>Try Loriini free for 14 days.</h2>
+      <p>Create an account with your phone number and start the trial from it. Everything works during the trial, and what it makes says it came from one. No card is needed. One trial per practice.</p>
+    </div>
+    <div class="terms" id="terms-buy" hidden>
+      <h2>A$75 a seat a month, or A$750 a seat a year.</h2>
+      <p>Prices are in Australian dollars, before tax. Create an account or sign in, then pay by card through Stripe. You can cancel any time, and the subscription runs to the end of the period paid.</p>
+    </div>
+
+    <form id="signin" class="ask" hidden>
+      <label for="in-email">Email address</label>
+      <input id="in-email" name="email" type="email" autocomplete="username" inputmode="email" required>
+      <label for="in-password">Password</label>
+      <input id="in-password" name="password" type="password" autocomplete="current-password" required>
+      <p class="said" role="alert"></p>
+      <div class="actions"><button class="button" type="submit">Sign in</button></div>
+      <p class="fine"><a href="#forgot">Forgot password?</a></p>
+      <p class="fine">New to Loriini? <a href="#signup">Create an account</a>.</p>
     </form>
+
+    <form id="signup" class="ask" hidden>
+      <label for="up-name">Your name</label>
+      <input id="up-name" name="name" type="text" autocomplete="name" maxlength="120" required>
+      <label for="up-company">Company</label>
+      <input id="up-company" name="company" type="text" autocomplete="organization" maxlength="120" required>
+      <label for="up-email">Email address</label>
+      <input id="up-email" name="email" type="email" autocomplete="username" inputmode="email" required>
+      <label for="up-phone">Phone number <span class="tag" id="up-phone-note">needed for the free trial</span></label>
+      <input id="up-phone" name="phone" type="tel" autocomplete="tel" maxlength="24">
+      <label for="up-password">Password <span class="tag">at least 10 characters</span></label>
+      <input id="up-password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+      <p class="said" role="alert"></p>
+      <div class="actions"><button class="button" type="submit">Create account</button></div>
+      <p class="fine">By creating an account you accept the <a href="terms.html">licence terms</a> and the <a href="privacy.html">privacy notice</a>.</p>
+      <p class="fine">Already have an account? <a href="#signin">Sign in</a>.</p>
+    </form>
+
+    <form id="forgot" class="ask" hidden>
+      <p>Enter your account's email address and we will send a link to set a new password.</p>
+      <label for="fg-email">Email address</label>
+      <input id="fg-email" name="email" type="email" autocomplete="username" inputmode="email" required>
+      <p class="said" role="alert"></p>
+      <div class="actions"><button class="button" type="submit">Send the link</button></div>
+      <p class="fine"><a href="#signin">Back to sign in</a></p>
+    </form>
+
+    <form id="reset" class="ask" hidden>
+      <label for="rs-password">New password <span class="tag">at least 10 characters</span></label>
+      <input id="rs-password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+      <p class="said" role="alert"></p>
+      <div class="actions"><button class="button" type="submit">Set password and sign in</button></div>
+    </form>
+
+    <form id="confirm" class="ask" hidden>
+      <p>This link was opened in a different browser from the one you signed up in. Enter the password you chose to finish.</p>
+      <label for="cf-password">Password</label>
+      <input id="cf-password" name="password" type="password" autocomplete="current-password" required>
+      <p class="said" role="alert"></p>
+      <div class="actions"><button class="button" type="submit">Confirm and sign in</button></div>
+    </form>
+
     <div id="sent" class="sent" hidden role="status">
       <h2>Check your inbox.</h2>
-      <p>If <strong id="sent-to"></strong> has a Loriini licence, a sign-in link is on its way. It works once, for 20 minutes.</p>
-      <p class="fine">Nothing after a few minutes? Look in the junk folder, or <a href="account.html" id="again">try another address</a>.</p>
+      <p id="sent-said"></p>
+      <p class="fine">Nothing after a few minutes? Look in the junk folder, or <a href="#signin">go back</a>.</p>
     </div>
+
     <!-- Cancelling never waits on this page or the licence service (D235):
          Stripe's portal, by its own address. -->
-    <p class="fine">To change your card, see an invoice or cancel, you can also go straight to Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
-    <p class="fine">No licence yet? <a href="download.html">Try Loriini free for 14 days</a>.</p>
+    <p class="fine" id="portal-note">To change your card, see an invoice or cancel, you can also go straight to Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
   </section>
 
-  <section id="signing-in" hidden>
-    <h1>Signing you in.</h1>
+  <section id="working" hidden>
+    <h1>One moment.</h1>
   </section>
 
   <section id="signed-in" hidden>
@@ -59,6 +114,38 @@
     <p class="lead">Signed in as <span id="who"></span>.</p>
 
     <div id="licences"></div>
+
+    <!-- Shown to an account with nothing paid: the trial once, and the two
+         subscriptions, through Stripe's own checkout with the account's
+         address filled in, so the licence comes to this account. -->
+    <div class="grid offers" id="offers" hidden>
+      <div id="offer-try">
+        <h2>Try it free for 14 days</h2>
+        <p>Everything works during the trial, and what it makes says it came from one. No card is needed.</p>
+        <form id="trial" class="ask inline">
+          <div id="trial-phone-row">
+            <label for="trial-phone">Phone number</label>
+            <input id="trial-phone" name="phone" type="tel" autocomplete="tel" maxlength="24">
+          </div>
+          <label for="trial-seats">Computers</label>
+          <select id="trial-seats" name="seats">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+          </select>
+          <p class="said" role="alert"></p>
+          <div class="actions"><button class="button" type="submit">Start my free trial</button></div>
+        </form>
+      </div>
+      <div id="offer-buy">
+        <h2>Subscribe</h2>
+        <p>A$75 a seat a month, or A$750 a seat a year, in Australian dollars before tax. Paid by card through Stripe. Cancel any time.</p>
+        <!-- Stripe's live payment links, the same as on price.html. -->
+        <div class="actions">
+          <a class="button" id="buy-monthly" data-link="https://buy.stripe.com/5kQ4gz2Axh1L9EM6Okffy00" href="price.html">Subscribe monthly</a>
+          <a class="button ghost" id="buy-yearly" data-link="https://buy.stripe.com/bJe4gzcb77rb6sA8Wsffy01" href="price.html">Subscribe yearly</a>
+        </div>
+        <p class="fine">Checkout opens with this account&#39;s email address filled in. The licence appears here a moment after payment.</p>
+      </div>
+    </div>
 
     <div class="grid extras">
       <div>
@@ -73,11 +160,28 @@
       </div>
       <div>
         <h2>Profile</h2>
-        <dl class="profile">
-          <dt>Email</dt><dd id="profile-email"></dd>
-          <dt>Practice</dt><dd id="profile-holder"></dd>
-        </dl>
-        <p class="fine">To change either, write to <a href="mailto:hi@loriini.app?subject=Loriini%20account%20details">hi@loriini.app</a> and we will send a new key.</p>
+        <form id="profile" class="ask inline">
+          <label for="pf-name">Your name</label>
+          <input id="pf-name" name="name" type="text" autocomplete="name" maxlength="120" required>
+          <label for="pf-company">Company</label>
+          <input id="pf-company" name="company" type="text" autocomplete="organization" maxlength="120" required>
+          <label for="pf-phone">Phone number</label>
+          <input id="pf-phone" name="phone" type="tel" autocomplete="tel" maxlength="24">
+          <p class="said" role="status"></p>
+          <div class="actions"><button class="button ghost" type="submit">Save</button></div>
+        </form>
+      </div>
+      <div>
+        <h2>Password</h2>
+        <form id="password" class="ask inline">
+          <label for="pw-current">Current password</label>
+          <input id="pw-current" name="current" type="password" autocomplete="current-password" required>
+          <label for="pw-new">New password <span class="tag">at least 10 characters</span></label>
+          <input id="pw-new" name="password" type="password" autocomplete="new-password" minlength="10" required>
+          <input type="email" name="email" id="pw-email" autocomplete="username" hidden>
+          <p class="said" role="status"></p>
+          <div class="actions"><button class="button ghost" type="submit">Change password</button></div>
+        </form>
         <p class="fine"><a href="account.html" id="sign-out-everywhere">Sign out on every device</a></p>
       </div>
     </div>

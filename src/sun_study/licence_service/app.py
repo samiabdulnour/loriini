@@ -194,7 +194,11 @@ class Service:
             traceback.print_exc(file=sys.stderr)
             status, headers, body = _json(500, {"error": "The licence service had a problem."})
         if str(environ.get("PATH_INFO", "")).startswith("/v1/account"):
-            headers = headers + self.accounts.cors(environ)
+            headers = [
+                *headers,
+                ("X-Content-Type-Options", "nosniff"),
+                *self.accounts.cors(environ),
+            ]
         start_response(f"{status} {HTTPStatus(status).phrase}", headers)
         return [body]
 
@@ -218,11 +222,7 @@ class Service:
                 method, path, environ, _body(environ) if method == "POST" else {}
             )
             status, headers, body = _json(said.status, said.body)
-            return (
-                status,
-                [*headers, ("X-Content-Type-Options", "nosniff"), *said.headers],
-                body,
-            )
+            return status, [*headers, *said.headers], body
         if path.startswith("/v1/admin/"):
             self._authorise(environ)
             return self._admin(method, path.removeprefix("/v1/admin/").split("/"), environ)
@@ -342,6 +342,11 @@ class Service:
     ) -> Licence:
         """A new subscriber: a licence, its online key issued and emailed."""
         today = self.today()
+        # Bought from the account page, the licence carries the company's name
+        # as its account gives it, whatever the checkout was told.
+        account = self.store.account(email)
+        if account is not None and account.company:
+            holder = account.company
         order = licence_issue.Order(
             email=email,
             holder=holder,

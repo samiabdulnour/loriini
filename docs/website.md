@@ -49,8 +49,10 @@ comment beside it:
    subscriber changes the card and the seats, or cancels, and
    `loriini.app/manage` (with `/cancel`) goes on to it with a 302. Since
    20 December 2026 (D249) *Sign in* on every page is the account page,
-   `site/account.html` at `loriini.app/account`, which signs a customer in
-   with an emailed link and links the portal by the same address. The
+   `site/account.html` at `loriini.app/account`, where a customer signs up
+   or signs in with a password (D250), starts a trial or subscribes, and
+   which links the portal by the same address. `account.html#try` and
+   `#buy` open it with the trial's or the price's conditions over the form. The
    address in those places (`site/account.html`,
    `site/price.html` twice, `site/terms.html` and `deploy/site/default.conf`)
    is Stripe's own login link, `https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00`,
