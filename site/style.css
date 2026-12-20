@@ -255,3 +255,9 @@ html:has(canvas.building) { overflow-x: clip; }
   .picture .readout .schedule { font-size: 12px; }
   .picture .readout .schedule td { padding-right: 8px; }
 }
+
+/* The pitch on the front, and the two things to do next (20 December 2026). */
+.say { padding-top: clamp(2rem, 5vw, 4.5rem); padding-bottom: clamp(2rem, 5vw, 4.5rem); }
+.say h1 { font-size: clamp(1.9rem, 4.2vw, 3.9rem); font-weight: 400; line-height: 1.08; letter-spacing: -.02em; max-width: 17em; margin: 0 0 1.4rem; }
+.say .lead { max-width: 40rem; }
+.cta-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }

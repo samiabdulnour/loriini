@@ -195,6 +195,18 @@ part of the frame. The clips come from two scripts:
   list shows them faster. Its first run is also the manual checklist in
   `docs/archicad.md`.
 
+**The copy, revised for selling (20 December 2026).** Sami asked for the
+site read *"as the art director and marketing specialist. so the relevant
+marketing is at the top. also be aware of AI language. make the text sound
+natural"*. The front says what Loriini is in words, under the picture and
+before the film (`section.say`: a heading, two sentences, Try and See what
+it makes). Each page opens on what the visitor gains (fast, easy, time
+saved), not on how it is built; file names, protocols and install detail
+are off the pages. Try and Learn and What it makes end on the same two
+buttons. The line about whom it was made for is gone from About us and
+from every footer (*"not really the story we want to tell"*): the footer
+says only who makes it.
+
 **The tabs, after Graphisoft's (20 December 2026).** Sami: *"if you look
 to archicad, i think it should be somewhat similar in categories. buy,
 try, about us to gain trust"*, then *"learn"*. Every page, the front too,
