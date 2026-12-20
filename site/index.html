@@ -798,7 +798,10 @@
     // At the horizon it is gone, and a second on it rises on the other side.
     var p = still ? .3 : (now / 25000) % 1 * 25 / 24;
     if (p > 1) return { x: W * .08, y: H * .82, down: true };
-    return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) };
+    // near either end of its day it is low: it sinks behind the horizon's
+    // line and pales as it goes, and comes up the same way on the other side
+    var low = Math.min(p, 1 - p) / .07; low = low > 1 ? 1 : low * low * (3 - 2 * low);
+    return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) + (1 - low) * 26 / PXL, low: low };
   }
   // The light, from the sun on the screen: the point under it a little in
   // front of the model, back in the world, gives the sun's bearing from the
@@ -1063,6 +1066,9 @@
     canvas.classList.toggle('pointer', !!eye);
     if (eye || sunDown) return;
     var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
+    sctx.save();
+    var low = still || sun.low === undefined ? 1 : sun.low;
+    if (low < 1) { sctx.beginPath(); sctx.rect(0, 0, sunLayer.width, (H * .82 * PXL + 6) * DPR); sctx.clip(); sctx.globalAlpha = .15 + .85 * low; }
     sctx.translate(sun.x * k, sun.y * k);
     function dash(a, r0, r1, n) {
       // each dash holds a state for a moment and then draws another by
@@ -1079,6 +1085,7 @@
       dash((i + .5) * Math.PI / 4, 3.5, 4.6, i + 16);
     }
     sctx.fillStyle = '#ffe93a'; sctx.beginPath(); sctx.arc(0, 0, R, 0, 2 * Math.PI); sctx.fill();
+    sctx.restore();
   }
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
@@ -1136,7 +1143,7 @@
     var target = held && want ? want : day(now), e = 1 - Math.exp(-dt * (held ? 14 : 3));
     // set, it stays down; risen, it is at once on the other side, not sliding back across
     if (!!target.down !== sunDown) { sunDown = !!target.down; if (!sunDown && !held) { sun.x = target.x; sun.y = target.y; } dirty = true; }
-    if (sunDown) target = sun;
+    if (sunDown) target = sun; else sun.low = target.low === undefined ? 1 : target.low;
     if (Math.abs(target.x - sun.x) + Math.abs(target.y - sun.y) > .05) { sun.x += (target.x - sun.x) * e; sun.y += (target.y - sun.y) * e; dirty = true; }
     if (aim(now, dt)) dirty = true;
     if (eye) {
