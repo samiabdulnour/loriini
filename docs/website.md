@@ -293,8 +293,8 @@ sun at any time of day, a second project turning in 3D with its
 overshadowing and its views from the sun, three questions asked of Claude,
 and the wordmark with the lorikeet landing on the L at the end. Cut outside the repository by one script from captures of the real
 window and Archicad on the sample building and a Sydney address (the build
-script and its sources are kept with the project's files, `promo_v16_build.py`),
-then scaled to 1280 x 720 for the site, about 5.4 MB.
+script and its sources are kept with the project's files, `promo_v17_build.py`),
+then scaled to 1280 x 720 for the site, about 5.9 MB.
 
 There are two cuts of it, the same pictures at two paces (*"one slower for
 web, and one like you have for social media"*, 20 December): the site's holds
@@ -306,6 +306,15 @@ pill"*), and none has a white edge round it (*"anywhere. no white outline to
 text"*, 20 December): the hours are plain dark type, top left, and the shadow
 shots carry no scheme names (*"for shadow dont write there scheme A and
 B"*).
+
+**The building stays put in the views from the sun.** Each view is a capture
+from a different sun position, and the cut used to crop each one round the
+middle of its yellow windows, so the building sat somewhere else at every
+hour (*"is it possible to keep the building on the same spot?"*, 20
+December). Now the building's own outline is found in each capture and the
+crop is centred on it, so it holds one place while the hour and the angle
+change; the crop is never pushed back inside the capture, which is what would
+move it. The Product page's clip of the same views is cut the same way.
 
 **No designer's credit on the sample building.** The cuts of 19 and 20
 December credited the apartment building of the sample, *"Building design:
@@ -358,7 +367,7 @@ real results behind it; the second scheme is a test mass.
 It plays as an animation, not a player: no controls or timeline, silent,
 looping (*"not actual video player ... going in loop like an animation"*); a
 reader who asks for less motion sees the poster. **Its link carries a
-version**, `promo.mp4?v=16`, and so does the poster's: the server lets a
+version**, `promo.mp4?v=17`, and so does the poster's: the server lets a
 browser keep an `.mp4` for a day (`deploy/site/default.conf`), so a new cut
 under the old address looks unchanged to anyone who saw the old one that day
 (the end card's credit was still seen a day after it had been taken off).
