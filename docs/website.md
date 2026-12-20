@@ -207,6 +207,17 @@ buttons. The line about whom it was made for is gone from About us and
 from every footer (*"not really the story we want to tell"*): the footer
 says only who makes it.
 
+**The front, built out (20 December 2026).** Sami: *"please look to the
+similar projects, think big."* Archistar, TestFit and Giraffe all run the
+same order down their front pages: a headline and what to do, proof, the
+old way against the new, a block per feature with a film, three steps, the
+audiences, questions, a closing call. The front now follows it with what
+Loriini can honestly show (`section.more`): the old way beside the new,
+five studies each with one clip from `site/clips/` and a link to its
+sheets on the Product page, the three steps, seven questions, and the two
+buttons again. No customer logos, quotes or counts: there are none to show
+yet, and none are made up.
+
 **The tabs, after Graphisoft's (20 December 2026).** Sami: *"if you look
 to archicad, i think it should be somewhat similar in categories. buy,
 try, about us to gain trust"*, then *"learn"*. Every page, the front too,

@@ -80,6 +80,102 @@
 })();
 </script>
 
+<!-- The front, built out (20 December 2026, "think big"): after the pitch
+     and the film, the old way beside the new, each study with one clip,
+     the three steps, the questions people ask, and the two things to do. -->
+<section class="wrap wide more">
+  <div class="versus">
+    <div>
+      <h2>The old way</h2>
+      <p>A site analysis traced from map screenshots. Sun hours counted window by window, or sent to a consultant and waited for. Shadow diagrams set up hour by hour. A yield spreadsheet kept beside the model. And all of it again when the design moves.</p>
+    </div>
+    <div class="new">
+      <h2>With Loriini</h2>
+      <p>Pick the study and press Run. A few minutes later the drawings and tables are in your Archicad project, on your own sheets. When the design moves, press Run again.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/site-analysis.jpg" width="1280" height="720" aria-label="A site analysis sheet drawn in Archicad from one address."><source src="clips/site-analysis.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Type an address. Get the site.</h2>
+      <p>A NSW street address is all it needs. A few minutes later the neighbourhood stands around the site in 3D, and the context analysis, the site analysis and the planning controls are on sheets.</p>
+      <p><a href="makes.html#site">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/solar-apartments.jpg" width="1280" height="720" aria-label="Floor plans with each apartment coloured by its hours of sun, and the table beside them."><source src="clips/solar-apartments.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Hours of sun, apartment by apartment.</h2>
+      <p>Every living room and balcony, the facade and the communal open space, set against the Apartment Design Guide. The table that used to be typed by hand fills itself in.</p>
+      <p><a href="makes.html#solar">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/shadow-compare.jpg" width="1280" height="720" aria-label="A shadow plan stepping through the hours from 9 am to 3 pm, each envelope in its own colour."><source src="clips/shadow-compare.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Every hour, every scheme.</h2>
+      <p>Shadow plans from 9 am to 3 pm, with what stands today, what is allowed and what each proposal adds, each in its own colour.</p>
+      <p><a href="makes.html#shadow">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/sun-views.jpg" width="1280" height="720" aria-label="Views of a building from the sun, one for each hour."><source src="clips/sun-views.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>The building as the sun sees it.</h2>
+      <p>A view from where the sun is at each hour, with the living-room glazing picked out so the reader finds it at once.</p>
+      <p><a href="makes.html#views">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/yield.jpg" width="1280" height="720" aria-label="A yield table on a layout, with floor areas and FSR."><source src="clips/yield.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Yield before there are apartments.</h2>
+      <p>Floor area, FSR and apartment numbers straight from the massing, set on a layout as a table. One table for each design option.</p>
+      <p><a href="makes.html#yield">See the sheets</a></p>
+    </div>
+  </div>
+
+  <h2 class="big">Up and running in minutes.</h2>
+  <ol class="steps three">
+    <li><strong>Download it</strong> and add it to Archicad. It takes a few minutes, once.</li>
+    <li><strong>Pick a study.</strong> Type an address, or choose solar access, shadows, sun views or yield.</li>
+    <li><strong>Press Run.</strong> The sheets are in your project, in your title block, ready to print.</li>
+  </ol>
+
+  <h2 class="big">Questions people ask.</h2>
+  <div class="faq">
+    <details><summary>Which Archicad does it work with?</summary><p>Archicad 26 to 30, on Windows 10 or 11 and on Apple silicon Macs.</p></details>
+    <details><summary>Do I need to remodel anything?</summary><p>No. Loriini reads the model you already have, with your own zones and layers. You tell it once which is which.</p></details>
+    <details><summary>Can I change how the sheets look?</summary><p>Yes. They use your title block and pen set, the site sheets come in four drawing styles, and everything it draws is ordinary Archicad you can edit.</p></details>
+    <details><summary>Does my project leave my computer?</summary><p>No. Loriini runs on your computer, on your Archicad project. Only the site analysis goes online, to look up public map and planning data for the address you type.</p></details>
+    <details><summary>Can the figures go into a DA?</summary><p>Not yet as compliance figures. Loriini is for design-stage iteration, and its figures have not yet been validated against a reference implementation on a real project. A DA submission still rests on a consultant’s report.</p></details>
+    <details><summary>Does it work outside NSW?</summary><p>The site analysis is built on NSW open data, so it needs a NSW address. The sun, shadow and yield studies follow the project location set in Archicad.</p></details>
+    <details><summary>What does it cost?</summary><p>A$75 a seat a month, or A$750 a seat a year. A 14-day trial needs no card.</p></details>
+  </div>
+
+  <div class="closing">
+    <h2 class="big">Run your first study today.</h2>
+    <p class="cta-row"><a class="button" href="download.html">Try it free for 14 days</a> <a class="button ghost" href="price.html">See the price</a></p>
+  </div>
+</section>
+<script>
+(function () {
+  // The clips play only while they are on the screen, and not at all for a
+  // reader who asks for less motion: the poster stands in.
+  var clips = document.querySelectorAll(".more video.loop");
+  if (!clips.length || !window.IntersectionObserver) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target;
+      if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+    });
+  }, { rootMargin: "200px 0px" });
+  Array.prototype.forEach.call(clips, function (v) { io.observe(v); });
+})();
+</script>
+
 <footer class="slim">
   <div class="wrap wide cols">
     <div>Drafts from open public data, not a survey or a planning certificate. <a href="terms.html">Terms of use</a>.</div>
