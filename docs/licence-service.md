@@ -7,8 +7,8 @@ request:
 - Loriini's, for a lease;
 - Loriini's, to free a seat;
 - Stripe's, when a payment happens;
-- a customer's, from the site's account page, signed in by an emailed link
-  (D249);
+- a customer's, from the site's account page, signed in to their account
+  (D249, D250);
 - the vendor's script's, with an admin token.
 
 Nothing about it needs to be highly available. Leases run a fortnight, so a
@@ -274,12 +274,16 @@ card, the key arriving by email, installed on a computer, and the licence under
 | `POST /v1/lease` | Loriini | `{key, machine, name, build}` gets `{lease}`: a grant, or a signed refusal |
 | `POST /v1/release` | Loriini | `{key, machine}` gets `{released}` |
 | `POST /v1/stripe` | Stripe | an event, signed with the webhook secret |
-| `POST /v1/account/link` | the account page | `{email}`: mail it a sign-in link if it has a licence; the same answer either way |
-| `POST /v1/account/session` | the account page | `{token}` from the link: sets the session cookie |
-| `GET /v1/account` | a signed-in customer | their licences: state, seats, computers; the portal |
+| `POST /v1/account/signup` | the account page | `{name, company, phone, email, password}`: mail a link that confirms the address; the same answer whoever it is |
+| `POST /v1/account/confirm` | the account page | `{token, password?}` from the link: makes the account, sets the session cookie |
+| `POST /v1/account/signin` | the account page | `{email, password}`: sets the session cookie |
+| `POST /v1/account/forgot`, `.../reset` | the account page | `{email}` mails a link; `{token, password}` sets the new password |
+| `GET /v1/account` | a signed-in customer | the account and its licences: state, seats, computers; the portal; whether a trial is open |
 | `POST /v1/account/key` | a signed-in customer | `{number}`: that licence's key, to show or copy |
 | `POST /v1/account/free` | a signed-in customer | `{number, machine}`: free that computer's seat |
 | `POST /v1/account/send` | a signed-in customer | `{number}`: the key's email, again |
+| `POST /v1/account/trial` | a signed-in customer | `{seats}`: start the account's one 14-day trial |
+| `POST /v1/account/profile`, `.../password` | a signed-in customer | `{name, company, phone}`; `{current, password}` |
 | `POST /v1/account/signout` | a signed-in customer | `{everywhere}`: end this session, or every one |
 | `GET /v1/admin/licences` | the vendor | every licence |
 | `POST /v1/admin/licences` | the vendor | issue: `{email, holder, seats, paid_to, months, online/offline, trial, days, complimentary, send}` |
