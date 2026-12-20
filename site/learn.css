@@ -164,5 +164,4 @@
 .chapters .steps li::before, .install-page .steps li::before, .tour-notes li::before, .film-steps li::before { content: none; display: none; }
 .tour-notes li, .film-steps li { padding-left: 0; }
 .spot { font-size: 0; width: 1.1rem; height: 1.1rem; }
-.toc-aside { margin: 1.2rem 0 0; padding-left: .7rem; font-size: var(--s); }
 .install-page .chapter { max-width: 52rem; }
