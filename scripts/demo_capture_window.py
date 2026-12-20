@@ -98,7 +98,6 @@ def fake_project() -> None:
 #: run talks, not what it found.
 SAID: dict[str, list[tuple[float, str]]] = {
     "site": [
-        (0.5, "sun-study 0.0.1  --  PROTOTYPE -- NOT VALIDATED FOR SUBMISSION"),
         (0.4, f"  run folder: Documents\\Loriini\\site-analysis\\{ADDRESS.split(',')[0]}"),
         (0.6, "  project location: lat 33.912S lon 151.103E, true north bearing +Y 0.000 deg"),
         (0.9, "fetching the lot from NSW Spatial Services..."),

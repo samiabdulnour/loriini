@@ -9784,3 +9784,23 @@ Stripe, cancel any time).
 **Not done.** Changing the account's email address (write in: the keys are
 signed over it). Two-step sign-in. Checking a password against lists of
 leaked ones, which would mean a request to somebody else's service.
+
+### D251 — The prototype notice lives in the terms of use only
+
+*Sami's ask, 20 Dec 2026. Alternatives: keep it on the console banner, sheets
+and exports (the brief's section 9 placement); shorten it.*
+
+The software no longer says "PROTOTYPE -- NOT VALIDATED FOR SUBMISSION"
+anywhere: not as the line every command printed first, not after a run's
+results, not in `--help`, the info box, the summary sheets drawn in Archicad,
+the CSV, JSON and spreadsheet exports, or the read-me in the download folder.
+`sun_study.disclaimer` is gone with it.
+
+What the figures are for is still said, in the terms of use (`site/terms.html`,
+clause on validation) and in the short terms the info box shows
+(`licence.TERMS_SUMMARY`, `licence.SUMMARY`), which is where a customer agrees
+to it. The same rule already holds for the website (no notice on marketing
+pages). The README's notice is for people reading the source and stays.
+
+Result files lose their `status` and `disclaimer` header keys; nothing in the
+tool reads them back.
