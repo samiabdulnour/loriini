@@ -96,8 +96,6 @@ main.front { padding-top: 1.6rem; padding-bottom: 5rem; }
 .page h1 { max-width: 15em; }
 .lead { color: var(--muted); max-width: 40rem; }
 
-.kicker { display: flex; align-items: center; gap: .5rem; font-size: var(--s); font-weight: 600; margin-bottom: 1.2rem; }
-.kicker::before { content: ""; width: 8px; height: 8px; background: var(--orange); box-shadow: 9px 0 0 var(--yellow), 18px 0 0 var(--blue); margin-right: 20px; }
 
 .button {
   display: inline-block; padding: .7rem 1.15rem;

@@ -195,7 +195,15 @@ part of the frame. The clips come from two scripts:
   list shows them faster. Its first run is also the manual checklist in
   `docs/archicad.md`.
 
-The video block on `works.html` stays commented out until the Archicad
+**How it works went under Price (20 December 2026).** The install steps,
+the licence and what it needs are a section of `price.html`
+(`#install`); `works.html` only sends on to it, and the tabs are What it
+makes, Price, Download (the front: What it makes, Plans, Sign in). No page
+has a small label with the three squares above its heading any more
+(*"header, dont use it anywhere"*). The demo video block that was commented
+out on `works.html` went with the page; `scripts/demo_cut.py` still cuts it.
+
+The video block that was on `works.html` stayed commented out until the Archicad
 clips are recorded and the cut committed; the cut list already names them,
 and `--skip-missing` cuts the demo of what there is meanwhile.
 

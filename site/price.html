@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loriini — price</title>
-<meta name="description" content="Loriini's price: per seat, monthly or yearly, in Australian dollars. A 14-day trial key needs no card.">
+<meta name="description" content="Loriini's price: per seat, monthly or yearly, in Australian dollars. A 14-day trial key needs no card. How it installs beside Archicad 26 to 30, how the seat licence works and what it needs.">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
@@ -15,14 +15,12 @@
   <a class="home mark" href="/"><img src="wordmark.png" alt="Loriini" width="2072" height="604"></a>
   <nav class="main">
     <a href="makes.html">What it makes</a>
-    <a href="works.html">How it works</a>
     <a href="price.html" aria-current="page">Price</a>
     <a href="download.html">Download</a>
   </nav>
 </header>
 
 <main class="wrap wide page">
-  <div class="kicker">Price</div>
   <h1>Per seat, monthly or yearly.</h1>
   <p class="lead">Prices in Australian dollars, before tax. The number of seats is chosen at checkout and can be changed any time in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>, along with the card.</p>
   <!-- Stripe's live payment links, made on 10 October 2026 (docs/website.md). -->
@@ -43,6 +41,24 @@
        subscriber cancels, and it answers whether or not this site does. -->
   <p><strong>Already subscribed?</strong> Change the card or the seats, or cancel, in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>: sign in with the email address the subscription was bought with.</p>
   <p><strong>Paying by invoice.</strong> A practice that pays annual invoices by bank transfer can <a href="mailto:hi@loriini.app?subject=Loriini%20invoice">ask for an invoice</a> instead.</p>
+  <section class="study" id="install">
+    <h2>A folder, no administrator rights, three steps.</h2>
+    <div class="two">
+      <div>
+        <ol class="steps">
+          <li><strong>Download the folder</strong> for Windows or for a Mac. It holds the program, <code>Loriini.exe</code> or <code>Loriini.app</code>, one add-on per Archicad version (<code>LoriiniAddOn_AC26_Win.apx</code> to <code>LoriiniAddOn_AC30_Win.apx</code>, or the <code>.bundle</code> of each on a Mac), an install note and the licence.</li>
+          <li><strong>Put the program and the add-on whose number matches your Archicad in one folder of your own</strong>, for instance <code>Documents\Loriini\Add-Ons</code>. The menu item looks for the program beside the add-on; an add-on for another version will not load. On a Mac, run the one Terminal command in the install note, so the Mac lets them open.</li>
+          <li><strong>In Archicad: Options › Add-On Manager</strong>, add that folder, restart. A Loriini menu appears, and starts the program.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>The licence</h3>
+        <p>A subscription is counted in <strong>seats</strong>: a seat is a computer that has used Loriini in the last fortnight. One key per practice, pasted once on each computer. Loriini checks in with the licence service by itself and works for a fortnight without a connection. A computer that stops using Loriini frees its seat after a fortnight, or at once with <code>Loriini.exe licence --remove</code>.</p>
+        <h3>Needs</h3>
+        <p>Windows 10 or 11, or an Apple silicon Mac on macOS 11 or later, with Archicad 26 to 30. Loriini talks to Archicad on the same computer; nothing about a project leaves it.</p>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
