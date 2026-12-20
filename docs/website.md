@@ -285,8 +285,8 @@ shadow diagrams for two schemes, the views from the sun, three questions
 asked of Claude, and the wordmark with the lorikeet landing on the L at the
 end. Cut outside the repository by one script from captures of the real
 window and Archicad on the sample building and a Sydney address (the build
-script and its sources are kept with the project's files, `promo_v14_build.py`),
-then scaled to 1280 x 720 for the site, about 3.4 MB.
+script and its sources are kept with the project's files, `promo_v15_build.py`),
+then scaled to 1280 x 720 for the site, about 3.7 MB.
 
 There are two cuts of it, the same pictures at two paces (*"one slower for
 web, and one like you have for social media"*, 20 December): the site's holds
@@ -294,13 +294,18 @@ every still twice as long as the thirty-two second cut for social media,
 which is not in the repository.
 
 No text in it sits in a pill or on a plate (*"no text there should be in
-pill"*): the hours and the credit are plain dark type with a white edge, top
-left and top right, and the shadow shots carry no scheme names (*"for shadow
-dont write there scheme A and B"*). The sample building is credited,
-*"Building design: Max Mohl"*, on every shot that shows the building itself
-(the apartment plans, the facade, the communal open space, the views from
-the sun), and never on the end card (*"remove ... from the end. but keep it
-everywhere where you can see the actual building design"*).
+pill"*), and none has a white edge round it (*"anywhere. no white outline to
+text"*, 20 December): the hours are plain dark type, top left, and the shadow
+shots carry no scheme names (*"for shadow dont write there scheme A and
+B"*).
+
+**No designer's credit on the sample building.** The cuts of 19 and 20
+December credited the apartment building of the sample, *"Building design:
+Max Mohl"*. That was wrong: the sample building is not his (*"this building
+is not by max mohl! please remove it"*, 20 December), and the credit came
+off every shot of it, the video's description and the Product page. His
+building is another project, three volumes, filmed separately; only shots of
+that building may carry his name, and never an end card.
 
 The views from the sun are Archicad's white model with the living rooms'
 glazing yellow, as the analysis shows them (*"white building graphic overrite
@@ -318,7 +323,7 @@ real results behind it; the second scheme is a test mass.
 It plays as an animation, not a player: no controls or timeline, silent,
 looping (*"not actual video player ... going in loop like an animation"*); a
 reader who asks for less motion sees the poster. **Its link carries a
-version**, `promo.mp4?v=14`, and so does the poster's: the server lets a
+version**, `promo.mp4?v=15`, and so does the poster's: the server lets a
 browser keep an `.mp4` for a day (`deploy/site/default.conf`), so a new cut
 under the old address looks unchanged to anyone who saw the old one that day
 (the end card's credit was still seen a day after it had been taken off).
