@@ -156,6 +156,9 @@ video.demo.loop::-webkit-media-controls { display: none !important; }
 .clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #fff; pointer-events: none; }
 .clip video::-webkit-media-controls { display: none !important; }
 .clip figcaption { font-size: var(--s); margin-top: .5rem; max-width: 34em; }
+.asks .ask { margin: 0 0 .7rem; min-height: 3.2em; max-width: 30ch; }
+.shots.asks .shot img { object-fit: cover; object-position: left top; }
+.asks + .tag { margin-top: 1.5rem; }
 .pitch { font-size: clamp(1.15rem, 1.7vw, 1.5rem); line-height: 1.35; max-width: 46ch; margin: 2rem 0 0; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 .study .tag { margin-top: 1.2rem; max-width: 46rem; }
 
