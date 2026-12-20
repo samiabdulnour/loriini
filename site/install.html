@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loriini — install</title>
+<meta name="description" content="How to install Loriini on Windows or a Mac with Archicad 26 to 30, enter your key, and update to a new version.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="learn.css?v=4">
+</head>
+<body class="manual-page">
+
+<header class="top wrap wide">
+  <a class="home mark" href="/"><img src="wordmark.png" alt="Loriini" width="2072" height="604"></a>
+  <nav class="main">
+    <a href="makes.html">Product</a>
+    <a href="learn.html">Learn</a>
+    <a href="account.html#try">Try</a>
+    <a href="account.html#buy">Buy</a>
+    <a href="account.html">Sign in</a>
+  </nav>
+</header>
+
+<main class="wrap wide page install-page">
+<section id="install" class="chapter">
+  <h1>Install Loriini</h1>
+  <p>Loriini is two files: the program and an add-on for your version of Archicad (26 to 30). There is no installer. Get it from the <a href="download.html">download page</a>; it holds a short install note with the same steps.</p>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-row" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="inst-win" id="t-win">Windows</button>
+      <button role="tab" aria-selected="false" aria-controls="inst-mac" id="t-mac">Mac</button>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="inst-win" aria-labelledby="t-win" data-s="install windows">
+      <ol class="steps">
+        <li><strong>Unzip the download</strong> and copy two files into one folder of your own, for example <code>Documents\Loriini\Add-Ons</code>: <code>Loriini.exe</code>, and the add-on whose number matches your Archicad, such as <code>LoriiniAddOn_AC27_Win.apx</code> for Archicad 27. Keep them together: the menu in Archicad starts the program it finds beside the add-on.</li>
+        <li><strong>In Archicad</strong>, open Options &gt; Add-On Manager, add that folder, and restart Archicad.</li>
+        <li><strong>Start Loriini</strong> from the Loriini menu, or from its palette. You can also double-click <code>Loriini.exe</code>.</li>
+      </ol>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="inst-mac" aria-labelledby="t-mac" hidden data-s="install mac quarantine terminal">
+      <ol class="steps">
+        <li><strong>Unzip the download</strong> and copy <code>Loriini.app</code> and the add-on for your Archicad, such as <code>LoriiniAddOn_AC27_Mac.bundle</code>, into one folder, for example <code>~/Documents/Loriini/Add-Ons</code>.</li>
+        <li><strong>Let the Mac open them.</strong> Loriini is not yet signed by an identified developer, so once, in Terminal, run<br><code>xattr -dr com.apple.quarantine ~/Documents/Loriini/Add-Ons</code></li>
+        <li><strong>In Archicad</strong>, open Options &gt; Add-On Manager, add that folder, and restart Archicad.</li>
+        <li><strong>Start Loriini</strong> from the Loriini menu, or double-click <code>Loriini.app</code>.</li>
+      </ol>
+      <p class="tag">The program needs an Apple silicon Mac on macOS 11 or later.</p>
+    </div>
+  </div>
+
+  <h3 id="trial-key" data-s="licence key trial paste">Your key</h3>
+  <p>The first time it opens, Loriini asks for a key. Paste the whole key, from <code>LORIINI</code> to the last group; it is in your <a href="account.html">account</a> and in the email that came with it. <a href="account.html#try">Create an account</a> and start the trial from it for 14 days with nothing to pay; a subscription key appears there when you <a href="account.html#buy">buy</a>. One key covers the whole practice: paste the same one on each computer.</p>
+
+  <h3 id="updating" data-s="update new version upgrade archicad version">Updating</h3>
+  <p>When a new version is out, Loriini says so as you close it, and the menu names it. Close Archicad and replace both files with the new ones. After moving to a newer Archicad, swap the add-on for the one with the new version's number. On a Mac, run the Terminal line again after replacing them.</p>
+</section>
+<p>Installed? The <a href="learn.html">manual</a> starts with a tour of the window.</p>
+</main>
+
+<footer>
+  <div class="wrap wide">
+    <div class="cols">
+      <div>
+        <strong>Loriini</strong><br>
+        Sami Abdulnour · Žofia Kosová, trading as Loriini.app · Czech Republic<br>
+        IČO 19785283 · DIČ CZ0154024321<br>
+        212 Bondi Road 708, Bondi NSW 2026, Australia
+      </div>
+      <div>
+        <a href="terms.html">Licence terms</a><br>
+        <a href="privacy.html">Privacy</a><br>
+        <a href="mailto:hi@loriini.app">hi@loriini.app</a>
+      </div>
+      <div>
+        Loriini runs on Windows and macOS with Archicad 26 to 30. Archicad is a trademark of Graphisoft SE. Site and context sheets draw on open data whose publishers each sheet credits. Loriini is made by Sami Abdulnour, an architect.
+      </div>
+    </div>
+  </div>
+</footer>
+<script src="learn.js?v=1" defer></script>
+</body>
+</html>

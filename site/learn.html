@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loriini — learn</title>
-<meta name="description" content="The Loriini manual: install it, set a project up once, then site analysis, solar access, shadow diagrams, sun views and yield, step by step with videos, real outputs and answers to common problems.">
+<meta name="description" content="The Loriini manual: the window, setting a project up once, then site analysis, solar access, shadow diagrams, sun views and yield, step by step with videos, real outputs and answers to common problems.">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="learn.css?v=3">
+<link rel="stylesheet" href="learn.css?v=4">
 </head>
 <body class="manual-page">
 
@@ -40,11 +40,10 @@
 <nav class="toc" aria-label="Contents">
   <p class="toc-title">Contents</p>
   <ol>
-    <li><a href="#start">Start here</a></li>
-    <li><a href="#install">Install</a></li>
     <li><a href="#window">The window</a>
       <ol>
         <li><a href="#tour">A tour</a></li>
+        <li><a href="#studies-at-a-glance">The studies</a></li>
         <li><a href="#running">Running a study</a></li>
         <li><a href="#presets">Presets and defaults</a></li>
       </ol>
@@ -66,64 +65,10 @@
     <li><a href="#account">Licence and account</a></li>
     <li><a href="#help">Troubleshooting</a></li>
   </ol>
+  <p class="toc-aside"><a href="install.html">Installing Loriini</a></p>
 </nav>
 
 <main class="chapters">
-
-<!-- ============================================================ START -->
-<section id="start" class="chapter">
-  <h2>Start here</h2>
-  <p>Loriini works inside Archicad, on the model you already have. You choose a study, press Run, and a few minutes later the drawings, tables and layouts are in your project: on your master layout, in your Layout Book, on layers of their own. Nothing is sent away and nothing has to be redrawn.</p>
-  <ol class="steps">
-    <li><strong>Install it once.</strong> Two files into a folder, one line in Archicad's Add-On Manager. <a href="#install">Install</a></li>
-    <li><strong>Open your project and start Loriini</strong> from its menu or palette in Archicad. It finds the project by itself.</li>
-    <li><strong>Set the project up once</strong> on the General and Model pages: the title block, where the sheets go, which layers are the building. <a href="#setup">Set up</a></li>
-    <li><strong>Switch on a study, press Run.</strong> Each study has its own chapter below, with a film of a real run.</li>
-  </ol>
-  <div class="cards">
-    <a class="card-link" href="#site"><img src="out/context-flamingo.webp" alt="" loading="lazy" width="1500" height="877"><span><strong>Site analysis</strong> From an address to context, site and controls sheets.</span></a>
-    <a class="card-link" href="#solar"><img src="out/solar-apartments.webp" alt="" loading="lazy" width="2000" height="1429"><span><strong>Solar analysis</strong> Hours of sun per apartment, against the ADG.</span></a>
-    <a class="card-link" href="#shadow"><img src="out/shadow-sheet.webp" alt="" loading="lazy" width="1700" height="1277"><span><strong>Shadow diagram</strong> Archicad's own shadows, hour by hour.</span></a>
-    <a class="card-link" href="#sunviews"><img src="out/sun-view-white-1200.webp" alt="" loading="lazy" width="1500" height="844"><span><strong>Sun views</strong> The building as the sun sees it.</span></a>
-    <a class="card-link" href="#yield"><img src="out/yield.webp" alt="" loading="lazy" width="1262" height="2000"><span><strong>Yield</strong> GFA, FSR, units and parking from the massing.</span></a>
-    <a class="card-link" href="#claude"><img src="clips/ask-claude-dialog.jpg" alt="" loading="lazy"><span><strong>Ask Claude</strong> Run the studies by asking for them.</span></a>
-  </div>
-</section>
-
-<!-- ============================================================ INSTALL -->
-<section id="install" class="chapter" data-s="install">
-  <h2>Install</h2>
-  <p>Loriini is two files: the program and an add-on for your version of Archicad (26 to 30). There is no installer and you do not need administrator rights. Get it from the <a href="download.html">download page</a>; it holds a short install note with the same steps.</p>
-
-  <div class="tabs" data-tabs>
-    <div class="tab-row" role="tablist">
-      <button role="tab" aria-selected="true" aria-controls="inst-win" id="t-win">Windows</button>
-      <button role="tab" aria-selected="false" aria-controls="inst-mac" id="t-mac">Mac</button>
-    </div>
-    <div class="tab-panel" role="tabpanel" id="inst-win" aria-labelledby="t-win" data-s="install windows">
-      <ol class="steps">
-        <li><strong>Unzip the download</strong> and copy two files into one folder of your own, for example <code>Documents\Loriini\Add-Ons</code>: <code>Loriini.exe</code>, and the add-on whose number matches your Archicad, such as <code>LoriiniAddOn_AC27_Win.apx</code> for Archicad 27. Keep them together: the menu in Archicad starts the program it finds beside the add-on.</li>
-        <li><strong>In Archicad</strong>, open Options &gt; Add-On Manager, add that folder, and restart Archicad.</li>
-        <li><strong>Start Loriini</strong> from the Loriini menu, or from its palette. You can also double-click <code>Loriini.exe</code>.</li>
-      </ol>
-    </div>
-    <div class="tab-panel" role="tabpanel" id="inst-mac" aria-labelledby="t-mac" hidden data-s="install mac quarantine terminal">
-      <ol class="steps">
-        <li><strong>Unzip the download</strong> and copy <code>Loriini.app</code> and the add-on for your Archicad, such as <code>LoriiniAddOn_AC27_Mac.bundle</code>, into one folder, for example <code>~/Documents/Loriini/Add-Ons</code>.</li>
-        <li><strong>Let the Mac open them.</strong> Loriini is not yet signed by an identified developer, so once, in Terminal, run<br><code>xattr -dr com.apple.quarantine ~/Documents/Loriini/Add-Ons</code></li>
-        <li><strong>In Archicad</strong>, open Options &gt; Add-On Manager, add that folder, and restart Archicad.</li>
-        <li><strong>Start Loriini</strong> from the Loriini menu, or double-click <code>Loriini.app</code>.</li>
-      </ol>
-      <p class="tag">The program needs an Apple silicon Mac on macOS 11 or later.</p>
-    </div>
-  </div>
-
-  <h3 id="trial-key" data-s="licence key trial paste">Your key</h3>
-  <p>The first time it opens, Loriini asks for a key. Paste the whole key, from <code>LORIINI</code> to the last group; it is in your <a href="account.html">account</a> and in the email that came with it. <a href="account.html#try">Create an account</a> and start the trial from it for 14 days with nothing to pay; a subscription key appears there when you <a href="account.html#buy">buy</a>. One key covers the whole practice: paste the same one on each computer.</p>
-
-  <h3 id="updating" data-s="update new version upgrade archicad version">Updating</h3>
-  <p>When a new version is out, Loriini says so as you close it, and the menu names it. Close Archicad and replace both files with the new ones. After moving to a newer Archicad, swap the add-on for the one with the new version's number. On a Mac, run the Terminal line again after replacing them.</p>
-</section>
 
 <!-- ============================================================ WINDOW -->
 <section id="window" class="chapter">
@@ -131,7 +76,7 @@
   <p>One window holds everything. Down the left are the pages, in three groups: Set up (done once per project), Studies (each one draws something) and Tools. The open page is in the middle. On the right is every sheet the next run will make. Run is at the foot, always in the same place.</p>
 
   <h3 id="tour">A tour</h3>
-  <p class="tag">Press a number to see what that part does.</p>
+  <p class="tag">Press a dot to see what that part does.</p>
   <div class="tour" data-tour>
     <div class="tour-pic">
       <img src="out/window-general.webp?v=2" alt="The Loriini window, open on the General page" width="1700" height="1145">
@@ -162,6 +107,16 @@
       <li id="tour-11"><strong>Run.</strong> Runs every queued study, one after the other. It names how many sheets it will make, or asks you to switch on a study.</li>
       <li id="tour-12" data-s="log whole log"><strong>The last line.</strong> What the run is doing now, or what it found. <em>Whole log</em> beside it opens the full transcript of the last run.</li>
     </ol>
+  </div>
+
+  <h3 id="studies-at-a-glance">The studies</h3>
+  <div class="cards">
+    <a class="card-link" href="#site"><img src="out/context-flamingo.webp" alt="" loading="lazy" width="1500" height="877"><span><strong>Site analysis</strong> From an address to context, site and controls sheets.</span></a>
+    <a class="card-link" href="#solar"><img src="out/solar-apartments.webp" alt="" loading="lazy" width="2000" height="1429"><span><strong>Solar analysis</strong> Hours of sun per apartment, against the ADG.</span></a>
+    <a class="card-link" href="#shadow"><img src="out/shadow-sheet.webp" alt="" loading="lazy" width="1700" height="1277"><span><strong>Shadow diagram</strong> Archicad's own shadows, hour by hour.</span></a>
+    <a class="card-link" href="#sunviews"><img src="out/sun-view-white-1200.webp" alt="" loading="lazy" width="1500" height="844"><span><strong>Sun views</strong> The building as the sun sees it.</span></a>
+    <a class="card-link" href="#yield"><img src="out/yield.webp" alt="" loading="lazy" width="1262" height="2000"><span><strong>Yield</strong> GFA, FSR, units and parking from the massing.</span></a>
+    <a class="card-link" href="#claude"><img src="clips/ask-claude-dialog.jpg" alt="" loading="lazy"><span><strong>Ask Claude</strong> Run the studies by asking for them.</span></a>
   </div>
 
   <h3 id="running" data-s="run stop replace already in the project floor plan tab">Running a study</h3>
@@ -627,9 +582,9 @@
   <div class="faq-group">
     <h3>Installing and starting</h3>
     <div class="faq">
-      <details id="h-menu" data-s="no loriini menu add-on not loaded missing add-on manager"><summary>There is no Loriini menu in Archicad</summary><p>Open Options &gt; Add-On Manager and look for Loriini. If it is listed as missing or not loaded, the add-on is for a different Archicad: use the file with your version's number. Restart Archicad after adding the folder. On a Mac, run the Terminal line from <a href="#install">Install</a>; a quarantined add-on does not load.</p></details>
+      <details id="h-menu" data-s="no loriini menu add-on not loaded missing add-on manager"><summary>There is no Loriini menu in Archicad</summary><p>Open Options &gt; Add-On Manager and look for Loriini. If it is listed as missing or not loaded, the add-on is for a different Archicad: use the file with your version's number. Restart Archicad after adding the folder. On a Mac, run the Terminal line from <a href="install.html">the install page</a>; a quarantined add-on does not load.</p></details>
       <details id="h-menu-nothing" data-s="menu does nothing program not found exe beside"><summary>The menu item does nothing, or says the program is missing</summary><p>The add-on starts the program it finds in the same folder. Put <code>Loriini.exe</code> (or <code>Loriini.app</code>) beside the add-on, not elsewhere.</p></details>
-      <details id="h-mac-open" data-s="mac cannot be opened unidentified developer damaged"><summary>On a Mac, "Loriini cannot be opened" or "is damaged"</summary><p>Run <code>xattr -dr com.apple.quarantine</code> on the folder, as in <a href="#install">Install</a>, or Control-click <code>Loriini.app</code> and choose Open.</p></details>
+      <details id="h-mac-open" data-s="mac cannot be opened unidentified developer damaged"><summary>On a Mac, "Loriini cannot be opened" or "is damaged"</summary><p>Run <code>xattr -dr com.apple.quarantine</code> on the folder, as on <a href="install.html">the install page</a>, or Control-click <code>Loriini.app</code> and choose Open.</p></details>
       <details id="h-key" data-s="key not accepted licence expired invalid"><summary>The key is not accepted</summary><p>Paste all of it, from <code>LORIINI</code> to the last group, with nothing added. If Loriini says the key has ended, the trial or subscription has run out: <a href="account.html">sign in</a> to see its state. If the licence service cannot be reached, check the connection; a computer works a fortnight offline once it has checked in.</p></details>
       <details id="h-seats" data-s="no seats left all seats used"><summary>"All seats are in use"</summary><p>Every seat has been used by a computer in the last fortnight. Free one you no longer use from your <a href="account.html">account</a>, or add seats in the customer portal.</p></details>
     </div>
@@ -639,7 +594,7 @@
     <h3>Reading the project</h3>
     <div class="faq">
       <details id="h-no-archicad" data-s="no archicad found not running port connect"><summary>Loriini does not find Archicad</summary><p>Open the project in Archicad first, then press Refresh beside the project picker. Each open Archicad has its own port and its own line in the picker.</p></details>
-      <details id="h-addon-missing" data-s="archicad is running but the loriini add-on is not installed tapir too old"><summary>"Archicad is running but the Loriini add-on is not installed"</summary><p>Archicad answered but the add-on did not. Check the Add-On Manager, as above. An old separate Tapir add-on is not needed once Loriini's loads, and can be removed.</p></details>
+      <details id="h-addon-missing" data-s="archicad is running but the loriini add-on is not installed tapir too old"><summary>"Archicad is running but the Loriini add-on is not installed"</summary><p>Archicad answered but the add-on did not. Check Options &gt; Add-On Manager in Archicad, as in the answer below. An old separate Tapir add-on is not needed once Loriini's loads, and can be removed.</p></details>
       <details id="h-empty-lists" data-s="lists empty layer not listed zones not listed subset missing"><summary>A list is empty, or a layer, zone or subset is missing</summary><p>Press Refresh after adding anything to the project. The zone lists show only layers that really carry Zones; if a layer is not there, its Zones are on another layer. The foot of the window says how many layers, zone layers, masters and subsets were read.</p></details>
       <details id="h-wrong-project" data-s="wrong project two archicad"><summary>The study ran in the other open project</summary><p>The project picker decides where a study reads and draws. With two Archicads open, choose the project before pressing Run, and delete what the run made in the other one.</p></details>
     </div>
