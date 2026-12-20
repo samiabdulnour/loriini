@@ -256,9 +256,10 @@ caption on them); and one short line of what is yours to change and what
 you are left with. The page sells, it is not the manual: a table of the
 window's tiles and then a list of options were both tried and cut
 (*"keep it please more brief and promotional"*).
-The apartment building in the examples carries its credit at the foot
-of the page (*building design by Max Mohl*, asked 19 December), and the
-shadow layouts show each envelope in its own legend colour with no
+The apartment building in the examples carries no design credit: the
+credit to Max Mohl that stood at the foot of the page was wrong for this
+building and was removed on 20 December (his design is another sample, not
+shown on this page). The shadow layouts show each envelope in its own legend colour with no
 terrain edge; the two height envelopes there are test masses, and the
 caption says so. The clips load only when they come into view, play as loops with nothing
 to press and stop when they leave it; images are `loading="lazy"`. No
