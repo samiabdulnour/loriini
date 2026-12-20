@@ -166,14 +166,8 @@ video.demo.loop::-webkit-media-controls { display: none !important; }
 .notice { border: 1px solid var(--line); background: var(--notice); padding: 1.1rem 1.3rem; margin: 2.5rem 0 0; }
 .notice strong { color: var(--red); }
 
-.steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 1.1rem; }
-.steps li { position: relative; padding-left: 3rem; }
-.steps li::before {
-  counter-increment: step; content: counter(step);
-  position: absolute; left: 0; top: .1rem; width: 2rem; height: 2rem;
-  background: var(--yellow); color: #1f1f1d; font-size: var(--s); font-weight: 600;
-  display: grid; place-items: center;
-}
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.1rem; }
+.steps li { padding: 0; }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.5rem; margin-top: 2rem; }
 
 .price { display: flex; flex-direction: column; gap: .7rem; }
