@@ -18,7 +18,7 @@
     <a href="about.html">About us</a>
     <a href="download.html">Try</a>
     <a href="price.html">Buy</a>
-    <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">Sign in</a>
+    <a href="account.html">Sign in</a>
   </nav>
 </header>
 
@@ -44,16 +44,19 @@
     <li>For each computer using a licence: the hash above, the user's and computer's names, the version, and the day it was last seen. A computer not seen for a fortnight drops off.</li>
     <li>A log of what happened to each licence: issued, paid, a payment that failed, a seat freed, a change made by the vendor.</li>
   </ul>
-  <p>This is kept on one server in Sydney, with daily backups, for as long as the licence exists and for the time the vendor's accounts have to be kept afterwards.</p>
+  <p>This is kept on one server in Singapore, with daily backups, for as long as the licence exists and for the time the vendor's accounts have to be kept afterwards.</p>
+
+  <h2>Signing in</h2>
+  <p>The account page signs a practice in with a link emailed to the licence's address; there is no password. The licence service keeps a hash of each link for the 20 minutes it works, and a hash of each signed-in browser's session for 30 days, with the email address it is for. Signing out ends it at once.</p>
 
   <h2>Payment</h2>
   <p>Payment is taken by Stripe on its own pages. Card details go to Stripe and never reach the vendor. Stripe's handling of them is under <a href="https://stripe.com/privacy">Stripe's privacy policy</a>. The customer portal, where a practice changes its card or its seats, is Stripe's as well.</p>
 
   <h2>Email</h2>
-  <p>The licence key, and a notice when a payment fails, are sent to the address given at checkout, through the vendor's mail provider. No newsletter, no marketing mail.</p>
+  <p>The licence key, a sign-in link when one is asked for, and a notice when a payment fails, are sent to the address given at checkout, through the vendor's mail provider. No newsletter, no marketing mail.</p>
 
   <h2>This site</h2>
-  <p>This site sets no cookies and runs no analytics. The host keeps ordinary server logs, with the requesting address, for a short time.</p>
+  <p>This site runs no analytics. The only cookie is the account page's session, set by the licence service when a practice signs in, and needed for it: it holds nothing but a random number, and goes on signing out or after 30 days. The host keeps ordinary server logs, with the requesting address, for a short time.</p>
 
   <h2>Updates</h2>
   <p>When Loriini checks for a newer version, the request carries no identifier.</p>

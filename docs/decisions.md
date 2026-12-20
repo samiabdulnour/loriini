@@ -9640,3 +9640,60 @@ model, so nothing showed it.
   (`shadow_flat.cut_short`, `CUT_SHARE`). The run stops there, before
   anything is drawn, and says what to set in the 3D window and that the
   cut documents keep their cut.
+
+### D249 — Customers sign in on loriini.app/account with an emailed link
+
+Asked 20 December 2026: *"please build the whole log in sign in
+infrastructure"*, *"profile acc all that"*. Until now *Sign in* on every page
+was Stripe's customer portal (D235): a subscriber could change the card and
+cancel, but could not see their key, their seats, or which computers held
+them, and a practice paying by invoice or on a trial had nowhere to sign in
+at all.
+
+**Who holds the account.** The licence service, which already holds every
+licence's email, seats, paid-to date, key and computers. No second database,
+no user table: an account is "the licences issued to this email address".
+The site stays static files; `site/account.html` and `account.js` talk to
+`licence.loriini.app/v1/account` (`licence_service/account.py`).
+
+**No passwords.** The customer types the licence's email address and is
+mailed a link (`loriini.app/account#signin=<token>`), which works once, for
+20 minutes. Opening it gives the browser a session cookie for 30 days. Whoever
+reads that mailbox can sign in, which is no more than they could already do:
+the key itself is mailed there. Nothing to forget, reset or leak. The token
+travels in the address's fragment, so it never reaches nginx's logs, and the
+page takes it out of the address bar at once.
+
+- The answer to "send me a link" is the same whether or not the address has
+  a licence. An address is sent at most 3 links in 15 minutes and the
+  service at most 60 an hour, so the form cannot be used to flood anyone.
+- Only SHA-256 hashes of links and sessions are kept (tables
+  `sign_in_links`, `sessions`): a leaked database signs nobody in.
+- The cookie is `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict`. The page
+  and the service are the same site on different origins, so the service
+  answers CORS for `LORIINI_SITE` (`https://loriini.app`) alone, and refuses
+  every `POST` whose `Origin` is not it.
+- It uses the mail server the keys already go out through; no new secret.
+
+**What a signed-in customer sees.** Each licence on the address: its number
+and practice, where it stands in a sentence (paid to, renews, cancelled and
+running to a date, a payment Stripe is retrying, lapsed, a trial's end), its
+seats and which computers hold them (name, version, last check-in), with
+*Free this seat* for each, and its key, to show, copy, or have emailed again.
+Then billing (Stripe's portal for a subscription; hi@loriini.app for an
+invoice), the download page, and a profile: the email and the practice's
+name, which the key carries, so changing either is a new key from the vendor.
+*Sign out*, and *Sign out on every browser*.
+
+**D235 still holds.** The account page links Stripe's portal by its own
+address in its HTML, signed out and signed in, so cancelling needs neither
+the licence service nor this page's script. `/account` is now the page;
+`/manage` and `/cancel` still go on to the portal with a 302, and the
+Website workflow checks `/manage` where it checked `/account`. Stripe's
+public details may keep `loriini.app/account`: it lands on a page that links
+the portal. `/manage` is the address to give it from now on.
+
+**Not done.** Invoices are Stripe's portal's, not listed on our page: that
+would need a Stripe secret key on the licence service, which today holds only
+the webhook's secret. Changing the email or the practice's name is by
+writing to the vendor, since the key is signed over both.

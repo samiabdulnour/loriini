@@ -73,6 +73,19 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     paid_to TEXT,
     ended INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS sign_in_links (
+    hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL COLLATE NOCASE,
+    made TEXT NOT NULL,
+    expires TEXT NOT NULL,
+    used TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL COLLATE NOCASE,
+    made TEXT NOT NULL,
+    expires TEXT NOT NULL
+);
 """
 
 
@@ -222,6 +235,15 @@ class Store:
     def licences(self) -> list[Licence]:
         with self.lock:
             rows = self._db.execute("SELECT * FROM licences ORDER BY serial").fetchall()
+        return [_licence(row) for row in rows]
+
+    def licences_of(self, email: str) -> list[Licence]:
+        """Every licence issued to ``email``, whatever its case."""
+        with self.lock:
+            rows = self._db.execute(
+                "SELECT * FROM licences WHERE email = ? COLLATE NOCASE ORDER BY serial",
+                (email.strip(),),
+            ).fetchall()
         return [_licence(row) for row in rows]
 
     def by_subscription(self, subscription: str) -> Licence | None:
@@ -388,6 +410,75 @@ class Store:
                 ),
             )
 
+    # -- a customer's sign-in (``licence_service.account``) ----------------------------
+    #
+    # Only a hash of each link and each session is kept: the database leaking
+    # would sign nobody in.
+
+    def add_link(self, digest: str, email: str, made: dt.datetime, expires: dt.datetime) -> None:
+        with self._writing() as db:
+            db.execute("DELETE FROM sign_in_links WHERE expires < ?", (_stamp(made),))
+            db.execute(
+                "INSERT INTO sign_in_links (hash, email, made, expires) VALUES (?, ?, ?, ?)",
+                (digest, email, _stamp(made), _stamp(expires)),
+            )
+
+    def links_since(self, email: str, since: dt.datetime) -> int:
+        """How many sign-in links ``email`` was sent since ``since``."""
+        with self.lock:
+            row = self._db.execute(
+                "SELECT COUNT(*) FROM sign_in_links WHERE email = ? AND made >= ?",
+                (email, _stamp(since)),
+            ).fetchone()
+        return int(row[0])
+
+    def all_links_since(self, since: dt.datetime) -> int:
+        with self.lock:
+            row = self._db.execute(
+                "SELECT COUNT(*) FROM sign_in_links WHERE made >= ?", (_stamp(since),)
+            ).fetchone()
+        return int(row[0])
+
+    def take_link(self, digest: str, now: dt.datetime) -> str | None:
+        """The email a link signs in, once: ``None`` when it is unknown, used
+        or out of date."""
+        with self._writing() as db:
+            row = db.execute(
+                "SELECT email FROM sign_in_links WHERE hash = ? AND used IS NULL AND expires >= ?",
+                (digest, _stamp(now)),
+            ).fetchone()
+            if row is None:
+                return None
+            db.execute("UPDATE sign_in_links SET used = ? WHERE hash = ?", (_stamp(now), digest))
+        return str(row["email"])
+
+    def add_session(self, digest: str, email: str, made: dt.datetime, expires: dt.datetime) -> None:
+        with self._writing() as db:
+            db.execute("DELETE FROM sessions WHERE expires < ?", (_stamp(made),))
+            db.execute(
+                "INSERT INTO sessions (hash, email, made, expires) VALUES (?, ?, ?, ?)",
+                (digest, email, _stamp(made), _stamp(expires)),
+            )
+
+    def session(self, digest: str, now: dt.datetime) -> str | None:
+        """The email a session is for, while it lasts."""
+        with self.lock:
+            row = self._db.execute(
+                "SELECT email FROM sessions WHERE hash = ? AND expires >= ?",
+                (digest, _stamp(now)),
+            ).fetchone()
+        return str(row["email"]) if row is not None else None
+
+    def end_session(self, digest: str) -> None:
+        with self._writing() as db:
+            db.execute("DELETE FROM sessions WHERE hash = ?", (digest,))
+
+    def end_sessions(self, email: str) -> int:
+        """Sign ``email`` out everywhere; how many sessions ended."""
+        with self._writing() as db:
+            cursor = db.execute("DELETE FROM sessions WHERE email = ?", (email,))
+        return cursor.rowcount
+
     def backup(self, target: Path) -> None:
         """A consistent copy of the whole file, taken while the service runs."""
         copy = sqlite3.connect(str(target))
@@ -396,6 +487,11 @@ class Store:
                 self._db.backup(copy)
         finally:
             copy.close()
+
+
+def _stamp(when: dt.datetime) -> str:
+    """A moment as text that sorts as it should: UTC, to the second."""
+    return when.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _licence(row: sqlite3.Row) -> Licence:

@@ -24,12 +24,11 @@
     <a href="about.html">About us</a>
     <a href="download.html">Try</a>
     <a href="price.html">Buy</a>
-    <!-- Sign in is the Stripe customer portal, where a subscriber changes the
-         card and the seats, or cancels (D235). The address is Stripe's own
-         login link (Settings > Billing > Customer portal), the same one in
-         price.html, terms.html and deploy/site/default.conf: change all four
-         together; tests/unit/test_site_portal.py holds them to it. -->
-    <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">Sign in</a>
+    <!-- Sign in is the account page (D249): an emailed link, then the key,
+         the seats and the computers. Billing and cancelling stay in Stripe's
+         customer portal, by its own address, linked from there and from
+         price.html and terms.html (D235). -->
+    <a href="account.html">Sign in</a>
   </nav>
 </header>
 

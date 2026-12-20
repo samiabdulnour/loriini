@@ -2,10 +2,13 @@
 
 The licence service keeps online licence keys in force (D125,
 [`licensing.md`](licensing.md)). It is a small web service: Python's standard
-library and one SQLite file, in one small container. It answers four requests:
+library and one SQLite file, in one small container. It answers five kinds of
+request:
 - Loriini's, for a lease;
 - Loriini's, to free a seat;
 - Stripe's, when a payment happens;
+- a customer's, from the site's account page, signed in by an emailed link
+  (D249);
 - the vendor's script's, with an admin token.
 
 Nothing about it needs to be highly available. Leases run a fortnight, so a
@@ -123,8 +126,10 @@ uv run python scripts/licence.py service https://licence.loriini.app
      for the seats. **Invoice history:** on.
    - In Settings → Business → Public details: the support email
      `hi@loriini.app`, and as the website and the support address
-     `https://loriini.app/account`, which nginx sends on to the login link
-     with a 302 (`deploy/site/default.conf`).
+     `https://loriini.app/manage`, which nginx sends on to the login link
+     with a 302 (`deploy/site/default.conf`). (`/account` did the same until
+     20 December 2026; it is now the account page, D249, which links the
+     portal too, so a Stripe set up with it still works.)
 
    The login link is public, and it goes in three places. On the site: the
    placeholder in `site/` and `deploy/site/default.conf` (website.md, "Before
@@ -269,6 +274,12 @@ card, the key arriving by email, installed on a computer, and the licence under
 | `POST /v1/lease` | Loriini | `{key, machine, name, build}` gets `{lease}`: a grant, or a signed refusal |
 | `POST /v1/release` | Loriini | `{key, machine}` gets `{released}` |
 | `POST /v1/stripe` | Stripe | an event, signed with the webhook secret |
+| `POST /v1/account/link` | the account page | `{email}`: mail it a sign-in link if it has a licence; the same answer either way |
+| `POST /v1/account/session` | the account page | `{token}` from the link: sets the session cookie |
+| `GET /v1/account` | a signed-in customer | their licences: state, seats, computers, key; the portal |
+| `POST /v1/account/free` | a signed-in customer | `{number, machine}`: free that computer's seat |
+| `POST /v1/account/send` | a signed-in customer | `{number}`: the key's email, again |
+| `POST /v1/account/signout` | a signed-in customer | `{everywhere}`: end this session, or every one |
 | `GET /v1/admin/licences` | the vendor | every licence |
 | `POST /v1/admin/licences` | the vendor | issue: `{email, holder, seats, paid_to, months, online/offline, trial, days, complimentary, send}` |
 | `GET /v1/admin/licences/0042` | the vendor | the licence, its key, its computers, its log |
@@ -279,5 +290,8 @@ card, the key arriving by email, installed on a computer, and the licence under
 | `GET`, `POST /v1/admin/settings` | the vendor | `minimum_build`, `recall_reason`, `download`, `portal`, `notice`, `serial_floor` |
 | `GET /v1/admin/backup` | the vendor | the SQLite file |
 
-Every admin request carries `Authorization: Bearer <token>`. Every error is a
+Every admin request carries `Authorization: Bearer <token>`. Every account
+`POST` must carry the site's `Origin` (`LORIINI_SITE`, by default
+`https://loriini.app`), and the account answers are readable by that origin
+alone; see `licence_service/account.py`. Every error is a
 sentence, as `{"error": ...}`.

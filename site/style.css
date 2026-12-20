@@ -277,3 +277,26 @@ html:has(canvas.building) { overflow-x: clip; }
 .faq details[open] summary::after { content: "\2212"; }
 .faq p { margin: 0 0 1.2rem; max-width: 44rem; color: var(--muted); }
 .closing .cta-row { margin-top: 0; }
+
+/* The account page (account.html, D249). */
+.account h2 { margin-top: 2.6rem; }
+.account .fine { font-size: var(--s); color: var(--muted); max-width: 40rem; }
+.ask { max-width: 34rem; margin: 2rem 0 2.4rem; }
+.ask label { display: block; font-size: var(--s); font-weight: 600; margin-bottom: .4rem; }
+.ask .row { display: flex; gap: .6rem; flex-wrap: wrap; }
+.ask input { flex: 1 1 16rem; font: inherit; padding: .62rem .8rem; border: 1px solid var(--ink); background: var(--bg); color: var(--ink); }
+.ask .said { margin-top: .8rem; min-height: 1.5em; }
+.licence { border-top: 1px solid var(--line); padding-top: 1.4rem; margin-top: 2rem; }
+.licence h2 { margin-top: 0; }
+.licence .state { font-weight: 600; }
+.licence.payment_failed .state, .licence.lapsed .state, .licence.withdrawn .state { background: var(--notice); display: inline-block; padding: .15rem .4rem; }
+.computers { border-collapse: collapse; width: 100%; max-width: 52rem; font-size: var(--s); margin: .6rem 0 .6rem; }
+.computers th, .computers td { text-align: left; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--line); }
+.computers th { font-weight: 600; }
+.computers .button { padding: .35rem .7rem; }
+.licence .actions { margin-top: 1rem; }
+.licence pre.key { margin-top: .8rem; max-width: 52rem; white-space: pre-wrap; word-break: break-all; }
+.profile { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.4rem; margin: 0 0 1rem; }
+.profile dt { font-weight: 600; }
+.profile dd { margin: 0; }
+#billing .button { margin-top: .7rem; }

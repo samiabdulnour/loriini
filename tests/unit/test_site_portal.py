@@ -1,9 +1,12 @@
-"""The site sends a subscriber to Stripe's customer portal (D235).
+"""The site sends a subscriber to Stripe's customer portal (D235), and
+*Sign in* to the account page (D249).
 
 Cancelling a subscription, or changing its card or seats, happens in Stripe's
-hosted portal and nowhere else. These hold the site to pointing there: *Sign
-in* on the front, the line under the prices, the clause in the terms, and
-nginx's ``/account``, all at one and the same address, which is Stripe's own.
+hosted portal and nowhere else. These hold the site to pointing there: the
+line under the prices, the clause in the terms, the account page, and nginx's
+``/manage``, all at one and the same address, which is Stripe's own. *Sign
+in* on every page is the account page, which links the portal whether or not
+the licence service answers.
 """
 
 from __future__ import annotations
@@ -54,17 +57,24 @@ def pages() -> list[str]:
     return sorted(path.name for path in SITE.glob("*.html"))
 
 
-def test_sign_in_on_the_front_is_stripes_customer_portal() -> None:
+def test_sign_in_on_the_front_is_the_account_page() -> None:
     [where] = [href for href, words in links("index.html") if words == "Sign in"]
-    assert where.startswith(PORTAL)
-    assert len(where) > len(PORTAL)
+    assert where == "account.html"
 
 
-def test_no_page_sends_sign_in_to_the_prices() -> None:
+def test_every_page_sends_sign_in_to_the_account_page() -> None:
     for page in pages():
         for href, words in links(page):
             if words.casefold() == "sign in":
-                assert href.startswith(PORTAL), f"{page}: Sign in goes to {href}"
+                assert href == "account.html", f"{page}: Sign in goes to {href}"
+
+
+def test_the_account_page_links_the_portal_without_the_service() -> None:
+    """Signed out, or with the licence service down, the page still says
+    where to cancel: in its HTML, not only in what its script fills in."""
+    named = [href for href, words in links("account.html") if words == "customer portal"]
+    assert len(named) >= 2
+    assert all(href.startswith(PORTAL) for href in named)
 
 
 def test_the_prices_and_the_terms_link_the_portal_where_they_name_it() -> None:
@@ -78,16 +88,17 @@ def test_the_prices_and_the_terms_link_the_portal_where_they_name_it() -> None:
     assert "or cancel, in the <a" in text
 
 
-def test_account_on_our_own_domain_goes_on_to_the_portal() -> None:
+def test_manage_on_our_own_domain_goes_on_to_the_portal() -> None:
     config = NGINX.read_text(encoding="utf-8")
     found = re.search(
         r"location\s+~\s+(?P<pattern>\S+)\s*\{\s*return\s+(?P<status>\d+)\s+(?P<to>\S+);\s*\}",
         config,
     )
     assert found is not None, "nginx has no redirect to the portal"
-    for address in ("/account", "/manage", "/cancel", "/account/"):
+    for address in ("/manage", "/cancel", "/manage/"):
         assert re.search(found["pattern"], address), f"{address} is not redirected"
-    assert not re.search(found["pattern"], "/accounts")
+    for address in ("/account", "/managers"):
+        assert not re.search(found["pattern"], address), f"{address} is redirected"
     # Found, and not Moved Permanently: a browser keeps a 301 for good.
     assert found["status"] == "302"
     assert found["to"].startswith(PORTAL)
@@ -103,4 +114,4 @@ def test_every_surface_names_one_and_the_same_address() -> None:
             said.setdefault(address, set()).add(path.name)
     assert len(said) == 1, f"more than one portal address: {said}"
     [where] = said.values()
-    assert {"index.html", "price.html", "terms.html", "default.conf"} <= where
+    assert {"account.html", "price.html", "terms.html", "default.conf"} <= where
