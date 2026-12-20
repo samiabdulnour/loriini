@@ -37,11 +37,11 @@
 
     <div class="terms" id="terms-try" hidden>
       <h2>Try Loriini free for 14 days.</h2>
-      <p>Create an account with your phone number and start the trial from it. Everything works during the trial, and what it makes says it came from one. No card is needed. One trial per practice.</p>
+      <p>The whole program, on your own Archicad project, with no card. Create an account with your phone number and start the trial from it when you are ready.</p>
     </div>
     <div class="terms" id="terms-buy" hidden>
       <h2>A$75 a seat a month, or A$750 a seat a year.</h2>
-      <p>Prices are in Australian dollars, before tax. Create an account or sign in, then pay by card through Stripe. You can cancel any time, and the subscription runs to the end of the period paid.</p>
+      <p>Prices are in Australian dollars, before tax. Create an account or sign in, then pay by card through Stripe. You can cancel any time.</p>
     </div>
 
     <form id="signin" class="ask" hidden>
@@ -105,6 +105,56 @@
     <!-- Cancelling never waits on this page or the licence service (D235):
          Stripe's portal, by its own address. -->
     <p class="fine" id="portal-note">To change your card, see an invoice or cancel, you can also go straight to Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+
+    <!-- The conditions of the trial and of buying, under the form that Try
+         and Buy open: what is included, then the questions people ask. The
+         facts are those of terms.html. -->
+    <div class="about" id="about-try" hidden>
+      <h2>What the free trial includes</h2>
+      <ul>
+        <li>Every study Loriini makes: site analysis, solar access, shadows, sun views and yield.</li>
+        <li>Your own project, title block and pen set. Nothing is a demo file.</li>
+        <li>Up to five computers in your practice.</li>
+        <li>Updates and help by email while you try it.</li>
+      </ul>
+      <h2>Questions about the trial</h2>
+      <div class="faq">
+        <details><summary>How long does the trial last?</summary><p>Fourteen days, counted from the day you start it in your account, so signing up early costs you nothing. It ends by itself.</p></details>
+        <details><summary>Do I need a card?</summary><p>No. Nothing is charged when the trial ends, and nothing renews.</p></details>
+        <details><summary>Who can have a trial?</summary><p>Any practice that has not had one. There is one trial per account and per phone number.</p></details>
+        <details><summary>Why do you ask for a phone number?</summary><p>Only so that each practice has one trial. We do not call or text it, and it is not used for anything else.</p></details>
+        <details><summary>Can I use it on more than one computer?</summary><p>Yes. You choose up to five computers when you start, and the same key goes on each.</p></details>
+        <details><summary>Is the trial different from the paid version?</summary><p>It is the same program. Sheets made during a trial say that they came from one.</p></details>
+        <details><summary>What happens when it ends?</summary><p>Loriini stops running new studies. Everything it drew stays in your Archicad project as ordinary Archicad. To carry on, subscribe from your account.</p></details>
+        <details><summary>Can the figures go into a DA?</summary><p>Not yet as compliance figures. Loriini is for design-stage iteration, and a DA submission still rests on a consultant’s report.</p></details>
+      </div>
+    </div>
+
+    <div class="about" id="about-buy" hidden>
+      <h2>Two ways to pay</h2>
+      <dl class="plans">
+        <dt>Monthly</dt><dd>A$75 a seat a month. For a practice that needs Loriini for one DA.</dd>
+        <dt>Yearly</dt><dd>A$750 a seat a year. Two months free against the monthly price.</dd>
+      </dl>
+      <h2>What every seat includes</h2>
+      <ul>
+        <li>Every study Loriini makes: site analysis, solar access, shadows, sun views and yield.</li>
+        <li>Windows and macOS, Archicad 26 to 30.</li>
+        <li>Every update while you subscribe.</li>
+        <li>Help by email on business days.</li>
+      </ul>
+      <h2>Questions about buying</h2>
+      <div class="faq">
+        <details><summary>What is a seat?</summary><p>A computer that has used Loriini in the last fortnight. You can install it on as many computers as you like and pay for the number in use at once.</p></details>
+        <details><summary>Can I change the number of seats?</summary><p>Yes, any time, in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>. You choose the first number at checkout.</p></details>
+        <details><summary>Does it renew?</summary><p>Yes. A monthly subscription renews each month and a yearly one each year, until you cancel.</p></details>
+        <details><summary>How do I cancel?</summary><p>In the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>, any time. Loriini keeps working to the end of the period you paid for.</p></details>
+        <details><summary>How do I pay?</summary><p>By card, through Stripe, with a tax invoice for each payment. A practice that pays yearly by bank transfer can <a href="mailto:hi@loriini.app?subject=Loriini%20invoice">ask for an invoice</a> instead.</p></details>
+        <details><summary>What if a payment fails?</summary><p>Loriini keeps working for fourteen days while the card is tried again, and tells you so.</p></details>
+        <details><summary>Can I try it first?</summary><p>Yes. The <a href="account.html#try">14-day trial</a> is free and needs no card.</p></details>
+      </div>
+      <p class="fine">The full agreement is in the <a href="terms.html">licence terms</a>.</p>
+    </div>
   </section>
 
   <section id="working" hidden>

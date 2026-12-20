@@ -303,7 +303,15 @@ html:has(canvas.building) { overflow-x: clip; }
 .ask.inline { margin: 0; max-width: 22rem; }
 .ask.inline .actions { margin-top: 1.1rem; }
 .ask.inline + .fine { margin-top: 1.2rem; }
-.terms { max-width: 40rem; margin: 1.6rem 0 0; padding: 1.2rem 1.4rem .4rem; border: 1px solid var(--line); background: var(--tint); }
+.terms { max-width: 40rem; margin: 1.6rem 0 0; }
+.about { margin-top: clamp(3rem, 7vw, 5rem); max-width: 60rem; }
+.about h2 { margin: 2.6rem 0 .8rem; }
+.about ul { margin: 0; padding-left: 1.1rem; max-width: 44rem; }
+.about li { margin: .35rem 0; }
+.about .plans { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 2rem; margin: 0; max-width: 44rem; }
+.about .plans dt { font-weight: 600; }
+.about .plans dd { margin: 0; }
+.about > .fine { margin-top: 1.4rem; }
 .terms h2 { margin-bottom: .5rem; }
 .sent { max-width: 34rem; margin: 2.2rem 0 2.6rem; padding: 1.4rem 1.4rem .6rem; border: 1px solid var(--line); }
 .account .offers { margin-top: 2.4rem; }

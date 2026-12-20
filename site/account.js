@@ -41,6 +41,8 @@
     var selling = which === "signin" || which === "signup";
     $("terms-try").hidden = !(selling && intent === "try");
     $("terms-buy").hidden = !(selling && intent === "buy");
+    $("about-try").hidden = $("terms-try").hidden;
+    $("about-buy").hidden = $("terms-buy").hidden;
     $("portal-note").hidden = which !== "signin";
     $("up-phone").required = intent === "try";
     $("up-phone-note").textContent = intent === "try" ? "needed for the free trial" : "optional, needed for a free trial";
