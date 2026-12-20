@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loriini — learn</title>
-<meta name="description" content="Loriini is a fast, easy analysis tool inside Archicad: up and running in minutes, a study a few minutes later, and the sheets are in your project.">
+<meta name="description" content="The Loriini manual: the window, setting a project up once, then site analysis, solar access, shadow diagrams, sun views and yield, step by step with videos, real outputs and answers to common problems.">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="learn.css?v=4">
 </head>
-<body>
+<body class="manual-page">
 
 <header class="top wrap wide">
   <a class="home mark" href="/"><img src="wordmark.png" alt="Loriini" width="2072" height="604"></a>
@@ -22,31 +23,616 @@
   </nav>
 </header>
 
-<main class="wrap wide page">
-  <h1>Up and running in minutes. A study in a few more.</h1>
-  <p class="lead">Loriini is a fast, easy analysis tool inside Archicad. It works on the model you already have. Pick a study, press Run, and the sheets are in your project.</p>
-  <div class="two">
-    <div>
-      <ol class="steps">
-        <li><strong>Download it</strong> and add it to Archicad. A Loriini menu appears. It takes a few minutes, once.</li>
-        <li><strong>Pick a study.</strong> Type an address for the site analysis, or choose solar access, shadows, views from the sun or yield. Loriini reads your own zones and layers.</li>
-        <li><strong>Press Run.</strong> A few minutes later the drawings, tables and layouts are in your project, in your title block, ready to print.</li>
+<div class="wrap wide manual-head">
+  <h1>Learn Loriini</h1>
+  <p class="lead">Everything Loriini does, page by page: how to set a project up once, what each study asks and what it draws, short films of real runs, and answers when something does not come out as expected.</p>
+  <form class="finder" role="search" autocomplete="off">
+    <label for="find" class="unseen">Search the manual</label>
+    <input id="find" type="search" placeholder="Search the manual, or describe a problem" aria-controls="found" aria-autocomplete="list" spellcheck="false">
+    <kbd aria-hidden="true">/</kbd>
+    <ol id="found" class="found" role="listbox" hidden></ol>
+  </form>
+  <p class="tries">Try <a href="#q=address">address</a>, <a href="#q=sheets in the wrong subset">sheets in the wrong subset</a>, <a href="#q=balcony">balcony</a>, <a href="#q=add-on not loaded">add-on not loaded</a> or <a href="#q=seat">seat</a>.</p>
+</div>
+
+<div class="wrap wide manual">
+
+<nav class="toc" aria-label="Contents">
+  <p class="toc-title">Contents</p>
+  <ol>
+    <li><a href="#window">The window</a>
+      <ol>
+        <li><a href="#tour">A tour</a></li>
+        <li><a href="#studies-at-a-glance">The studies</a></li>
+        <li><a href="#running">Running a study</a></li>
+        <li><a href="#presets">Presets and defaults</a></li>
       </ol>
+    </li>
+    <li><a href="#setup">Set up a project</a>
+      <ol>
+        <li><a href="#general">General</a></li>
+        <li><a href="#model">Model</a></li>
+      </ol>
+    </li>
+    <li><a href="#site">Site analysis</a></li>
+    <li><a href="#solar">Solar analysis</a></li>
+    <li><a href="#shadow">Shadow diagram</a></li>
+    <li><a href="#sunviews">Sun views</a></li>
+    <li><a href="#yield">Yield</a></li>
+    <li><a href="#reference">Reference image</a></li>
+    <li><a href="#claude">Ask Claude</a></li>
+    <li><a href="#examples">Worked examples</a></li>
+    <li><a href="#account">Licence and account</a></li>
+    <li><a href="#help">Troubleshooting</a></li>
+    <li><a href="install.html">Installation</a></li>
+  </ol>
+</nav>
+
+<main class="chapters">
+
+<!-- ============================================================ WINDOW -->
+<section id="window" class="chapter">
+  <h2>The window</h2>
+  <p>One window holds everything. Down the left are the pages, in three groups: Set up (done once per project), Studies (each one draws something) and Tools. The open page is in the middle. On the right is every sheet the next run will make. Run is at the foot, always in the same place.</p>
+
+  <h3 id="tour">A tour</h3>
+  <p class="tag">Press a dot to see what that part does.</p>
+  <div class="tour" data-tour>
+    <div class="tour-pic">
+      <img src="out/window-general.webp?v=2" alt="The Loriini window, open on the General page" width="1700" height="1145">
+      <button class="spot" style="left:27%;top:7.2%" data-for="tour-1" aria-label="Archicad"></button>
+      <button class="spot" style="left:47.4%;top:7.2%" data-for="tour-2" aria-label="Refresh"></button>
+      <button class="spot" style="left:94%;top:7.2%" data-for="tour-3" aria-label="Menu"></button>
+      <button class="spot" style="left:12%;top:15.5%" data-for="tour-4" aria-label="Set up"></button>
+      <button class="spot" style="left:18.2%;top:40%" data-for="tour-5" aria-label="Studies and switches"></button>
+      <button class="spot" style="left:12%;top:58.5%" data-for="tour-6" aria-label="Tools"></button>
+      <button class="spot" style="left:12%;top:72%" data-for="tour-7" aria-label="The help card"></button>
+      <button class="spot" style="left:58%;top:19.3%" data-for="tour-8" aria-label="The page"></button>
+      <button class="spot" style="left:98.2%;top:19%" data-for="tour-9" aria-label="Sheets"></button>
+      <button class="spot" style="left:22%;top:93.3%" data-for="tour-10" aria-label="What was read"></button>
+      <button class="spot" style="left:82%;top:93.3%" data-for="tour-11" aria-label="Run"></button>
+      <button class="spot" style="left:44%;top:97.8%" data-for="tour-12" aria-label="The last line"></button>
     </div>
-    <div>
-      <h3>The time it saves</h3>
-      <p>Studies that are usually drafted by hand or sent out and waited for are done in minutes. Change the design, run it again, and the same sheets are redrawn in place.</p>
-      <h3>Nothing new to learn</h3>
-      <p>Everything it makes is ordinary Archicad: zones, schedules, fills and layouts you can edit like your own.</p>
-      <h3>See it first</h3>
-      <p>Real sheets and short clips of every study are on the <a href="product.html">Product</a> page.</p>
-      <h3>Help</h3>
-      <p>Any question, any time: <a href="mailto:hi@loriini.app">hi@loriini.app</a>.</p>
+    <ol class="tour-notes">
+      <li id="tour-1" data-s="archicad project picker port"><strong>Archicad.</strong> The project Loriini reads and draws into. Every open Archicad is listed with its project. With two open, check this first: a study run in the wrong one measures the wrong building.</li>
+      <li id="tour-2" data-s="refresh"><strong>Refresh.</strong> Looks for Archicad again and re-reads the project. Press it after opening a project, or after adding a layer, a layout subset or a zone the lists should show.</li>
+      <li id="tour-3" data-s="menu connect claude presets about update"><strong>Menu.</strong> Connect Claude, Save as default, presets, About, and the way to a new version.</li>
+      <li id="tour-4"><strong>Set up.</strong> General and Model: the title block, where sheets and layers go, and which part of the model the studies read. Filled once per project.</li>
+      <li id="tour-5" data-s="switch queue study"><strong>Studies.</strong> A page per study. The switch beside each queues it for the next run without opening the page, and the number beside it says how many sheets it will make.</li>
+      <li id="tour-6"><strong>Tools.</strong> Things that act on Archicad there and then, such as the reference image.</li>
+      <li id="tour-7" data-s="help card tooltip hover"><strong>The help card.</strong> Point at anything in the window, or tab to it, and this card says what it is and what happens when it is wrong. It is the manual inside the program.</li>
+      <li id="tour-8"><strong>The page.</strong> The open page's settings, in panels you can fold. Folding a panel changes nothing about what runs.</li>
+      <li id="tour-9" data-s="sheets panel preview"><strong>Sheets.</strong> Every sheet the run will make, drawn small, with its name and number, before anything runs. It folds away on a narrow screen; the arrow brings it back.</li>
+      <li id="tour-10"><strong>What was read.</strong> The Archicad version and how many layers, zone layers, master layouts and subsets Loriini found in the project. A zero here usually explains an empty list.</li>
+      <li id="tour-11"><strong>Run.</strong> Runs every queued study, one after the other. It names how many sheets it will make, or asks you to switch on a study.</li>
+      <li id="tour-12" data-s="log whole log"><strong>The last line.</strong> What the run is doing now, or what it found. <em>Whole log</em> beside it opens the full transcript of the last run.</li>
+    </ol>
+  </div>
+
+  <h3 id="studies-at-a-glance">The studies</h3>
+  <div class="cards">
+    <a class="card-link" href="#site"><img src="out/context-flamingo.webp" alt="" loading="lazy" width="1500" height="877"><span><strong>Site analysis</strong> From an address to context, site and controls sheets.</span></a>
+    <a class="card-link" href="#solar"><img src="out/solar-apartments.webp" alt="" loading="lazy" width="2000" height="1429"><span><strong>Solar analysis</strong> Hours of sun per apartment, against the ADG.</span></a>
+    <a class="card-link" href="#shadow"><img src="out/shadow-sheet.webp" alt="" loading="lazy" width="1700" height="1277"><span><strong>Shadow diagram</strong> Archicad's own shadows, hour by hour.</span></a>
+    <a class="card-link" href="#sunviews"><img src="out/sun-view-white-1200.webp" alt="" loading="lazy" width="1500" height="844"><span><strong>Sun views</strong> The building as the sun sees it.</span></a>
+    <a class="card-link" href="#yield"><img src="out/yield.webp" alt="" loading="lazy" width="1262" height="2000"><span><strong>Yield</strong> GFA, FSR, units and parking from the massing.</span></a>
+    <a class="card-link" href="#claude"><img src="clips/ask-claude-dialog.jpg" alt="" loading="lazy"><span><strong>Ask Claude</strong> Run the studies by asking for them.</span></a>
+  </div>
+
+  <h3 id="running" data-s="run stop replace already in the project floor plan tab">Running a study</h3>
+  <p>Switch on what you want, check the sheets panel, and press Run. While it runs, Loriini works in your open project; carry on looking, but leave the model alone until it is done.</p>
+  <ul class="plain">
+    <li><strong>It asks before it replaces anything.</strong> When the project already holds sheets and layers from an earlier run, you choose: build over them, keep them under a new name, or leave them and name the new run's output differently.</li>
+    <li><strong>Some studies need a floor plan tab in front.</strong> If a layout is showing in Archicad, a note asks you to click any floor plan tab, and the study carries on by itself.</li>
+    <li><strong>Stop</strong> asks the run to end and puts your layer settings back on the way out. It can take a few seconds.</li>
+    <li><strong>Nothing is saved for you.</strong> Look at the result in Archicad and save the project when you are happy with it.</li>
+  </ul>
+
+  <h3 id="presets" data-s="preset save as default forget settings">Presets and defaults</h3>
+  <p><strong>Save as default</strong>, in the menu, remembers every page: the ticks, the fields and which page was open, so the window opens the same way next time. A <strong>preset</strong> is the same written to a file you name, for one job or to hand to a colleague: the council's shadow hours, a project's zone layers. <strong>Load preset</strong> fills the window in from one. <strong>Forget saved settings</strong> starts clean.</p>
+  <p class="tag">In the office the solar study for the three-volume sample was always run from a preset: the zone layers, the 9, 12 and 3 o'clock plans and the communal hours all came with it.</p>
+</section>
+
+<!-- ============================================================ SETUP -->
+<section id="setup" class="chapter">
+  <h2>Set up a project</h2>
+  <p>Two pages, filled once per project, decide where everything lands and what the studies read. Most offices fill them once, then save them as a preset for every new job.</p>
+
+  <div class="page-ref" id="general" data-s="general page">
+    <h3>General</h3>
+    <figure class="shot"><img src="out/window-general.webp?v=2" alt="The General page" loading="lazy" width="1700" height="1145"></figure>
+    <dl class="opts">
+      <dt id="o-master" data-s="master layout title block">Master layout</dt>
+      <dd>The title block every sheet is built on. Pick a no-scale master: the drawings are fitted to the page, so a title block that states a scale would be wrong. A layout keeps the master it was made on, so delete old study sheets before changing this.</dd>
+      <dt id="o-subset" data-s="layout book subset folder">Layout Book subset</dt>
+      <dd>Where every study's sheets are filed. The subset must already exist in the Layout Book; Loriini does not make one. Left blank, sheets go at the root.</dd>
+      <dt id="o-place" data-s="sheet numbers renumber">Place in the subset</dt>
+      <dd>At the end (the default), at the start, or after a chosen sheet. A sheet's place sets its number, so at the end nothing already issued is renumbered.</dd>
+      <dt id="o-pens" data-s="pen set print">Pen set</dt>
+      <dd>Your office's drawing pens, so the shadow diagrams and sun views print like the rest of the DA set. Blank keeps each view's own.</dd>
+      <dt id="o-sheets" data-s="one layout two layouts one per drawing">Sheets</dt>
+      <dd>How a study's drawings are dealt onto layouts: all on one, split over two, or a layout each, which suits a presentation set.</dd>
+      <dt id="o-prefix" data-s="layer prefix">Layer prefixes</dt>
+      <dd>One per study (Solar, Shadow, Sun View, Site), so the output is filed where a reader expects it: <code>Solar |</code> gives <code>Solar | Solar Analysis.Results</code>. A rerun finds its own output by this prefix, so if you change it, delete the last run's by hand. Give a run its own prefix to keep two versions side by side, as the four site styles were.</dd>
+      <dt id="o-group" data-s="context model layer group">Layer group, context model</dt>
+      <dd>Where the fetched terrain, roads and neighbours go. Blank uses <code>Site Context.Terrain</code>, <code>.Roads</code> and <code>.Buildings</code>; type your template's site group to file them there instead.</dd>
+      <dt id="o-teamwork" data-s="teamwork reserve reservation">Teamwork</dt>
+      <dd>In a Teamwork project, Loriini reserves what each run writes, and never takes a colleague's. If something is reserved by someone else, you are asked to try again once they release it. Nothing is ever released or sent for you. You can instead have it only list what is not reserved, or leave Teamwork alone.</dd>
+      <dt id="o-tables" data-s="tables csv excel folder">Tables</dt>
+      <dd>The folder for the tables: the apartments' results as <code>Apartments.csv</code>, communal open space as <code>COS areas.csv</code> and <code>COS schedule.xlsx</code>, and the yield workbook. Blank writes none.</dd>
+    </dl>
+  </div>
+
+  <div class="page-ref" id="model" data-s="model page">
+    <h3>Model</h3>
+    <p>What every sun study reads. What shows is what is measured and what casts shadow, so this page decides the numbers.</p>
+    <dl class="opts">
+      <dt id="o-storeys" data-s="storey hotlink masters">Measure from storey / to storey</dt>
+      <dd>The height band of the building, as two storeys. Everything outside it is dropped first, which is what keeps hotlinked unit masters parked above the roof or below the datum out of the result. Leave either empty for no limit.</dd>
+      <dt id="o-combination" data-s="layer combination 3d">Layer combination</dt>
+      <dd>The combination the solar studies read the model under. Loriini sets it for the run, adds what the study needs on top, and puts every layer back afterwards, so the answer never depends on what was on screen. The office sample used its <em>3D Building Envelope</em> combination.</dd>
+      <dt id="o-renovation" data-s="renovation filter existing demolished new">Renovation filter</dt>
+      <dd>Decides what is existing, demolished and new in the model, so what casts shadow. Blank uses the filter most of the project's views carry.</dd>
+      <dt id="o-forced" data-s="layers forced visible zones">Layers forced visible</dt>
+      <dd>Layers switched on for every solar study whatever the combination says. Zone layers usually belong here, because each drawing is lined up on a Zone. Left empty, the studies add the zone layers they need.</dd>
+      <dt id="o-neighbours" data-s="neighbouring buildings context shade">Neighbouring buildings</dt>
+      <dd>Layers that shade the site without being part of it. A neighbour that is not in the model shades nothing, and the building would be given more sun than it gets. The site analysis's own context goes on <code>Site Context.Buildings</code>; name it here to study against it.</dd>
+      <dt id="o-hidden" data-s="hidden grids dimensions clutter">Layers hidden on sheets</dt>
+      <dd>Grids, dimensions and notes that would clutter a sun study. Switched off on the drawings and in the model read.</dd>
+    </dl>
+    <p class="tag">Lists are always picked, never typed: <em>+ Add</em> opens the layers the project actually holds, so nothing can be misspelt.</p>
+  </div>
+</section>
+
+<!-- ============================================================ SITE -->
+<section id="site" class="chapter study-ch" data-s="site analysis address">
+  <h2>Site analysis</h2>
+  <p class="intro">Type an address. Loriini fetches the lot, the planning controls, contours, roads, transport and the neighbours from public registers and draws the Context Analysis and Site Analysis sheets, the Summary of Controls and, if you like, a 3D model of the neighbourhood. It also sets the project location, so the sun studies know where the site is.</p>
+
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/site-analysis.mp4?v=1" poster="learn/site-analysis.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Pick the master layout and where the sheets go</li>
+      <li data-t="21">Type the address; the sheets it will make appear on the right</li>
+      <li data-t="49.7">Run. If an earlier run is there, choose what happens to it</li>
+      <li data-t="69">Drawn into the project, on its own layers</li>
+      <li data-t="76.9">The context sheet</li>
+      <li data-t="114.9">The site sheet: sun path, sunrise and sunset, prevailing winds</li>
+      <li data-t="131.9">The summary of planning controls</li>
+    </ol>
+    <figcaption>A real run in Archicad 26, for 183 Victoria Road, Marrickville. About four minutes, shown faster.</figcaption>
+  </figure>
+
+  <h3>What it makes</h3>
+  <div class="outs">
+    <figure class="shot"><a href="out/context-flamingo.webp"><img src="out/context-flamingo.webp" alt="Context Analysis sheet in the Flamingo style" loading="lazy" width="1500" height="877"></a><figcaption><strong>Context Analysis.</strong> Land use by zone, schools and hospitals, heritage, rail and bus, 5 and 10 minute walks, names.</figcaption></figure>
+    <figure class="shot"><a href="out/site-analysis.webp"><img src="out/site-analysis.webp" alt="Site Analysis sheet" loading="lazy" width="1800" height="1052"></a><figcaption><strong>Site Analysis.</strong> Boundary with dimensions and levels, contours, neighbours with storeys, trees, sun path, winds.</figcaption></figure>
+    <figure class="shot"><a href="out/controls-sheet-full.webp"><img src="out/controls.webp" alt="Summary of Controls" loading="lazy" width="2000" height="1320"></a><figcaption><strong>Summary of Controls.</strong> Zone, height, FSR and the floor area it allows, lot size, heritage and the ADG figures for this site. DCP rows are ruled up empty.</figcaption></figure>
+    <figure class="shot"><a href="out/shot-3d.webp"><img src="out/shot-3d.webp" alt="3D context model" loading="lazy" width="1800" height="1129"></a><figcaption><strong>3D context.</strong> Terrain, street blocks and neighbours as a model, with trees and what the controls allow next door if you ask.</figcaption></figure>
+  </div>
+
+  <h3 id="site-styles" data-s="style flamingo kingfisher heron canary">Four styles</h3>
+  <p>Each sheet comes in four styles, the same ones <a href="https://site-analyst.com">site-analyst.com</a> uses: <strong>Flamingo</strong> on plain paper, <strong>Kingfisher</strong> in masterplan colours, <strong>Heron</strong> in black and white over a grey aerial, and <strong>Canary</strong>, Heron with the zoning in NSW ePlanning colours. Pick one for the context sheet and one for the site sheet. To keep several in one project, give each run its own layer prefix on the General page.</p>
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/site-styles.mp4?v=1" poster="learn/site-styles.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Give the run a layer prefix of its own, so every style stays in the project</li>
+      <li data-t="10">Pick a style for the context sheet and one for the site sheet</li>
+      <li data-t="26.15">Run: a few minutes, on its own layers</li>
+      <li data-t="41.9">Context: Flamingo</li>
+      <li data-t="45.9">Context: Kingfisher</li>
+      <li data-t="49.9">Context: Heron</li>
+      <li data-t="53.9">Context: Canary</li>
+      <li data-t="57.9">Site: Heron</li>
+      <li data-t="61.9">Site: Kingfisher</li>
+      <li data-t="65.9">Site: Flamingo</li>
+      <li data-t="69.9">Site: Canary</li>
+    </ol>
+  </figure>
+
+  <details class="opts-box" data-s="site analysis settings">
+    <summary>Every setting on this page</summary>
+    <dl class="opts">
+      <dt data-s="address suburb unit range">Address</dt>
+      <dd>Looked up in the NSW address register. Spelling can be loose, but the suburb must be right. A unit number is taken as its building; a range such as 26-30 as every lot in it.</dd>
+      <dt data-s="lot dp two lots">Site lot</dt>
+      <dd>Only needed when the register has the address on more than one lot. Type the lot as on the title, such as <code>34//DP1206876</code>, several with commas. The address then only titles the sheets.</dd>
+      <dt data-s="controls location project location">Outputs: Controls, Location</dt>
+      <dd><em>Controls</em> draws the Summary of Controls on a layout of its own. <em>Location</em> sets Archicad's Project Location at the site, so the sun studies know where the project is.</dd>
+      <dt data-s="origin project location corner">Origin</dt>
+      <dd><em>Project location</em> trusts the project's own georeferencing, so the sheet lines up with a model already there. The other choices put the site's centre or a corner at the project origin, for a new file.</dd>
+      <dt data-s="north long boundary">North</dt>
+      <dd>Keep the project's north, or turn the site so its longest boundary runs level across the plan. When it turns, Loriini writes the matching north into the project so the sun studies stay right.</dd>
+      <dt data-s="scale">Scale</dt>
+      <dd>Context: 1:3000 by default; it also sets how much neighbourhood is fetched. 1:2000 for a tight urban site, 1:4000 when the station is far. Site: <em>Fit the site</em> picks 1:200 to 1:750, or hold a scale so a set reads alike.</dd>
+      <dt data-s="style">Style</dt>
+      <dd>Flamingo, Kingfisher, Heron or Canary, chosen separately for each sheet.</dd>
+      <dt data-s="trees future context lep height">3D context: Trees, Future context</dt>
+      <dd><em>Trees</em> places each recorded tree as an object as wide as its canopy. <em>Future context</em> raises neighbours on land zoned for flats to the storeys their LEP height allows, on a layer of its own, so shadows can be cast against today's neighbours or tomorrow's.</dd>
+      <dt data-s="radius">Radius</dt>
+      <dd>How far round the site the model reaches, 500 m by default.</dd>
+      <dt data-s="model levels rl ahd">Model levels</dt>
+      <dd>What RL your project zero stands for. <em>The site's ground</em> lands the ground near zero; <em>Sea level</em> places everything at true AHD; or type a known RL.</dd>
+    </dl>
+  </details>
+  <p class="tag"><em>Where this data comes from</em>, on the page, lists the six registers, their licences, and the credit line each sheet carries.</p>
+</section>
+
+<!-- ============================================================ SOLAR -->
+<section id="solar" class="chapter study-ch" data-s="solar analysis sun hours adg apartments">
+  <h2>Solar analysis</h2>
+  <p class="intro">Hours of direct sun on the days you choose, worked out from the model by tracing the sun. Three studies on one page: the <strong>apartments</strong> against the ADG, the <strong>facade</strong> at massing stage, and <strong>communal open space</strong>.</p>
+
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/solar.mp4?v=1" poster="learn/solar.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Load a preset: the zones, hours and layers come with it</li>
+      <li data-t="7.5">Pick the apartments, balconies and communal open space from the project's own zones</li>
+      <li data-t="22.7">Check the sheets panel: every sheet it will make, before it runs</li>
+      <li data-t="36.7">Run. Choose what happens to the last run's sheets</li>
+      <li data-t="52.7">Drawn into the project on its own layers, in about ten minutes</li>
+      <li data-t="72.31">Hours of sun per apartment, on every storey</li>
+      <li data-t="82.31">Counted in bands against the ADG's targets</li>
+      <li data-t="89.31">Each flat filled with its hours of sun</li>
+      <li data-t="99.31">The sun on the floor, in bands</li>
+      <li data-t="112.48">Communal open space: hours of sun</li>
+      <li data-t="122.48">Communal open space, hour by hour</li>
+      <li data-t="132.48">The sun at 9, 12 and 3 on every plan</li>
+    </ol>
+    <figcaption>A real run on a three-volume apartment project. About ten minutes, shown faster. Building design: Max Mohl.</figcaption>
+  </figure>
+
+  <h3>What it makes</h3>
+  <div class="outs">
+    <figure class="shot"><a href="out/solar-apartments-sheet-full.webp"><img src="out/solar-apartments.webp" alt="Apartments coloured by hours of sun" loading="lazy" width="2000" height="1429"></a><figcaption><strong>Hours per apartment.</strong> Each flat filled in the band of its hours of sun, with the figure written in, and the count against the ADG.</figcaption></figure>
+    <figure class="shot"><a href="out/cos-bands-sheet-full.webp"><img src="out/cos-bands.webp" alt="Communal open space in bands of sun" loading="lazy" width="2000" height="897"></a><figcaption><strong>Communal open space.</strong> Hours of sun over the courtyard in bands, the area that clears the minimum, and the same hour by hour.</figcaption></figure>
+    <figure class="shot"><a href="out/solar-facade.webp"><img src="out/solar-facade.webp" alt="Facade bands" loading="lazy" width="1800" height="1108"></a><figcaption><strong>Facade.</strong> Every surface banded by its hours of sun, as real 3D elements on a layer of their own.</figcaption></figure>
+  </div>
+
+  <h3 id="solar-apartments" data-s="apartments zones balconies living room _L">Apartments: what the model needs</h3>
+  <ul class="plain">
+    <li><strong>A Zone per apartment</strong>, on its own layer. Pick the layer under <em>Apartment zones</em>; the list shows only layers that really carry Zones, with how many and their names, and you tick which names are dwellings.</li>
+    <li><strong>A Zone per balcony.</strong> The ADG judges each apartment on its living room and its private open space, and the better governs. With no balconies named, every flat is judged on its living room alone.</li>
+    <li><strong>Living-room glazing marked.</strong> If your office ends living-room window and door IDs with a suffix such as <code>_L</code>, type it under <em>Living-room glazing</em>. Without it, rooms named Living Room are looked for, and with none every opening counts, which can pass flats that should fail.</li>
+    <li><strong>Windows and doors</strong> in the walls, and the neighbours on the layers named on the Model page.</li>
+  </ul>
+
+  <h3 id="solar-cos" data-s="communal open space courtyard terrace dcp">Communal open space</h3>
+  <p>Needs only a Zone drawn round the area: a courtyard, a roof terrace, a playground. Pick its layer and name, the hours the council assesses (often 8 to 3 rather than the ADG's 9 to 3), and the minimum hours. The threshold plan shows what clears the minimum and what does not, and the areas go into the table.</p>
+
+  <details class="opts-box" data-s="solar settings">
+    <summary>Every setting on this page</summary>
+    <dl class="opts">
+      <dt data-s="days winter solstice equinox 21 june custom day">Days</dt>
+      <dd>Winter solstice, 21 June, is the ADG's day and stays on. Add the equinox or summer solstice to show the year, or type other days as <code>MM-DD</code>, such as <code>07-15</code>. Each day is a run of its own, named for the day.</dd>
+      <dt data-s="plan combination">Plan combination</dt>
+      <dd>The office's own plan the colours are drawn over: walls, doors, names. Without it the plans sit over the measuring combination, which is not made to be looked at.</dd>
+      <dt data-s="plans sun at each hour hours on the floor">Plans</dt>
+      <dd><em>Sun at each hour</em>: a plan per time showing where the sun falls. <em>Hours on the floor</em>: the floor in bands of its hours over the day. Either or both.</dd>
+      <dt data-s="glass balustrade transparent">Glass</dt>
+      <dd>Whether glass balustrades, screens and canopies cast shade. <em>Solid</em> treats them as walls; <em>All glass</em> or <em>Clear only</em> lets the sun through. Windows and curtain walls always stay solid.</dd>
+      <dt data-s="sun on a wall 5 degrees reveal">Sun on a wall</dt>
+      <dd>From 5°, the usual convention: sun skimming along a wall does not get past a reveal. From 0° counts it until it is parallel. On an east or west face this can decide a two-hour result.</dd>
+      <dt data-s="adg minimum 2 hours 3 hours">ADG minimum</dt>
+      <dd>2 hours in Sydney, Newcastle and Wollongong; 3 hours everywhere else in NSW.</dd>
+      <dt data-s="hours on plans 9 12 3">Hours on plans</dt>
+      <dd>A floor plan per time. 9, 12 and 3 is the usual set; each extra hour adds views and time.</dd>
+      <dt data-s="hours per apartment total">Hours per apartment</dt>
+      <dd>Each flat filled whole in its band, with its hours written in, on a sheet of its own.</dd>
+      <dt data-s="drawing quality grid">Drawing quality</dt>
+      <dd>How finely the floor is sampled for the sun patches: Rough 1 m to Finest 0.1 m. It changes the drawings only; the apartment figure is read at the glass every 0.2 m whatever this says.</dd>
+      <dt data-s="facade layers floors soffits skin quality">Facade</dt>
+      <dd>Pick the layers that are the building; everything else still shades but is not counted. Include floors, decks and soffits to see the horizontal surfaces, which take far more sun than walls. <em>Skin quality</em> trades looks for elements: finer is slower in Archicad.</dd>
+      <dt data-s="height above ground">Communal: height above ground</dt>
+      <dd>0 measures on the ground. A metre above it reads higher, because the fall and the buildings shade the ground more than a point above it.</dd>
+      <dt data-s="threshold minimum hours">Communal: threshold plan, minimum hours</dt>
+      <dd>A second plan splitting the space into what clears the minimum and what does not. 2 hours is common.</dd>
+      <dt data-s="communal schedule archicad schedule">Communal schedule</dt>
+      <dd>Your project's own Archicad schedule for the hourly sheets, in place of the drawn table, so Archicad keeps summing the areas. Archicad 26 to 28.</dd>
+    </dl>
+  </details>
+</section>
+
+<!-- ============================================================ SHADOW -->
+<section id="shadow" class="chapter study-ch" data-s="shadow diagram overshadowing">
+  <h2>Shadow diagram</h2>
+  <p class="intro">The days and hours you choose as 3D Documents looking straight down, each with Archicad's own sun and shadows, on sheets by day. Give each massing a row in the legend, and every hour's shadows are stacked in one drawing, each in its own colour: what stands today, what the controls allow next door, and your proposal on top.</p>
+
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/shadow-diagram.mp4?v=1" poster="learn/shadow-diagram.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Pick the master layout and where the sheets go</li>
+      <li data-t="10.25">Pick the storeys and the combination the model is cast from</li>
+      <li data-t="21.5">Pick the ground, and the layers of each legend row</li>
+      <li data-t="41.1">Run</li>
+      <li data-t="47.77">Drawn as 3D Documents in the project, in about three minutes</li>
+      <li data-t="60.3">The sheets: the existing shadow and the proposal's, hour by hour</li>
+      <li data-t="71.9">The neighbours' shadows are in too</li>
+    </ol>
+    <figcaption>A real run, about three minutes. Building design: Max Mohl.</figcaption>
+  </figure>
+
+  <h3 id="shadow-rows" data-s="legend rows existing future proposed compare envelope lep">The legend rows</h3>
+  <p>Each row is a set of layers. Grey rows build up: <strong>Existing</strong> neighbours in the lightest grey, <strong>Future</strong> neighbours (what the controls allow) in the middle grey, <strong>Existing on site</strong> in the darkest, each charged only for ground the rows before it had not already shaded. <strong>Proposed</strong> is the strongest blue, drawn on top. <strong>Proposed 2 to 5</strong> are scenarios: each is cast against the grey rows but not against each other, so they overlap on the sheet, which is the comparison. Name them in the legend, such as <em>LEP height</em> or <em>TOD 32 m</em>.</p>
+  <p><strong>Terrain</strong> is the ground the shadows land on: the terrain mesh, a site slab, the roads. The documents show the terrain and the rows and nothing else, so no tree or stray element casts a shadow it should not.</p>
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/shadow-rows.mp4?v=1" poster="learn/shadow-rows.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Winter solstice, at 9, 12 and 3</li>
+      <li data-t="8.67">The ground: the context model's terrain and roads</li>
+      <li data-t="23.07">A legend row for each massing: existing, future, proposed, LEP height</li>
+      <li data-t="57.07">One sheet, three hours</li>
+      <li data-t="68.07">Twelve 3D Documents with Archicad's own shadows, in about three minutes</li>
+    </ol>
+    <figcaption>Existing, future neighbours, the proposal and an LEP height envelope in one legend. Building design: Max Mohl.</figcaption>
+  </figure>
+
+  <h3 id="every-hour" data-s="every hour one drawing">Every hour on one drawing</h3>
+  <p>The design's own shadow at every hour you ticked, on one plan, each hour a fill labelled with its time. It uses the Proposed row's layers, and lands on the storey you choose: usually the ground storey, which is not always storey 0.</p>
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/shadow-every-hour.mp4?v=1" poster="learn/shadow-every-hour.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Pick the master layout and where the sheet goes</li>
+      <li data-t="16.6">Pick the ground, the existing buildings and the proposal by their layers</li>
+      <li data-t="38.35">Run. Choose what happens to the last run's output</li>
+      <li data-t="49.35">Drawn into the project</li>
+      <li data-t="60.35">Every hour's shadow on one drawing</li>
+    </ol>
+    <figcaption>Building design: Max Mohl.</figcaption>
+  </figure>
+
+  <h3>What it makes</h3>
+  <div class="outs">
+    <figure class="shot"><a href="out/shadow-sheet-full.webp"><img src="out/shadow-sheet.webp" alt="Shadow diagram sheet" loading="lazy" width="1700" height="1277"></a><figcaption><strong>The sheet by day.</strong> A drawing per hour, every row stacked in its colour, with the legend.</figcaption></figure>
+    <figure class="shot"><a href="out/shadow-1112.webp"><img src="out/shadow-1112.webp" alt="Shadows at 11:12 am" loading="lazy" width="1700" height="765"></a><figcaption><strong>Any time you like.</strong> 11:12 am on 21 June, the site and its neighbours. On that day the sun is only about 33° up at noon, so the long shadows at 9 and 3 are right.</figcaption></figure>
+  </div>
+
+  <details class="opts-box" data-s="shadow settings">
+    <summary>Every setting on this page</summary>
+    <dl class="opts">
+      <dt data-s="hours 9 3">Hours</dt>
+      <dd>The whole hours drawn on each day. 9 to 3 is the assessed window.</dd>
+      <dt data-s="every 30 15 minutes">Every</dt>
+      <dd>1 hour, or a drawing every 30 or 15 minutes between the hours lit. 15 minutes is 25 drawings a day instead of 7.</dd>
+      <dt data-s="days solstice custom">Days</dt>
+      <dd>Its own row of days and its own custom box, separate from the solar analysis.</dd>
+      <dt data-s="scale fit the sheet">Scale</dt>
+      <dd><em>Fit the sheet</em> takes the largest standard scale that fits everything shown, neighbours included, which can make it 1:1000. Hold 1:500 to keep a set alike.</dd>
+      <dt data-s="worksheet live">Worksheet or Live, per row</dt>
+      <dd><em>Worksheet</em> draws the row's shadow as fills: the sheet opens at once and stays fixed until run again. <em>Live</em> keeps the row's own 3D Documents on the sheet, following the model, but seven live drawings a row can be heavy on a big project. The usual split: what stands as worksheet, proposals live.</dd>
+      <dt data-s="proposed filter design option">Proposed filter, names</dt>
+      <dd>For a scenario kept as its own option: its renovation filter in Archicad 26, its Design Option from 27. Name each row as the legend should say it.</dd>
+      <dt data-s="ignore ground below">Ignore ground below</dt>
+      <dd>For a survey that runs far downhill: shadows falling into a valley run for hundreds of metres. Blank keeps all of it.</dd>
+      <dt data-s="draw on storey">Draw on storey</dt>
+      <dd>Where the every-hour fills land. Pick the ground storey from the list.</dd>
+    </dl>
+  </details>
+</section>
+
+<!-- ============================================================ SUN VIEWS -->
+<section id="sunviews" class="chapter study-ch" data-s="sun views sun eye">
+  <h2>Sun views</h2>
+  <p class="intro">The model seen from the sun's own position at each hour, 9 to 3, as saved views, 3D Documents and sheets. Every face you can see is in sun at that hour; every face you cannot is not. With a graphic override that paints the living-room glazing yellow, a council reads the result in seconds.</p>
+
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/sun-views.mp4?v=1" poster="learn/sun-views.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Pick the day and the hours</li>
+      <li data-t="5">Run. Choose what happens to the last run's views</li>
+      <li data-t="12">Drawn into the project, in about five minutes</li>
+      <li data-t="24.32">A view from the sun for each hour</li>
+      <li data-t="34.32">Every face you can see is in sun</li>
+      <li data-t="40.32">And the rest of the day</li>
+    </ol>
+    <figcaption>About five minutes, shown faster. Building design: Max Mohl.</figcaption>
+  </figure>
+  <div class="outs three">
+    <figure class="shot"><img src="out/sun-view-white-0900.webp" alt="Sun view at 9 am" loading="lazy" width="1500" height="844"><figcaption>9 am</figcaption></figure>
+    <figure class="shot"><img src="out/sun-view-white-1200.webp" alt="Sun view at noon" loading="lazy" width="1500" height="844"><figcaption>Noon</figcaption></figure>
+    <figure class="shot"><img src="out/sun-view-white-1500.webp" alt="Sun view at 3 pm" loading="lazy" width="1500" height="844"><figcaption>3 pm</figcaption></figure>
+  </div>
+  <dl class="opts">
+    <dt data-s="graphic override yellow glazing">Graphic override</dt>
+    <dd>The override combination that paints the glazing. This is the yellow on the views: a rule, not drawn geometry. Without one, the glass shows plain.</dd>
+    <dt data-s="layers from zones hidden">Layers, from</dt>
+    <dd>The combination the views start from. Zone layers are hidden on top, because zones would sit inside the glass.</dd>
+    <dt data-s="scale 1:500">Scale</dt>
+    <dd>1:500 shows the street round the building, as DA sheets usually do.</dd>
+    <dt data-s="hours every">Hours and Every</dt>
+    <dd>9 to 3 is lit to begin with. Use fewer only when a sheet needs fewer, or add views every 30 or 15 minutes.</dd>
+  </dl>
+  <p class="tag">Needs a floor plan tab in front in Archicad when it runs.</p>
+</section>
+
+<!-- ============================================================ YIELD -->
+<section id="yield" class="chapter study-ch" data-s="yield feasibility gfa fsr nla units parking">
+  <h2>Yield</h2>
+  <p class="intro">Draw the massing as slabs, one per floor. Loriini measures them to their edges, gathers them into levels and works out the feasibility sheet: BEA, GFA and NLA by use, the FSR against the permissible, the units at your mix, parking and basements. It is drawn as a sheet, and written as a live Excel workbook, one sheet per option, the inputs in red and the rest formulas.</p>
+
+  <figure class="film" data-film>
+    <div class="film-frame"><video src="learn/yield.mp4?v=1" poster="learn/yield.jpg?v=1" muted playsinline preload="none"></video></div>
+    <ol class="film-steps">
+      <li data-t="0">Pick the master layout and where the sheet goes</li>
+      <li data-t="10.33">Floor use by level or by layer, then the site and its controls</li>
+      <li data-t="27.33">Run. Choose what happens to the last run's sheet</li>
+      <li data-t="35.33">Drawn into the project, with a live workbook</li>
+      <li data-t="41.33">Site area, FSR, GFA, unit mix, storeys and parking</li>
+    </ol>
+    <figcaption>Building design: Max Mohl.</figcaption>
+  </figure>
+  <div class="outs">
+    <figure class="shot"><a href="out/yield-sheet-full.webp"><img src="out/yield.webp" alt="Yield analysis sheet" loading="lazy" width="1262" height="2000"></a><figcaption><strong>The Yield Analysis sheet,</strong> with the massing view beside the table if you name one.</figcaption></figure>
+  </div>
+  <details class="opts-box" data-s="yield settings">
+    <summary>Every setting on this page</summary>
+    <dl class="opts">
+      <dt data-s="floor use by level by layer commercial">Floor use</dt>
+      <dd><em>By level</em>: the slabs on your massing layers, commercial on the levels you pick, residential above. <em>By layer</em>: one layer of residential slabs and one of commercial.</dd>
+      <dt data-s="options renovation filters design options">Options</dt>
+      <dd>Each renovation filter or Design Option you pick is an option of its own, with its sheet and workbook page, all in one run. Or name a single option. A run with the same name replaces that option; another name adds one beside it.</dd>
+      <dt data-s="view beside table">View beside the table</dt>
+      <dd>A 3D view from the View Map, such as the massing coloured by use, placed on the sheet.</dd>
+      <dt data-s="site area fsr permissible">Site area and permissible FSR</dt>
+      <dd>Blank reads them at the address on the Site analysis page: the lots' own area (confirm against the survey) and the LEP's FSR. Split the FSR by use here if you need to.</dd>
+      <dt data-s="efficiency bea gfa nla">Efficiencies</dt>
+      <dd>BEA to GFA (0.725 residential, 0.85 commercial by default) and GFA to NLA. The units are worked from the GFA and the mix's average size.</dd>
+      <dt data-s="mix studio 1 bed 2 bed 3 bed affordable">Mix and affordable share</dt>
+      <dd>Each type's share and its NLA. Shares add to 100. Affordable units take the same mix with their own parking rates.</dd>
+      <dt data-s="parking basement">Parking</dt>
+      <dd>Floor per space with its aisle (40 m²) and the share of the site a basement level may take (0.4), which gives the basement levels.</dd>
+    </dl>
+  </details>
+</section>
+
+<!-- ============================================================ REFERENCE -->
+<section id="reference" class="chapter study-ch" data-s="reference image photo overlay">
+  <h2>Reference image</h2>
+  <p class="intro">Lay a photograph or a rendering over Archicad's 3D window, as see-through as you like, then orbit the model under it until the two line up. Good for matching a site photo, or checking a render against the model. Nothing is written into the project.</p>
+  <figure class="clip"><video src="clips/reference-image.mp4?v=2" poster="clips/reference-image.jpg?v=2" muted playsinline loop preload="none" data-auto></video></figure>
+  <ol class="steps">
+    <li><strong>Open picture</strong> and choose a PNG, JPEG, TIFF or WebP. <em>Fit</em> keeps its shape; <em>Stretch</em> pulls it to the frame.</li>
+    <li><strong>Set the opacity.</strong> Halfway reads both at once.</li>
+    <li><strong>Place it.</strong> On Windows, <em>Over the 3D window</em> sets it on Archicad; on a Mac, drag it into place. Drag the blue corner to size it.</li>
+    <li><strong>Lock</strong>, so clicks go through to Archicad, and orbit until the model meets the picture.</li>
+  </ol>
+</section>
+
+<!-- ============================================================ CLAUDE -->
+<section id="claude" class="chapter study-ch" data-s="claude mcp agent connect">
+  <h2>Ask Claude</h2>
+  <p class="intro">Connect Loriini to Claude and run the studies by asking for them: “a site analysis for 26-30 Campsie St in the Heron style”, “the shadows at 11:12 on 21 June against the LEP envelope”. Claude reads the project's own layers and names, runs the same studies the window runs, and asks before anything changes your project.</p>
+  <figure class="clip"><video src="clips/ask-claude-dialog.mp4" poster="clips/ask-claude-dialog.jpg" muted playsinline loop preload="none" data-auto></video><figcaption>A demonstration: the chat is drawn, the results are Loriini's own.</figcaption></figure>
+  <ol class="steps">
+    <li><strong>In Loriini's menu, choose Connect Claude.</strong> It registers Loriini with Claude Desktop and Claude Code on this computer and says what it did.</li>
+    <li><strong>Restart Claude Desktop.</strong> Loriini's tools appear in it.</li>
+    <li><strong>Ask.</strong> Start with which project: Claude lists the open Archicads first. Each study it runs shows its progress, and can be cancelled like Stop in the window.</li>
+  </ol>
+  <p class="tag">One study at a time in a project. Claude asks you before each study that changes the project; listing what the project holds runs without asking.</p>
+</section>
+
+<!-- ============================================================ EXAMPLES -->
+<section id="examples" class="chapter" data-s="examples workflow">
+  <h2>Worked examples</h2>
+  <p>How Loriini has been used on real jobs, start to finish.</p>
+
+  <article class="example" id="ex-da" data-s="da set apartment building three volume">
+    <h3>A DA set for an apartment building</h3>
+    <p class="tag">A three-volume apartment project in Archicad 26, run in the office over a few days in December. Building design: Max Mohl.</p>
+    <ol class="steps">
+      <li><strong>Set up once.</strong> General: the A1 landscape title block, the <em>Shadow Plans</em> subset, the office pen set. Model: from Ground Floor to Roof, the <em>3D Building Envelope</em> combination, <code>Site Context.Buildings</code> as neighbours. Saved as default.</li>
+      <li><strong>Site analysis from the address.</strong> Context and site sheets, the controls, and the 3D context with the future context, so the neighbours can be cast as they are and as they could be. <a href="#site">Site analysis</a></li>
+      <li><strong>Solar, from a preset.</strong> <em>Zones - Apartments</em> and <em>Zones - Private Open Space</em>, the <code>_L</code> suffix, plans at 9, 12 and 3, communal open space from 8 to 3 with a 2 hour threshold. About ten minutes. <a href="#solar">Solar analysis</a></li>
+      <li><strong>Shadows.</strong> Terrain and roads from the context model; Existing, Future and Proposed rows; 9, 12 and 3 on 21 June. About three minutes. Then every hour on one drawing. <a href="#shadow">Shadow diagram</a></li>
+      <li><strong>Sun views,</strong> with the yellow glazing override, for the apartments that need showing. <a href="#sunviews">Sun views</a></li>
+      <li><strong>Yield</strong> from the massing slabs, the site area and FSR read at the address. <a href="#yield">Yield</a></li>
+    </ol>
+    <p>Change the design, run the study again, choose <em>Build over them</em>, and the same sheets are redrawn in place with the same numbers.</p>
+  </article>
+
+  <article class="example" id="ex-compare" data-s="compare envelopes lep tod height massing">
+    <h3>Compare a proposal with the LEP and TOD envelopes</h3>
+    <ol class="steps">
+      <li><strong>Model each envelope</strong> as simple masses on a layer of its own, for example the LEP height at 21 m and the TOD height at 32 m.</li>
+      <li><strong>On the Shadow diagram page,</strong> put the design under Proposed and each envelope under Proposed 2 and 3, and name them <em>LEP height</em> and <em>TOD</em>.</li>
+      <li><strong>Run.</strong> The scenarios are not cast against each other, so the sheet shows how far each one's shadow reaches beyond the next, in its own colour.</li>
+    </ol>
+    <figure class="shot"><a href="out/shadow-0900.webp"><img src="out/shadow-0900.webp" alt="Shadows at 9 am with the added shadow of three envelopes, each in its own colour" loading="lazy" width="1240" height="1186"></a><figcaption>9 am on 21 June: the proposal and two envelopes, each in its own colour. The envelopes here are test masses.</figcaption></figure>
+  </article>
+
+  <article class="example" id="ex-styles" data-s="four styles layer prefix">
+    <h3>One site, four styles</h3>
+    <p>Run the site analysis once per style, each with its own layer prefix on the General page (<code>Style 2 | Site</code>, <code>Style 3 | Site</code>), and all four stay in the project to choose from. <a href="#site-styles">See the film</a>.</p>
+    <div class="outs four">
+      <figure class="shot"><img src="out/context-flamingo.webp" alt="Flamingo" loading="lazy" width="1500" height="877"><figcaption>Flamingo</figcaption></figure>
+      <figure class="shot"><img src="out/context-kingfisher.webp" alt="Kingfisher" loading="lazy" width="1500" height="877"><figcaption>Kingfisher</figcaption></figure>
+      <figure class="shot"><img src="out/context-heron.webp" alt="Heron" loading="lazy" width="1500" height="877"><figcaption>Heron</figcaption></figure>
+      <figure class="shot"><img src="out/context-canary.webp" alt="Canary" loading="lazy" width="1500" height="877"><figcaption>Canary</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="example" id="ex-massing" data-s="massing stage facade early">
+    <h3>Sun on a massing, before there are apartments</h3>
+    <p>At massing stage there are no Zones or windows yet. Switch on <em>Facade</em> on the Solar analysis page, pick the massing layers including the slabs, and run. Every surface comes back banded by its hours of sun, as 3D elements on a layer you can switch off. Pair it with Yield on the same slabs to see the floor area and the sun side by side.</p>
+  </article>
+</section>
+
+<!-- ============================================================ ACCOUNT -->
+<section id="account" class="chapter" data-s="licence account seat subscription">
+  <h2>Licence and account</h2>
+  <dl class="opts">
+    <dt data-s="seat computer count">Seats</dt>
+    <dd>A seat is a computer that has used Loriini in the last fortnight. One key per practice, pasted once on each computer.</dd>
+    <dt data-s="offline internet connection">Working offline</dt>
+    <dd>Loriini checks in with the licence service by itself and works for a fortnight without a connection.</dd>
+    <dt data-s="free a seat new computer remove">Moving to a new computer</dt>
+    <dd>A computer that stops using Loriini frees its seat after a fortnight. To free it at once, <a href="account.html">sign in</a> and free it from the list of computers.</dd>
+    <dt data-s="sign in account password forgot">Your account</dt>
+    <dd><a href="account.html">Sign in</a> with your email address and password; if you forget it, the sign-in page sends a link to set a new one. The account shows your licences, the computers using them, your key (it can email it to you again), the download and the way to billing.</dd>
+    <dt data-s="card invoice cancel change seats billing">Billing</dt>
+    <dd>Change the card or the number of seats, or cancel, in the customer portal, reached from your account or the <a href="account.html#buy">Buy</a> page. A cancelled subscription runs to the end of the period paid.</dd>
+  </dl>
+</section>
+
+<!-- ============================================================ HELP -->
+<section id="help" class="chapter" data-s="troubleshooting problem help">
+  <h2>Troubleshooting</h2>
+  <p>Search above, or open the question that fits. When nothing here helps, press <em>Whole log</em> in the window and send the file to <a href="mailto:hi@loriini.app">hi@loriini.app</a>; it says what ran, how long each stage took and where it stopped.</p>
+
+  <div class="faq-group">
+    <h3>Installing and starting</h3>
+    <div class="faq">
+      <details id="h-menu" data-s="no loriini menu add-on not loaded missing add-on manager"><summary>There is no Loriini menu in Archicad</summary><p>Open Options &gt; Add-On Manager and look for Loriini. If it is listed as missing or not loaded, the add-on is for a different Archicad: use the file with your version's number. Restart Archicad after adding the folder. On a Mac, run the Terminal line from <a href="install.html">the install page</a>; a quarantined add-on does not load.</p></details>
+      <details id="h-menu-nothing" data-s="menu does nothing program not found exe beside"><summary>The menu item does nothing, or says the program is missing</summary><p>The add-on starts the program it finds in the same folder. Put <code>Loriini.exe</code> (or <code>Loriini.app</code>) beside the add-on, not elsewhere.</p></details>
+      <details id="h-mac-open" data-s="mac cannot be opened unidentified developer damaged"><summary>On a Mac, "Loriini cannot be opened" or "is damaged"</summary><p>Run <code>xattr -dr com.apple.quarantine</code> on the folder, as on <a href="install.html">the install page</a>, or Control-click <code>Loriini.app</code> and choose Open.</p></details>
+      <details id="h-key" data-s="key not accepted licence expired invalid"><summary>The key is not accepted</summary><p>Paste all of it, from <code>LORIINI</code> to the last group, with nothing added. If Loriini says the key has ended, the trial or subscription has run out: <a href="account.html">sign in</a> to see its state. If the licence service cannot be reached, check the connection; a computer works a fortnight offline once it has checked in.</p></details>
+      <details id="h-seats" data-s="no seats left all seats used"><summary>"All seats are in use"</summary><p>Every seat has been used by a computer in the last fortnight. Free one you no longer use from your <a href="account.html">account</a>, or add seats in the customer portal.</p></details>
     </div>
   </div>
-  <p class="cta-row"><a class="button" href="account.html#try">Try it free for 14 days</a> <a class="button ghost" href="price.html">See the price</a></p>
-  <p class="tag">For Archicad 26 to 30, on Windows 10 or 11 or an Apple silicon Mac. The download holds a short install note with the exact steps.</p>
+
+  <div class="faq-group">
+    <h3>Reading the project</h3>
+    <div class="faq">
+      <details id="h-no-archicad" data-s="no archicad found not running port connect"><summary>Loriini does not find Archicad</summary><p>Open the project in Archicad first, then press Refresh beside the project picker. Each open Archicad has its own port and its own line in the picker.</p></details>
+      <details id="h-addon-missing" data-s="archicad is running but the loriini add-on is not installed tapir too old"><summary>"Archicad is running but the Loriini add-on is not installed"</summary><p>Archicad answered but the add-on did not. Check Options &gt; Add-On Manager in Archicad, as in the answer below. An old separate Tapir add-on is not needed once Loriini's loads, and can be removed.</p></details>
+      <details id="h-empty-lists" data-s="lists empty layer not listed zones not listed subset missing"><summary>A list is empty, or a layer, zone or subset is missing</summary><p>Press Refresh after adding anything to the project. The zone lists show only layers that really carry Zones; if a layer is not there, its Zones are on another layer. The foot of the window says how many layers, zone layers, masters and subsets were read.</p></details>
+      <details id="h-wrong-project" data-s="wrong project two archicad"><summary>The study ran in the other open project</summary><p>The project picker decides where a study reads and draws. With two Archicads open, choose the project before pressing Run, and delete what the run made in the other one.</p></details>
+    </div>
+  </div>
+
+  <div class="faq-group">
+    <h3>Running</h3>
+    <div class="faq">
+      <details id="h-floorplan" data-s="click a floor plan tab waiting layout in front"><summary>It waits with "Click a floor plan tab"</summary><p>Shadow diagrams and sun views need a floor plan in front in Archicad. Click any floor plan tab; the study carries on by itself.</p></details>
+      <details id="h-slow" data-s="slow long time hours big model"><summary>A run takes a long time</summary><p>Most studies take a few minutes; a solar study of a large building ten or more. Finer quality settings cost time: each step finer is about four times the samples. Use Normal while designing and Detailed for the final set. For shadows on a very large model, keep the legend rows to what is needed and the hours to 9 to 3.</p></details>
+      <details id="h-teamwork" data-s="teamwork reserved by colleague"><summary>In Teamwork, something is reserved by a colleague</summary><p>Loriini never takes a colleague's reservation. It asks you to try again once they release it. Send and receive yourself when the run is done.</p></details>
+      <details id="h-stop" data-s="stop cancel layers changed put back"><summary>I stopped a run and my layers look different</summary><p>A run puts your layer settings back on the way out, including after Stop. If Archicad was closed mid-run, set your usual combination again.</p></details>
+      <details id="h-address" data-s="address not found refused suburb two lots"><summary>The address is not found, or it is on two lots</summary><p>The suburb must be right; a number that exists only in another suburb is refused. When an address sits on more than one lot, the run stops and lists them: type the right lot under <em>Site lot</em>.</p></details>
+    </div>
+  </div>
+
+  <div class="faq-group">
+    <h3>Results</h3>
+    <div class="faq">
+      <details id="h-subset" data-s="sheets in the wrong subset root layout book"><summary>The sheets are at the root of the Layout Book</summary><p>The subset named on the General page was not found. It must exist before the run; Loriini does not make one. Pick it from the list rather than typing it, since two subsets can share a name.</p></details>
+      <details id="h-master" data-s="wrong title block scale on title block"><summary>The sheets use the wrong title block</summary><p>Pick the master on the General page. A layout keeps the master it was made on, so delete the old study sheets, or build over them, after changing it.</p></details>
+      <details id="h-low-percent" data-s="low percentage fails too many apartments balcony living room"><summary>Fewer apartments pass than expected</summary><p>Check that balconies are named under <em>Balcony zones</em>: without them each flat is judged on its living room alone. Check that the right zone names are ticked as dwellings, and that the glazing suffix matches your window IDs.</p></details>
+      <details id="h-high-percent" data-s="too many pass percentage high"><summary>More apartments pass than they should</summary><p>Without a living-room glazing suffix or rooms named Living Room, every opening counts, bedrooms included. Mark the living-room glazing. Check the neighbours are on the layers named on the Model page, and that the ADG minimum is 3 hours outside Sydney, Newcastle and Wollongong.</p></details>
+      <details id="h-no-shadow" data-s="no shadow neighbours missing shadow empty"><summary>A shadow, or a neighbour, is missing</summary><p>Only what is in a legend row casts a shadow on the diagram, and only the Terrain layers receive it. For solar, the neighbours must be on a layer named under <em>Neighbouring buildings</em>. A layer hidden by the renovation filter is not there either.</p></details>
+      <details id="h-masters" data-s="hotlink masters result strange shadow from nowhere"><summary>Shadows or results from something that is not the building</summary><p>Parked hotlink masters or stray elements far from the site get read too. Set the storeys on the Model page to the building's height band, and hide working layers.</p></details>
+      <details id="h-every-hour" data-s="every hour fills missing nothing drawn storey"><summary>Every hour on one drawing shows nothing</summary><p>The fills landed on another storey. Pick the ground storey under <em>Draw on storey</em>; in a project with a survey datum it is often not storey 0.</p></details>
+      <details id="h-sunviews-glass" data-s="sun views glass plain no yellow override"><summary>The sun views show plain glass, not yellow</summary><p>Choose the graphic override combination that paints the living-room glazing on the Sun views page.</p></details>
+      <details id="h-old-sheets" data-s="old sheets left prefix changed duplicate"><summary>Old sheets are left behind after a rerun</summary><p>A rerun finds its earlier output by the layer prefix. If the prefix was changed, the old sheets no longer match: delete them by hand.</p></details>
+      <details id="h-location" data-s="location sydney preset wrong place north"><summary>The sun comes from the wrong side</summary><p>Check Options &gt; Project Location. A location still on the Sydney preset is kilometres from the site. The site analysis sets it from the address when <em>Location</em> is on.</p></details>
+      <details id="h-submit" data-s="submission validated consultant report da"><summary>Can the figures go into a DA submission?</summary><p>Loriini is for design-stage work. Its figures have not yet been validated against a reference implementation on a real project, so a submission should rest on a consultant's report until that is done.</p></details>
+    </div>
+  </div>
+
+  <p class="cta-row"><a class="button" href="account.html#try">Try it free for 14 days</a> <a class="button ghost" href="mailto:hi@loriini.app">Ask a question</a></p>
+</section>
+
 </main>
+</div>
 
 <footer>
   <div class="wrap wide">
@@ -68,5 +654,6 @@
     </div>
   </div>
 </footer>
+<script src="learn.js?v=1" defer></script>
 </body>
 </html>
