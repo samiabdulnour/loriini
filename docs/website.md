@@ -210,7 +210,7 @@ says only who makes it.
 **The tabs, after Graphisoft's (20 December 2026).** Sami: *"if you look
 to archicad, i think it should be somewhat similar in categories. buy,
 try, about us to gain trust"*, then *"learn"*. Every page, the front too,
-now carries: What it makes (`makes.html`), Learn (`learn.html`: three plain steps, the time it saves, help;
+now carries: Product (`makes.html`; it was "What it makes" until Sami renamed it the same day), Learn (`learn.html`: three plain steps, the time it saves, help;
 not the technical install detail, which the download's own note carries:
 *"no admin rights - these statements are not really important ... fast
 easy analysis tool. saving time"*), About us
