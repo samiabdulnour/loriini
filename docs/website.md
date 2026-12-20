@@ -227,7 +227,7 @@ not the technical install detail, which the download's own note carries:
 easy analysis tool. saving time"*), About us
 (`about.html`: who makes it, why, how it treats a project, the prototype
 notice in plain words, who the vendor is, contact; only facts this site
-already stated), then two boxed links, Try (`download.html`) and Buy
+already stated), then Try (`download.html`) and Buy, plain links like the rest (boxes round them were tried and taken off: *"too many different type styles"*)
 (`price.html`), and Sign in (the Stripe portal). `works.html` only sends
 on to `learn.html`. The price page keeps how seats are counted. No page
 has a small label with the three squares above its heading any more
