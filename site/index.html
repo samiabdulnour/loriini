@@ -19,8 +19,11 @@
 <header class="top wrap wide front">
   <a class="mark" href="/"><img src="wordmark.png" alt="Loriini" width="2072" height="604"></a>
   <nav class="main">
-    <a href="works.html">How it works</a>
-    <a href="price.html">Plans</a>
+    <a href="makes.html">Product</a>
+    <a href="learn.html">Learn</a>
+    <a href="about.html">About us</a>
+    <a href="download.html">Try</a>
+    <a href="price.html">Buy</a>
     <!-- Sign in is the Stripe customer portal, where a subscriber changes the
          card and the seats, or cancels (D235). The address is Stripe's own
          login link (Settings > Billing > Customer portal), the same one in
@@ -51,6 +54,14 @@
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
 </main>
 
+<!-- The pitch (20 December 2026): what Loriini is and what it saves, in
+     words a visitor reads before the film, with the two things to do next. -->
+<section class="wrap wide say">
+  <h1>The studies a development application asks for, drawn into your Archicad project in minutes.</h1>
+  <p class="lead">Type an address and the site analysis is on a sheet. Pick solar access, shadows or yield, press Run, and the drawings and tables arrive in your own title block. Change the design and run it again.</p>
+  <p class="cta-row"><a class="button" href="download.html">Try it free for 14 days</a> <a class="button ghost" href="makes.html">See what it makes</a></p>
+</section>
+
 <!-- The promo (docs/website.md, "The demo videos"): site/promo.mp4, cut
      from captures of the real window and Archicad at work. Under the
      picture, its own block, so the picture above can change freely. It
@@ -66,6 +77,102 @@
   // the promo is an animation: still on its poster for a reader who asks for less motion
   var v = document.querySelector('video.demo.loop');
   if (v && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
+})();
+</script>
+
+<!-- The front, built out (20 December 2026, "think big"): after the pitch
+     and the film, the old way beside the new, each study with one clip,
+     the three steps, the questions people ask, and the two things to do. -->
+<section class="wrap wide more">
+  <div class="versus">
+    <div>
+      <h2>The old way</h2>
+      <p>A site analysis traced from map screenshots. Sun hours counted window by window, or sent to a consultant and waited for. Shadow diagrams set up hour by hour. A yield spreadsheet kept beside the model. And all of it again when the design moves.</p>
+    </div>
+    <div class="new">
+      <h2>With Loriini</h2>
+      <p>Pick the study and press Run. A few minutes later the drawings and tables are in your Archicad project, on your own sheets. When the design moves, press Run again.</p>
+    </div>
+  </div>
+
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/site-analysis.jpg" width="1280" height="720" aria-label="A site analysis sheet drawn in Archicad from one address."><source src="clips/site-analysis.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Type an address. Get the site.</h2>
+      <p>A NSW street address is all it needs. A few minutes later the neighbourhood stands around the site in 3D, and the context analysis, the site analysis and the planning controls are on sheets.</p>
+      <p><a href="makes.html#site">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/solar-apartments.jpg" width="1280" height="720" aria-label="Floor plans with each apartment coloured by its hours of sun, and the table beside them."><source src="clips/solar-apartments.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Hours of sun, apartment by apartment.</h2>
+      <p>Every living room and balcony, the facade and the communal open space, set against the Apartment Design Guide. The table that used to be typed by hand fills itself in.</p>
+      <p><a href="makes.html#solar">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/shadow-compare.jpg?v=2" width="1280" height="720" aria-label="A shadow plan stepping through the hours from 9 am to 3 pm, each envelope in its own colour."><source src="clips/shadow-compare.mp4?v=2" type="video/mp4"></video></figure>
+    <div>
+      <h2>Every hour, every scheme.</h2>
+      <p>Shadow plans from 9 am to 3 pm, with what stands today, what is allowed and what each proposal adds, each in its own colour.</p>
+      <p><a href="makes.html#shadow">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/sun-views.jpg" width="1280" height="720" aria-label="Views of a building from the sun, one for each hour."><source src="clips/sun-views.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>The building as the sun sees it.</h2>
+      <p>A view from where the sun is at each hour, with the living-room glazing picked out so the reader finds it at once.</p>
+      <p><a href="makes.html#views">See the sheets</a></p>
+    </div>
+  </div>
+  <div class="feature">
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/yield.jpg" width="1280" height="720" aria-label="A yield table on a layout, with floor areas and FSR."><source src="clips/yield.mp4" type="video/mp4"></video></figure>
+    <div>
+      <h2>Yield before there are apartments.</h2>
+      <p>Floor area, FSR and apartment numbers straight from the massing, set on a layout as a table. One table for each design option.</p>
+      <p><a href="makes.html#yield">See the sheets</a></p>
+    </div>
+  </div>
+
+  <h2 class="big">Up and running in minutes.</h2>
+  <ol class="steps three">
+    <li><strong>Download it</strong> and add it to Archicad. It takes a few minutes, once.</li>
+    <li><strong>Pick a study.</strong> Type an address, or choose solar access, shadows, sun views or yield.</li>
+    <li><strong>Press Run.</strong> The sheets are in your project, in your title block, ready to print.</li>
+  </ol>
+
+  <h2 class="big">Questions people ask.</h2>
+  <div class="faq">
+    <details><summary>Which Archicad does it work with?</summary><p>Archicad 26 to 30, on Windows 10 or 11 and on Apple silicon Macs.</p></details>
+    <details><summary>Do I need to remodel anything?</summary><p>No. Loriini reads the model you already have, with your own zones and layers. You tell it once which is which.</p></details>
+    <details><summary>Can I change how the sheets look?</summary><p>Yes. They use your title block and pen set, the site sheets come in four drawing styles, and everything it draws is ordinary Archicad you can edit.</p></details>
+    <details><summary>Does my project leave my computer?</summary><p>No. Loriini runs on your computer, on your Archicad project. Only the site analysis goes online, to look up public map and planning data for the address you type.</p></details>
+    <details><summary>Can the figures go into a DA?</summary><p>Not yet as compliance figures. Loriini is for design-stage iteration, and its figures have not yet been validated against a reference implementation on a real project. A DA submission still rests on a consultant’s report.</p></details>
+    <details><summary>Does it work outside NSW?</summary><p>The site analysis is built on NSW open data, so it needs a NSW address. The sun, shadow and yield studies follow the project location set in Archicad.</p></details>
+    <details><summary>What does it cost?</summary><p>A$75 a seat a month, or A$750 a seat a year. A 14-day trial needs no card.</p></details>
+  </div>
+
+  <div class="closing">
+    <h2 class="big">Run your first study today.</h2>
+    <p class="cta-row"><a class="button" href="download.html">Try it free for 14 days</a> <a class="button ghost" href="price.html">See the price</a></p>
+  </div>
+</section>
+<script>
+(function () {
+  // The clips play only while they are on the screen, and not at all for a
+  // reader who asks for less motion: the poster stands in.
+  var clips = document.querySelectorAll(".more video.loop");
+  if (!clips.length || !window.IntersectionObserver) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target;
+      if (e.isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+    });
+  }, { rootMargin: "200px 0px" });
+  Array.prototype.forEach.call(clips, function (v) { io.observe(v); });
 })();
 </script>
 
@@ -290,7 +397,7 @@
   var VIEWS = {
     solar: {
       name: 'Solar access',
-      title: 'Solar access · hours of sun, the pointer setting the day',
+      title: 'Solar access · hours of sun on the facades and the ground, through the day',
       cam: { pitch: .38, zoom: 1.2, pivot: .62 },
       make: function () {
         var out = building();
@@ -691,7 +798,10 @@
     // At the horizon it is gone, and a second on it rises on the other side.
     var p = still ? .3 : (now / 25000) % 1 * 25 / 24;
     if (p > 1) return { x: W * .08, y: H * .82, down: true };
-    return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) };
+    // near either end of its day it is low: it sinks behind the horizon's
+    // line and pales as it goes, and comes up the same way on the other side
+    var low = Math.min(p, 1 - p) / .07; low = low > 1 ? 1 : low * low * (3 - 2 * low);
+    return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) + (1 - low) * 26 / PXL, low: low };
   }
   // The light, from the sun on the screen: the point under it a little in
   // front of the model, back in the world, gives the sun's bearing from the
@@ -715,6 +825,8 @@
     var V = scene.v.cam, tall = scene.made.tall;
     if (tall) V = { pitch: V.pitch, zoom: V.zoom * Math.min(1, (V.sun ? 2.1 : 1.7) / tall), pivot: tall * (V.sun ? .42 : .5), sun: V.sun };
     var ty = yaw + spin, tp = V.pitch, k = 1 - Math.exp(-dt * 2.5);
+    var lk = 1 - Math.exp(-dt * 7), ld = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y);
+    if (ld > .0005) { lean.x += (lean.tx - lean.x) * lk; lean.y += (lean.ty - lean.y) * lk; }
     eye = null;
     if (V.sun) {
       // a stop on every hour, 9 to 3: a second and a half there, half a
@@ -729,6 +841,7 @@
     }
     var moved = Math.abs(ty - cam.yaw) + Math.abs(tp - cam.pitch) + Math.abs(V.zoom - cam.zoom) + Math.abs(V.pivot - cam.pivot);
     cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
+    cam.lyaw = V.sun ? 0 : lean.x * .3; cam.lpitch = V.sun ? 0 : Math.max(-.12, Math.min(.12, lean.y * .12)); if (ld > .0005) moved += ld;
     cam.zoom += (V.zoom - cam.zoom) * k; cam.pivot += (V.pivot - cam.pivot) * k;
     f = base * cam.zoom;
     return moved > .0005;
@@ -800,7 +913,7 @@
     }
   }
   function project(X, Y, Z, out, k) {
-    var ct = Math.cos(cam.yaw), st = Math.sin(cam.yaw), ce = Math.cos(cam.pitch), se = Math.sin(cam.pitch);
+    var cyw = cam.yaw + (cam.lyaw || 0), cpt = Math.min(1.5, cam.pitch + (cam.lpitch || 0)), ct = Math.cos(cyw), st = Math.sin(cyw), ce = Math.cos(cpt), se = Math.sin(cpt);
     var x1 = X * ct + Z * st, z1 = -X * st + Z * ct, y = Y - cam.pivot;
     var y2 = y * ce + z1 * se, z2 = -y * se + z1 * ce + D;
     out.x = cx + f * x1 / z2; out.y = cy - f * y2 / z2; out.z = 1 / z2; out.c = z2;
@@ -953,6 +1066,9 @@
     canvas.classList.toggle('pointer', !!eye);
     if (eye || sunDown) return;
     var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
+    sctx.save();
+    var low = still || sun.low === undefined ? 1 : sun.low;
+    if (low < 1) { sctx.beginPath(); sctx.rect(0, 0, sunLayer.width, (H * .82 * PXL + 6) * DPR); sctx.clip(); sctx.globalAlpha = .15 + .85 * low; }
     sctx.translate(sun.x * k, sun.y * k);
     function dash(a, r0, r1, n) {
       // each dash holds a state for a moment and then draws another by
@@ -969,9 +1085,21 @@
       dash((i + .5) * Math.PI / 4, 3.5, 4.6, i + 16);
     }
     sctx.fillStyle = '#ffe93a'; sctx.beginPath(); sctx.arc(0, 0, R, 0, 2 * Math.PI); sctx.fill();
+    sctx.restore();
   }
   // -- the pointer ----------------------------------------------------------------------------
   var down = null, lastUse = 0;
+  // the model leans to the pointer: a little round as it goes left and right,
+  // a little over as it goes up and down, wherever on the page it is. A
+  // mouse only, and not for a reader who asks for less motion.
+  var lean = { x: 0, y: 0, tx: 0, ty: 0, at: 0 };
+  window.addEventListener('pointermove', function (e) {
+    if (still || e.pointerType !== 'mouse') return;
+    lean.tx = Math.max(-1, Math.min(1, e.clientX / Math.max(1, window.innerWidth) * 2 - 1));
+    lean.ty = Math.max(-1, Math.min(1, e.clientY / Math.max(1, window.innerHeight) * 2 - 1));
+    lean.at = performance.now();
+  });
+  document.documentElement.addEventListener('mouseleave', function () { lean.tx = 0; lean.ty = 0; });
   function at(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / PXL, y: (e.clientY - r.top) / PXL }; }
   function spark(p, trail) {
     if (still) return;
@@ -984,7 +1112,6 @@
   canvas.addEventListener('pointerdown', function (e) {
     down = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId };
     lastUse = performance.now();
-    if (!fine) { want = at(e); held = true; }
   });
   canvas.addEventListener('pointermove', function (e) {
     lastUse = performance.now();
@@ -993,7 +1120,7 @@
       down.moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
       if (fine && !eye) { yaw += dx * .007; dirty = true; return; }
     }
-    want = at(e); held = true; dirty = true;
+    dirty = true;
   });
   window.addEventListener('pointerup', function (e) {
     if (down && down.id === e.pointerId && down.moved < 6 && e.target === canvas) { show(view + 1, performance.now(), false); shownLevels = -1; }
@@ -1016,7 +1143,7 @@
     var target = held && want ? want : day(now), e = 1 - Math.exp(-dt * (held ? 14 : 3));
     // set, it stays down; risen, it is at once on the other side, not sliding back across
     if (!!target.down !== sunDown) { sunDown = !!target.down; if (!sunDown && !held) { sun.x = target.x; sun.y = target.y; } dirty = true; }
-    if (sunDown) target = sun;
+    if (sunDown) target = sun; else sun.low = target.low === undefined ? 1 : target.low;
     if (Math.abs(target.x - sun.x) + Math.abs(target.y - sun.y) > .05) { sun.x += (target.x - sun.x) * e; sun.y += (target.y - sun.y) * e; dirty = true; }
     if (aim(now, dt)) dirty = true;
     if (eye) {
@@ -1035,7 +1162,7 @@
     schedule(now);
     // left alone it draws thirty times a second, not sixty: the turn and
     // the sun's own day are slow; under the pointer, every frame
-    if (dirty && !(now - lastUse < 400) && now - lastPaint < 30) return;
+    if (dirty && !(now - lastUse < 400 || now - lean.at < 400) && now - lastPaint < 30) return;
     if (dirty) {
       dirty = false; lastPaint = now; var t0 = performance.now(); paint();
       // a slow machine is found out in a quarter of a second, and the picture
