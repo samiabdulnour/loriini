@@ -54,9 +54,9 @@
 [id] { scroll-margin-top: 1.5rem; }
 
 /* What to read next, on Start here. */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 1.6rem 1.2rem; margin-top: 2.4rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1.6rem 1.2rem; margin-top: 2.4rem; }
 .card-link { text-decoration: none; display: block; font-size: var(--s); }
-.card-link img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: center; background: #fff; margin-bottom: .6rem; transition: transform .25s; }
+.card-link img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; object-position: center top; background: #fff; margin-bottom: .6rem; transition: transform .25s; }
 .card-link:hover img { transform: translateY(-3px); }
 .card-link strong { display: block; font-size: var(--m); }
 .card-link span { color: var(--muted); }
