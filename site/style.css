@@ -80,6 +80,12 @@ header.top.front nav.main { padding-top: .7rem; }
 nav.main { display: flex; gap: .5rem clamp(1.25rem, 4vw, 3.5rem); flex-wrap: wrap; font-size: var(--s); text-transform: uppercase; letter-spacing: .02em; }
 nav.main a { text-decoration: none; padding: .15rem 0; }
 nav.main a[aria-current="page"] { box-shadow: 0 1px 0 currentColor; }
+nav.main { align-items: center; }
+nav.main a.cta { padding: .35rem .8rem; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 600; }
+nav.main a.cta.ghost { background: transparent; color: var(--ink); }
+nav.main a.cta:hover { background: var(--blue); border-color: var(--blue); color: #fff; }
+nav.main a.cta[aria-current="page"] { box-shadow: none; outline: 1px solid var(--ink); outline-offset: 2px; }
+nav.main a.cta + a.cta { margin-left: calc(-1 * clamp(.75rem, 3vw, 2.9rem)); }
 
 /* ---- The front: the picture the width of the page, under the wordmark.
    The picture keeps the mock-up's proportion; on a
