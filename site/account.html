@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loriini — your account</title>
+<meta name="description" content="Sign in to your Loriini account with the email address your licence key was sent to: your key, your seats and the computers using them, your invoices.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- The account page's own bar: a signed-in customer needs help, the
+     download and the way out, not the tabs that sell (D249). -->
+<header class="top wrap wide">
+  <a class="home mark" href="/"><img src="wordmark.png" alt="Loriini" width="2072" height="604"></a>
+  <nav class="main">
+    <a href="learn.html">Learn</a>
+    <a href="download.html">Download</a>
+    <a href="account.html" id="nav-sign-in" aria-current="page">Sign in</a>
+    <a href="account.html" id="nav-sign-out" hidden>Sign out</a>
+  </nav>
+</header>
+
+<main class="wrap wide page account" id="account">
+
+  <!-- Signed out: an emailed link, no password. The page talks to the
+       licence service, which holds the licences; see account.js. -->
+  <section id="signed-out" hidden>
+    <h1>Sign in.</h1>
+    <p class="lead">Enter the email address your licence key was sent to and we will email you a sign-in link. There is no password to remember.</p>
+    <form id="ask" class="ask">
+      <label for="email">Email address</label>
+      <div class="row">
+        <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@practice.com.au">
+        <button class="button" type="submit">Email me a link</button>
+      </div>
+      <p class="said" id="ask-said" role="alert"></p>
+    </form>
+    <div id="sent" class="sent" hidden role="status">
+      <h2>Check your inbox.</h2>
+      <p>If <strong id="sent-to"></strong> has a Loriini licence, a sign-in link is on its way. It works once, for 20 minutes.</p>
+      <p class="fine">Nothing after a few minutes? Look in the junk folder, or <a href="account.html" id="again">try another address</a>.</p>
+    </div>
+    <!-- Cancelling never waits on this page or the licence service (D235):
+         Stripe's portal, by its own address. -->
+    <p class="fine">To change your card, see an invoice or cancel, you can also go straight to Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+    <p class="fine">No licence yet? <a href="download.html">Try Loriini free for 14 days</a>.</p>
+  </section>
+
+  <section id="signing-in" hidden>
+    <h1>Signing you in.</h1>
+  </section>
+
+  <section id="signed-in" hidden>
+    <h1>Your account.</h1>
+    <p class="lead">Signed in as <span id="who"></span>.</p>
+
+    <div id="licences"></div>
+
+    <div class="grid extras">
+      <div>
+        <h2>Billing</h2>
+        <p id="billing-said"></p>
+        <p><a class="button ghost" id="billing-go" href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">Open billing</a></p>
+      </div>
+      <div>
+        <h2>Download</h2>
+        <p>The current Loriini for Windows and macOS. One key works on every computer in the practice.</p>
+        <p><a class="button ghost" href="download.html">Go to the download</a></p>
+      </div>
+      <div>
+        <h2>Profile</h2>
+        <dl class="profile">
+          <dt>Email</dt><dd id="profile-email"></dd>
+          <dt>Practice</dt><dd id="profile-holder"></dd>
+        </dl>
+        <p class="fine">To change either, write to <a href="mailto:hi@loriini.app?subject=Loriini%20account%20details">hi@loriini.app</a> and we will send a new key.</p>
+        <p class="fine"><a href="account.html" id="sign-out-everywhere">Sign out on every device</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="trouble" hidden>
+    <h1>Your account.</h1>
+    <p class="lead" id="trouble-said"></p>
+    <p><a class="button" href="account.html">Try again</a></p>
+    <p class="fine">Billing still works meanwhile, in Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+  </section>
+
+  <noscript>
+    <h1>Sign in.</h1>
+    <p class="lead">Signing in needs JavaScript. Billing works without it, in Stripe's <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>.</p>
+  </noscript>
+</main>
+
+<script src="account.js"></script>
+
+<footer>
+  <div class="wrap wide">
+    <div class="cols">
+      <div>
+        <strong>Loriini</strong><br>
+        Sami Abdulnour · Žofia Kosová, trading as Loriini.app · Czech Republic<br>
+        IČO 19785283 · DIČ CZ0154024321<br>
+        212 Bondi Road 708, Bondi NSW 2026, Australia
+      </div>
+      <div>
+        <a href="terms.html">Licence terms</a><br>
+        <a href="privacy.html">Privacy</a><br>
+        <a href="mailto:hi@loriini.app">hi@loriini.app</a>
+      </div>
+      <div>
+        Loriini runs on Windows and macOS with Archicad 26 to 30. Archicad is a trademark of Graphisoft SE. Site and context sheets draw on open data whose publishers each sheet credits. Loriini is made by Sami Abdulnour, an architect.
+      </div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

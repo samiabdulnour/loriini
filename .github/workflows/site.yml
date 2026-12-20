@@ -81,9 +81,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Sign in, the prices, the terms and /account all go to Stripe's
-      # customer portal, the one place a subscriber cancels (D235). A site
-      # put up with the link still unfilled would send all four nowhere, so
+      # The prices, the terms, the account page and /manage all go to
+      # Stripe's customer portal, the one place a subscriber cancels (D235).
+      # A site put up with the link still unfilled would send them nowhere, so
       # it is not put up; the one already serving stays as it is.
       - name: Check the customer portal's link is filled in
         run: |
@@ -209,14 +209,17 @@ jobs:
           curl -sS "https://loriini.app/latest.json" > "$RUNNER_TEMP/latest.json"
           cat "$RUNNER_TEMP/latest.json"
           cmp -s "$RUNNER_TEMP/latest.json" site/latest.json || { echo "::error::The site serves a latest.json other than the one deployed."; exit 1; }
-          # Where a subscriber cancels (D235): /account has to go on to
-          # Stripe's customer portal.
-          to=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "https://loriini.app/account")
-          echo "/account: $to"
+          # Where a subscriber cancels (D235): /manage has to go on to
+          # Stripe's customer portal. /account is the account page (D249).
+          to=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "https://loriini.app/manage")
+          echo "/manage: $to"
           case "$to" in
             "302 https://billing.stripe.com/p/login/"*) ;;
-            *) echo "::error::loriini.app/account does not go on to Stripe's customer portal."; exit 1 ;;
+            *) echo "::error::loriini.app/manage does not go on to Stripe's customer portal."; exit 1 ;;
           esac
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://loriini.app/account")
+          echo "/account: $code"
+          [ "$code" = "200" ] || { echo "::error::loriini.app/account does not serve the account page."; exit 1; }
 
       # The page rather than one platform's zip, now that there are two: a
       # recall's notice reaches Macs and PCs alike. The Windows zip's old
@@ -233,7 +236,7 @@ jobs:
           pip install --quiet uv
           uv sync --no-dev
           # And where a subscriber cancels (D235): Stripe's own address, as
-          # nginx's /account has it, and not /account itself, so that what the
+          # nginx's /manage has it, and not /manage itself, so that what the
           # service says of it works while this site is down. An empty value
           # would clear the setting, so it is only sent when found.
           portal=$(grep -o 'https://billing\.stripe\.com/p/login/[A-Za-z0-9_-]*' deploy/site/default.conf | head -n 1 || true)

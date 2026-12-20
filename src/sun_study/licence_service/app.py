@@ -5,6 +5,8 @@ Four doors, and a fifth for whatever watches it:
 - ``POST /v1/lease`` -- Loriini asking for a lease (``licence_online``).
 - ``POST /v1/release`` -- Loriini freeing its seat as its key is removed.
 - ``POST /v1/stripe`` -- Stripe telling of a payment (``stripe_events``).
+- ``/v1/account...`` -- a customer, signed in by an emailed link, from the
+  site's account page (``account``).
 - ``/v1/admin/...`` -- the vendor's script, with the admin token: issue a key,
   look a licence up, change it, withdraw it, recall a version, back up.
 - ``GET /v1/health`` -- up or not.
@@ -36,6 +38,7 @@ import smtplib
 import socketserver
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from collections.abc import Callable, Iterable, Mapping
@@ -50,6 +53,7 @@ from sun_study.licence_key import KeyRefusedError, LicenceKey, read, tidy
 from sun_study.licence_lease import MACHINE_BYTES
 from sun_study.licence_lease import make as make_lease
 from sun_study.licence_service import stripe_events
+from sun_study.licence_service.account import AccountRefusedError, Accounts
 from sun_study.licence_service.decide import LEASE_DAYS, Terms, decide
 from sun_study.licence_service.store import Licence, Store
 
@@ -93,6 +97,8 @@ class Settings:
     smtp_user: str = ""
     smtp_password: str = ""
     sender: str = ""
+    site: str = "https://loriini.app"
+    """The website, whose account page is the one place a customer signs in."""
     grace_days: int = GRACE_DAYS
     lease_days: int = LEASE_DAYS
 
@@ -100,7 +106,8 @@ class Settings:
     def from_environment(cls, environ: Mapping[str, str] | None = None) -> Settings:
         """From ``LORIINI_SIGNING_KEY`` (or ``..._FILE``), ``LORIINI_DATABASE``,
         ``LORIINI_ADMIN_TOKEN``, ``STRIPE_WEBHOOK_SECRET``, ``LORIINI_SMTP_HOST``,
-        ``..._PORT``, ``..._USER``, ``..._PASSWORD`` and ``LORIINI_MAIL_FROM``."""
+        ``..._PORT``, ``..._USER``, ``..._PASSWORD``, ``LORIINI_MAIL_FROM`` and
+        ``LORIINI_SITE``."""
         env = os.environ if environ is None else environ
         written = env.get("LORIINI_SIGNING_KEY", "").strip()
         from_file = env.get("LORIINI_SIGNING_KEY_FILE", "").strip()
@@ -125,7 +132,12 @@ class Settings:
             smtp_user=env.get("LORIINI_SMTP_USER", ""),
             smtp_password=env.get("LORIINI_SMTP_PASSWORD", ""),
             sender=env.get("LORIINI_MAIL_FROM", ""),
+            site=env.get("LORIINI_SITE", "") or "https://loriini.app",
         )
+
+
+def _in_the_background(work: Callable[[], None]) -> None:
+    threading.Thread(target=work, daemon=True).start()
 
 
 def _utc_now() -> dt.datetime:
@@ -142,12 +154,17 @@ class Service:
         *,
         clock: Callable[[], dt.datetime] = _utc_now,
         send: Callable[..., None] = licence_issue.send,
+        defer: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
         self.settings = settings
         self.store = store if store is not None else Store(settings.database)
         self.public = signing.public_key(settings.seed)
         self._clock = clock
         self._send = send
+        # A sign-in link is mailed after its request is answered, so that the
+        # time an answer takes says nothing of whether the address is known.
+        self._defer = defer if defer is not None else _in_the_background
+        self.accounts = Accounts(self)
 
     def today(self) -> dt.date:
         """The service's day: UTC's, whatever the host's zone."""
@@ -171,11 +188,13 @@ class Service:
     ) -> Iterable[bytes]:
         try:
             status, headers, body = self._answer(environ)
-        except _RefusedError as refused:
+        except (_RefusedError, AccountRefusedError) as refused:
             status, headers, body = _json(refused.status, {"error": refused.sentence})
         except Exception:  # a request must never take the service down
             traceback.print_exc(file=sys.stderr)
             status, headers, body = _json(500, {"error": "The licence service had a problem."})
+        if str(environ.get("PATH_INFO", "")).startswith("/v1/account"):
+            headers = headers + self.accounts.cors(environ)
         start_response(f"{status} {HTTPStatus(status).phrase}", headers)
         return [body]
 
@@ -191,6 +210,18 @@ class Service:
         if path == "/v1/stripe" and method == "POST":
             return _json(
                 200, self.stripe(_raw(environ), str(environ.get("HTTP_STRIPE_SIGNATURE", "")))
+            )
+        if path == "/v1/account" or path.startswith("/v1/account/"):
+            if method == "OPTIONS":
+                return 204, [("Content-Length", "0")], b""
+            said = self.accounts.answer(
+                method, path, environ, _body(environ) if method == "POST" else {}
+            )
+            status, headers, body = _json(said.status, said.body)
+            return (
+                status,
+                [*headers, ("X-Content-Type-Options", "nosniff"), *said.headers],
+                body,
             )
         if path.startswith("/v1/admin/"):
             self._authorise(environ)
