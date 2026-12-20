@@ -269,7 +269,7 @@ added texts in images"*). The old fifteen-second
 animation (`demo-makes.mp4`) is no longer on the page.
 
 **The front page: the promo.** `site/promo.mp4`, with `site/promo-poster.png`
-as its poster, on the front page, under the picture (19 December 2026): thirty-two
+as its poster, on the front page, under the picture (19 December 2026): fifty-four
 seconds in hard cuts under big green subtitles, built round the address
 (*"you type address and you get whole site geometry, almost instantly, the
 same with the analysis ... from one address all you need"*). It opens on
@@ -281,18 +281,44 @@ shadow diagrams for two schemes, the views from the sun, three questions
 asked of Claude, and the wordmark with the lorikeet landing on the L at the
 end. Cut outside the repository by one script from captures of the real
 window and Archicad on the sample building and a Sydney address (the build
-script and its sources are kept with the project's files, `promo_v13_build.py`),
-then scaled to 1280 x 720 for the site, about 2.9 MB. What is drawn in the
-edit and not by Loriini: the subtitles, the hour tags, the scheme labels, the
-blue outline round the proposal's shadow, the percentages beside the communal
-open space, and the Claude composer, which is a drawn likeness with real
-results behind it; the second scheme is a test mass. The sample building is
-credited on screen, *"Building design: Max Mohl"*, on the two shots where it
-stands as a building (the facade and the views from the sun), and not on the
-end card (*"this should not be on the END screen"*). It plays as an animation, not a
-player: no controls or timeline, silent, looping (*"not actual video player
-... going in loop like an animation"*); a reader who asks for less motion
-sees the poster.
+script and its sources are kept with the project's files, `promo_v14_build.py`),
+then scaled to 1280 x 720 for the site, about 3.4 MB.
+
+There are two cuts of it, the same pictures at two paces (*"one slower for
+web, and one like you have for social media"*, 20 December): the site's holds
+every still twice as long as the thirty-two second cut for social media,
+which is not in the repository.
+
+No text in it sits in a pill or on a plate (*"no text there should be in
+pill"*): the hours and the credit are plain dark type with a white edge, top
+left and top right, and the shadow shots carry no scheme names (*"for shadow
+dont write there scheme A and B"*). The sample building is credited,
+*"Building design: Max Mohl"*, on every shot that shows the building itself
+(the apartment plans, the facade, the communal open space, the views from
+the sun), and never on the end card (*"remove ... from the end. but keep it
+everywhere where you can see the actual building design"*).
+
+The views from the sun are Archicad's white model with the living rooms'
+glazing yellow, as the analysis shows them (*"white building graphic overrite
+with couple yellow windows visible"*). The sample file has no override
+combination for it, so each hour is two captures of one 3D view from that
+hour's sun: the *White Model* 3D style, and the same camera with the
+living-room windows highlighted yellow through the add-on's
+`HighlightElements`; the yellow of the second is laid on the first.
+
+What else is drawn in the edit and not by Loriini: the subtitles, the hours,
+the blue outline round the proposal's shadow, the percentages beside the
+communal open space, and the Claude composer, which is a drawn likeness with
+real results behind it; the second scheme is a test mass.
+
+It plays as an animation, not a player: no controls or timeline, silent,
+looping (*"not actual video player ... going in loop like an animation"*); a
+reader who asks for less motion sees the poster. **Its link carries a
+version**, `promo.mp4?v=14`, and so does the poster's: the server lets a
+browser keep an `.mp4` for a day (`deploy/site/default.conf`), so a new cut
+under the old address looks unchanged to anyone who saw the old one that day
+(the end card's credit was still seen a day after it had been taken off).
+Raise the number with every new cut.
 
 Both videos are H.264 at 1280 x 720, a megabyte or so, muted, served from
 the site itself like everything on it: no third-party request. The
