@@ -29,7 +29,6 @@
   --red: #f0301e;
   --purple: #6a1fb0;
   --accent: #ff5828;
-  --mat: #d6cf93;
 
   --s: .875rem;
   --m: 1.125rem;
@@ -266,7 +265,6 @@ html:has(canvas.building) { overflow-x: clip; }
 .frow p { margin: 0 0 1.5rem; }
 .frow .clip { margin: 0; }
 .frow .clip video { display: block; width: 100%; height: auto; }
-.frow .clip.mat { background: var(--mat); padding: 3.2% 1.6% 4.2%; }
 .pill { margin-top: auto; display: inline-block; font-size: inherit; line-height: 1.2; text-decoration: none; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: .3em .95em .36em; }
 .pill:hover { background: var(--accent); color: #fff; }
 .more h2.big { margin: clamp(3rem, 5.5vw, 5.3rem) 0 clamp(1rem, 1.6vw, 1.5rem); }
