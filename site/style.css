@@ -411,20 +411,21 @@ footer a, footer strong { color: inherit; }
    its words on the right; its pictures all one size in one row that runs
    off the right edge and is pulled sideways; captions in small capitals. ---- */
 .jump { justify-content: space-between; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
-.study { --band: clamp(1rem, 1.95vw, 1.9rem); margin-top: 0; padding: var(--band) var(--band) clamp(2rem, 4.4vw, 4.2rem); background: #e6e6e6; }
+.study { --band: clamp(1rem, 1.95vw, 1.9rem); margin-top: 0; padding: clamp(2rem, 8vw, 8rem) var(--band) clamp(2.5rem, 8vw, 8rem); background: #e6e6e6; }
 .study:nth-of-type(even) { background: #f3f3f3; }
 .study > h2 { color: var(--accent); }
 .study > h2 + .lead { max-width: 24em; }
-.strip { display: flex; gap: clamp(1.5rem, 6.5vw, 6rem); margin: 0 calc(-1 * (var(--band) + max(16px, 5.6vw))) 0 0; padding: clamp(1.8rem, 3.4vw, 3.4rem) max(16px, 5.6vw) 0 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; clear: both; }
+/* the row runs the whole width of the window, past the band on both sides; one picture stands in the middle and its neighbours show at the edges */
+.strip { --edge: calc(var(--band) + max(16px, 5.6vw)); display: flex; gap: clamp(1.5rem, 6.5vw, 6rem); margin: 0 calc(-1 * var(--edge)); padding: clamp(1.8rem, 3.4vw, 3.4rem) 21vw 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; clear: both; }
 .strip::-webkit-scrollbar { display: none; }
 .strip > div { display: contents; }
-.strip { --pic: clamp(200px, 29vw, 540px); }   /* every picture one height, each at its own width: nothing cut, no white round it */
-.strip figure { flex: 0 0 auto; width: min-content; margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
+.strip { --pic: clamp(200px, 38vw, 760px); }   /* every picture one height, each at its own width: nothing cut, no white round it */
+.strip figure { flex: 0 0 auto; width: min-content; margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; }
 .study .strip > div figure.shot img, .study .strip > div figure.clip video, .study .strip > div .clip video.win { display: block; height: var(--pic); width: auto; max-width: none; aspect-ratio: auto; object-fit: fill; background: none; border-radius: 0; }
 .study .strip > div .clip video.win { aspect-ratio: 772 / 520; }
 .strip figure a { display: block; }
-.strip figcaption { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .9rem; max-width: none; }
+.strip figcaption { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: clamp(.9rem, 2.6vw, 2.6rem); max-width: none; }
 .strip .ask { order: 2; margin: .9rem 0 0; min-height: 0; max-width: none; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; }
 .study .tag { margin: 1.5rem 0 0; }
 .study + .cta-row { margin-top: clamp(2rem, 4vw, 4rem); }
-@media (max-width: 760px) { .jump { justify-content: flex-start; } .strip { --pic: 46vw; } }
+@media (max-width: 760px) { .jump { justify-content: flex-start; } .strip { --pic: 50vw; padding-left: var(--edge); padding-right: var(--edge); } }
