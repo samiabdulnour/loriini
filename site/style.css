@@ -293,7 +293,7 @@ html:has(canvas.building) { overflow-x: clip; }
   .more .faq details p { margin: 0 0 0 calc(50% + clamp(.75rem, 1.85vw, 1.8rem)); padding: .9em 0; max-width: none; }
 }
 .bigcta { display: block; margin-top: clamp(3rem, 7.4vw, 7rem); background: var(--accent); color: #fff; text-decoration: none; text-align: center; font-size: clamp(2rem, 7.3vw, 9rem); line-height: 1.1; letter-spacing: -.035em; padding: .68em .2em .72em; border-radius: .65em; }
-.bigcta:hover { background: var(--app-yellow); color: var(--ink); }
+.bigcta:hover { background: var(--app-yellow); color: var(--accent); }
 
 .wrap.wide.account { max-width: 84rem; margin-left: 0; }
 .account .fine { font-size: var(--s); color: var(--muted); max-width: 40rem; }
