@@ -281,7 +281,7 @@ html:has(canvas.building) { overflow-x: clip; }
 .faq details { border-bottom: 1px solid var(--ink); }
 .faq summary { cursor: pointer; padding: .9em 0; list-style: none; }
 .faq summary::-webkit-details-marker { display: none; }
-.faq p { margin: 0 0 1.2em; max-width: 44rem; color: var(--muted); }
+.faq p { margin: 0 0 1.2em; max-width: 44rem; color: var(--accent); }
 .bigcta { display: block; margin-top: clamp(3rem, 7.4vw, 7rem); background: var(--accent); color: #fff; text-decoration: none; text-align: center; font-size: clamp(2rem, 7.3vw, 9rem); line-height: 1.1; letter-spacing: -.035em; padding: .68em .2em .72em; border-radius: .65em; }
 .bigcta:hover { background: var(--red); color: #fff; }
 
