@@ -223,7 +223,7 @@ html:has(canvas.building) { overflow-x: clip; }
 .picture .hint .coarse { display: none; }
 @media (hover: none), (pointer: coarse) { .picture .hint .fine { display: none; } .picture .hint .coarse { display: inline; } }
 .picture .readout { position: absolute; left: 0; top: 0; max-width: 46%; pointer-events: none; font-size: var(--s); color: var(--ink, #1f1f1d); }
-.picture .readout p { margin: 0 0 6px; width: fit-content; background: rgba(255, 255, 255, .85); }
+.picture .readout p { margin: 0 0 6px; width: fit-content; }
 .picture .readout .title { font-weight: 600; }
 .picture .readout .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); }
 .picture .readout .legend span { white-space: nowrap; }
