@@ -426,8 +426,8 @@ footer a, footer strong { color: inherit; }
 .study .strip > div figure.shot img, .study .strip > div figure.clip video, .study .strip > div .clip video.win { display: block; height: var(--pic); width: auto; max-width: none; aspect-ratio: auto; object-fit: fill; background: none; border-radius: 0; }
 .study .strip > div .clip video.win { aspect-ratio: 772 / 520; }
 .strip figure a { display: block; }
-.strip figcaption { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .8rem; max-width: none; }
-.strip .ask { order: 2; margin: .9rem 0 0; min-height: 0; max-width: none; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; }
+.strip figcaption { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .8rem; max-width: none; }
+.strip .ask { order: 2; margin: .9rem 0 0; min-height: 0; max-width: none; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; }
 .study .tag { margin: 1.5rem 0 0; }
 .study + .cta-row { margin-top: clamp(2rem, 4vw, 4rem); }
 /* the Product head as Sami drew it: the words at the left, the pills gathered at the right */
