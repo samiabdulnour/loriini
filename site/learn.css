@@ -186,10 +186,7 @@
 .install-page .row > div, .install-page .row > div p, .install-page .row > div li, .install-page .row .steps { max-width: none; }
 .install-page .tab-row { margin-top: 0; }
 @media (max-width: 760px) { .install-page .chapter > h1, .install-page .chapter > h1 + p { max-width: none; } }
-/* the manual's head: the words at the left, the search at the right under the top menu */
+/* the manual's head: the words at the left, the search under them across the page */
 .chapter > h2 { color: var(--accent); }
-@media (min-width: 761px) {
-  .manual-head { position: relative; }
-  .manual-head .finder { position: absolute; top: 3.3rem; right: max(16px, 5.6vw); width: calc(50% - max(16px, 5.6vw) - var(--gut)); max-width: none; margin: 0; }
-  .manual-head .tries { position: absolute; top: 7.7rem; right: max(16px, 5.6vw); width: calc(50% - max(16px, 5.6vw) - var(--gut)); }
-}
+/* the search under the head, as wide as the page between its margins */
+.manual-head .finder { max-width: none; margin: 0 0 .6rem; }
