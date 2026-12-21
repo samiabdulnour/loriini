@@ -30,7 +30,6 @@
   --purple: #6a1fb0;
   --accent: #ff5828;
   --app-yellow: #fff07a;
-  --app-yellow-edge: #e6d65a;
   --pill-size: clamp(.68rem, 1.05vw, .875rem);   /* one size of pill and of its text, everywhere */
   --pill-pad: .5em clamp(.6em, 1.2vw, 1.4em);
   --pill: .62em;   /* a pill's corner: a rounded rectangle, a quarter of its height, as the app's buttons */
@@ -85,7 +84,7 @@ header.top.front nav.main { padding-top: .7rem; }
 .home.mark img { height: 1.3rem; width: auto; }
 nav.main { display: flex; gap: .5rem clamp(.4rem, 1vw, .9rem); flex-wrap: wrap; font-size: var(--pill-size); text-transform: lowercase; }
 nav.main a { text-decoration: none; line-height: 1.2; white-space: nowrap; padding: var(--pill-pad); background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); }
-nav.main a:hover, nav.main a[aria-current="page"] { color: var(--ink); background: var(--app-yellow); border-color: var(--app-yellow-edge); }   /* the chosen button of the Loriini window */
+nav.main a:hover, nav.main a[aria-current="page"] { color: var(--ink); background: var(--app-yellow); border-color: var(--app-yellow); }   /* the chosen button of the Loriini window */
 @media (max-width: 640px) { :root { --pill-size: 12px; --pill-pad: .5em .8em; } nav.main { gap: .35rem; } }
 @media (min-width: 641px) and (max-width: 800px) { .picture .views button { padding: .5em .45em; } }
 @media (min-width: 641px) and (max-width: 720px) { .picture .views { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } }
@@ -247,8 +246,8 @@ html:has(canvas.building) { overflow-x: clip; }
 .picture .readout .schedule tfoot tr + tr td { border-top: 0; }
 .picture .views { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; flex-wrap: nowrap; justify-content: space-between; gap: clamp(4px, .8vw, 12px); }
 .picture .views button { font: inherit; font-size: var(--pill-size); line-height: 1.2; white-space: nowrap; text-transform: lowercase; background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); padding: var(--pill-pad); color: var(--ink); cursor: pointer; }
-.picture .views button:hover { background: var(--app-yellow); border-color: var(--app-yellow-edge); }
-.picture .views button[aria-pressed="true"] { background: var(--app-yellow); border-color: var(--app-yellow-edge); }
+.picture .views button:hover { background: var(--app-yellow); border-color: var(--app-yellow); }
+.picture .views button[aria-pressed="true"] { background: var(--app-yellow); border-color: var(--app-yellow); }
 @media (max-width: 640px) {
   .picture .readout { max-width: 70%; }
   .picture .readout .legend { display: none; }
@@ -393,7 +392,7 @@ h1, .study h2, .price .amount { font-size: var(--head); font-weight: 400; line-h
 .study .lead + .shots, .study .lead + .reel, .study .lead + .two { margin-top: clamp(1.8rem, 3vw, 3rem); }
 .jump { border: 0; padding: 0; gap: .5rem; font-size: var(--pill-size); text-transform: lowercase; margin-top: 0; }
 .jump a { line-height: 1.2; white-space: nowrap; padding: var(--pill-pad); border: 1px solid var(--ink); border-radius: var(--pill); }
-.jump a:hover { color: var(--ink); background: var(--app-yellow); border-color: var(--app-yellow-edge); }
+.jump a:hover { color: var(--ink); background: var(--app-yellow); border-color: var(--app-yellow); }
 .button, .account button.button { font-weight: 400; background: var(--accent); border-color: var(--accent); color: #fff; border-radius: var(--pill); }
 .button:hover { background: var(--app-yellow); border-color: var(--app-yellow); color: var(--accent); }
 .button.ghost { background: transparent; color: var(--accent); }
