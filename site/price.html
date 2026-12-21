@@ -29,23 +29,43 @@
        payment links and fills in the account's email address. -->
   <div class="grid">
     <div class="price">
+      <div class="box">
       <div class="amount">A$75 <small>a seat a month</small></div>
       <p class="fine">For a practice that needs Loriini for one DA. Cancel any time; the subscription runs to the end of the month paid.</p>
-      <a class="button" href="account.html#buy">Subscribe monthly</a>
+      </div>
+      <a class="pill" href="account.html#buy">Subscribe monthly</a>
     </div>
     <div class="price featured">
+      <div class="box">
       <div class="amount">A$750 <small>a seat a year</small></div>
       <p class="fine">Two months free against the monthly price. Paid by card, with a tax invoice from the vendor.</p>
-      <a class="button" href="account.html#buy">Subscribe yearly</a>
+      </div>
+      <a class="pill" href="account.html#buy">Subscribe yearly</a>
     </div>
   </div>
-  <p style="margin-top:1.5rem"><strong>Trying it first.</strong> A 14-day trial needs no card: <a href="account.html#try">create an account</a> and start it from there. The key arrives by email.</p>
-  <!-- Stripe's customer portal, by its own address (D235): the one place a
+  <section class="row">
+    <h2>Trying it first.</h2>
+    <div><p>A 14-day trial needs no card: <a href="account.html#try">create an account</a> and start it from there. The key arrives by email.</p></div>
+  </section>
+<!-- Stripe's customer portal, by its own address (D235): the one place a
        subscriber cancels, and it answers whether or not this site does. -->
-  <p><strong>Already subscribed?</strong> Change the card or the seats, or cancel, in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>: sign in with the email address the subscription was bought with.</p>
-  <p><strong>Paying by invoice.</strong> A practice that pays annual invoices by bank transfer can <a href="mailto:hi@loriini.app?subject=Loriini%20invoice">ask for an invoice</a> instead.</p>
-  <p id="install"><strong>How seats are counted.</strong> A subscription is counted in <strong>seats</strong>: a seat is a computer that has used Loriini in the last fortnight. One key per practice, pasted once on each computer. Loriini checks in with the licence service by itself and works for a fortnight without a connection. A computer that stops using Loriini frees its seat after a fortnight, or at once with <code>Loriini.exe licence --remove</code>.</p>
-  <p><strong>Getting started.</strong> Up and running in minutes: see <a href="learn.html">Learn</a>.</p>
+    <section class="row">
+    <h2>Already subscribed?</h2>
+    <div><p>Change the card or the seats, or cancel, in the <a href="https://billing.stripe.com/p/login/5kQ4gz2Axh1L9EM6Okffy00">customer portal</a>: sign in with the email address the subscription was bought with.</p></div>
+  </section>
+  <section class="row">
+    <h2>Paying by invoice.</h2>
+    <div><p>A practice that pays annual invoices by bank transfer can <a href="mailto:hi@loriini.app?subject=Loriini%20invoice">ask for an invoice</a> instead.</p></div>
+  </section>
+  <section class="row" id="install">
+    <h2>How seats are counted.</h2>
+    <div><p>A subscription is counted in <strong>seats</strong>: a seat is a computer that has used Loriini in the last fortnight. One key per practice, pasted once on each computer. Loriini checks in with the licence service by itself and works for a fortnight without a connection. A computer that stops using Loriini frees its seat after a fortnight, or at once with <code>Loriini.exe licence --remove</code>.</p></div>
+  </section>
+  <section class="row">
+    <h2>Getting started.</h2>
+    <div><p>Up and running in minutes: see <a href="learn.html">Learn</a>.</p></div>
+  </section>
+  <a class="bigcta" href="account.html#try">Try it free for 14 days</a>
 </main>
 
 <footer>
