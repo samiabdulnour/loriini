@@ -425,7 +425,7 @@ footer a, footer strong { color: inherit; }
 .strip > div { display: contents; }
 .strip { --pic: clamp(200px, 27vw, 540px); }   /* every picture one height, each at its own width: nothing cut, no white round it */
 .strip figure { flex: 0 0 auto; width: min-content; margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
-.study .strip > div figure.shot img, .study .strip > div figure.clip video, .study .strip > div .clip video.win { display: block; height: var(--pic); width: auto; max-width: none; aspect-ratio: auto; object-fit: fill; background: none; border-radius: clamp(7px, .85vw, 14px); border: 1px solid var(--ink); box-sizing: content-box; }   /* round corners and a thin ink line on every picture: the window captures' own white corners are cut away */
+.study .strip > div figure.shot img, .study .strip > div figure.clip video, .study .strip > div .clip video.win { display: block; height: var(--pic); width: auto; max-width: none; aspect-ratio: auto; object-fit: fill; background: none; border-radius: clamp(7px, .85vw, 14px); border: 1px solid var(--accent); box-sizing: content-box; }   /* round corners and a thin orange line on every picture: the window captures' own white corners are cut away */
 .study .strip > div .clip video.win { aspect-ratio: 772 / 520; }
 .strip figure a { display: block; }
 .strip figcaption { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .8rem; max-width: none; }
