@@ -445,3 +445,45 @@ footer a, footer strong { color: inherit; }
 .phead .jump a { text-align: center; }
 @media (max-width: 760px) { .phead { grid-template-columns: 1fr; gap: 1.5rem; } .phead > div { max-width: none; } }
 @media (max-width: 760px) { .jump { justify-content: flex-start; } .strip { --pic: 50vw; padding-left: var(--edge); padding-right: var(--edge); } }
+
+/* ---- The Product page's rules on every page (21 December 2026, Sami:
+   "same layout in two columns, same colour and same principle on similar
+   situation on all web"). A page opens with its title and lead together
+   at the left, in ink, no wider than the headings under them. A section
+   is a row under an orange line that runs the whole window: its heading
+   in orange at the left, its words at the right. Pictures carry a thin
+   orange outline and round corners. Plans and downloads stand on the
+   grey and yellow bands. ---- */
+:root { --side: max(16px, 5.6vw); --half: calc(50vw - var(--side) - var(--gut)); --read: clamp(1.05rem, 1.47vw, 1.4rem); }
+.page > h1:first-child, .manual-head > h1, .legal > h1 { float: none; width: auto; max-width: var(--half); margin: 0; }
+.page > h1:first-child + .lead, .manual-head > h1 + .lead { color: var(--ink); max-width: var(--half); margin: 0 0 clamp(2rem, 4vw, 3.6rem); }
+.page > h1:first-child:not(:has(+ .lead)), .legal > h1 { margin-bottom: clamp(2rem, 4vw, 3.6rem); }
+@media (min-width: 761px) {
+  .page > h1:first-child:has(+ .lead), .manual-head > h1:has(+ .lead) { float: none; width: auto; }
+  .page > h1:first-child + .lead, .manual-head > h1 + .lead { margin-left: 0; }
+}
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem calc(2 * var(--gut)); padding: clamp(1.6rem, 4.2vw, 4.2rem) 0; margin: 0; }
+.row::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); border-top: 1px solid var(--accent); }
+.row > h2 { font-size: var(--head); font-weight: 400; line-height: 1.22; letter-spacing: -.035em; color: var(--accent); margin: 0; max-width: none; }
+.row > div { font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; min-width: 0; }
+.row > div > :first-child { margin-top: 0; }
+.row > div > :last-child { margin-bottom: 0; }
+.row > div p, .row > div li { max-width: none; }
+.page > .bigcta { margin-bottom: clamp(2rem, 4vw, 4rem); }
+/* the two plans, the two downloads: side by side on the bands */
+.grid, .downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 0; position: relative; margin-bottom: 0; }
+.grid::before, .downloads::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); border-top: 1px solid var(--accent); }
+.grid > *, .downloads > .download-box { border: 0; margin: 0; padding: clamp(1.6rem, 4.2vw, 4.2rem) clamp(1rem, 1.95vw, 1.9rem); background: #e6e6e6; }
+.grid > .price.featured { background: var(--app-yellow); }
+.downloads > .download-box + .download-box { background: #f3f3f3; }
+.price .amount { color: var(--accent); }
+.price .fine, .download-box dl { color: var(--ink); }
+/* terms and privacy */
+.legal { max-width: none; padding-top: clamp(2.5rem, 5.5vw, 5.4rem); }
+.legal > h1 + p { font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; max-width: var(--half); margin: 0 0 clamp(2rem, 4vw, 3.6rem); }
+.legal .row > div { font-size: var(--m); line-height: 1.55; letter-spacing: 0; }
+.draft { background: none; border: 0; padding: 0; color: var(--accent); font-size: .75rem; }
+@media (max-width: 760px) {
+  .row, .grid, .downloads { grid-template-columns: 1fr; }
+  .page > h1:first-child, .manual-head > h1, .legal > h1, .page > h1:first-child + .lead, .manual-head > h1 + .lead, .legal > h1 + p { max-width: none; }
+}

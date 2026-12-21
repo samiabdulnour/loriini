@@ -165,3 +165,31 @@
 .tour-notes li, .film-steps li { padding-left: 0; }
 .spot { font-size: 0; width: 1.1rem; height: 1.1rem; }
 .install-page .chapter { max-width: 52rem; }
+
+/* ---- The Product page's rules in the manual (21 December 2026): orange
+   lines, tabs as pills with the yellow for the open one, pictures and
+   films with the thin orange outline and round corners. ---- */
+.chapter { border-bottom-color: var(--accent); }
+.opts-box, .tab-row { border-color: var(--accent); }
+.tab-row { gap: .6rem; border-bottom: 0; }
+.tab-row button { font-size: var(--pill-size); font-weight: 400; text-transform: lowercase; color: var(--ink); padding: var(--pill-pad); border: 1px solid var(--ink); border-radius: var(--pill); margin-bottom: 0; background: #fff; line-height: 1.2; }
+.tab-row button:hover, .tab-row button[aria-selected="true"] { background: var(--app-yellow); border-color: var(--app-yellow); color: var(--ink); }
+.toc a.here { border-left-color: var(--accent); }
+.found mark { background: var(--app-yellow); }
+.film-frame, .chapter .clip video, .chapter .shot img, .card-link img, .tour img { border: 1px solid var(--accent); border-radius: clamp(7px, .85vw, 14px); box-sizing: border-box; overflow: hidden; }
+.film-frame .bar i, .spot, .tour-notes li.on::before, .film-steps li.on::before { background: var(--app-yellow); }
+.chapter .clip figcaption, .film figcaption { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink); }
+/* the install page: the same head and rows as every page */
+.install-page .chapter { max-width: none; border: 0; padding: 0; margin: 0; }
+.install-page .chapter > h1 { max-width: var(--half); margin: 0; }
+.install-page .chapter > h1 + p { font-size: var(--head); line-height: 1.22; letter-spacing: -.035em; max-width: var(--half); margin: 0 0 clamp(2rem, 4vw, 3.6rem); }
+.install-page .row > div, .install-page .row > div p, .install-page .row > div li, .install-page .row .steps { max-width: none; }
+.install-page .tab-row { margin-top: 0; }
+@media (max-width: 760px) { .install-page .chapter > h1, .install-page .chapter > h1 + p { max-width: none; } }
+/* the manual's head: the words at the left, the search at the right under the top menu */
+.chapter > h2 { color: var(--accent); }
+@media (min-width: 761px) {
+  .manual-head { position: relative; }
+  .manual-head .finder { position: absolute; top: 3.3rem; right: max(16px, 5.6vw); width: calc(50% - max(16px, 5.6vw) - var(--gut)); max-width: none; margin: 0; }
+  .manual-head .tries { position: absolute; top: 7.7rem; right: max(16px, 5.6vw); width: calc(50% - max(16px, 5.6vw) - var(--gut)); }
+}
