@@ -877,8 +877,10 @@
       var lit = wx * L[0] + ny * L[1] + wz * L[2];
       if (ny > .5) lit = Math.max(lit, .7);                        // a roof is in the sun whenever the sun is up
       var step = lit > .72 ? 0 : lit > .38 ? 1 : lit > .02 ? 2 : 3;
-      // from the sun the model is white and only the windows it sees are yellow
-      var colour = eye ? M.white[0] : fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
+      // from the sun the model is white and only the windows it sees are yellow;
+      // no shadow shows from there, so a face turned from the sun takes a
+      // step of grey and the blocks read as solids
+      var colour = eye ? (fl.recv ? M.white[0] : M.white[Math.min(step, 2)]) : fl.cut && ny > .5 ? INK : fl.sun && !fl.recv ? BANDS[litBand(lit)][0] : ramp[step];
       face = (face + 1) & 0xffff || 1; faceSoft = (s.m === 'slab' && !fl.sun) || s.car || (eye && Math.min(s.h[0], s.h[2]) < .006 && s.h[1] < .03) ? 1 : 0;   // a slab takes no contour of its own, so a floor reads as a white line
       rkind = tag === 1 ? (fl.sun && !eye ? 1 : fl.light ? fl.lk || 2 : 0) : 0;
       WU = 0;
