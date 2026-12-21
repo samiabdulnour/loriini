@@ -495,7 +495,7 @@ footer a, footer strong { color: inherit; }
   .row, .grid, .downloads { grid-template-columns: 1fr; }
   .page > h1:first-child, .manual-head > h1, .legal > h1, .page > h1:first-child + .lead, .manual-head > h1 + .lead, .legal > h1 + p { max-width: none; }
 }
-/* Try: the two boxes stand on a yellow band inside the page's white margins */
-.downloads { background: var(--app-yellow); padding-left: clamp(1rem, 1.95vw, 1.9rem); padding-right: clamp(1rem, 1.95vw, 1.9rem); }
-.download-box .pill { background: #fff; }
-.download-box .pill:hover { background: var(--accent); }
+/* Try and Buy: the two boxes stand on a yellow band inside the page's white margins */
+.grid, .downloads { background: var(--app-yellow); padding-left: clamp(1rem, 1.95vw, 1.9rem); padding-right: clamp(1rem, 1.95vw, 1.9rem); }
+.price .pill, .download-box .pill { background: #fff; }
+.price .pill:hover, .download-box .pill:hover { background: var(--accent); }
