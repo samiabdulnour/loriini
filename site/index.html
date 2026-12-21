@@ -52,88 +52,39 @@
   <p class="unseen" role="img" aria-label="A pixel-art residential building on white with black contours, in orange, cyan, yellow and green, lit by a sun that follows the pointer as a spark of pixels, its shadow moving across the lawn; clicking it rebuilds it as a different kind of residential building."></p>
 </main>
 
-<!-- The pitch (20 December 2026): what Loriini is and what it saves, in
-     words a visitor reads before the film, with the two things to do next. -->
+<!-- The front as Sami's layout of 21 December 2026: the pitch in two
+     columns, black beside orange; three studies, words on the left and the
+     picture on the right, an orange line between them; the questions; one
+     large orange button. The promo film is off the front. -->
 <section class="wrap wide say">
   <h1>The studies a development application asks for, drawn into your Archicad project in minutes.</h1>
   <p class="lead">Type an address and the site analysis is on a sheet. Pick solar access, shadows or yield, press Run, and the drawings and tables arrive in your own title block. Change the design and run it again.</p>
-  <p class="cta-row"><a class="button" href="account.html#try">Try it free for 14 days</a> <a class="button ghost" href="product.html">See what it makes</a></p>
 </section>
 
-<!-- The promo (docs/website.md, "The demo videos"): site/promo.mp4, cut
-     from captures of the real window and Archicad at work. Under the
-     picture, its own block, so the picture above can change freely. It
-     plays as an animation: no player, no timeline, silent, round and round
-     (still on its poster where the reader asks for less motion). The ?v=
-     on its link and its poster's is raised with every new cut: the server
-     lets a browser keep an .mp4 for a day. -->
-<section class="wrap wide promo">
-  <video class="demo loop" autoplay loop muted playsinline disablepictureinpicture disableremoteplayback preload="metadata" poster="promo-poster.png?v=17" width="1280" height="720" aria-label="Loriini at work in Archicad: one address typed in, then the neighbourhood in 3D, the context analysis, the site analysis and the planning controls drawn on sheets in about a minute; then the yield as a spreadsheet, sun hours per apartment and on the facade, sun and shade on the communal open space, shadow diagrams for two schemes, views from the sun at any time of day; a second project, three buildings on a slope, turning in 3D, with its overshadowing and its views from the sun (building design: Max Mohl); three questions asked of Claude; last the Loriini wordmark, with a lorikeet flying in to land on it.">
-    <source src="promo.mp4?v=17" type="video/mp4">
-  </video>
-</section>
-<script>
-(function () {
-  // the promo is an animation: still on its poster for a reader who asks for less motion
-  var v = document.querySelector('video.demo.loop');
-  if (v && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
-})();
-</script>
-
-<!-- The front, built out (20 December 2026, "think big"): after the pitch
-     and the film, the old way beside the new, each study with one clip,
-     the three steps, the questions people ask, and the two things to do. -->
 <section class="wrap wide more">
-  <div class="versus">
-    <div>
-      <h2>The old way</h2>
-      <p>A site analysis traced from map screenshots. Sun hours counted window by window, or sent to a consultant and waited for. Shadow diagrams set up hour by hour. A yield spreadsheet kept beside the model. And all of it again when the design moves.</p>
-    </div>
-    <div class="new">
-      <h2>With Loriini</h2>
-      <p>Pick the study and press Run. A few minutes later the drawings and tables are in your Archicad project, on your own sheets. When the design moves, press Run again.</p>
-    </div>
-  </div>
-
-  <div class="feature">
-    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/site-analysis.jpg?v=2" width="1280" height="720" aria-label="A site analysis sheet drawn in Archicad from one address."><source src="clips/site-analysis.mp4?v=2" type="video/mp4"></video></figure>
-    <div>
+  <div class="frow">
+    <div class="words">
       <h2>Type an address. Get the site.</h2>
       <p>A NSW street address is all it needs. A few minutes later the neighbourhood stands around the site in 3D, and the context analysis, the site analysis and the planning controls are on sheets. The site data comes from <a href="https://site-analyst.com">Site Analyst</a>.</p>
-      <p><a href="product.html#site">See the sheets</a></p>
+      <a class="pill" href="product.html#site">See the sheets</a>
     </div>
+    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/site-analysis.jpg?v=2" width="1280" height="720" aria-label="A site analysis sheet drawn in Archicad from one address."><source src="clips/site-analysis.mp4?v=2" type="video/mp4"></video></figure>
   </div>
-  <div class="feature">
-    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/solar-apartments.jpg" width="1280" height="720" aria-label="Floor plans with each apartment coloured by its hours of sun, and the table beside them."><source src="clips/solar-apartments.mp4" type="video/mp4"></video></figure>
-    <div>
+  <div class="frow">
+    <div class="words">
       <h2>Hours of sun, apartment by apartment.</h2>
       <p>Every living room and balcony, the facade and the communal open space, set against the Apartment Design Guide. The table that used to be typed by hand fills itself in.</p>
-      <p><a href="product.html#solar">See the sheets</a></p>
+      <a class="pill" href="product.html#solar">See the sheets</a>
     </div>
+    <figure class="clip mat"><video class="loop" muted loop playsinline preload="none" poster="clips/solar-apartments.jpg" width="1280" height="720" aria-label="Floor plans with each apartment coloured by its hours of sun, and the table beside them."><source src="clips/solar-apartments.mp4" type="video/mp4"></video></figure>
   </div>
-  <div class="feature">
-    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/shadow-compare.jpg?v=2" width="1280" height="720" aria-label="A shadow plan stepping through the hours from 9 am to 3 pm, each envelope in its own colour."><source src="clips/shadow-compare.mp4?v=2" type="video/mp4"></video></figure>
-    <div>
+  <div class="frow">
+    <div class="words">
       <h2>Every hour, every scheme.</h2>
       <p>Shadow plans from 9 am to 3 pm, with what stands today, what is allowed and what each proposal adds, each in its own colour.</p>
-      <p><a href="product.html#shadow">See the sheets</a></p>
+      <a class="pill" href="product.html#shadow">See the sheets</a>
     </div>
-  </div>
-  <div class="feature">
-    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/sun-views.jpg?v=5" width="1280" height="720" aria-label="Views of a building from the sun, one for each hour."><source src="clips/sun-views.mp4?v=5" type="video/mp4"></video></figure>
-    <div>
-      <h2>The building as the sun sees it.</h2>
-      <p>A view from where the sun is at each hour, with the living-room glazing picked out so the reader finds it at once.</p>
-      <p><a href="product.html#views">See the sheets</a></p>
-    </div>
-  </div>
-  <div class="feature">
-    <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/yield.jpg" width="1280" height="720" aria-label="A yield table on a layout, with floor areas and FSR."><source src="clips/yield.mp4" type="video/mp4"></video></figure>
-    <div>
-      <h2>Yield before there are apartments.</h2>
-      <p>Floor area, FSR and apartment numbers straight from the massing, set on a layout as a table. One table for each design option.</p>
-      <p><a href="product.html#yield">See the sheets</a></p>
-    </div>
+    <figure class="clip mat"><video class="loop" muted loop playsinline preload="none" poster="clips/shadow-compare.jpg?v=2" width="1280" height="720" aria-label="A shadow plan stepping through the hours from 9 am to 3 pm, each envelope in its own colour."><source src="clips/shadow-compare.mp4?v=2" type="video/mp4"></video></figure>
   </div>
 
   <h2 class="big">Questions people ask.</h2>
@@ -146,10 +97,7 @@
     <details><summary>What does it cost?</summary><p>A$75 a seat a month, or A$750 a seat a year. A 14-day trial needs no card.</p></details>
   </div>
 
-  <div class="closing">
-    <h2 class="big">Run your first study today.</h2>
-    <p class="cta-row"><a class="button" href="account.html#try">Try it free for 14 days</a> <a class="button ghost" href="price.html">See the price</a></p>
-  </div>
+  <a class="bigcta" href="account.html#try">Run your first study today.</a>
 </section>
 <script>
 (function () {
