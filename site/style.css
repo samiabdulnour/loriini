@@ -270,7 +270,7 @@ html:has(canvas.building) { overflow-x: clip; }
 .frow h2 { font: inherit; letter-spacing: inherit; margin: 0 0 1.35em; }
 .frow p { margin: 0 0 1.5rem; }
 .frow .clip { margin: 0; }
-.frow .clip video { display: block; width: 100%; height: auto; }
+.frow .clip video { display: block; width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--accent); border-radius: clamp(7px, .85vw, 14px); }
 .pill { margin-top: auto; display: inline-block; font-size: var(--pill-size); letter-spacing: 0; text-transform: lowercase; line-height: 1.2; white-space: nowrap; text-decoration: none; color: var(--accent); border: 1px solid var(--accent); border-radius: var(--pill); padding: var(--pill-pad); }
 .pill:hover { background: var(--accent); color: #fff; }
 .more h2.big { margin: clamp(3rem, 5.5vw, 5.3rem) 0 clamp(1rem, 1.6vw, 1.5rem); }
