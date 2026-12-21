@@ -29,6 +29,8 @@
   --red: #f0301e;
   --purple: #6a1fb0;
   --accent: #ff5828;
+  --app-yellow: #fff07a;
+  --app-yellow-edge: #e6d65a;
   --pill-size: clamp(.68rem, 1.05vw, .875rem);   /* one size of pill and of its text, everywhere */
   --pill-pad: .5em clamp(.6em, 1.2vw, 1.4em);
   --pill: .62em;   /* a pill's corner: a rounded rectangle, a quarter of its height, as the app's buttons */
@@ -83,7 +85,7 @@ header.top.front nav.main { padding-top: .7rem; }
 .home.mark img { height: 1.3rem; width: auto; }
 nav.main { display: flex; gap: .5rem clamp(.4rem, 1vw, .9rem); flex-wrap: wrap; font-size: var(--pill-size); text-transform: lowercase; }
 nav.main a { text-decoration: none; line-height: 1.2; white-space: nowrap; padding: var(--pill-pad); background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); }
-nav.main a:hover, nav.main a[aria-current="page"] { color: var(--red); border-color: var(--red); }
+nav.main a:hover, nav.main a[aria-current="page"] { color: var(--ink); background: var(--app-yellow); border-color: var(--app-yellow-edge); }   /* the chosen button of the Loriini window */
 @media (max-width: 640px) { :root { --pill-size: 12px; --pill-pad: .5em .8em; } nav.main { gap: .35rem; } }
 @media (min-width: 641px) and (max-width: 800px) { .picture .views button { padding: .5em .45em; } }
 @media (min-width: 641px) and (max-width: 720px) { .picture .views { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } }
