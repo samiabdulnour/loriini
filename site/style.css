@@ -405,3 +405,24 @@ h1, .study h2, .price .amount { font-size: var(--head); font-weight: 400; line-h
 .download-box { border: 0; border-top: 1px solid var(--accent); padding: 1.4rem 0; }
 footer { border-top-color: var(--accent); color: var(--accent); font-size: .75rem; }
 footer a, footer strong { color: inherit; }
+
+/* ---- The Product page as Sami's layout of 21 December 2026: each study a
+   grey band under an orange line, its heading in orange on the left and
+   its words on the right; its pictures all one size in one row that runs
+   off the right edge and is pulled sideways; captions in small capitals. ---- */
+.jump { justify-content: space-between; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
+.study { --band: clamp(1rem, 1.95vw, 1.9rem); margin-top: 0; padding: var(--band) var(--band) clamp(2rem, 4.4vw, 4.2rem); background: #e6e6e6; }
+.study:nth-of-type(even) { background: #f3f3f3; }
+.study > h2 { color: var(--accent); }
+.study > h2 + .lead { max-width: 24em; }
+.strip { display: flex; gap: clamp(1rem, 3vw, 3rem); margin: 0 calc(-1 * (var(--band) + max(16px, 5.6vw))) 0 0; padding: clamp(1.8rem, 3.4vw, 3.4rem) max(16px, 5.6vw) 0 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; clear: both; }
+.strip::-webkit-scrollbar { display: none; }
+.strip > div { display: contents; }
+.strip figure { flex: 0 0 clamp(250px, 32vw, 560px); margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
+.study .strip > div figure.shot img, .study .strip > div figure.clip video, .study .strip > div .clip video.win { display: block; width: 100%; height: auto; aspect-ratio: 446 / 283; object-fit: contain; object-position: center; background: #fff; border-radius: 0; }
+.strip figure a { display: block; }
+.strip figcaption { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .9rem; max-width: none; }
+.strip .ask { order: 2; margin: .9rem 0 0; min-height: 0; max-width: none; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; }
+.study .tag { margin: 1.5rem 0 0; }
+.study + .cta-row { margin-top: clamp(2rem, 4vw, 4rem); }
+@media (max-width: 760px) { .jump { justify-content: flex-start; } .strip figure { flex-basis: 78vw; } }
