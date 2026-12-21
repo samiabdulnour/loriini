@@ -9784,3 +9784,26 @@ Stripe, cancel any time).
 **Not done.** Changing the account's email address (write in: the keys are
 signed over it). Two-step sign-in. Checking a password against lists of
 leaked ones, which would mean a request to somebody else's service.
+
+### D251 — What stands is cast onto the design's roofs when the design is drawn as fills too
+
+Asked 21 December 2026, on Darlinghurst's equinox sheets: *"the shadow is
+casted on proposed. that is wrong."* Each row of the sheet had been a run of
+its own -- EXISTING and LEP ENVELOPE as sources and one design each, LEP
++30% and DPHI (OPTION 21) drawn as hatched fills, PROPOSED kept live. On
+the PROPOSED row the neighbours' shadow stopped at the building and lay on
+its roofs only where it reaches them (D246). On the other two it covered
+the design's whole footprint: the sources' documents do not show the
+design, so their shadow lies on the ground the design stands on, and
+`receiving` asked for the design to be live before the footprint was read.
+
+Now the last `--shadow-scenario` -- the designed row -- has its footprint
+read and what stands kept to its roofs whether it is live or drawn as
+fills. Every other row drawn as fills is kept off the footprint, as before.
+The designed row's own fill is not: drawn as fills, it is the shadow the
+design casts, on its lower roofs as on the ground, read from documents
+that show it built. `--under-design` still draws every row as its
+documents saw it.
+
+Cost: the same one document of the design with no ground, per run, that a
+live design already had.

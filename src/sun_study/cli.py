@@ -9196,13 +9196,14 @@ def shadow_plan_documents(
         typer.Option(
             "--onto-design/--under-design",
             help=(
-                "With --flat and the design kept live (--live): where what stands throws "
-                "its shadow across the design's site. --onto-design, the default, draws "
-                "it on the design's roofs, where it falls with the design built, and keeps "
-                "every row drawn as fills off the rest of the design, which shows its own "
-                "shadow live; --under-design draws each row as its documents saw it, on "
-                "the ground under the design, over its roofs. Reads the design's documents "
-                "and one more of the design with no ground, for its footprint (D246)."
+                "With --flat: where what stands throws its shadow across the design's "
+                "site -- the last --shadow-scenario, kept live or drawn as fills. "
+                "--onto-design, the default, draws it on the design's roofs, where it "
+                "falls with the design built, and keeps every other row drawn as fills "
+                "off the rest of the design, which shows its own shadow; --under-design "
+                "draws each row as its documents saw it, on the ground under the design, "
+                "over its roofs. Reads the design's documents and one more of the design "
+                "with no ground, for its footprint (D246, D251)."
             ),
         ),
     ] = True,
@@ -10517,18 +10518,13 @@ def _flat_shadow_plans(
     )
     # A row drawn as fills is outlined by its shadow alone; a live row is
     # not, but the every-hour drawing is still read out of the design alone.
-    # What stands is cast onto a live design's roofs, not the ground under
-    # it, which needs the design's own shadow alone and its footprint (D246).
+    # What stands is cast onto the design's roofs, not the ground under it,
+    # which needs the design's own shadow alone and its footprint (D246) --
+    # the design kept live or drawn as fills alike (D251).
     dead_sources = [
         row.label for row in legend if row.role == BASELINE and row.label.casefold() not in on_sheet
     ]
-    receiving = bool(
-        onto_design
-        and not only_hours
-        and designed
-        and designed.casefold() in on_sheet
-        and dead_sources
-    )
+    receiving = bool(onto_design and not only_hours and designed and dead_sources)
     outlined = [
         row
         for row in scenarios
@@ -10751,7 +10747,9 @@ def _flat_shadow_plans(
                 design=designed,
                 footprint=footprint,
                 receives=dead_sources[0],
-                cut=[row.label for row in rows],
+                # A design drawn as fills keeps its own shadow: on its lower
+                # roofs it is the shadow it casts there (D251).
+                cut=[row.label for row in rows if row.label != designed],
                 hours=[plan.when for plan in plans],
             )
             if footprint.is_empty or footprint.area < shadow_flat.LEAST_M2:

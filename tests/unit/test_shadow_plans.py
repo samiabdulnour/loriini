@@ -1806,6 +1806,74 @@ def test_a_live_design_gets_its_footprint_read_and_the_fills_taken_off_it(
             )
 
 
+def test_a_design_drawn_as_fills_gets_what_stands_cast_onto_its_roofs_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D251: with every row drawn as fills -- the design too, hatched -- the
+    neighbours' shadow covered the design's whole footprint, as on the ground
+    the design's documents do not show (Darlinghurst, 21 Dec 2026: "the
+    shadow is casted on proposed"). The footprint is read as for a live
+    design, what stands is kept to what falls on the roofs, and the design's
+    own fill is left as its documents saw it."""
+    from types import SimpleNamespace
+
+    from shapely.geometry import box
+
+    from sun_study.archicad import shadow_flat
+
+    footprints: list[dict[str, Any]] = []
+    drawn: list[dict[Any, Any]] = []
+
+    def footprint_document(_c: Any, _plan: Any, **kwargs: Any) -> Any:
+        footprints.append(kwargs)
+        return SimpleNamespace(view=SimpleNamespace(navigator_id="FOOT"))
+
+    # Without the design the neighbour's shadow lies across the site, y 0..10;
+    # with it built, it reaches the roofs along the near edge only, y 0..3.
+    seen = {"EXISTING": box(-10, -10, 30, 10), "DPHI": box(-10, -10, 30, 0).union(box(0, 0, 20, 3))}
+
+    def reads(_c: Any, rows: Any, **_k: Any) -> tuple[dict[Any, Any], dict[Any, Any]]:
+        whole = {
+            (row.label, one.plan.when): seen[row.label] for row in rows for one in row.documents
+        }
+        own = {(row.label, one.plan.when): box(0, -20, 20, 0) for row in rows for one in row.alone}
+        return whole, own
+
+    def worksheet(_c: Any, _rows: Any, _hours: Any, whole: Any, _own: Any, **_k: Any) -> Any:
+        drawn.append(dict(whole))
+        return "WS", 1, 0, 0.0
+
+    monkeypatch.setattr(shadow_flat, "make_roofs_document", footprint_document)
+    monkeypatch.setattr(shadow_flat, "read_shadows", reads)
+    monkeypatch.setattr(shadow_flat, "read_roofs", lambda *_a, **_k: box(0, 0, 20, 20))
+    monkeypatch.setattr(shadow_flat, "make_base_document", lambda *_a, **_k: None)
+    monkeypatch.setattr(shadow_flat, "draw_flat_worksheet", worksheet)
+    monkeypatch.setattr(shadow_flat, "make_flat_sheets", lambda *_a, **_k: ([], [], []))
+    result, _transport, _combinations, _sheets = _stacked_command(
+        monkeypatch,
+        "--shadow-source",
+        "EXISTING=03 | Site Context.Buildings",
+        "--shadow-scenario",
+        "DPHI=20 | Massing.Envelope",
+        "--flat",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert [kwargs["label"] for kwargs in footprints] == ["DPHI ROOFS"]
+    assert "DPHI stands on 400 m2" in result.output
+    assert drawn, result.output
+    site = box(0, 0, 20, 20)
+    for (label, _when), shape in drawn[0].items():
+        if label == "EXISTING":
+            assert shape.intersection(site).area == pytest.approx(60.0), (
+                "on the footprint only what falls on the roofs, 20 x 3, not the 20 x 10 "
+                "it threw across the bare site"
+            )
+            assert shape.difference(site).area == pytest.approx(600.0)
+        if label == "DPHI":
+            assert shape.equals(seen["DPHI"]), "the design's own fill is not cut"
+
+
 def test_the_grounds_combination_is_not_written_again_for_the_layer_nothing_hides(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
