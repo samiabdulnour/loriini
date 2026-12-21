@@ -419,7 +419,7 @@ footer a, footer strong { color: inherit; }
 .strip { --edge: calc(var(--band) + max(16px, 5.6vw)); display: flex; gap: clamp(1.5rem, 6.5vw, 6rem); margin: 0 calc(-1 * var(--edge)); padding: clamp(1.8rem, 3.4vw, 3.4rem) 21vw 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; clear: both; }
 /* a study with one picture: it stands at the left, under the heading */
 .strip:not(:has(figure ~ figure)):not(:has(div ~ div)) { padding-left: var(--edge); padding-right: var(--edge); }
-.study#sheets { background: #ffff7a; }
+.study#sheets, .study#reference, .study#views, .study#solar { background: #ffff7a; }
 .strip::-webkit-scrollbar { display: none; }
 .strip > div { display: contents; }
 .strip { --pic: clamp(200px, 38vw, 760px); }   /* every picture one height, each at its own width: nothing cut, no white round it */
