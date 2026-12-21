@@ -483,6 +483,12 @@ footer a, footer strong { color: inherit; }
 .price .amount small { display: block; font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; color: var(--ink); margin-top: .9em; }
 .price .fine { font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; color: var(--ink); max-width: 24em; margin: .2em 0 clamp(1.5rem, 3vw, 3rem); }
 .price .pill { margin-top: auto; }
+/* a download: the system's name at the same big size, what is in it, the pill at the foot */
+.downloads > .download-box { display: flex; flex-direction: column; align-items: flex-start; min-height: clamp(16rem, 30vw, 30rem); }
+.download-box .os { color: var(--accent); font-size: clamp(3.4rem, 7.3vw, 9rem); font-weight: 400; line-height: 1; letter-spacing: -.035em; margin: 0; }
+.download-box .os small { display: block; font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; color: var(--ink); margin-top: .9em; }
+.download-box dl { order: 2; margin: clamp(1rem, 2vw, 2rem) 0 clamp(1.5rem, 3vw, 3rem); }
+.download-box .pill { order: 3; margin-top: auto; white-space: normal; }
 /* terms and privacy */
 .legal { max-width: none; padding-top: clamp(2.5rem, 5.5vw, 5.4rem); }
 .legal > h1 + p { font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; max-width: var(--half); margin: 0 0 clamp(2rem, 4vw, 3.6rem); }
