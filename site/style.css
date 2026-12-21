@@ -410,7 +410,9 @@ footer a, footer strong { color: inherit; }
    its words on the right; its pictures all one size in one row that runs
    off the right edge and is pulled sideways; captions in small capitals. ---- */
 .jump { justify-content: space-between; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
-.study { --band: clamp(1rem, 1.95vw, 1.9rem); margin-top: 0; --side: max(16px, 5.6vw); margin-left: calc(-1 * var(--side)); margin-right: calc(-1 * var(--side)); padding: clamp(1.6rem, 4.2vw, 4.2rem) calc(var(--band) + var(--side)) clamp(2.5rem, 8vw, 8rem); background: #e6e6e6; }   /* the band runs the whole window */
+.study { --band: clamp(1rem, 1.95vw, 1.9rem); margin-top: 0; --side: max(16px, 5.6vw); position: relative; padding: clamp(1.6rem, 4.2vw, 4.2rem) var(--band) clamp(2.5rem, 8vw, 8rem); background: #e6e6e6; }
+/* the orange line over each band runs the whole window; the band itself keeps the page's width */
+.study::before { content: ""; position: absolute; top: -1px; left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); border-top: 1px solid var(--accent); }
 .study:nth-of-type(even) { background: #f3f3f3; }
 .study > h2 { color: var(--accent); }
 .study > h2 + .lead { max-width: 24em; }
