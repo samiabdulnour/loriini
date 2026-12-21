@@ -437,6 +437,7 @@ footer a, footer strong { color: inherit; }
 .phead { display: grid; grid-template-columns: 1fr var(--navw, 50%); gap: calc(2 * var(--gut)); align-items: start; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
 .phead h1 { margin: 0; }
 .phead .lead { font-size: var(--head); line-height: 1.22; letter-spacing: -.035em; color: var(--ink); max-width: none; margin: 0; }
-.phead .jump { justify-content: flex-start; gap: .6rem; margin: .35em 0 0; }
+.phead .jump { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .35em 0 0; }   /* two equal columns, four rows */
+.phead .jump a { text-align: center; }
 @media (max-width: 760px) { .phead { grid-template-columns: 1fr; gap: 1.5rem; } }
 @media (max-width: 760px) { .jump { justify-content: flex-start; } .strip { --pic: 50vw; padding-left: var(--edge); padding-right: var(--edge); } }
