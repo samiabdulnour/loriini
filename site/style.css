@@ -284,6 +284,12 @@ html:has(canvas.building) { overflow-x: clip; }
 .faq summary { cursor: pointer; padding: .9em 0; list-style: none; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq p { margin: 0 0 1.2em; max-width: 44rem; color: var(--accent); }
+/* on the front an answer stands in the second column, beside its question */
+@media (min-width: 761px) {
+  .more .faq details { display: flow-root; }
+  .more .faq details[open] summary { float: left; width: 50%; box-sizing: border-box; padding-right: clamp(.75rem, 1.85vw, 1.8rem); }
+  .more .faq details p { margin: 0 0 0 calc(50% + clamp(.75rem, 1.85vw, 1.8rem)); padding: .9em 0; max-width: none; }
+}
 .bigcta { display: block; margin-top: clamp(3rem, 7.4vw, 7rem); background: var(--accent); color: #fff; text-decoration: none; text-align: center; font-size: clamp(2rem, 7.3vw, 9rem); line-height: 1.1; letter-spacing: -.035em; padding: .68em .2em .72em; border-radius: .65em; }
 .bigcta:hover { background: var(--red); color: #fff; }
 
