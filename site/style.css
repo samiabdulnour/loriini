@@ -29,6 +29,8 @@
   --red: #f0301e;
   --purple: #6a1fb0;
   --accent: #ff5828;
+  --pill-size: clamp(.68rem, 1.05vw, .875rem);   /* one size of pill and of its text, everywhere */
+  --pill-pad: .5em clamp(.6em, 1.2vw, 1.4em);
   --pill: .62em;   /* a pill's corner: a rounded rectangle, a quarter of its height, as the app's buttons */
 
   --s: .875rem;
@@ -79,10 +81,12 @@ header.top.front nav.main { padding-top: .7rem; }
 .home:hover { color: inherit; }
 .home.mark { width: auto; min-width: 0; padding: 0; }      /* the wordmark small, where a page's bar wrote the name */
 .home.mark img { height: 1.3rem; width: auto; }
-nav.main { display: flex; gap: .5rem clamp(.4rem, 1vw, .9rem); flex-wrap: wrap; font-size: var(--s); text-transform: lowercase; }
-nav.main a { text-decoration: none; line-height: 1.2; white-space: nowrap; padding: .5em 1.4em; background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); }
+nav.main { display: flex; gap: .5rem clamp(.4rem, 1vw, .9rem); flex-wrap: wrap; font-size: var(--pill-size); text-transform: lowercase; }
+nav.main a { text-decoration: none; line-height: 1.2; white-space: nowrap; padding: var(--pill-pad); background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); }
 nav.main a:hover, nav.main a[aria-current="page"] { color: var(--red); border-color: var(--red); }
-@media (max-width: 640px) { nav.main { gap: .35rem; } nav.main a { padding: .45em .75em; } }
+@media (max-width: 640px) { :root { --pill-size: 12px; --pill-pad: .5em .8em; } nav.main { gap: .35rem; } }
+@media (min-width: 641px) and (max-width: 800px) { .picture .views button { padding: .5em .45em; } }
+@media (min-width: 641px) and (max-width: 720px) { .picture .views { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } }
 
 /* ---- The front: the picture the width of the page, under the wordmark.
    The picture keeps the mock-up's proportion; on a
@@ -239,7 +243,7 @@ html:has(canvas.building) { overflow-x: clip; }
 .picture .readout .schedule tfoot td { border-top: 1px solid #ddd; color: inherit; font-weight: 600; }
 .picture .readout .schedule tfoot tr + tr td { border-top: 0; }
 .picture .views { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; flex-wrap: nowrap; justify-content: space-between; gap: clamp(4px, .8vw, 12px); }
-.picture .views button { font: inherit; font-size: clamp(.6rem, 1.15vw, 1.05rem); line-height: 1.2; white-space: nowrap; text-transform: lowercase; background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); padding: .5em clamp(.5em, 1.3vw, 1.9em); color: var(--ink); cursor: pointer; }
+.picture .views button { font: inherit; font-size: var(--pill-size); line-height: 1.2; white-space: nowrap; text-transform: lowercase; background: #fff; border: 1px solid var(--ink); border-radius: var(--pill); padding: var(--pill-pad); color: var(--ink); cursor: pointer; }
 .picture .views button:hover { border-color: var(--red); color: var(--red); }
 .picture .views button[aria-pressed="true"] { border-color: var(--red); color: var(--red); }
 @media (max-width: 640px) {
@@ -247,9 +251,7 @@ html:has(canvas.building) { overflow-x: clip; }
   .picture .readout .legend { display: none; }
   .picture .hint { display: none; }
   .picture .views { right: 0; gap: 12px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .picture .views button { padding: .45em 1.1em; }
   .picture .views { gap: 9px; }
-  .picture .views button { white-space: nowrap; font-size: 12px; }
   .picture .readout .schedule { font-size: 12px; }
   .picture .readout .schedule td { padding-right: 8px; }
 }
@@ -267,7 +269,7 @@ html:has(canvas.building) { overflow-x: clip; }
 .frow p { margin: 0 0 1.5rem; }
 .frow .clip { margin: 0; }
 .frow .clip video { display: block; width: 100%; height: auto; }
-.pill { margin-top: auto; display: inline-block; font-size: inherit; line-height: 1.2; text-decoration: none; color: var(--accent); border: 1px solid var(--accent); border-radius: var(--pill); padding: .3em .95em .36em; }
+.pill { margin-top: auto; display: inline-block; font-size: var(--pill-size); letter-spacing: 0; text-transform: lowercase; line-height: 1.2; white-space: nowrap; text-decoration: none; color: var(--accent); border: 1px solid var(--accent); border-radius: var(--pill); padding: var(--pill-pad); }
 .pill:hover { background: var(--accent); color: #fff; }
 .more h2.big { margin: clamp(3rem, 5.5vw, 5.3rem) 0 clamp(1rem, 1.6vw, 1.5rem); }
 @media (max-width: 760px) { .say, .frow { grid-template-columns: 1fr; } .pill { margin-top: 0; } .frow .clip { margin-top: .5rem; } }
