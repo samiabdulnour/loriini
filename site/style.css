@@ -431,7 +431,7 @@ footer a, footer strong { color: inherit; }
 .study .tag { margin: 1.5rem 0 0; }
 .study + .cta-row { margin-top: clamp(2rem, 4vw, 4rem); }
 /* the Product head as Sami drew it: the words at the left, the pills gathered at the right */
-.phead { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--gut)); align-items: start; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
+.phead { display: grid; grid-template-columns: 1fr var(--navw, 50%); gap: calc(2 * var(--gut)); align-items: start; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
 .phead h1 { margin: 0; }
 .phead .lead { font-size: var(--head); line-height: 1.22; letter-spacing: -.035em; color: var(--ink); max-width: none; margin: 0; }
 .phead .jump { justify-content: flex-start; gap: .6rem; margin: .35em 0 0; }

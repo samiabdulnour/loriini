@@ -341,5 +341,22 @@
   Array.prototype.forEach.call(clips, function (v) { io.observe(v); });
 })();
 </script>
+<script>
+/* The section pills start where the top menu starts: the head's right
+   column takes the top menu's width. */
+(function () {
+  var nav = document.querySelector('nav.main'), head = document.querySelector('.phead');
+  if (!nav || !head) return;
+  function fit() {
+    var first = nav.querySelector('a');
+    if (!first) return;
+    var w = nav.getBoundingClientRect().right - first.getBoundingClientRect().left;
+    head.style.setProperty('--navw', Math.round(w) + 'px');
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
 </body>
 </html>
