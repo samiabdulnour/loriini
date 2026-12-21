@@ -438,9 +438,10 @@ footer a, footer strong { color: inherit; }
 .study + .cta-row { margin-top: clamp(2rem, 4vw, 4rem); }
 /* the Product head as Sami drew it: the words at the left, the pills gathered at the right */
 .phead { display: grid; grid-template-columns: 1fr var(--navw, 50%); gap: calc(2 * var(--gut)); align-items: start; margin-bottom: clamp(2rem, 4vw, 3.6rem); }
+.phead > div { max-width: calc(50vw - max(16px, 5.6vw) - var(--gut)); }   /* the head's words keep to the width of the orange headings under them */
 .phead h1 { margin: 0; }
 .phead .lead { font-size: var(--head); line-height: 1.22; letter-spacing: -.035em; color: var(--ink); max-width: none; margin: 0; }
 .phead .jump { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .35em 0 0; }   /* two equal columns, four rows */
 .phead .jump a { text-align: center; }
-@media (max-width: 760px) { .phead { grid-template-columns: 1fr; gap: 1.5rem; } }
+@media (max-width: 760px) { .phead { grid-template-columns: 1fr; gap: 1.5rem; } .phead > div { max-width: none; } }
 @media (max-width: 760px) { .jump { justify-content: flex-start; } .strip { --pic: 50vw; padding-left: var(--edge); padding-right: var(--edge); } }
