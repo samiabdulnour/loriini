@@ -366,3 +366,42 @@ html:has(canvas.building) { overflow-x: clip; }
 @media (max-width: 560px) {
   .computers th:nth-child(2), .computers td:nth-child(2) { display: none; }
 }
+
+/* ---- Every page in the front's style (21 December 2026): one heading
+   size; a page opens with its title in black beside its lead in orange;
+   orange lines between sections, ink lines in lists; buttons are pills,
+   orange at rest and the app's yellow under the pointer; the foot small
+   and orange. ---- */
+:root { --head: clamp(1.55rem, 2.8vw, 2.7rem); --gut: clamp(.75rem, 1.85vw, 1.8rem); }
+h1, .study h2, .price .amount { font-size: var(--head); font-weight: 400; line-height: 1.22; letter-spacing: -.035em; }
+.page h1, .study h2 { max-width: none; }
+.page > h1:first-child, .manual-head > h1 { margin: 0 0 1.5rem; }
+.page > h1:first-child + .lead, .manual-head > h1 + .lead { font-size: var(--head); line-height: 1.22; letter-spacing: -.035em; color: var(--accent); max-width: none; margin: 0 0 clamp(2rem, 4vw, 4rem); }
+.page > h1:first-child + .lead a, .manual-head > h1 + .lead a { color: inherit; }
+@media (min-width: 761px) {
+  .page > h1:first-child:has(+ .lead), .manual-head > h1:has(+ .lead) { float: left; width: calc(50% - var(--gut)); margin-bottom: 0; }
+  .page > h1:first-child + .lead, .manual-head > h1 + .lead { margin-left: calc(50% + var(--gut)); }
+  .page > h1:first-child + .lead + *, .manual-head > h1 + .lead + * { clear: both; }
+  /* a study on the Product page: its heading on the left, its words on the right, the pictures under both */
+  .study > h2 { float: left; width: calc(50% - var(--gut)); margin: 0; }
+  .study > h2 + .lead { margin: 0 0 0 calc(50% + var(--gut)); max-width: none; }
+  .study > h2 + .lead + * { clear: both; }
+}
+.page { padding-top: clamp(2.5rem, 5.5vw, 5.4rem); }
+.study { margin-top: clamp(2.5rem, 5vw, 4.5rem); padding-top: clamp(1.2rem, 2.2vw, 2.1rem); border-top: 1px solid var(--accent); }
+.study > h2 + .lead { color: var(--ink); font-size: clamp(1.05rem, 1.47vw, 1.4rem); line-height: 1.32; letter-spacing: -.03em; }
+.study .lead + .shots, .study .lead + .reel, .study .lead + .two { margin-top: clamp(1.8rem, 3vw, 3rem); }
+.jump { border: 0; padding: 0; gap: .5rem; font-size: var(--pill-size); text-transform: lowercase; margin-top: 0; }
+.jump a { line-height: 1.2; white-space: nowrap; padding: var(--pill-pad); border: 1px solid var(--ink); border-radius: var(--pill); }
+.jump a:hover { color: var(--ink); background: var(--app-yellow); border-color: var(--app-yellow-edge); }
+.button, .account button.button { font-weight: 400; background: var(--accent); border-color: var(--accent); color: #fff; border-radius: var(--pill); }
+.button:hover { background: var(--app-yellow); border-color: var(--app-yellow); color: var(--accent); }
+.button.ghost { background: transparent; color: var(--accent); }
+.button.ghost:hover { background: var(--app-yellow); border-color: var(--app-yellow); color: var(--accent); }
+.price .amount small { font-size: var(--m); }
+.price.featured { background: transparent; }
+.grid { border-left: 0; border-top-color: var(--accent); }
+.grid > * { border-right: 0; border-bottom-color: var(--accent); padding-left: 0; }
+.download-box { border: 0; border-top: 1px solid var(--accent); padding: 1.4rem 0; }
+footer { border-top-color: var(--accent); color: var(--accent); font-size: .75rem; }
+footer a, footer strong { color: inherit; }
