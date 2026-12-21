@@ -9807,3 +9807,22 @@ documents saw it.
 
 Cost: the same one document of the design with no ground, per run, that a
 live design already had.
+
+### D252 — "Ongoing user input" is waited out for 15 minutes, and said
+
+Darlinghurst, 22 December 2026: a half-hourly run (EXISTING, LEP ENVELOPE,
+OPTION 22 as fills) made its 39 documents in 17 min 46 s, opened its working
+layout for Archicad 26 to draw them, and read the first hour. The next
+request was refused with "Invalid program status (ongoing user input)" for
+more than the 30 seconds `run_official` waited, and the run stopped with
+exit 2 and no sheets. Archicad went on refusing for over a minute; when it
+answered again, the run's own working layout was in front. Nobody needed
+to be at the mouse: Archicad refuses the API the same way while it is still
+drawing a layout full of documents.
+
+`run_official` now waits `INPUT_WAIT_S` = 15 minutes, as long as a dialog
+is waited for (D223). The first `INPUT_QUIET_S` = 30 seconds pass in
+silence, as before; then the run prints one line, what Archicad may be
+doing and to press Esc if something was half-done by hand, and in the
+window puts up a notice. When it does give up, the message says it also
+happens while a layout is being drawn, and how long it waited.

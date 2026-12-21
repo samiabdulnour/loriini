@@ -360,9 +360,22 @@ BUSY_STATUS_CODE = 4001
 #: A run that asks the person to double-click a worksheet, sees it in front,
 #: and sends its next command while the mouse is still down meets this every
 #: time, so the request is retried for a while before it is given up on.
+#:
+#: It is not always a hand (D252). On Darlinghurst, 22 Dec 2026, a run that
+#: had opened its working layout of 39 3D Documents, for Archicad 26 to draw
+#: them, was refused this way for over a minute with nobody at the mouse, and
+#: a 30-second wait threw away 18 minutes of documents. The first
+#: ``INPUT_QUIET_S`` pass in silence; then the run says what it is waiting
+#: for, once, and waits up to ``INPUT_WAIT_S`` in all.
 INPUT_BUSY_WORDS = "ongoing user input"
-INPUT_WAIT_S = 30.0
+INPUT_WAIT_S = 900.0
+INPUT_QUIET_S = 30.0
 INPUT_PAUSE_S = 1.0
+INPUT_WAITING_LINE = (
+    "  Archicad is busy (ongoing user input): still drawing a layout, or something "
+    "half-done by hand -- a drag, a polyline, a text being typed. Press Esc in Archicad "
+    "if so; the run waits up to {minutes:.0f} min and goes on by itself."
+)
 
 #: With a window to say so in (D223), a dialog left open in Archicad -- Layer
 #: Settings is the one people meet -- is waited out too: the window puts up
@@ -394,6 +407,12 @@ def _not_registered(error: ArchicadError) -> bool:
     return isinstance(error, CommandFailedError) and error.code == NOT_REGISTERED_CODE
 
 
+def _waited(seconds: float) -> str:
+    if seconds >= 120:
+        return f"{seconds / 60:.0f} minutes"
+    return f"{seconds:.0f} seconds"
+
+
 def _explain(command: str, error: dict[str, Any]) -> str:
     """A failed official command, in words that name the fix where there is one."""
     message = str(error.get("message", "no message"))
@@ -403,8 +422,9 @@ def _explain(command: str, error: dict[str, Any]) -> str:
             f"Archicad is busy and refused the request: {message}\n"
             f"Something is still being done in Archicad by hand -- a drag, a "
             f"double-click, a field being edited -- and Archicad refuses the API "
-            f"while it lasts. The request was retried for {INPUT_WAIT_S:.0f} seconds. "
-            f"Let go of the mouse, finish or cancel the edit, and run this again "
+            f"while it lasts, and while it is still drawing a layout it has just "
+            f"opened. The request was retried for {_waited(INPUT_WAIT_S)}. "
+            f"Let go of the mouse, finish or cancel the edit (Esc), and run this again "
             f"-- this is not a problem with the project or the tool."
         )
     if code == BUSY_STATUS_CODE:
@@ -595,11 +615,13 @@ class ArchicadConnection:
 
         A refusal for *ongoing user input* is waited out: the request is sent
         again every ``INPUT_PAUSE_S`` for up to ``INPUT_WAIT_S``, since what
-        refuses it is a hand on the mouse, not a dialog. Everything else
-        fails at once.
+        refuses it is a hand on the mouse or a layout still being drawn, not
+        a dialog. Past ``INPUT_QUIET_S`` the run says so, once (D252).
+        Everything else fails at once.
         """
         payload = {"command": command, "parameters": parameters or {}}
         give_up_at: float | None = None
+        said_at: float | None = None
         dialog_until: float | None = None
         shown: str | None = None
         try:
@@ -612,6 +634,19 @@ class ArchicadConnection:
                 if _busy_with_input(error):
                     if give_up_at is None:
                         give_up_at = now + INPUT_WAIT_S
+                        said_at = now + INPUT_QUIET_S
+                    if said_at is not None and now >= said_at:
+                        said_at = None
+                        print(INPUT_WAITING_LINE.format(minutes=INPUT_WAIT_S / 60), flush=True)
+                        if shown is None:
+                            shown = asking.notice(
+                                "Archicad is busy",
+                                "Archicad refuses Loriini while something is half-done by "
+                                "hand -- a drag, a polyline, a text being typed -- or while "
+                                "it is still drawing a layout. Press Esc in Archicad if "
+                                "you were in the middle of something: the study goes on "
+                                "by itself.",
+                            )
                     if now < give_up_at:
                         _sleep(INPUT_PAUSE_S)
                         continue
