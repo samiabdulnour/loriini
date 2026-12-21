@@ -29,7 +29,7 @@
   --red: #f0301e;
   --purple: #6a1fb0;
   --accent: #ff5828;
-  --app-yellow: #fff07a;
+  --app-yellow: #ffff7a;
   --pill-size: clamp(.68rem, 1.05vw, .875rem);   /* one size of pill and of its text, everywhere */
   --pill-pad: .5em clamp(.6em, 1.2vw, 1.4em);
   --pill: .62em;   /* a pill's corner: a rounded rectangle, a quarter of its height, as the app's buttons */
@@ -420,7 +420,7 @@ footer a, footer strong { color: inherit; }
 .strip { --edge: calc(var(--band) + max(16px, 5.6vw)); display: flex; gap: clamp(1.5rem, 6.5vw, 6rem); margin: 0 calc(-1 * var(--edge)); padding: clamp(2.4rem, 7vw, 7rem) var(--edge) 0; scroll-padding-left: var(--edge); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; clear: both; }
 /* a study with one picture: it stands at the left, under the heading */
 .strip:not(:has(figure ~ figure)):not(:has(div ~ div)) { padding-left: var(--edge); padding-right: var(--edge); }
-.study#sheets, .study#reference, .study#views, .study#solar { background: #ffff7a; }
+.study#sheets, .study#reference, .study#views, .study#solar { background: var(--app-yellow); }
 .strip::-webkit-scrollbar { display: none; }
 .strip > div { display: contents; }
 .strip { --pic: clamp(200px, 27vw, 540px); }   /* every picture one height, each at its own width: nothing cut, no white round it */
