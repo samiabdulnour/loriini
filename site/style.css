@@ -264,8 +264,11 @@ html:has(canvas.building) { overflow-x: clip; }
 .say h1, .say .lead, .more h2.big { font-size: clamp(1.55rem, 2.8vw, 2.7rem); font-weight: 400; line-height: 1.22; letter-spacing: -.035em; margin: 0; max-width: none; }
 .say .lead { color: var(--accent); }
 .more { padding-bottom: clamp(3rem, 7vw, 7rem); }
-.frow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem clamp(1.5rem, 3.7vw, 3.6rem); border-top: 1px solid var(--accent); padding: clamp(1.2rem, 2.2vw, 2.1rem) 0 clamp(1.6rem, 2.8vw, 2.7rem); }
-.frow:last-of-type { border-bottom: 1px solid var(--accent); }
+.frow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem clamp(1.5rem, 3.7vw, 3.6rem); position: relative; padding: clamp(1.2rem, 2.2vw, 2.1rem) 0 clamp(1.6rem, 2.8vw, 2.7rem); }
+/* the orange lines between the rows run the whole window */
+.frow::before, .frow:last-of-type::after { content: ""; position: absolute; left: calc(-1 * max(16px, 5.6vw)); right: calc(-1 * max(16px, 5.6vw)); border-top: 1px solid var(--accent); }
+.frow::before { top: 0; }
+.frow:last-of-type::after { bottom: 0; }
 .frow .words { display: flex; flex-direction: column; align-items: flex-start; font-size: clamp(1.05rem, 1.47vw, 1.4rem); line-height: 1.32; letter-spacing: -.03em; }
 .frow h2 { font: inherit; letter-spacing: inherit; margin: 0 0 1.35em; }
 .frow p { margin: 0 0 1.5rem; }
