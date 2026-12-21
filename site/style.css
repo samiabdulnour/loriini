@@ -199,7 +199,8 @@ video.demo.loop::-webkit-media-controls { display: none !important; }
 footer { border-top: 1px solid var(--line); padding: 2rem 0 3rem; color: var(--muted); font-size: var(--s); }
 footer .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; }
 footer strong { color: var(--ink); }
-footer.slim { padding: 1rem 0; border-top: 0; }
+footer.slim { padding: 1rem 0; border-top: 0; font-size: .75rem; color: var(--accent); }
+footer.slim a { color: inherit; }
 /* The front's foot: the small print on the left, the copyright from the
    middle of the page, as the mock-up has them. */
 footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
