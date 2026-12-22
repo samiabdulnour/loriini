@@ -2,8 +2,8 @@
 
 Every line on a Context or Site Analysis sheet came out of somebody else's
 register, and all but one of those registers is published under a licence
-that asks for a credit in return. This is the list, written down once, in the
-same spirit as ``disclaimer``: the window's info box, the documentation and
+that asks for a credit in return. This is the list, written down once: the
+window's info box, the documentation and
 anything that ever prints a credit on a sheet read it from here, so the three
 cannot come to disagree about who a drawing owes.
 

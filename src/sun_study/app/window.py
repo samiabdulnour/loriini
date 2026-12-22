@@ -7112,8 +7112,8 @@ class Window:
         #: draws it, and this says it for a window whose panel is folded.
         self.queue_line = ttk.Label(bar, text="", style="ChromeHint.TLabel")
         self.queue_line.grid(row=0, column=1, sticky="w", padx=(PAD * 2, 0))
-        # Whose build this is, and until when. The prototype disclaimer is
-        # still on every sheet and in every export, where the numbers are.
+        # Whose build this is, and until when. Nothing about the prototype
+        # status: that lives in the terms of use only (D251).
         self.credential_line = ttk.Label(bar, text=credential(), style="ChromeHint.TLabel")
         self.credential_line.grid(row=0, column=2, sticky="e", padx=(PAD, PAD * 2))
         # Said again when the info box changes the licence -- another key, or

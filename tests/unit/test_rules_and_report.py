@@ -16,7 +16,6 @@ from typing import Any
 import pytest
 import yaml
 
-from sun_study.disclaimer import DISCLAIMER, STATUS
 from sun_study.report.csv_out import COLUMNS, render_csv
 from sun_study.report.header import build_header
 from sun_study.report.json_out import render_json, results_document
@@ -348,11 +347,11 @@ def reported(adg: Ruleset) -> tuple[Any, dict[str, Any]]:
     return assessment, header
 
 
-def test_csv_carries_the_disclaimer(reported: tuple[Any, dict[str, Any]]) -> None:
-    """Brief section 9 names the CSV header specifically."""
+def test_csv_carries_no_prototype_notice(reported: tuple[Any, dict[str, Any]]) -> None:
+    """D251: the notice lives in the terms of use only."""
     text = render_csv(*reported)
-    assert f"# status: {STATUS}" in text
-    assert DISCLAIMER.split(".")[0] in text
+    assert "PROTOTYPE" not in text
+    assert "# status:" not in text
 
 
 def test_csv_carries_the_ruleset_version_and_citations(
@@ -395,7 +394,7 @@ def test_json_round_trips_and_carries_the_header(
     reported: tuple[Any, dict[str, Any]],
 ) -> None:
     document = json.loads(render_json(*reported))
-    assert document["header"]["status"] == STATUS
+    assert "status" not in document["header"]
     assert document["header"]["ruleset"]["identifier"] == "nsw_adg@1.0.0"
     assert document["header"]["provenance"]["source"] == "sample_building.ifc"
     assert len(document["apartments"]) == 3

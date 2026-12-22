@@ -1,10 +1,10 @@
 """Per-apartment results as CSV.
 
-The disclaimer and the full provenance header are written as comment lines
-above the table. That is deliberate: a CSV gets opened in Excel, copied into a
-report and emailed on, and by then nobody remembers which ruleset version or
-which continuity setting produced it. Brief section 9 requires the disclaimer
-on the CSV specifically.
+The full provenance header is written as comment lines above the table. That
+is deliberate: a CSV gets opened in Excel, copied into a report and emailed
+on, and by then nobody remembers which ruleset version or which continuity
+setting produced it. The prototype notice is not among them: it lives in the
+terms of use only (D251).
 
 Comment lines are prefixed with ``#``. Excel shows them as text rows above the
 table rather than hiding them, which is the point.

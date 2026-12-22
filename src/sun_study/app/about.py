@@ -24,10 +24,6 @@ puts the whole of it on screen for the person who needs it.
 sheets are drawn in its four, Flamingo, Kingfisher, Heron and Canary, and
 named as it names them (D152), so the box says so and links to it.
 
-*Is this any good yet?* The prototype notice, in the same words as the README,
-the run bar and every exported file -- from ``disclaimer``, so the four cannot
-drift apart.
-
 What it deliberately does not say
 ---------------------------------
 When this build stops working. ``licence`` is silent about its own term while
@@ -55,7 +51,6 @@ from tkinter import ttk
 
 from sun_study import AUTHOR, COPYRIGHT, PRODUCT, __version__, licence
 from sun_study.app import theme
-from sun_study.disclaimer import DISCLAIMER, STATUS
 from sun_study.site.sources import SOURCES, credit_line
 from sun_study.site.theme import SITE_ANALYST
 
@@ -170,7 +165,6 @@ class About(tk.Toplevel):
         #: licence summary.
         self._headings: dict[str, ttk.Frame] = {}
         row = 0
-        row = self._status(page, row)
         row = self._licence(page, row)
         row = self._styles(page, row)
         row = self._sources(page, row)
@@ -207,15 +201,6 @@ class About(tk.Toplevel):
         # Clause 2(e): this line may not be removed from the software or from
         # what it draws. It is here for the same reason it is on every sheet.
         ttk.Label(head, text=COPYRIGHT, style="ChromeHint.TLabel").grid(row=2, column=0, sticky="w")
-
-    def _status(self, page: ttk.Frame, row: int) -> int:
-        """What the numbers are worth. The same words as everywhere else."""
-        card = self._title(page, row, "What this is")
-        ttk.Label(card, text=STATUS, style="Refused.TLabel").grid(
-            row=0, column=0, sticky="w", pady=(0, 2)
-        )
-        self._paragraph(card, 1, DISCLAIMER)
-        return row + 1
 
     def _licence(self, page: ttk.Frame, row: int) -> int:
         card = self._title(page, row, "Licence")

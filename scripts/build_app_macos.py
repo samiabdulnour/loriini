@@ -148,8 +148,6 @@ Archicad, swap the add-on for the one with the new version's number.
 {APP} needs an Apple silicon Mac on macOS {spelt(oldest)} or later. The
 add-on runs in Archicad on Apple silicon and Intel alike.
 
-{pc.PRODUCT} is a prototype. Its figures are not validated for a DA submission.
-
 {built}.
 """
 
