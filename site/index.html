@@ -698,7 +698,7 @@
 
   // -- the canvas, the camera and the sun --------------------------------------------------
   var inkm, FINE = 0, slow = 0, timed = 0;
-  var W = 0, H = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
+  var W = 0, H = 0, HS = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
   var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
   var sun = { x: 0, y: 0 }, want = null, held = false, dirty = true, eye = null;
@@ -710,19 +710,24 @@
     if (!br.width || !br.height) return;
     box.style.setProperty('--up', Math.round(br.top + window.scrollY) + 'px');
     box.style.setProperty('--side', Math.round(br.left) + 'px');
-    box.style.setProperty('--down', Math.round(Math.min(72, br.height * .12)) + 'px');
+    // below, it runs on behind the words under the picture, so that no
+    // view ends on a straight lower edge
+    var down = Math.round(Math.min(1.1 * br.height, 640));
+    box.style.setProperty('--down', down + 'px');
     var r = canvas.getBoundingClientRect(), cr = r;
     if (!r.width || !r.height) return;
     // drawn fine, a line drawing and not a pixel picture: at the screen's own
     // fineness where the machine keeps up, at half of it where not
-    // no more than three million dots to draw however large and fine the
+    // no more than four million dots to draw however large and fine the
     // screen, and each step down for a slow machine a quarter fewer across,
     // to half the screen's own pitch at the least
-    PXL = 1 / Math.max(.5, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3e6 / Math.max(1, cr.width * cr.height))) * Math.pow(.75, FINE));
+    PXL = 1 / Math.max(.5, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(4e6 / Math.max(1, cr.width * cr.height))) * Math.pow(.75, FINE));
     var ow = W, oh = H;
     W = Math.max(1, Math.round(r.width / PXL)); H = Math.max(1, Math.round(r.height / PXL));
     if (ow && oh) { sun.x *= W / ow; sun.y *= H / oh; if (want) { want.x *= W / ow; want.y *= H / oh; } }
     canvas.width = W; canvas.height = H;
+    // the sun keeps its old sky: its day is measured to a little under the picture, not to the drawing's new foot
+    HS = Math.max(1, Math.round((br.bottom - r.top + Math.min(72, br.height * .12)) / PXL));
     DPR = Math.min(3, window.devicePixelRatio || 1); sunLayer.width = Math.round(W * PXL * DPR); sunLayer.height = Math.round(H * PXL * DPR);
     img = ctx.createImageData(W, H); px = new Uint32Array(img.data.buffer);
     depth = new Float32Array(W * H); mark = new Uint8Array(W * H); fid = new Uint16Array(W * H); soft = new Uint8Array(W * H);
@@ -737,11 +742,11 @@
     // The sun's own day across the picture, sunrise to sunset in 24 seconds.
     // At the horizon it is gone, and a second on it rises on the other side.
     var p = still ? .3 : (now / 25000) % 1 * 25 / 24;
-    if (p > 1) return { x: W * .08, y: H * .82, down: true };
+    if (p > 1) return { x: W * .08, y: HS * .82, down: true };
     // near either end of its day it is low: it sinks behind the horizon's
     // line and pales as it goes, and comes up the same way on the other side
     var low = Math.min(p, 1 - p) / .07; low = low > 1 ? 1 : low * low * (3 - 2 * low);
-    return { x: W * (.08 + .84 * p), y: H * (.82 - .7 * Math.sin(Math.PI * p)) + (1 - low) * 26 / PXL, low: low };
+    return { x: W * (.08 + .84 * p), y: HS * (.82 - .7 * Math.sin(Math.PI * p)) + (1 - low) * 26 / PXL, low: low };
   }
   // The light, from the sun on the screen: the point under it a little in
   // front of the model, back in the world, gives the sun's bearing from the
@@ -756,7 +761,7 @@
     var X = x1 * ct - z1 * st, Z = x1 * st + z1 * ct;
     // the way round from the point under the sun; the height from how high
     // the pointer is on the picture, 14 degrees at its foot to 72 at its top
-    var n = Math.hypot(X, Z) || 1, alt = .25 + 1 * Math.max(0, Math.min(1, 1 - sun.y / H));
+    var n = Math.hypot(X, Z) || 1, alt = .25 + 1 * Math.max(0, Math.min(1, 1 - sun.y / HS));
     L = [X / n * Math.cos(alt), Math.sin(alt), Z / n * Math.cos(alt)];
   }
   function aim(now, dt) {
@@ -1010,7 +1015,7 @@
     var k = PXL * DPR, R = 8 / PXL * k, i, t = still ? 0 : Math.floor(performance.now() / 110) * .11;
     sctx.save();
     var low = still || sun.low === undefined ? 1 : sun.low;
-    if (low < 1) { sctx.beginPath(); sctx.rect(0, 0, sunLayer.width, (H * .82 * PXL + 6) * DPR); sctx.clip(); sctx.globalAlpha = .15 + .85 * low; }
+    if (low < 1) { sctx.beginPath(); sctx.rect(0, 0, sunLayer.width, (HS * .82 * PXL + 6) * DPR); sctx.clip(); sctx.globalAlpha = .15 + .85 * low; }
     sctx.translate(sun.x * k, sun.y * k);
     function dash(a, r0, r1, n) {
       // each dash holds a state for a moment and then draws another by

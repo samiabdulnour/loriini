@@ -499,3 +499,5 @@ footer a, footer strong { color: inherit; }
 .grid, .downloads { background: var(--app-yellow); padding-left: clamp(1rem, 1.95vw, 1.9rem); padding-right: clamp(1rem, 1.95vw, 1.9rem); }
 .price .pill, .download-box .pill { background: #fff; }
 .price .pill:hover, .download-box .pill:hover { background: var(--accent); }
+/* Front: the drawing runs on under the picture, behind the words; the words and links stay on top of it */
+main:has(canvas.building) ~ .say, main:has(canvas.building) ~ .more { position: relative; z-index: 2; }
