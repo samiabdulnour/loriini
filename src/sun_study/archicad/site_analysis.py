@@ -2122,6 +2122,16 @@ CUT_CELL_M = 50.0
 CUT_SLIVER_M = 0.001
 
 
+def _shows(drawing: Drawing, part: str, field: Sequence[Point]) -> bool:
+    """Whether any of ``part`` stands on the sheet: what is asked for reaches
+    past the page, and a legend names only what a reader can find."""
+    points = [
+        *(pt for line in drawing.lines if line.part == part for pt in line.points),
+        *(pt for fill in drawing.fills if fill.part == part for ring in fill.rings for pt in ring),
+    ]
+    return any(point_in_ring(x, y, list(field)) for x, y in points)
+
+
 def _cut_under(lines: Sequence[Line], polygons: Sequence[Sequence[Sequence[Point]]]) -> list[Line]:
     """``lines`` with every stretch that runs inside one of ``polygons`` taken
     out, each polygon an outer ring and its holes.
@@ -2968,7 +2978,9 @@ def context_drawing(
     for code, label in sorted(lep_seen.items(), key=lambda pair: _lep_order(pair[0])):
         rows.append(Row("wash" if wash else "fill", themes.zone_fill(code), None, label))
     rows += [
-        _category_row(cat, on_paper=on_paper, wash=wash, dots_mm=dots_mm)
+        Row("hatch", t.heritage, t.heritage, cat.label)
+        if cat.id == "heritage"
+        else _category_row(cat, on_paper=on_paper, wash=wash, dots_mm=dots_mm)
         for cat in t.categories
         if cat.id in present and cat.id != "site"
     ]
@@ -3100,6 +3112,15 @@ def context_drawing(
             )
             if spot:
                 drawing.text("Labels", text, spot, height_mm=LABEL_MM, colour=t.street_ink)
+
+    # A disc is a fill and every line is drawn over one, so the hatches and
+    # the lots ran through its number.
+    discs = [
+        fill.rings
+        for fill in drawing.fills
+        if fill.part in ("Bus stops", "Stations") or fill.element_id.startswith("SA PLACE ")
+    ]
+    drawing.lines[:] = _cut_under(drawing.lines, discs)
 
     _street_labels(
         drawing,
@@ -4084,6 +4105,7 @@ def _climate_circle(
                 colour=look.sun_ink,
             )
             placer.reserve(name_at[0], name_at[1], mm(30), mm(14))
+            placer.reserve(at[0], at[1], mm(28), mm(28))
         base = _on_arc(frame, c, 0.0, radius + mm(1))
         tip = _on_arc(frame, c, 0.0, radius + mm(12))
         nx, ny = frame.direction(90.0)
@@ -4745,35 +4767,6 @@ def site_drawing(
             best = min(best, math.dist(at, (a[0] + t * dx, a[1] + t * dy)))
         return best
 
-    near = sorted(
-        ((distance_to_site(frame.project(n.lon, n.lat)), n) for n in bundle.neighbours),
-        key=lambda pair: pair[0],
-    )
-    for distance, neighbour in near:
-        if distance > 70.0:
-            break
-        at = frame.project(neighbour.lon, neighbour.lat)
-        if site and point_in_ring(at[0], at[1], site):
-            continue
-        lines = [neighbour.house_number.upper()]
-        storeys = storeys_at(at)
-        if storeys:
-            lines.append(f"{storeys} STOREY")
-        zone = curate.zone_label(zone_code_at(neighbour.lon, neighbour.lat))
-        if zone and look.neighbour_zone:
-            lines.append(zone)
-        width = _text_width_m(drawing, max(lines, key=len), NEIGHBOUR_MM)
-        height = mm(NEIGHBOUR_MM * 1.3) * len(lines)
-        spot = placer.place(at[0], at[1], width, height, step=mm(4), max_radius=mm(30))
-        if spot:
-            drawing.text(
-                "Neighbours",
-                "\n".join(lines),
-                spot,
-                height_mm=NEIGHBOUR_MM,
-                colour=look.neighbour_ink,
-            )
-
     _street_labels(
         drawing,
         frame,
@@ -4858,7 +4851,7 @@ def site_drawing(
                 drawing.text("Levels", label, spot, height_mm=STREET_MM, colour=look.level_ink)
 
     fall: float | None = None
-    fall_angle = 0.0
+    fall_angle, fall_middle = 0.0, centroid
     if len(corner_levels) >= 2:
         hi = max(corner_levels, key=lambda pair: pair[1])
         lo = min(corner_levels, key=lambda pair: pair[1])
@@ -4877,19 +4870,28 @@ def site_drawing(
             )
             fall = hi[1] - lo[1]
             fall_angle = _along([a, b])
+            fall_middle = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
 
     area = abs(ring_area(site)) if site else 0.0
     info = [f"AREA {area:,.0f} m²"]
+    middle, beside = centroid, 0.0
     if fall is not None:
+        # One each side of the arrow, which ran through the two lines set as
+        # one text at the lot's middle.
         info.insert(0, f"FALL {fall:.2f}m")
-    drawing.text(
-        "Dimensions",
-        "\n".join(info),
-        centroid,
-        height_mm=STREET_MM,
-        angle_rad=fall_angle,
-        colour=look.fall_ink,
-    )
+        middle, beside = fall_middle, mm(STREET_MM * drawing.text_scale * 0.95)
+    for words, way in zip(info, (1.0, -1.0), strict=False):
+        drawing.text(
+            "Dimensions",
+            words,
+            (
+                middle[0] - math.sin(fall_angle) * beside * way,
+                middle[1] + math.cos(fall_angle) * beside * way,
+            ),
+            height_mm=STREET_MM,
+            angle_rad=fall_angle,
+            colour=look.fall_ink,
+        )
 
     # The climate: the sun paths and the suns, the prevailing winds, in the
     # theme's hand. The winds' crescents go down before the suns, so a sun
@@ -4899,6 +4901,38 @@ def site_drawing(
     _winds(drawing, bundle, frame, placer, look, sol)
     _suns(drawing, frame, placer, look, sol, bundle.centre_lonlat[1])
     _climate_circle(drawing, bundle, frame, placer, look, sol, site)
+
+    # The neighbours' numbers last of the lettering: a sun and its name stand
+    # where the sky puts them, and a number can move a little on its lot.
+    near = sorted(
+        ((distance_to_site(frame.project(n.lon, n.lat)), n) for n in bundle.neighbours),
+        key=lambda pair: pair[0],
+    )
+    for distance, neighbour in near:
+        if distance > 70.0:
+            break
+        at = frame.project(neighbour.lon, neighbour.lat)
+        if site and point_in_ring(at[0], at[1], site):
+            continue
+        lines = [neighbour.house_number.upper()]
+        storeys = storeys_at(at)
+        if storeys:
+            lines.append(f"{storeys} STOREY")
+        zone = curate.zone_label(zone_code_at(neighbour.lon, neighbour.lat))
+        if zone and look.neighbour_zone:
+            lines.append(zone)
+        width = _text_width_m(drawing, max(lines, key=len), NEIGHBOUR_MM)
+        height = mm(NEIGHBOUR_MM * 1.3) * len(lines)
+        spot = placer.place(at[0], at[1], width, height, step=mm(3), max_radius=mm(18))
+        if spot:
+            drawing.text(
+                "Neighbours",
+                "\n".join(lines),
+                spot,
+                height_mm=NEIGHBOUR_MM,
+                colour=look.neighbour_ink,
+            )
+
     # The suns, the winds and the paths stand on the map, not in it: a fill
     # cannot cover a line in Archicad, so every line drawn before them -- the
     # zones' hatches, the lots, the roofs' outlines -- is cut where it runs
@@ -4911,6 +4945,7 @@ def site_drawing(
     if marks and look.sun != "band" and not look.bitmap_mm:
         drawing.lines[:] = [*_cut_under(drawing.lines[:under], marks), *drawing.lines[under:]]
 
+    sheet_field = _sheet_field(bundle, frame)
     legend_at = _furniture_of_sheet(drawing, bundle, frame, title="SITE ANALYSIS")
     rows = [
         Row("dashed", look.site, None, "SITE"),
@@ -4943,7 +4978,7 @@ def site_drawing(
             if look.parking == "hatch"
             else Row("fill", bay_colour, look.park_ink, "STREET PARKING ZONE")
         )
-    if bundle.furniture.driveways:
+    if _shows(drawing, "Access", sheet_field):
         rows.append(Row("fill", DRIVEWAY_YELLOW, "#c9bb00", "VEHICULAR ACCESS"))
     if any(r.lanes for r in bundle.roads) or bundle.furniture.oneway_roads:
         rows.append(
@@ -5011,14 +5046,15 @@ def site_drawing(
             )
     if future:
         rows.append(Row("dashed", FUTURE_MAGENTA, None, "FUTURE CONTEXT: LEP + ADG 3F ENVELOPE"))
-    rows.append(
-        Row(
-            {"band": "wave", "zigzag": "zigzag"}.get(look.noise, "line"),
-            look.noise_pen,
-            None,
-            "NOISE SOURCE",
+    if _shows(drawing, "Noise", sheet_field):
+        rows.append(
+            Row(
+                {"band": "wave", "zigzag": "zigzag"}.get(look.noise, "line"),
+                look.noise_pen,
+                None,
+                "NOISE SOURCE",
+            )
         )
-    )
     if look.wind in ("banners", "strands"):
         rows.append(Row("arrow", "#ffffff", look.wind_pen, "PREVAILING BREEZES"))
     elif look.wind == "circle":
@@ -6362,18 +6398,25 @@ def _line_fills(line: Line, mm: Callable[[float], float]) -> list[list[Point]]:
     return pieces
 
 
+#: The contour of a fill that has none: drawn in Archicad's transparent pen.
+NO_EDGE = "none"
+
+
 def _in_fills(paper: Drawing) -> Drawing:
     """A drawing on paper with every colour in a fill's RGB, none in a pen.
 
     A layout's own elements take the pen table active for layouts, which is
     every title block's, so the tool writes no pens of its own into it:
     each line becomes the thin fills that draw it, a contour that is a colour
-    of its own becomes its line, and every fill's own contour is a hairline
-    of the layout's white, which the white paper hides (D139)."""
+    of its own becomes its line, and no fill has a contour. It had one in the
+    layout's white (D139), which printed at that pen's width and covered the
+    thinner strokes it went round: a building's outline and a sun's were
+    missing from the legend."""
     out = replace(paper, fills=[], lines=[], texts=list(paper.texts), figures=[])
     for fill in paper.fills:
-        own = fill.contour and fill.contour.lower() != fill.colour.lower()
-        out.fills.append(replace(fill, contour="#ffffff", weight_mm=0.01, dashed=False))
+        # An emptied fill has only its edge and its hatch to be seen by.
+        own = fill.contour and (fill.hatch or fill.contour.lower() != fill.colour.lower())
+        out.fills.append(replace(fill, contour=NO_EDGE, weight_mm=None, dashed=False))
         if own:
             for ring in fill.rings:
                 edge = Line(
@@ -6387,11 +6430,7 @@ def _in_fills(paper: Drawing) -> Drawing:
                 out.lines.append(edge)
     for line in [*paper.lines, *out.lines]:
         for piece in _line_fills(line, paper.mm):
-            out.fills.append(
-                Fill(
-                    line.layer, [piece], line.colour, "#ffffff", "", weight_mm=0.01, part=line.part
-                )
-            )
+            out.fills.append(Fill(line.layer, [piece], line.colour, NO_EDGE, "", part=line.part))
     out.lines = []
     return out
 
@@ -6757,7 +6796,11 @@ def _fill_data(fill: Fill, attributes: _Attributes) -> dict[str, Any]:
         del data["backgroundColour"]
     elif attributes.solid_fill is not None:
         data["fillIndex"] = attributes.solid_fill
-    contour_pen = attributes.pen(fill.contour or fill.colour, fill.weight_mm)
+    contour_pen = (
+        0
+        if fill.contour == NO_EDGE
+        else attributes.pen(fill.contour or fill.colour, fill.weight_mm)
+    )
     if contour_pen is not None:
         data["contourPen"] = contour_pen
     if fill.dashed and attributes.dashed is not None:

@@ -328,9 +328,11 @@ def test_the_site_drawing_dimensions_levels_and_orients_the_site() -> None:
         t.text for t in drawing.texts if t.layer.endswith(".Site") and t.text.startswith("RL ")
     ]
     assert len(levels) == 4
-    info = next(
-        t.text for t in drawing.texts if t.layer.endswith(".Site") and t.text.startswith("FALL")
-    )
+    (fall,) = [t for t in drawing.texts if t.text.startswith("FALL ") and t.text[5].isdigit()]
+    (area,) = [t for t in drawing.texts if t.text.startswith("AREA")]
+    info = area.text
+    # One each side of the fall's arrow, which ran through them.
+    assert math.dist(fall.at, area.at) > drawing.mm(fall.height_mm * 1.5)
     assert "AREA 400" in info or "AREA 399" in info or "AREA 401" in info
     assert "3\n2 STOREY" in texts
     assert any(f.element_id == "SA ACCESS" for f in drawing.fills), "a driveway becomes a triangle"
@@ -2794,3 +2796,56 @@ def test_a_stroke_is_drawn_as_fills_as_wide_as_it_is_meant() -> None:
     ring = [(math.cos(i * math.pi / 36) * 5, math.sin(i * math.pi / 36) * 5) for i in range(73)]
     pieces = _stroke_fills(ring, 0.2)
     assert len(pieces) == 6 and _stroke_fills([(1.0, 1.0)], 1.0) == []
+
+
+def test_a_neighbours_number_is_not_under_a_sun() -> None:
+    """Surry Hills, 1 January 2027: a sun stood on three of them."""
+    from sun_study.archicad.site_analysis import NEIGHBOUR_MM, _text_width_m
+
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+    drawing = site_drawing(site_bundle(), frame, theme="canary")
+    suns = [
+        ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        for fill in drawing.fills
+        if fill.element_id == "SA SUN"
+        for xs, ys in [zip(*fill.rings[0], strict=True)]
+    ]
+    numbers = [text for text in drawing.texts if text.part == "Neighbours"]
+    assert len(suns) == 4 and numbers
+    for text in numbers:
+        half = _text_width_m(drawing, text.text, NEIGHBOUR_MM) / 2
+        for x, y in suns:
+            assert abs(text.at[0] - x) > half + drawing.mm(5) or abs(text.at[1] - y) > drawing.mm(
+                NEIGHBOUR_MM + 5
+            )
+
+
+def test_a_legend_names_only_what_the_sheet_shows() -> None:
+    from sun_study.archicad.site_analysis import Drawing, _shows
+
+    drawing = Drawing(200.0, "Site Analysis")
+    field = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]
+    drawing.line("Noise", [(200.0, 0.0), (300.0, 0.0)])
+    assert not _shows(drawing, "Noise", field) and not _shows(drawing, "Access", field)
+    drawing.line("Noise", [(50.0, 50.0), (300.0, 0.0)])
+    assert _shows(drawing, "Noise", field)
+
+
+def test_no_line_runs_through_a_stops_disc() -> None:
+    from sun_study.archicad.site_analysis import context_drawing
+    from sun_study.site.geo import point_in_ring
+
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+    drawing = context_drawing(context_bundle(), frame, theme="canary")
+    discs = [
+        fill.rings[0]
+        for fill in drawing.fills
+        if fill.part in ("Bus stops", "Stations") or fill.element_id.startswith("SA PLACE ")
+    ]
+    assert discs
+    for line in drawing.lines:
+        if line.part in ("Legend", "Furniture"):
+            continue
+        for a, b in pairwise(line.points):
+            middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            assert not any(point_in_ring(*middle, disc) for disc in discs), line.part

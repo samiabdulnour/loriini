@@ -998,7 +998,14 @@ def test_herons_sun_paths_are_white_bands_winters_broken_into_dashes() -> None:
 
 
 def test_a_legend_on_paper_carries_every_colour_in_a_fill_and_none_in_a_pen() -> None:
-    from sun_study.archicad.site_analysis import Row, _in_fills, _legend
+    from sun_study.archicad.site_analysis import (
+        NO_EDGE,
+        Row,
+        _Attributes,
+        _fill_data,
+        _in_fills,
+        _legend,
+    )
 
     rows = [
         Row("dashed", "#cf4a2e", None, "SITE"),
@@ -1009,7 +1016,10 @@ def test_a_legend_on_paper_carries_every_colour_in_a_fill_and_none_in_a_pen() ->
     _legend(paper, rows, (0.731, 0.567), title="LEGEND", width_mm=93.0)
     exact = _in_fills(paper)
     assert not exact.lines, "no line left to take a pen"
-    assert all(f.contour == "#ffffff" and f.weight_mm == 0.01 for f in exact.fills)
+    # In the layout's white, a contour printed over the strokes it went round.
+    assert all(f.contour == NO_EDGE for f in exact.fills)
+    flat = _fill_data(exact.fills[0], _Attributes(solid_fill=1, dashed=2, pens=()))
+    assert flat["contourPen"] == 0
     colours = {f.colour for f in exact.fills}
     assert {"#cf4a2e", "#4a5a63", "#2f7fd6", "#ceddde"} <= colours, "outlines and lines as fills"
     dashes = [f for f in exact.fills if f.colour == "#cf4a2e"]

@@ -9917,6 +9917,13 @@ on paper, and the bus routes and walking circles all but vanished. A template
 with no empty fill uses Background with no background pen, where a heritage
 hatch had printed solid. A fill refused on the sheet itself is asked for again
 like one on the map; the breeze symbol was missing from the legend.
+The legend's fills have no contour: theirs was the layout's white, which
+printed at its pen's width over the thinner strokes, so a building's outline
+was missing. Heritage is hatched there as on the map, and vehicular access and
+noise are named only where the sheet shows some. No hatch or lot line
+runs through a stop's or a place's disc. The neighbours' numbers are
+placed after the suns and the winds, which covered them, and the fall and the
+area stand one each side of the fall's arrow.
 
 **The block along the foot is asked for everywhere.** An office's title block is
 down the right, so the 72 mm above is no longer kept clear by every table sheet:
