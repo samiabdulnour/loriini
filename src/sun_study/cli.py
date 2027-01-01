@@ -107,7 +107,7 @@ from sun_study.archicad.layout import (
     AT_END,
     DEFAULT_LAYOUT_SCALE,
     DEFAULT_SHEET,
-    FOOT_MM,
+    TITLE_DROP_MM,
     NavigatorItem,
     _create_layout,
     _layout_named,
@@ -248,6 +248,7 @@ from sun_study.archicad.sheets import (
     draw_statistics,
     draw_table,
     lay_study_on_sheet,
+    legend_beside,
     legend_place,
     measure_drawings,
     straighten_and_tile,
@@ -873,6 +874,21 @@ def _apartment_key(
     return (*rows, TableRow("all apartments", 0.0, 1.0, count=total))
 
 
+#: Round the building on the sheet of storeys, in metres on the ground.
+STOREY_MARGIN_M = 3.0
+
+
+def _frames_on(
+    connection: ArchicadConnection, layout_database_id: str, leave: Collection[str] = ()
+) -> list[tuple[float, float, float, float]]:
+    """The drawings' frames on a sheet, in layout metres."""
+    return [
+        (one.x_min, one.y_min, one.x_max, one.y_max)
+        for one in measure_drawings(connection, layout_database_id)
+        if one.name not in leave
+    ]
+
+
 def report_layout(
     connection: ArchicadConnection,
     storeys: Sequence[int],
@@ -941,7 +957,11 @@ def report_layout(
                 title=key_title,
                 rows=key,
                 height_mm=2.5,
-                at=legend_place(sheet),
+                at=legend_beside(
+                    sheet,
+                    _frames_on(connection, placed.database_id),
+                    inset_m=STOREY_MARGIN_M / scale,
+                ),
                 width_m=LEGEND_COLUMN_MM / 1000.0,
             )
     except ArchicadError as error:
@@ -1611,6 +1631,7 @@ def report_zone_bands(
         "parent_ids": samples.parent_ids,
         "areas": samples.areas,
         "spacing_m": spacing_m,
+        "edge": True,
         "zone_by_apartment": paired,
         "zones": zones,
         "turn_deg": turn_deg,
@@ -1680,7 +1701,11 @@ def report_zone_bands(
     problem |= bands and (drawn is None or not drawn.complete)
     if drawn is not None:
         made.append((label, layer))
-        tables[label] = _table_rows("communal open space", banded, styles)
+        whole, *bands_of_it = _table_rows("communal open space", banded, styles)
+        tables[label] = [
+            replace(whole, label="communal open space", hollow=True),
+            *bands_of_it,
+        ]
         titles[label] = f"Communal open space, hours of direct sun by area, {when}"
 
     # 2. The threshold, as two areas. What a DCP asks is not how the hours
@@ -1740,7 +1765,7 @@ def report_zone_bands(
                     fill_pen=styles[0].fill_pen,
                     rgb=styles[0].colour,
                 ),
-                TableRow("all communal open space", total, 1.0),
+                TableRow("all communal open space", total, 1.0, hollow=True),
             ]
             titles[label] = f"Communal open space receiving {hours:g} hours or more, {when}"
 
@@ -1793,10 +1818,10 @@ def report_zone_bands(
                     fill_pen=styles[0].fill_pen,
                     rgb=styles[0].colour,
                 ),
-                TableRow("all communal open space", total, 1.0),
+                TableRow("all communal open space", total, 1.0, hollow=True),
             ]
             titles[label] = f"Communal open space in sun at {clock}, {result.assessment_date:%d %B}"
-            by_hour.append(TableRow(clock, area, share, fill_pen=sun.fill_pen, rgb=sun.colour))
+            by_hour.append(TableRow(f"sun at {clock}", area, share))
             hour_fills.append(
                 HourFills(clock_words(when_at), share, drawn.fills_of(f"in sun at {clock}"))
             )
@@ -1823,11 +1848,9 @@ def report_zone_bands(
             "storeys": storeys,
             "layer_prefix": layer_prefix,
             "master_layout": master_layout,
-            # Beside the plan and larger. This study's whole output is an
-            # area and a share, so the figures are the deliverable and not a
-            # caption on it.
+            # Beside the plan, at the one size every sheet's legend has.
             "table_beside": True,
-            "table_height_mm": 4.5,
+            "table_height_mm": 2.5,
             "base_combination": view_combination,
             "also_hide": tuple(also_hide),
             "analysis_subset": subset,
@@ -1836,10 +1859,18 @@ def report_zone_bands(
         # Framed on the Zones measured, or on the whole plan round them where
         # that still fits at a readable scale.
         around = {zone.guid for zone in zones if zone.storey_index in storeys} | mine
-        extents = (
-            _extent_of(zones, around, margin_m=5.0),
-            *(_extent_of(zones, mine, margin_m=margin) for margin in (10.0, 8.0, 6.0)),
-        )
+        blank = {
+            _extent_of(zones, which, margin_m=margin): margin
+            for which, margin in (
+                (around, 5.0),
+                (around, 3.0),
+                (around, 1.5),
+                (mine, 10.0),
+                (mine, 8.0),
+                (mine, 6.0),
+            )
+        }
+        extents = tuple(blank)
         if whole_day:
             typer.echo("")
             zoom, scale = _plan_frame(extents, len(storeys))
@@ -1847,6 +1878,7 @@ def report_zone_bands(
                 connection,
                 zoom=zoom,
                 scale=scale,
+                table_inset_m=blank[zoom] / scale,
                 labels=[name for name, _ in whole_day],
                 layers=[layer for _, layer in whole_day],
                 tables=tables,
@@ -1865,11 +1897,31 @@ def report_zone_bands(
                 connection,
                 zoom=zoom,
                 scale=scale,
+                table_inset_m=blank[zoom] / scale,
                 labels=[name for name, _ in times],
                 layers=[layer for _, layer in times],
                 per_storey=True,
                 sheets=sheets_mode,
-                every_sheet_table=by_hour,
+                every_sheet_table=(
+                    TableRow("communal open space", float(samples.areas.sum()), 1.0, hollow=True),
+                    TableRow(
+                        "in the sun",
+                        0.0,
+                        0.0,
+                        fill_pen=_sun_style(styles).fill_pen,
+                        rgb=_sun_style(styles).colour,
+                        colour_only=True,
+                    ),
+                    TableRow(
+                        "in the shade",
+                        0.0,
+                        0.0,
+                        fill_pen=styles[0].fill_pen,
+                        rgb=styles[0].colour,
+                        colour_only=True,
+                    ),
+                    *by_hour,
+                ),
                 every_sheet_title=(
                     f"Sunlit communal open space by hour, {result.assessment_date:%d %B}"
                 ),
@@ -2423,7 +2475,7 @@ def _plan_frame(
         left_mm=15.0,
         top_mm=15.0,
         right_mm=15.0 + KEEP_CLEAR_MM,
-        bottom_mm=FOOT_MM,
+        bottom_mm=sheet_layout.clear_of_the_foot(15.0) + TITLE_DROP_MM,
     )
     for extent in extents:
         if extent is None:
@@ -3037,6 +3089,7 @@ def _sheet_per_instant(
     titles: dict[str, str] | None = None,
     table_beside: bool = False,
     table_height_mm: float = 2.2,
+    table_inset_m: float = 0.0,
     base_combination: str = "",
     folder: str = "",
     also_hide: Sequence[str] = (),
@@ -3262,7 +3315,11 @@ def _sheet_per_instant(
                         # practice's own sheets, and a key is not small print.
                         height_mm=max(table_height_mm, 2.5),
                         placements=placements,
-                        at=legend_place(sheet),
+                        at=legend_beside(
+                            sheet,
+                            [(p.x_min, p.y_min, p.x_max, p.y_max) for p in placements],
+                            inset_m=table_inset_m,
+                        ),
                         width_m=LEGEND_COLUMN_MM / 1000.0,
                     )
                     if rows
@@ -3346,7 +3403,13 @@ def _sheet_per_instant(
                         rows=rows,
                         beside=table_beside,
                         height_mm=table_height_mm,
-                        at=legend_place(page) if table_beside else None,
+                        at=legend_beside(
+                            page,
+                            _frames_on(connection, database_id, leave),
+                            inset_m=table_inset_m,
+                        )
+                        if table_beside
+                        else None,
                         width_m=LEGEND_COLUMN_MM / 1000.0 if table_beside else None,
                     )
                     if rows and label not in scheduled
@@ -4464,6 +4527,13 @@ def massing(
             ),
         ),
     ] = 0.5,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -4636,6 +4706,7 @@ def massing(
     # error, not a traceback four minutes into a run.
     try:
         naming.set_prefix(layer_prefix, default=naming.SOLAR_PREFIX)
+        sheet_layout.keep_foot_clear(title_foot_mm)
     except ValueError as error:
         raise typer.BadParameter(str(error), param_hint="--layer-prefix") from error
 
@@ -6805,6 +6876,13 @@ def archicad_run(
             ),
         ),
     ] = False,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -7156,6 +7234,7 @@ def archicad_run(
     # error, not a traceback four minutes into a run.
     try:
         naming.set_prefix(layer_prefix, default=naming.SOLAR_PREFIX)
+        sheet_layout.keep_foot_clear(title_foot_mm)
     except ValueError as error:
         raise typer.BadParameter(str(error), param_hint="--layer-prefix") from error
 
@@ -7448,7 +7527,9 @@ def archicad_run(
                         master=master_layout,
                         # Inside the 5 m the model's own key stands off at,
                         # so the sheet does not carry a cut piece of it.
-                        zoom=assessed_extent(read_zones(connection), match, margin_m=3.0),
+                        zoom=assessed_extent(
+                            read_zones(connection), match, margin_m=STOREY_MARGIN_M
+                        ),
                         subset=adg_subset or "",
                         layout_after=layout_after,
                         key=_apartment_key(result.assessment, styles),

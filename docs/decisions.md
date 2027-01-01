@@ -9875,6 +9875,24 @@ The tables drawn on paper, the yield sheet and the summary of controls, go on
 Archicad's own layer like the legends. On the tools' own layers the yield sheet
 was blank in the sample, which hides them, and the run said it had been drawn.
 
+**The legend stands on the drawings' grid.** Sami, of the communal sheet:
+*"better align the legend please. graphically"*. Its top is level with the top
+of the first row as drawn, its left edge where the next column would stand
+(`sheets.legend_beside`), and never further right than before. Its title is
+3.5 mm and its rows 2.5 mm on every sheet but the site ones, the figures right-aligned in columns;
+the communal table was 4.5 mm. The site sheets' legend is level with the map.
+
+**What is measured has a line round it.** *"some border ... so its clear it is
+COS space we analyze"*: a 0.5 mm black line along each communal Zone's edge, on
+the plan's own layer, and a box in the legend that says so. Trees are not drawn:
+only the model's belong on a client's sheet. The hours' legend gives each colour
+once, sun and shade, then each hour's figures; and the hourly plans try for the
+whole plan, at a smaller margin, before the communal Zones alone.
+
+**The block along the foot is asked for everywhere.** An office's title block is
+down the right, so the 72 mm above is no longer kept clear by every table sheet:
+`--title-foot-mm` is on those commands too.
+
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
 

@@ -53,6 +53,7 @@ from sun_study.archicad.draw import (
     coloured,
     create_hatches,
     ensure_layer,
+    ink_pen,
     place_texts,
 )
 from sun_study.archicad.ids import (
@@ -106,6 +107,9 @@ KEY_SUFFIX = " Key"
 
 #: The assessed area's outline. Green, as the reference drawings have it.
 OUTLINE_STYLE = BandStyle("assessed", float("inf"), fill_pen=28, rgb=(79, 154, 30))
+
+#: The line round the ground a communal study measures, in millimetres.
+EDGE_MM = 0.5
 
 
 @dataclass(frozen=True)
@@ -514,6 +518,7 @@ def draw_cell_groups(
     outline: bool = True,
     paper: PaperSink | None = None,
     areas: FloatArray | None = None,
+    edge: bool = False,
 ) -> PenetrationReport:
     """Draw floor cells grouped by band, one colour each, plus a legend.
 
@@ -521,6 +526,9 @@ def draw_cell_groups(
     and cells in more than one Zone, the legend beside a plan is that Zone's
     own: its areas, and each as a share of that Zone. Without it every legend
     carries the groups' figures, which are the whole study's.
+
+    ``edge`` draws a black line round each measured Zone, on the study's
+    layer, so the plan says which ground the colours are about (D253).
 
     ``paper`` takes the fills instead of the floor plan, as it does for
     ``draw_penetration`` -- and then there is no legend, because the sheet
@@ -618,13 +626,30 @@ def draw_cell_groups(
             if zone.storey_index is not None:
                 storeys.add(zone.storey_index)
 
+    from sun_study.archicad.site_analysis import SOLID_LINES, attribute_index
+
+    lines: list[dict[str, Any]] = []
+    for apartment, zone in matched.items() if edge else ():
+        if not zone.outline or not (parents == apartment).any():
+            continue
+        flat = zone if on_storey is None else replace(zone, storey_index=on_storey)
+        line = _outline(flat, OUTLINE_STYLE, layer)
+        solid = attribute_index(connection, "Line", SOLID_LINES)
+        if solid is not None:
+            line["lineTypeIndex"] = solid
+        line["penWeightMm"] = EDGE_MM
+        pen = ink_pen(connection, layout=paper is not None)
+        if pen is not None:
+            line["linePenIndex"] = pen
+        lines.append(line)
+
     if paper is not None:
-        paper.add(layer_name, fills=fills, outline=outline)
+        paper.add(layer_name, fills=fills, polylines=lines, outline=outline)
         return PenetrationReport(
             instants=(title or layer_name,),
             layers=(layer_name,),
             patches=len(fills),
-            outlines=0,
+            outlines=len(lines),
             labels=0,
             removed=0,
             fit_residual_m=transform.rmse_m,
@@ -658,6 +683,9 @@ def draw_cell_groups(
     texts.extend(legend_texts)
 
     made = _create_fills(connection, fills, outline=outline)
+    if lines:
+        # After the fills, so the line lies over their edge.
+        _create(connection, "CreatePolylines", "polylinesData", lines)
     stamped = stamp_in_order(connection, made[:measured], band_ids)
     grouped = (
         group_by_value(connection, list(zip(made[:measured], band_ids, strict=True)))
@@ -677,7 +705,7 @@ def draw_cell_groups(
         instants=(title or layer_name,),
         layers=(layer_name,),
         patches=len(fills) - len(legend_fills),
-        outlines=0,
+        outlines=len(lines),
         labels=len(texts),
         removed=removed,
         fit_residual_m=transform.rmse_m,

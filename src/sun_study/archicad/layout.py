@@ -167,11 +167,9 @@ class NavigatorItem:
             return None
 
 
-#: How far up the page a sheet keeps clear of drawings, for a title block along
-#: the bottom. Archicad does not say where a master has its own: on the sample's
-#: A1 the block and its scale bar reach 60 mm up, and a drawing's title hangs
-#: another 12 under its frame (D253).
-FOOT_MM = 72.0
+#: How far under its frame a drawing's title hangs, which a row of drawings
+#: at the foot of a sheet has to leave room for.
+TITLE_DROP_MM = 12.0
 
 
 @dataclass(frozen=True)
@@ -194,10 +192,9 @@ class LayoutSheet:
 
     @property
     def foot_mm(self) -> float:
-        """Where drawings may start, up from the bottom edge: the margin, or
-        ``FOOT_MM`` where that is more -- in proportion on a smaller sheet,
-        whose title block is smaller too."""
-        return max(self.bottom_mm, min(FOOT_MM, FOOT_MM * self.height_mm / 594.0))
+        """Where a drawing's frame may start, up from the bottom edge: the
+        margin, and room under it for the drawing's title."""
+        return self.bottom_mm + TITLE_DROP_MM
 
     def grid(self, count: int) -> list[tuple[float, float]]:
         """``count`` positions, tiled across the usable area, row by row.
@@ -314,6 +311,11 @@ def keep_foot_clear(height_mm: float) -> None:
     _title_foot_mm = max(height_mm, 0.0)
 
 
+def clear_of_the_foot(margin_mm: float) -> float:
+    """A bottom margin, or what ``keep_foot_clear`` was told where that is more."""
+    return max(margin_mm, _title_foot_mm)
+
+
 def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[LayoutSheet, bool]:
     """One layout's page size and margins, and whether they had to be assumed.
 
@@ -340,7 +342,7 @@ def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[Layo
             left_mm=float(first.get("leftMargin", 0.0)),
             top_mm=float(first.get("topMargin", 0.0)),
             right_mm=float(first.get("rightMargin", 0.0)),
-            bottom_mm=max(float(first.get("bottomMargin", 0.0)), _title_foot_mm),
+            bottom_mm=clear_of_the_foot(float(first.get("bottomMargin", 0.0))),
         )
     except (KeyError, TypeError, ValueError):
         return DEFAULT_SHEET, True

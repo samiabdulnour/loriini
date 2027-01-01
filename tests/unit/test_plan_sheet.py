@@ -332,6 +332,7 @@ def test_the_legend_and_the_outline_go_on_the_sheet_where_the_drawings_are(
     assert all(o["backgroundPen"] == 0 for o in outlines)
     assert [t["text"] for t in texts] == ["SHADOW LEGEND", *(words for words, _ in rows)]
     assert texts[0]["coordinate"]["x"] == pytest.approx(texts[1]["coordinate"]["x"] - 0.016)
+    assert texts[0]["coordinate"]["x"] == pytest.approx(0.54), "where the next column would stand"
 
 
 def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
@@ -455,7 +456,7 @@ def test_a_sheet_is_cleared_of_its_texts_and_fills_once_archicad_says_it_is_curr
 
     clear_layout(ArchicadConnection(project), "LAYOUT")
 
-    assert _deleted(project) == ["a-Text", "a-Hatch"]
+    assert _deleted(project) == ["a-Text", "a-Hatch", "a-PolyLine"]
     asked = [name for name, _ in project.sent]
     assert asked.index("GetCurrentDatabase") < asked.index("GetElementsByType")
 
@@ -606,6 +607,7 @@ def _writing() -> Project:
         {
             "CreateTexts": {"elements": [{"guid": "t"}]},
             "CreateHatches": {"elements": [{"elementId": {"guid": "h"}}]},
+            "CreatePolylines": {"elements": [{"elementId": {"guid": "l"}}]},
             **_pens_of(BLUE_AND_BLACK),
         }
     )
@@ -645,9 +647,11 @@ def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
     wrapped = texts[:-7]
     assert len(wrapped) > 1 and " ".join(text["text"] for text in wrapped) == title
     heights = [text["coordinate"]["y"] for text in wrapped]
-    assert heights == sorted(heights, reverse=True) and heights[-1] > 0.5
+    assert heights == sorted(heights, reverse=True) and heights[0] == 0.5, "hung from its corner"
     for text in texts:
-        right = text["coordinate"]["x"] + _line_width_m(text["text"], text["height"])
+        wide = _line_width_m(text["text"], text["height"])
+        ends = text["anchor"].startswith("Right")
+        right = text["coordinate"]["x"] + (0.0 if ends else wide)
         assert right <= 0.6 + 0.095 + 1e-9, text["text"]
     assert {text["penIndex"] for text in texts} == {7}
     assert {text["layerIndex"] for text in texts} == {1}, "the layer nothing can hide"
@@ -706,6 +710,8 @@ def test_the_storey_sheet_carries_its_colours_and_how_many_are_in_each(
     monkeypatch.setattr(cli, "layout_sheet", lambda *a, **k: (page, False))
     monkeypatch.setattr(cli, "straighten_and_tile", tile)
     monkeypatch.setattr(cli, "draw_table", lambda *a, **k: tables.append(k))
+    frames = [(0.03, 0.4, 0.2, 0.579), (0.21, 0.4, 0.38, 0.579)]
+    monkeypatch.setattr(cli, "_frames_on", lambda *a, **k: frames)
     monkeypatch.setattr(cli, "ensure_model_database", lambda *a, **k: None)
     cli.report_layout(
         None,  # type: ignore[arg-type]
@@ -716,9 +722,50 @@ def test_the_storey_sheet_carries_its_colours_and_how_many_are_in_each(
         key_title="Hours of sun to each apartment",
     )
     assert asked == [200.0]
-    assert rooms[0].bottom_mm == page.foot_mm == 72.0, "clear of the title block"
+    assert rooms[0].bottom_mm == page.foot_mm == 12.0, "room for the drawings' titles"
     assert rooms[0].right_mm > page.right_mm, "and of the key"
     assert tables[0]["rows"] == key
+    assert tables[0]["at"] == pytest.approx((0.39, 0.579 - 0.015)), "the next column, level"
+
+
+def test_a_legend_stands_on_the_drawings_grid() -> None:
+    """Sami: "better align the legend please. graphically"."""
+    from sun_study.archicad.sheets import legend_beside, legend_place
+
+    page = LayoutSheet(841.0, 594.0)
+    grid = [
+        (0.03 + 0.15 * column, y, 0.17 + 0.15 * column, y + 0.2)
+        for y in (0.36, 0.1)
+        for column in range(3)
+    ]
+    assert legend_beside(page, grid) == pytest.approx((0.48, 0.56))
+    assert legend_beside(page, grid[:1]) == pytest.approx((0.182, 0.56)), "one drawing"
+    wide = [(0.03, 0.1, 0.4, 0.5), (0.41, 0.1, 0.78, 0.5)]
+    assert legend_beside(page, wide)[0] == legend_place(page)[0], "never in the title block"
+
+
+def test_a_key_says_what_each_colour_is_and_boxes_what_was_measured() -> None:
+    from sun_study.archicad.sheets import TableRow, draw_table
+
+    project = _writing()
+    rows = [
+        TableRow("communal open space", 347.4, 1.0, hollow=True),
+        TableRow("in the sun", 0.0, 0.0, fill_pen=3, colour_only=True),
+        TableRow("sun at 09:00", 62.3, 0.179),
+    ]
+    draw_table(
+        ArchicadConnection(project), "LAYOUT", title="Key", rows=rows, placements=[], at=(0.6, 0.5)
+    )
+    texts = _texts_of(project)
+    assert [text["text"] for text in texts if "sun" in text["text"]] == [
+        "in the sun",
+        "sun at 09:00",
+    ]
+    assert not [text for text in texts if text["text"].startswith("0.0")], "no empty figures"
+    (boxes,) = project.asked("CreatePolylines")
+    (box,) = boxes["polylinesData"]
+    assert box["coordinates"][0] == box["coordinates"][-1] and len(box["coordinates"]) == 5
+    assert box["linePenIndex"] == 7, "black"
 
 
 def test_a_grid_stands_clear_of_a_title_block_along_the_bottom() -> None:
@@ -738,7 +785,6 @@ def test_a_grid_stands_clear_of_a_title_block_along_the_bottom() -> None:
     assert min(y0 for _, y0, _, _ in cells) >= 0.060
     assert max(y1 for *_, y1 in cells) <= 0.594 - 0.015, "and inside the top margin"
     assert layout.layout_sheet(connection, "lay")[0].bottom_mm == 5.0, "only when asked"
-    assert LayoutSheet(420.0, 297.0).foot_mm == 36.0, "a smaller sheet has a smaller block"
 
 
 def test_the_sun_views_are_centred_on_the_building_and_not_on_its_lot(

@@ -6312,7 +6312,10 @@ def _legend_on_layout(
     if not _enter_layout(connection, database_id):
         raise ArchicadError("the layout could not be entered to draw on")
     paper = Drawing(1.0, drawing.word)
-    _legend(paper, rows, (left, y1 - 12.0 / MM_PER_M), title=title, width_mm=width_mm)
+    # Its title is written 6 mm over the rows, by its middle: the top of its
+    # letters is level with the top of the map.
+    drop = 6.0 + LEGEND_MM * 1.4 / 2.0
+    _legend(paper, rows, (left, y1 - drop / MM_PER_M), title=title, width_mm=width_mm)
     attributes = _attributes(connection, layout=True)
     return _flush_on_paper(connection, _in_fills(paper), attributes)[2]
 

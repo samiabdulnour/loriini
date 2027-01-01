@@ -63,7 +63,7 @@ from sun_study.archicad.sheets import (
     MM,
     clear_layout,
     enter_layout,
-    legend_place,
+    legend_beside,
 )
 from sun_study.archicad.site_analysis import attribute_index
 from sun_study.archicad.sun_eyes import sheet_cells_for
@@ -625,7 +625,7 @@ def draw_legend_and_outline(
     clear_layout(connection, layout_database_id)
     sheet: LayoutSheet
     sheet, _ = layout_sheet(connection, layout_database_id)
-    left, top = legend_place(sheet, title_block_mm)
+    left, top = legend_beside(sheet, cells, title_block_mm=title_block_mm)
     solid = attribute_index(connection, "Fill", ("Solid Fill", "Solid", "Foreground"))
     swatch_w, swatch_h = SWATCH_MM[0] * MM, SWATCH_MM[1] * MM
     fills: list[dict[str, Any]] = []

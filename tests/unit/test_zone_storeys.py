@@ -74,6 +74,8 @@ class DrawingTransport:
         if command == "CreateHatches":
             self.hatches.extend(given["hatchesData"])
             return {"elements": [{"elementId": {"guid": f"h{n}"}} for n in given["hatchesData"]]}
+        if command == "CreatePolylines":
+            return {"elements": [{"elementId": {"guid": "l"}} for _ in given["polylinesData"]]}
         if command == "GetElementsByType":
             return {"elements": []}
         if command == "CreateTexts":
@@ -331,6 +333,30 @@ def test_without_cell_areas_every_legend_carries_the_groups_own_figures() -> Non
             "0hr   3.0 m²   30.0%",
         ]
     )
+
+
+def test_the_measured_ground_has_a_line_round_it_when_asked() -> None:
+    """Sami: "draw there some border ... so its clear it is COS space we analyze"."""
+    for edge, outlines in ((True, 1), (False, 0)):
+        transport = DrawingTransport()
+        report = draw_cell_groups(
+            ArchicadConnection(transport),
+            groups=[
+                CellGroup("sun", np.array([True]), BandStyle("sun", 1.0, fill_pen=1), 1.0, 1.0)
+            ],
+            positions=np.array([[0.5, 0.5, 0.0]], dtype=np.float64),
+            parent_ids=["ifc-lower"],
+            spacing_m=1.0,
+            zone_by_apartment={"ifc-lower": "guid-lower", "ifc-upper": "guid-upper"},
+            zones=[LOWER, UPPER],
+            export_extents={
+                "ifc-lower": np.array([[0.0, 0.0, 0.0], [2.0, 2.0, 0.0]]),
+                "ifc-upper": np.array([[10.0, 0.0, 0.0], [12.0, 2.0, 0.0]]),
+            },
+            layer_name="14 | X",
+            edge=edge,
+        )
+        assert report.outlines == outlines, "the Zone measured, and not its neighbour"
 
 
 def test_each_fill_drawn_is_reported_with_the_group_it_was_drawn_for() -> None:
