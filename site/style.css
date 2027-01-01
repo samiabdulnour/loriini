@@ -220,7 +220,11 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
    page behind the wordmark and the tabs, to both edges of the window, and
    a little below. The script measures how far (--up, --side). */
 .picture:has(canvas.building) { overflow: visible; }
-header.top.front { position: relative; z-index: 2; pointer-events: none; }
+header.top.front { position: relative; pointer-events: none; }
+/* the sun (z-index 3) passes over the wordmark but under the menu's pills,
+   whose outline it otherwise broke as it crossed them */
+header.top.front .mark { position: relative; z-index: 2; }
+header.top.front nav.main { position: relative; z-index: 4; }
 header.top.front a { pointer-events: auto; }
 html:has(canvas.building) { overflow-x: clip; }
 .picture canvas.building, .picture canvas.sun { left: calc(-1 * var(--side, 0px)) !important; top: calc(-1 * var(--up, 0px)) !important; width: calc(100% + 2 * var(--side, 0px)) !important; height: calc(100% + var(--up, 0px) + var(--down, 0px)) !important; }
@@ -501,3 +505,16 @@ footer a, footer strong { color: inherit; }
 .price .pill:hover, .download-box .pill:hover { background: var(--accent); }
 /* Front: the drawing runs on under the picture, behind the words; the words and links stay on top of it */
 main:has(canvas.building) ~ .say, main:has(canvas.building) ~ .more { position: relative; z-index: 2; }
+/* Phones: the top menu's pills stand on whole pixels (top, height, gaps, left
+   edge), so that their one-pixel outline is drawn the same on every side
+   and is not thinned or blurred on one of them. */
+@media (max-width: 640px) {
+  header.top.wide, header.top.front { padding-top: 38px; }
+  header.top.front nav.main { padding-top: 11px; }
+  header.top.front .mark img { width: 175px; height: 51px; }
+  .home.mark img { height: 21px; }
+  nav.main { gap: 6px; }
+  nav.main a, .picture .views button { box-sizing: border-box; height: 30px; line-height: 16px; padding-top: 6px; padding-bottom: 6px; }
+  nav.main a { padding-left: 10px; padding-right: 10px; }
+  @supports (width: round(up, 1.5px, 1px)) { nav.main { margin-left: calc(round(up, 5.6vw, 1px) - 5.6vw); } }
+}

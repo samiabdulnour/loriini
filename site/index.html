@@ -698,6 +698,7 @@
 
   // -- the canvas, the camera and the sun --------------------------------------------------
   var inkm, FINE = 0, slow = 0, timed = 0;
+  var sized = '';
   var W = 0, H = 0, HS = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
   var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
@@ -708,6 +709,13 @@
     // place and size in the box
     var box = canvas.parentNode, br = box.getBoundingClientRect();
     if (!br.width || !br.height) return;
+    // a phone's address bar hides and shows as the page scrolls, and each
+    // time the window says it was resized: the picture is as wide as the
+    // window and no taller for it, so nothing is redone (a fresh canvas is
+    // blank until the next paint, which showed as a flicker)
+    var key = Math.round(br.width) + 'x' + Math.round(br.height) + '+' + Math.round(br.left) + '+' + Math.round(br.top + window.scrollY) + '@' + (window.devicePixelRatio || 1) + '/' + FINE;
+    if (key === sized) return;
+    sized = key;
     box.style.setProperty('--up', Math.round(br.top + window.scrollY) + 'px');
     box.style.setProperty('--side', Math.round(br.left) + 'px');
     // below, it runs on behind the words under the picture, so that no
