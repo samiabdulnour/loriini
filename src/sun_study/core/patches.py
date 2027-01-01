@@ -331,6 +331,50 @@ def trace_lit_regions(
     return tuple(sorted(regions, key=lambda region: region.outer))
 
 
+def lattice_pitch(positions: FloatArray, spacing_m: float) -> tuple[float, float] | None:
+    """The real steps between samples, along x and y, or None off one lattice.
+
+    A grid is stretched to end on its rectangle's edges, so its step is near
+    the spacing asked for and not equal to it.
+    """
+    steps: list[float] = []
+    for axis in (0, 1):
+        values = np.asarray(positions, dtype=np.float64)[:, axis]
+        apart = np.diff(np.unique(values))
+        apart = apart[apart > spacing_m * 1e-3]
+        step = float(np.median(apart)) if len(apart) else spacing_m
+        if not 0.5 * spacing_m <= step <= 2.0 * spacing_m:
+            return None
+        along = (values - values.min()) / step
+        if np.abs(along - np.rint(along)).max() > 0.05:
+            return None
+        steps.append(step)
+    return steps[0], steps[1]
+
+
+def contours_on_lattice(positions: FloatArray, lit: BoolArray, spacing_m: float) -> list[Ring]:
+    """``drawable_contours``, with every group of one surface meeting its neighbour.
+
+    ``positions`` is the whole surface's and ``lit`` the group's share of it.
+    Traced from its own cells at the spacing asked for, each band was a few
+    hundredths short a row, and after fifteen rows a white strip 0.3 m wide
+    stood between the orange and the yellow (Campsie, 1 January 2027). The
+    cells are traced at their real step, from the surface's one corner.
+    """
+    grid = np.asarray(positions, dtype=np.float64)
+    pitch = lattice_pitch(grid, spacing_m) if len(grid) else None
+    if pitch is None:
+        chosen = grid[np.asarray(lit, dtype=bool)]
+        return drawable_contours(chosen, np.ones(len(chosen), dtype=bool), spacing_m)
+    corner = grid[:, :2].min(axis=0)
+    unit = grid.copy()
+    unit[:, :2] = np.rint((grid[:, :2] - corner) / np.array(pitch))
+    return [
+        tuple((corner[0] + x * pitch[0], corner[1] + y * pitch[1]) for x, y in ring)
+        for ring in drawable_contours(unit, lit, 1.0)
+    ]
+
+
 def drawable_contours(positions: FloatArray, lit: BoolArray, spacing_m: float) -> list[Ring]:
     """The shapes to draw for one set of lit cells, as unclosed rings.
 

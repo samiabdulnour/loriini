@@ -70,7 +70,7 @@ from sun_study.archicad.paper import PaperSink
 from sun_study.archicad.read import ArchicadZone
 from sun_study.core.edges import on_lattice, traced_regions
 from sun_study.core.geometry import PlanTransform, rotation_about_z
-from sun_study.core.patches import Ring, drawable_contours
+from sun_study.core.patches import Ring, contours_on_lattice, drawable_contours
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -582,14 +582,20 @@ def draw_cell_groups(
     #: The group each fill was drawn for, parallel to ``fills``.
     drawn_for: list[str] = []
     storeys: set[int] = set()
+    parents = np.asarray(parent_ids)
     if on_storey is not None:
         anywhere = next(iter(matched.values()), None)
         for group in groups:
-            here = positions[np.asarray(group.mask, dtype=bool)]
-            if not len(here) or anywhere is None:
+            wanted = np.asarray(group.mask, dtype=bool)
+            if not wanted.any() or anywhere is None:
                 continue
             flat = replace(anywhere, storey_index=on_storey)
-            for shape in _contours(here, np.ones(len(here), dtype=bool), spacing_m):
+            for shape in (
+                shape
+                for parent in dict.fromkeys(parent_ids)
+                if (own := parents == parent)[wanted].any()
+                for shape in contours_on_lattice(positions[own], wanted[own], spacing_m)
+            ):
                 fills.append(
                     _patch_fill(shape, transform, group.style, layer, flat, fill_index, outline)
                 )
@@ -599,13 +605,11 @@ def draw_cell_groups(
 
     for group in groups if on_storey is None else ():
         for apartment, zone in matched.items():
-            mine = np.array([parent == apartment for parent in parent_ids]) & np.asarray(
-                group.mask, dtype=bool
-            )
+            own = parents == apartment
+            mine = own & np.asarray(group.mask, dtype=bool)
             if not mine.any():
                 continue
-            here = positions[mine]
-            for shape in _contours(here, np.ones(len(here), dtype=bool), spacing_m):
+            for shape in contours_on_lattice(positions[own], mine[own], spacing_m):
                 fills.append(
                     _patch_fill(shape, transform, group.style, layer, zone, fill_index, outline)
                 )

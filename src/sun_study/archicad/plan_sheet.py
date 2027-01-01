@@ -58,7 +58,13 @@ from sun_study.archicad.draw import Pen, create_texts, ink_pen
 from sun_study.archicad.layers import combination_states
 from sun_study.archicad.layout import LayoutSheet, layout_sheet
 from sun_study.archicad.series import database_of
-from sun_study.archicad.sheets import MM, clear_layout, enter_layout, legend_place
+from sun_study.archicad.sheets import (
+    ARCHICAD_LAYER_INDEX,
+    MM,
+    clear_layout,
+    enter_layout,
+    legend_place,
+)
 from sun_study.archicad.site_analysis import attribute_index
 from sun_study.archicad.sun_eyes import sheet_cells_for
 
@@ -113,12 +119,6 @@ REACH_MARGIN_M = 15.0
 #: the speck it is meant to cure; the plans are clipped to what the rows show
 #: in any case.
 LOWEST_SUN_DEG = 5.0
-
-#: Archicad's own layer, index 1 in every project. Nothing can hide or lock
-#: it, which is what a legend on a sheet needs: a layer of the tool's own is
-#: hidden in every layer combination the project already had, and a layout
-#: shows what its combination shows.
-ARCHICAD_LAYER_INDEX = 1
 
 #: The site boundary's colour on the sheet: a red, matched to the nearest pen
 #: of the layout's pen table, since an outline is a contour and a contour is

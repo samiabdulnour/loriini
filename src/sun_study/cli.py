@@ -105,6 +105,7 @@ from sun_study.archicad.layers import combination_states, export_state, read_lay
 from sun_study.archicad.layout import (
     AT_END,
     DEFAULT_LAYOUT_SCALE,
+    DEFAULT_SHEET,
     NavigatorItem,
     _create_layout,
     _layout_named,
@@ -116,6 +117,7 @@ from sun_study.archicad.layout import (
     layout_sheet,
     master_layouts,
     project_map,
+    tile_positions,
 )
 from sun_study.archicad.model_bands import draw_model_bands, fit_to_project
 from sun_study.archicad.paper import PaperSink
@@ -238,6 +240,7 @@ from sun_study.archicad.sheeting import (
     sheet_title,
 )
 from sun_study.archicad.sheets import (
+    FOOT_MM,
     LEGEND_COLUMN_MM,
     TableRow,
     draw_statistics,
@@ -1765,11 +1768,6 @@ def report_zone_bands(
             "storeys": storeys,
             "layer_prefix": layer_prefix,
             "master_layout": master_layout,
-            # Framed on the Zones measured, not on the ones borrowed for the
-            # fit: those are spread across the whole building, and a view
-            # pinned to them would put the communal area in a corner of an A1.
-            "zoom": _extent_of(zones, mine, margin_m=10.0),
-            "scale": 300.0,
             # Beside the plan and larger. This study's whole output is an
             # area and a share, so the figures are the deliverable and not a
             # caption on it.
@@ -1780,10 +1778,20 @@ def report_zone_bands(
             "analysis_subset": subset,
             "layout_after": layout_after,
         }
+        # Framed on the Zones measured, or on the whole plan round them where
+        # that still fits at a readable scale.
+        around = {zone.guid for zone in zones if zone.storey_index in storeys} | mine
+        extents = (
+            _extent_of(zones, around, margin_m=5.0),
+            *(_extent_of(zones, mine, margin_m=margin) for margin in (10.0, 8.0, 6.0)),
+        )
         if whole_day:
             typer.echo("")
+            zoom, scale = _communal_frame(extents, len(storeys))
             _sheet_per_instant(
                 connection,
+                zoom=zoom,
+                scale=scale,
                 labels=[name for name, _ in whole_day],
                 layers=[layer for _, layer in whole_day],
                 tables=tables,
@@ -1795,8 +1803,13 @@ def report_zone_bands(
             # One sheet per storey carrying every hour, and one table on it
             # covering the day. Keyed on the sheet's own name, which is the
             # storey's, so every storey sheet gets the same day.
+            zoom, scale = _communal_frame(
+                extents, cells_for(sheet_chunks(len(times), parse_sheet_mode(sheets_mode)))
+            )
             _sheet_per_instant(
                 connection,
+                zoom=zoom,
+                scale=scale,
                 labels=[name for name, _ in times],
                 layers=[layer for _, layer in times],
                 per_storey=True,
@@ -2326,6 +2339,40 @@ def _extent_of(
     xs = [x for x, _ in points]
     ys = [y for _, y in points]
     return (min(xs) - margin_m, min(ys) - margin_m, max(xs) + margin_m, max(ys) + margin_m)
+
+
+#: The scales a communal plan is drawn at, largest first. 1:300 is where it
+#: always was, and where a sheet that fits none of them stays.
+COMMUNAL_SCALES = (100.0, 150.0, 200.0, 250.0, 300.0)
+
+
+def _communal_frame(
+    extents: Sequence[tuple[float, float, float, float] | None], cells: int
+) -> tuple[tuple[float, float, float, float] | None, float]:
+    """What a communal plan shows, and the largest scale it fits an A1 at.
+
+    ``extents`` are tried in order, widest first. At a fixed 1:300 the one
+    whole-day plan was a tenth of its sheet, with the building cut off beside
+    it. Asked before there is a layout, so the page is taken as an A1; on a
+    smaller master the drawings are shrunk to fit, as ever.
+    """
+    page = replace(
+        DEFAULT_SHEET,
+        left_mm=15.0,
+        top_mm=15.0,
+        right_mm=15.0 + KEEP_CLEAR_MM,
+        bottom_mm=FOOT_MM,
+    )
+    for extent in extents:
+        if extent is None:
+            continue
+        x_min, y_min, x_max, y_max = extent
+        for scale in COMMUNAL_SCALES:
+            if tile_positions(
+                page, max(cells, 1), ((x_max - x_min) / scale, (y_max - y_min) / scale)
+            ).fits:
+                return extent, scale
+    return extents[-1], COMMUNAL_SCALES[-1]
 
 
 def _storey_at(connection: ArchicadConnection, level_m: float) -> int | None:
@@ -3204,7 +3251,11 @@ def _sheet_per_instant(
                 if table_beside or label in scheduled:
                     # Dealt clear of the column the figures go in. A table put
                     # wherever the plans happened to end ran off the paper.
-                    sheet = replace(sheet, right_mm=sheet.right_mm + KEEP_CLEAR_MM)
+                    sheet = replace(
+                        sheet,
+                        right_mm=sheet.right_mm + KEEP_CLEAR_MM,
+                        bottom_mm=max(sheet.bottom_mm, FOOT_MM),
+                    )
                 if label in scheduled and schedule is not None:
                     # And the schedule left where it was put, at its own size.
                     leave = (schedule.name,)

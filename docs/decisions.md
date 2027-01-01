@@ -9835,6 +9835,17 @@ no communal sheet was made. Both spellings are asked now, whichever came in.
 And a copy in demo mode cannot save, which ended the run before the tables:
 Archicad 30 reads a new layout unsaved, so the run goes on where it does.
 
+**And five the finished sheets showed.** The table was on the Text and Fill
+tools' layers, which were hidden: what is drawn on a sheet is now on the
+ARCHICAD layer, which nothing hides. The last row of hours ran through a title
+block along the foot of the page, which Archicad does not report: a sheet with
+a table keeps the lowest 72 mm clear. The table's figures are in columns. The
+whole-day plan is drawn at the largest of 1:100 to 1:300 its sheet has room
+for, with the whole plan round the space where that fits. And a white strip
+stood between two bands: a grid's step is stretched to end on the Zone's edges,
+each band was traced at the step asked for, from its own corner, and after
+fifteen rows they no longer met. All bands of a Zone are traced on its one grid.
+
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
 

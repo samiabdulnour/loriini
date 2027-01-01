@@ -442,6 +442,19 @@ class TableRow:
 #: was reported.
 MM = 0.001
 
+#: Archicad's own layer, index 1 in every project. Nothing can hide or lock
+#: it, which is what a legend on a sheet needs: a layer of the tool's own is
+#: hidden in every layer combination the project already had, and a layout
+#: shows what its combination shows. Left to the tools' default layers, the
+#: communal table was drawn and could not be seen (D253).
+ARCHICAD_LAYER_INDEX = 1
+
+#: How far up the page a sheet with a figures table keeps clear of drawings,
+#: for a title block along the bottom. Archicad does not say where a master
+#: has its own: on the sample's A1 the block and its scale bar reach 60 mm up,
+#: and a drawing's title hangs another 12 under its frame.
+FOOT_MM = 72.0
+
 
 def clear_layout(connection: ArchicadConnection, layout_database_id: str) -> None:
     """Every text and fill on one of the tool's own layouts, which has to be
@@ -518,7 +531,7 @@ def draw_statistics(
         )
         written += 1
 
-    create_texts(connection, texts, heights_in_metres=True)
+    create_texts(connection, texts, layer_index=ARCHICAD_LAYER_INDEX, heights_in_metres=True)
     return written
 
 
@@ -589,8 +602,19 @@ def draw_table(
     if not rows:
         return 0
 
-    def figures(row: TableRow) -> str:
-        return f"{row.label:<10} {row.area_m2:9.1f} m²   {row.share:6.1%}"
+    # Three columns, each a text of its own: padded into one string, the
+    # figures of a proportional font stood at a different place on each line.
+    numbered = [row for row in rows if not row.heading]
+
+    def columns(height: float) -> tuple[float, float, float]:
+        """Where the areas and the shares start, and where they end."""
+        space = height * 2.0 * MM
+        area = max((_line_width_m(row.label, height) for row in numbered), default=0.0) + space
+        share = area + max(
+            (_line_width_m(f"{row.area_m2:.1f} m²", height) for row in numbered), default=0.0
+        )
+        end = max((_line_width_m(f"{row.share:.1%}", height) for row in numbered), default=0.0)
+        return area, share + space, share + space + end
 
     headings = {id(row): height_mm * 1.15 for row in rows if row.heading}
     lines = [title]
@@ -599,10 +623,7 @@ def draw_table(
         # heading is the only line that can be much longer than the rest, and
         # shrinks alone rather than taking the figures with it.
         room = width_m - swatch_m * 1.6
-        widest = max(
-            (_line_width_m(figures(row), height_mm) for row in rows if not row.heading),
-            default=0.0,
-        )
+        widest = columns(height_mm)[2]
         height_mm *= min(1.0, room / widest) if widest else 1.0
         for row in rows:
             if row.heading:
@@ -638,6 +659,7 @@ def draw_table(
         top = min(p.y_min for p in placements) - step_m * 2
 
     fills: list[dict[str, Any]] = []
+    area_at, share_at, _ = columns(height_mm)
     # The last line of the title where its one line always was, the others up
     # from there.
     texts: list[dict[str, Any]] = [
@@ -677,22 +699,28 @@ def draw_table(
                     "fillPenIndex": row.fill_pen,
                     "fillBackgroundPenIndex": row.background_pen,
                     "contourPenIndex": row.fill_pen,
+                    "layerIndex": ARCHICAD_LAYER_INDEX,
                     "showArea": False,
                     **({COLOUR_KEY: row.rgb} if row.rgb is not None else {}),
                 }
             )
-        texts.append(
+        texts.extend(
             {
-                "coordinate": {"x": left + swatch_m * 1.6, "y": bottom, "z": 0.0},
-                "text": figures(row),
+                "coordinate": {"x": left + swatch_m * 1.6 + along, "y": bottom, "z": 0.0},
+                "text": words,
                 "height": height_mm * MM,
                 "justification": "Left",
             }
+            for along, words in (
+                (0.0, row.label),
+                (area_at, f"{row.area_m2:.1f} m²"),
+                (share_at, f"{row.share:.1%}"),
+            )
         )
 
     if fills:
         create_hatches(connection, fills)
-    create_texts(connection, texts, heights_in_metres=True)
+    create_texts(connection, texts, layer_index=ARCHICAD_LAYER_INDEX, heights_in_metres=True)
     return len(rows)
 
 
@@ -897,19 +925,19 @@ def lay_study_on_sheet(
         # A cell a quarter of a metre across is under a millimetre at 1:300,
         # and one that loses nodes to `paper._ring` may have no area left.
         on_paper = [
-            fill
+            {**fill, "layerIndex": ARCHICAD_LAYER_INDEX}
             for fill in (onto_paper(fill, frame) for fill in held.fills)
             if len(fill.get("coordinates") or ()) >= 3
         ]
         fills += len(_create_fills(connection, on_paper, outline=held.outline))
         lines = [
-            line
+            {**line, "layerIndex": ARCHICAD_LAYER_INDEX}
             for line in (onto_paper(line, frame) for line in held.polylines)
             if len(line.get("coordinates") or ()) >= 2
         ]
         polylines += len(_create(connection, "CreatePolylines", "polylinesData", lines))
         words = [onto_paper(one, frame) for one in held.texts]
-        made, _ = create_texts(connection, words, on_layout=True)
+        made, _ = create_texts(connection, words, layer_index=ARCHICAD_LAYER_INDEX, on_layout=True)
         texts += len(made)
 
     return (

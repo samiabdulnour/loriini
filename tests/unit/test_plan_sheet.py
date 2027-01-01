@@ -641,7 +641,7 @@ def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
         width_m=0.095,
     )
     texts = _texts_of(project)
-    wrapped = texts[: -len(rows)]
+    wrapped = texts[:-7]
     assert len(wrapped) > 1 and " ".join(text["text"] for text in wrapped) == title
     heights = [text["coordinate"]["y"] for text in wrapped]
     assert heights == sorted(heights, reverse=True) and heights[-1] > 0.5
@@ -649,3 +649,15 @@ def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
         right = text["coordinate"]["x"] + _line_width_m(text["text"], text["height"])
         assert right <= 0.6 + 0.095 + 1e-9, text["text"]
     assert {text["penIndex"] for text in texts} == {7}
+    assert {text["layerIndex"] for text in texts} == {1}, "the layer nothing can hide"
+    shares = {text["coordinate"]["x"] for text in texts if text["text"].endswith("%")}
+    assert len(shares) == 1, "the figures stand in columns"
+
+
+def test_a_communal_plan_takes_the_largest_scale_its_sheet_has_room_for() -> None:
+    from sun_study.cli import _communal_frame
+
+    building, space = (0.0, 0.0, 60.0, 55.0), (20.0, 0.0, 66.0, 45.0)
+    assert _communal_frame((building, space), 1) == (building, 150.0)
+    frame, scale = _communal_frame((building, space), 7)
+    assert frame == space and scale == 300.0

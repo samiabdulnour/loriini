@@ -803,8 +803,10 @@ def tile_positions(
     """
     if count <= 0:
         return Tiling([], 0, 0)
-    left_mm, top_mm, wide_mm, high_mm = sheet.usable
-    x0, y0 = left_mm / MM_PER_M, top_mm / MM_PER_M
+    left_mm, _, wide_mm, high_mm = sheet.usable
+    # A position is measured up from the bottom of the page, so the block
+    # starts at the bottom margin; ``usable`` gives the top one.
+    x0, y0 = left_mm / MM_PER_M, sheet.bottom_mm / MM_PER_M
     usable_w, usable_h = wide_mm / MM_PER_M, high_mm / MM_PER_M
     width, height = max(tile_m[0], 1e-6) + gap_m, max(tile_m[1], 1e-6) + gap_m
 
