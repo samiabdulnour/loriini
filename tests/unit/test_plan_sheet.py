@@ -826,3 +826,24 @@ def test_the_sun_views_are_centred_on_the_building_and_not_on_its_lot(
     (asked,) = project.asked("API.Get3DBoundingBoxes")
     assert asked["elements"] == [{"elementId": {"guid": g}} for g in ("P1", "P2")]
     assert plan_sheet.middle_of_the_building(connection, PlanWindow(0, 0, 5, 5)) is None
+
+
+def test_a_slab_over_the_whole_lot_does_not_move_the_middle_of_the_building(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Campsie's ground slab is the lot's shape, and the building stood to one
+    side of every sun view."""
+    from types import SimpleNamespace
+
+    project = _reach_project(
+        [
+            {"xMin": 2.0, "yMin": 1.0, "zMin": 0.0, "xMax": 22.0, "yMax": 21.0, "zMax": 30.0},
+            {"xMin": 0.0, "yMin": 0.0, "zMin": -0.5, "xMax": 60.0, "yMax": 25.0, "zMax": 0.0},
+        ]
+    )
+    layers = [SimpleNamespace(index=7, hidden=False)]
+    monkeypatch.setattr(plan_sheet, "read_layers", lambda _connection: layers)
+    middle = plan_sheet.middle_of_the_building(
+        ArchicadConnection(project), PlanWindow(0.0, 0.0, 60.0, 25.0)
+    )
+    assert middle == (12.0, 11.0, 14.75)

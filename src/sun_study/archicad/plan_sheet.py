@@ -249,6 +249,11 @@ def _model_elements_on(connection: ArchicadConnection, indexes: set[int]) -> lis
 SITE_SLACK_M = 2.0
 
 
+#: How far up what stands on a site an element has to reach, as a share of the
+#: whole height, to count towards where the building is on the lot.
+RISES = 0.25
+
+
 def middle_of_the_building(
     connection: ArchicadConnection, site: PlanWindow
 ) -> tuple[float, float, float] | None:
@@ -256,7 +261,8 @@ def middle_of_the_building(
     elements on the layers that are showing (D253).
 
     What reaches past the outline is not part of it: the terrain, a street, a
-    neighbour across the boundary. ``None`` when nothing is within it.
+    neighbour across the boundary. Nor, on plan, is what stays low, such as a
+    slab over the whole lot. ``None`` when nothing is within it.
     """
     shown = {layer.index for layer in read_layers(connection) if not layer.hidden}
     elements = _model_elements_on(connection, shown)
@@ -281,8 +287,12 @@ def middle_of_the_building(
                 held.append((x0, y0, z0, x1, y1, z1))
     if not held:
         return None
-    low = [min(box[axis] for box in held) for axis in range(3)]
-    high = [max(box[axis + 3] for box in held) for axis in range(3)]
+    bottom = min(box[2] for box in held)
+    top = max(box[5] for box in held)
+    # Paving, a garden and a basement fill the lot; what rises is the building.
+    rises = [box for box in held if box[5] - bottom > (top - bottom) * RISES]
+    low = [*(min(box[axis] for box in rises) for axis in range(2)), bottom]
+    high = [*(max(box[axis + 3] for box in rises) for axis in range(2)), top]
     x, y, z = ((a + b) / 2.0 for a, b in zip(low, high, strict=True))
     return x, y, z
 

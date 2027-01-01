@@ -9870,6 +9870,8 @@ The sun views are centred on the building rather than its lot (D241): the middle
 of the 3D boxes, on the layers showing, of what stands wholly inside the site
 outline. On Campsie the building is at one end of the lot and touched the edge of
 two cells.
+On plan only what reaches above a quarter of that height counts: the lot's own
+ground slab had pulled the middle 5 to 10 per cent of a cell off the building.
 
 The tables drawn on paper, the yield sheet and the summary of controls, go on
 Archicad's own layer like the legends. On the tools' own layers the yield sheet
