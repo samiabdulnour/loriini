@@ -95,3 +95,14 @@ def test_a_later_study_on_the_same_prefix_is_answered_as_the_first() -> None:
     assert asking.repeat_answer(Answer("overwrite")) == Answer("overwrite")
     # The old set is already aside; what is there now is the first study's.
     assert asking.repeat_answer(Answer("rename-old", "Shadow old |")) == Answer("overwrite")
+
+
+def test_only_a_run_s_own_ids_are_taken_as_messages(tmp_path: Path) -> None:
+    good = asking.Message("notice", "123-4", title="t", text="x").encode()
+    assert asking.parse(good) is not None
+    for ident in ("", "q1", "../answer", "1-2/3", "1-2\\3", "12-"):
+        line = asking.Message("ask", ident, title="t", text="x").encode()
+        assert asking.parse(line) is None, ident
+    with pytest.raises(ValueError):
+        asking.answer(tmp_path, "../elsewhere", Answer("cancel"))
+    assert list(tmp_path.iterdir()) == []

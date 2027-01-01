@@ -29,6 +29,7 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import re
 import sys
 import time
 from collections.abc import Sequence
@@ -60,6 +61,10 @@ CANCELLED_EXIT = 5
 #: what it could, and said what it could not. 3 because ``archicad-run`` has
 #: always ended a partial write with it, and docs/archicad.md says so.
 PARTIAL_EXIT = 3
+
+#: What a message's id looks like: ``_new_id``'s process id and count. The
+#: window names an answer file after it, so nothing else is taken as one.
+_IDENT = re.compile(r"[0-9]{1,10}-[0-9]{1,10}")
 
 #: Replaced by the tests.
 _sleep = time.sleep
@@ -142,6 +147,8 @@ def parse(line: str) -> Message | None:
     except ValueError:
         return None
     if not isinstance(body, dict) or body.get("kind") not in {"ask", "notice", "settled"}:
+        return None
+    if not _IDENT.fullmatch(str(body.get("id", ""))):
         return None
     choices = tuple(
         Choice(str(one.get("key", "")), str(one.get("label", "")), str(one.get("field", "")))
@@ -261,6 +268,8 @@ def ask(
 
 def answer(folder: Path, ident: str, chosen: Answer) -> None:
     """Write the answer a run is waiting for, whole or not at all."""
+    if not _IDENT.fullmatch(ident):
+        raise ValueError(f"not a question's id: {ident!r}")
     final = folder / f"answer-{ident}.json"
     partial = folder / f"answer-{ident}.part"
     partial.write_text(json.dumps({"key": chosen.key, "field": chosen.field}), encoding="utf-8")
