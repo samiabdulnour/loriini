@@ -521,3 +521,18 @@ def test_a_document_that_fills_the_plan_is_not_cut_short() -> None:
     assert shadow_flat.cut_short(strip, scale=1500, window=window) is None
     assert shadow_flat.cut_short(None, scale=1500, window=window) is None
     assert shadow_flat.cut_short({"xMin": 0.4}, scale=1500, window=window) is None
+
+
+def test_a_compared_row_keeps_its_colour_when_the_design_is_live() -> None:
+    """D253: counted over the fills alone, the row under a live design was
+    outlined in the design's own blue."""
+    from sun_study.archicad import shadow_flat
+
+    colours = shadow_flat.scenario_outlines(
+        [("TOD", (207, 215, 224)), ("LEP", (175, 191, 204)), ("PROPOSED", (156, 172, 191))]
+    )
+    assert colours["LEP"] == (79, 154, 30)
+    assert colours["TOD"] == (255, 160, 30)
+    assert colours["PROPOSED"] == shadow_flat.outline_colour((156, 172, 191))
+    row = shadow_flat.FlatRow("LEP", (175, 191, 204), 5, (), (), outline=colours["LEP"])
+    assert row.outline == (79, 154, 30)

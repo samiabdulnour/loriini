@@ -59,6 +59,7 @@ from sun_study.archicad import naming
 from sun_study.archicad.clock import sun_date
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError, CommandFailedError
 from sun_study.archicad.design_options import pin_views
+from sun_study.archicad.draw import pen_table
 from sun_study.archicad.layout import (
     LayoutReport,
     ink_titles,
@@ -67,7 +68,7 @@ from sun_study.archicad.layout import (
     remove_stale_layouts,
     update_drawings,
 )
-from sun_study.archicad.plan_sheet import PlanWindow, draw_legend_and_outline
+from sun_study.archicad.plan_sheet import PlanWindow, draw_legend_and_outline, nearest_pen
 from sun_study.archicad.read import GeoLocation
 from sun_study.archicad.series import database_of
 from sun_study.archicad.sheeting import DEFAULT_SHEET_MODE, cells_for, sheet_chunks
@@ -679,6 +680,10 @@ class PlanSet:
     design_option_guid: str | None = None
     """The same in Archicad 27 on: the Design Option Combination this row's
     views pin, for a row kept as a design option. ``None`` leaves the views'."""
+    hatch: int | None = None
+    """The fill type its shadows are hatched in, its lines in ``hatch_pen``
+    over ``shadow_pen``; ``None`` is the run's solid (D253)."""
+    hatch_pen: int | None = None
 
 
 @dataclass(frozen=True)
@@ -848,6 +853,11 @@ def make_shadow_plan_stack(
         fill = dict(settings.shadow_fill)
         fill["fillPen"] = member.shadow_pen
         fill["backgroundPen"] = member.shadow_pen
+        if member.hatch is not None and member.hatch_pen is not None:
+            # Opaque between its lines, in the row's own colour, so it still
+            # covers the rows beneath it as a solid does.
+            fill["fillIndex"] = member.hatch
+            fill["fillPen"] = member.hatch_pen
         own = replace(
             settings,
             layer_combination=member.layer_combination,
@@ -932,6 +942,7 @@ def make_stack_sheets(
     legend_title: str = LEGEND_TITLE,
     rings: Sequence[Sequence[tuple[float, float]]] = (),
     outline_pen: int | None = None,
+    legend_hatches: Sequence[tuple[int, tuple[int, int, int]] | None] = (),
 ) -> tuple[list[LayoutReport], list[str], list[str]]:
     """The stack on its sheets, every set's drawing of an hour in one cell.
 
@@ -943,7 +954,9 @@ def make_stack_sheets(
     cell keeps a title (D148), every drawing is redrawn, and
     with a ``legend`` the legend is drawn in the column left of the title
     block -- which the cells then keep clear of -- and the site's ``rings``
-    over every drawing in ``outline_pen`` (D143). Returns the sheets, the
+    over every drawing in ``outline_pen`` (D143). ``legend_hatches`` is, row
+    for row, the fill type and line colour of a row drawn hatched, whose
+    swatch is hatched alike. Returns the sheets, the
     names removed, and anything worth saying.
     """
     groups, cells = stack_sheet_groups(stack, sheets=sheets)
@@ -967,6 +980,13 @@ def make_stack_sheets(
         aspect=window.aspect if window is not None else None,
     )
     said: list[str] = []
+    edges: list[int | None] = []
+    if any(legend_hatches):
+        try:
+            layout_pens = pen_table(connection, layout=True)
+        except ArchicadError:
+            layout_pens = ()
+        edges = [nearest_pen(layout_pens, one[1]) if one else None for one in legend_hatches]
     for report, (_, piles) in zip(reports, groups, strict=True):
         if not report.database_id:
             continue
@@ -998,6 +1018,8 @@ def make_stack_sheets(
                 rings=rings,
                 outline_pen=outline_pen,
                 title_block_mm=title_block_mm,
+                row_edges=edges,
+                row_hatches=legend_hatches,
             )
         except ArchicadError as error:
             note = f"the legend and the site outline could not be drawn on the sheet: {error}"

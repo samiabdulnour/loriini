@@ -21,7 +21,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
@@ -9081,7 +9081,7 @@ def shadow_plan_documents(
         typer.Option(
             "--scenario-fill",
             help=(
-                "LABEL=FILL: with --flat, the fill type one legend row is drawn in "
+                "LABEL=FILL: the fill type one legend row is drawn in "
                 "instead of the solid one, by the fill's name in the project -- a "
                 "hatch, so that envelopes whose legend colours are near one another "
                 "are told apart. Its lines are the colour of the row's dashed outline, "
@@ -9714,6 +9714,42 @@ def _legend_pens(
     return chosen
 
 
+def _live_hatches(
+    connection: ArchicadConnection,
+    labels: Sequence[str],
+    named: Mapping[str, str],
+    outlines: Mapping[str, tuple[int, int, int]],
+    pens: Sequence[Pen],
+    *,
+    taken: Collection[int],
+) -> dict[str, tuple[int, int]]:
+    """The fill type and the pen of its lines for each compared row whose own
+    documents stand on the sheet, by label.
+
+    The fill is the one ``--scenario-fill`` names for the row, else the
+    project's dashed fill; *Solid Fill* leaves the row solid. The pen is the
+    nearest to the row's outline colour that no legend row is drawn in, since
+    the stack's pen set then sets it to that colour. A row is left solid in a
+    project with no such fill, or whose pens could not be read.
+    """
+    solid = site_drawing.attribute_index(connection, "Fill", shadow_flat.SOLID_FILLS)
+    used = set(taken)
+    found: dict[str, tuple[int, int]] = {}
+    for label in labels:
+        words = (named[label],) if label in named else shadow_flat.DEFAULT_HATCH
+        fill = site_drawing.attribute_index(connection, "Fill", words)
+        # Never a near-black pen: the linework is drawn in those, and the pen
+        # set would turn it the row's colour with the hatch.
+        free = [one for one in pens if one.index not in used and max(one.rgb) > 80]
+        pen = nearest_pen(free, outlines[label])
+        if fill is None or fill == solid or pen is None:
+            continue
+        used.add(pen)
+        found[label] = (fill, pen)
+        typer.echo(f"  {label}: its documents hatched in {words[0]!r}, lines in pen {pen}")
+    return found
+
+
 def _legend_words(label: str) -> str:
     """The legend's own words for a row named either way, or the row's name."""
     tidy = " ".join(label.split()).casefold()
@@ -9966,6 +10002,21 @@ def _stacked_shadow_plans(
     # set to the legend's colour, so the drawings print in the legend's
     # colours and not the nearest the office's table happens to have (D143).
     exact = {pen: asked for label, (pen, asked, _) in chosen.items() if label not in given_pens}
+    # A compared row's documents are hatched as its worksheet fills are: the
+    # project's dashed fill, lines in Lorikeet's colour for the row, over the
+    # row's own blue. The designed row, the last, stays solid, and so does a
+    # row whose documents are read: they are read by one pen (D253).
+    compared = [row.label for row in legend if row.role == SCENARIO]
+    outlines_of = shadow_flat.scenario_outlines([(name, chosen[name][1]) for name in compared])
+    live_hatch = _live_hatches(
+        connection,
+        [name for name in compared[:-1] if not flat or name.casefold() in kept_live],
+        hatches or {},
+        outlines_of,
+        table,
+        taken={*pens.values()},
+    )
+    exact.update({pen: outlines_of[label] for label, (_, pen) in live_hatch.items()})
     pen_set_name = naming.named(SET_WORD)
     pen_index = legend_pen_set(connection, pen_set_name, source_guid, exact) if exact else None
     # Where no pen set could be made (before Archicad 27), the pens are the
@@ -10015,6 +10066,8 @@ def _stacked_shadow_plans(
             layer_combination=combos[row.label],
             shadow_pen=pens[row.label],
             renovation_filter_guid=(filters or {}).get(row.label),
+            hatch=live_hatch[row.label][0] if row.label in live_hatch else None,
+            hatch_pen=live_hatch[row.label][1] if row.label in live_hatch else None,
         )
         for row in stack_order(legend)
     ]
@@ -10159,6 +10212,8 @@ def _stacked_shadow_plans(
                 pen_table_index=print_index,
                 stack_if_unread=unreadable,
                 onto_design=onto_design,
+                outlines_of=outlines_of,
+                live_hatch={label: fill for label, (fill, _) in live_hatch.items()},
             )
         except _NothingReadError:
             typer.secho(
@@ -10212,6 +10267,12 @@ def _stacked_shadow_plans(
                 legend=[(_legend_words(row.label), swatches[row.label]) for row in legend],
                 rings=rings,
                 outline_pen=outline_pen,
+                legend_hatches=[
+                    (live_hatch[row.label][0], outlines_of[row.label])
+                    if row.label in live_hatch
+                    else None
+                    for row in legend
+                ],
             )
         except ArchicadError as error:
             typer.secho(
@@ -10453,6 +10514,8 @@ def _flat_shadow_plans(
     pen_table_index: int | None = None,
     stack_if_unread: bool = False,
     onto_design: bool = False,
+    outlines_of: Mapping[str, tuple[int, int, int]] | None = None,
+    live_hatch: Mapping[str, int] | None = None,
 ) -> None:
     """The flat mode of the stacked shadow plans (``archicad.shadow_flat``).
 
@@ -10705,6 +10768,7 @@ def _flat_shadow_plans(
                 documents=tuple(made),
                 alone=alone.get(label, ()),
                 hatch=hatch_of.get(label),
+                outline=(outlines_of or {}).get(label),
             )
             for label, made in stack.piles
             if label.casefold() not in on_sheet
@@ -10843,8 +10907,14 @@ def _flat_shadow_plans(
             rings=rings,
             outline_pen=outline_pen,
             aspect=aspect,
-            legend_outlines=[shadow_flat.outline_colours(rows).get(row.label) for row in legend],
-            legend_hatches=[hatch_of.get(row.label) for row in legend],
+            legend_outlines=[
+                shadow_flat.outline_colours(rows).get(row.label)
+                or ((outlines_of or {}).get(row.label) if row.label in (live_hatch or {}) else None)
+                for row in legend
+            ],
+            legend_hatches=[
+                hatch_of.get(row.label) or (live_hatch or {}).get(row.label) for row in legend
+            ],
             live=[(label, made) for label, made in stack.piles if label.casefold() in on_sheet],
             order=order,
             pen_table_index=pen_table_index,

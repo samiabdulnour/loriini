@@ -9807,3 +9807,22 @@ The anchor is given now.
 *What this does not change:* the shadows' colours, the swatches, the site
 outline, text sizes and the font, and every other study's sheets, which still
 take the tools' pens.
+
+**Hatched and in Lorikeet's colours however a row reaches the sheet.** Asked
+the same day: *"can you also use loriini pallete and dashed hatched as we used
+in other projects for shadow?"*. A compared row drawn as worksheet fills has
+been dashed in green, orange, red or violet over its own blue since D188 and
+D191; one kept live, and every row of a stacked sheet, was still a flat pale
+blue. Its documents' shadows are now drawn in the project's dashed fill too:
+lines in the row's colour, and a background in the row's blue, which is opaque
+and so still covers the rows beneath. The stack's pen set holds the line colour
+exactly, in a pen no row uses. The legend's swatch is hatched alike. Before
+Archicad 27, with no pen set, the lines are the nearest pen. Only worksheet
+fills have the dashed outline; a live document has none.
+
+Each compared row's colour is settled over every row that might be built
+(`shadow_flat.scenario_outlines`). It was counted over the fills alone, so with
+the design live the row next under it was hatched in the design's blue.
+
+Rows whose documents are read stay solid, as they are read by their one pen;
+if nothing reads and they are stacked instead (D246), they are solid there.
