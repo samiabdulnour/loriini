@@ -847,6 +847,22 @@ def expanded_ifc_guid(ifc_id: str) -> str | None:
     return "-".join(parts).upper()
 
 
+def compressed_ifc_guid(guid: str) -> str | None:
+    """The 22-character IFC GlobalId of a plain GUID, or None if it is not one.
+
+    ``expanded_ifc_guid`` backwards. The add-on's own model names an element
+    by its plain GUID, and from AC28 ``GetElementsByIFCIds`` looks that up as
+    a GlobalId, which a plain GUID never equals: none of the Campsie sample's
+    42 Zones were found on AC30 (1 January 2027).
+    """
+    plain = guid.replace("-", "").strip("{}").lower()
+    if len(plain) != 32 or any(letter not in "0123456789abcdef" for letter in plain):
+        return None
+    import ifcopenshell.guid
+
+    return str(ifcopenshell.guid.compress(plain))
+
+
 def elements_by_ifc_ids(connection: ArchicadConnection, ifc_ids: list[str]) -> dict[str, list[str]]:
     """IFC GlobalId -> the Archicad element GUIDs carrying it.
 
@@ -855,10 +871,10 @@ def elements_by_ifc_ids(connection: ArchicadConnection, ifc_ids: list[str]) -> d
     it can be empty when the element no longer exists. Callers decide what to
     do with each case; this function does not pretend either away.
 
-    Each identifier is offered in both spellings -- as given, and expanded to
-    the plain GUID -- in one request, because which one a build matches on is
-    not something the caller can be expected to know. See
-    ``expanded_ifc_guid``.
+    Each identifier is offered in both spellings -- the 22 characters and the
+    plain GUID, whichever it came in -- in one request, because which one a
+    build matches on is not something the caller can be expected to know. See
+    ``expanded_ifc_guid`` and ``compressed_ifc_guid``.
     """
     if not ifc_ids:
         return {}
@@ -866,9 +882,9 @@ def elements_by_ifc_ids(connection: ArchicadConnection, ifc_ids: list[str]) -> d
     asked: dict[str, str] = {}
     for ifc_id in ifc_ids:
         asked.setdefault(ifc_id, ifc_id)
-        expanded = expanded_ifc_guid(ifc_id)
-        if expanded is not None:
-            asked.setdefault(expanded, ifc_id)
+        other = expanded_ifc_guid(ifc_id) or compressed_ifc_guid(ifc_id)
+        if other is not None:
+            asked.setdefault(other, ifc_id)
 
     response = connection.run_tapir("GetElementsByIFCIds", {"ifcIds": list(asked)})
     rows = response.get("elementsByIFCIds") if isinstance(response, dict) else None

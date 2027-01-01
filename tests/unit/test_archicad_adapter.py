@@ -868,6 +868,28 @@ def test_an_ifc_global_id_is_offered_as_a_plain_guid_too() -> None:
     ], "both spellings go in one request, not two"
 
 
+def test_a_plain_guid_is_offered_as_an_ifc_global_id_too() -> None:
+    """The add-on's model names an element by its plain GUID, and from AC28 the
+    lookup matches the 22-character spelling alone."""
+    plain = "1E453521-C55F-4A09-8BDA-992E8F10F3E8"
+    connection, transport = connect(
+        {
+            "GetElementsByIFCIds": {
+                "elementsByIFCIds": [
+                    {"ifcId": plain, "elements": []},
+                    {
+                        "ifcId": "0UHJKXnLzA2OlQcIwF4FFe",
+                        "elements": [{"elementId": {"guid": "zone-1"}}],
+                    },
+                ]
+            }
+        }
+    )
+    assert elements_by_ifc_ids(connection, [plain]) == {plain: ["zone-1"]}
+    sent = transport.parameters_for("GetElementsByIFCIds")["ifcIds"]
+    assert sent == [plain, "0UHJKXnLzA2OlQcIwF4FFe"]
+
+
 def test_elements_by_ifc_ids_reports_missing_and_ambiguous_matches() -> None:
     connection, transport = connect(
         {
@@ -5643,6 +5665,39 @@ def test_a_refused_last_save_does_not_throw_the_finished_study_away(
     said = capsys.readouterr()
     assert "would not save" in said.err
     assert "Save it in Archicad" in said.err, "and the run says what to do about it"
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_a_demo_copy_that_cannot_save_is_finished_where_its_sheets_can_be_read(
+    readable: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Archicad 30 reads a layout that was never saved; older ones do not."""
+    import sun_study.cli as cli
+    from sun_study.archicad.sheets import SheetReport
+
+    tiled: list[str] = []
+    monkey = pytest.MonkeyPatch()
+    _sheet_collaborators(monkey)
+    monkey.setattr(cli, "measure_drawings", lambda *_: [object()] if readable else [])
+
+    def tile(_: Any, database_id: str, *_a: Any, **_k: Any) -> SheetReport:
+        tiled.append(database_id)
+        return SheetReport(0, 0)
+
+    monkey.setattr(cli, "straighten_and_tile", tile)
+    try:
+        cli._sheet_per_instant(
+            _SaveRefusing(refuse_from=1),  # type: ignore[arg-type]
+            labels=["Communal"],
+            storeys=[8],
+            layer_prefix="14 |",
+            master_layout=None,
+        )
+    finally:
+        monkey.undo()
+
+    assert tiled == (["lay"] if readable else [])
+    assert "would not save" in capsys.readouterr().err
 
 
 def test_no_sheets_are_made_for_a_run_that_drew_nothing(

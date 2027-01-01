@@ -9812,10 +9812,12 @@ and every sheet made from views has its titles set (`layout_from_views`). The
 site and area sheets name their own pens and keep them. The outline round an
 assessed room asks for Lorikeet's green, not a green of its own.
 
-In those pictures the bands were pale and the legend's boxes empty. That is
-what Tapir's `CreateHatches` does with the Fill tool's own fill type, and is
-what D189 replaced: with the add-on's `CreateFills` both are the solid fill in
-the band's own colour. An add-on without that command still draws them pale.
+In those pictures the bands were pale and the legend's boxes empty. The boxes
+were drawn by Tapir's `CreateHatches` in the Fill tool's own fill type, which
+D189 replaced. The bands were pale by choice: `--zone-fill` was `20 %`, for the
+plan to be read through them, in any project that has a fill of that name. Its
+default is now none, which is the solid fill in the band's own colour; the
+percentage is there for a run that names it.
 
 **The communal figures stay on the paper.** The table went to the right of
 wherever the plans ended, and ran off an A1. The plans are now dealt clear of
@@ -9825,6 +9827,13 @@ no longer fit beside it are shrunk, and the run says to what. The key drawn
 beside a banded plan is on a layer of its own, the plan's name and `Key`,
 which a sheet's views leave off: the sheet has the table, and the drawing's
 frame was cutting the key in half.
+
+**Two faults the first run of this in Archicad 30 found.** The add-on's model
+names a Zone by its plain GUID, and from Archicad 28 `GetElementsByIFCIds`
+looks that up as a 22-character GlobalId, so none of 42 Zones were paired and
+no communal sheet was made. Both spellings are asked now, whichever came in.
+And a copy in demo mode cannot save, which ended the run before the tables:
+Archicad 30 reads a new layout unsaved, so the run goes on where it does.
 
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.

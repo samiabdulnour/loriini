@@ -244,6 +244,7 @@ from sun_study.archicad.sheets import (
     draw_table,
     lay_study_on_sheet,
     legend_place,
+    measure_drawings,
     straighten_and_tile,
 )
 from sun_study.archicad.site_analysis import attribute_index
@@ -882,7 +883,7 @@ def report_layout(
     # the Drawing tool's default -- the project's own north -- and its size is
     # only knowable once it exists; saving is what makes the layout readable.
     try:
-        save_project(connection)
+        _save_or_read(connection, [placed.database_id])
         sheet, _ = layout_sheet(connection, placed.database_id)
         typer.echo("  " + straighten_and_tile(connection, placed.database_id, sheet).describe())
     except ArchicadError as error:
@@ -1229,7 +1230,7 @@ def report_model_views(
     # project's own north, 279.9 degrees -- and its size is only knowable
     # once it exists. Saving is what makes the new layout readable at all.
     try:
-        save_project(connection)
+        _save_or_read(connection, [placed.database_id])
         sheet, _ = layout_sheet(connection, placed.database_id)
         typer.echo("    " + straighten_and_tile(connection, placed.database_id, sheet).describe())
     except ArchicadError as error:
@@ -1537,8 +1538,7 @@ def report_zone_bands(
     )
     if fill_name and fill_index is None:
         typer.secho(
-            f"  no fill attribute named {fill_name!r}; the patches take the Fill tool's "
-            f"own default, which is whatever it was last set to.",
+            f"  no fill attribute named {fill_name!r}; the patches are drawn in the solid fill.",
             fg=typer.colors.YELLOW,
         )
     elif fill_index is not None:
@@ -2187,7 +2187,7 @@ def _zone_statistics_sheet(
         database = _layout_named(connection, name)
         if database is None:
             database = _create_layout(connection, name, master)
-            save_project(connection)
+            _save_or_read(connection, [database], drawings=False)
         written = draw_statistics(
             connection, database, title="Communal open space -- areas", rows=rows
         )
@@ -2842,6 +2842,36 @@ def assessed_extent(
     )
 
 
+def _save_or_read(
+    connection: ArchicadConnection, layouts: Sequence[str], *, drawings: bool = True
+) -> None:
+    """Save, or carry on where Archicad reads the new layouts without one.
+
+    Older Archicads describe a layout only once it has been saved (D39), and
+    a copy in demo mode never saves. Archicad 30 was seen to read one that was
+    not (Campsie, 1 January 2027), so a refused save is raised only if the
+    layouts cannot be read either. ``drawings`` off is for a sheet of text,
+    which has none to measure.
+    """
+    try:
+        save_project(connection)
+        return
+    except ArchicadError as refused:
+        for layout in layouts:
+            try:
+                readable = bool(measure_drawings(connection, layout)) or not drawings
+            except ArchicadError:
+                readable = False
+            if not readable:
+                raise refused from None
+        typer.secho(
+            f"  Archicad would not save ({refused}), and reads the new sheets without it, "
+            "so they are finished here. They are only in the open project until it is saved.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+
+
 def _sheet_table(
     labels: Sequence[str],
     tables: dict[str, Sequence[TableRow]] | None,
@@ -3134,12 +3164,15 @@ def _sheet_per_instant(
         # Saving is what makes a layout readable, and everything below reads it:
         # a drawing's angle and size are only knowable once it exists. See D39.
         #
-        # A project that refuses to save therefore has no readable sheets -- but
+        # Archicad 30 reads one unsaved, so a demo copy, which never saves, is
+        # finished there all the same: ``_save_or_read`` tries before giving up.
+        #
+        # A project that refuses both therefore has no readable sheets -- but
         # it does have the fills, which are already in the model, and it has
         # whatever was written to disk before this. So this says what is missing
         # and returns, rather than throwing the run away at its last step.
         try:
-            save_project(connection)
+            _save_or_read(connection, [database_id for _, database_id, _, _ in finished])
         except ArchicadError as error:
             typer.secho(
                 "  the layouts are made and the fills are drawn, but Archicad "
@@ -3333,8 +3366,7 @@ def report_statistics(
     database = _layout_named(connection, sheet_name)
     if database is None:
         database = _create_layout(connection, sheet_name, master)
-        # A layout is only readable, and only drawable, once it has been saved.
-        save_project(connection)
+        _save_or_read(connection, [database], drawings=False)
 
     rows = statistics_rows(result)
     written = draw_statistics(connection, database, title="Solar access -- summary", rows=rows)
@@ -4054,14 +4086,14 @@ def massing(
         typer.Option(
             "--zone-fill",
             help=(
-                "Name of the fill attribute the communal patches are drawn with. A "
-                "percentage fill, so the plan underneath is read through the patch "
-                "rather than covered by it. Named, not indexed: a fill index means "
-                "nothing outside the project it came from. Empty leaves the Fill "
-                "tool's own default, which is whatever it was last set to."
+                "Name of the fill attribute the communal patches are drawn with, "
+                "instead of the solid fill. A percentage fill such as '20 %' lets "
+                "the plan be read through the patch and makes its colour as pale. "
+                "Named, not indexed: a fill index means nothing outside the "
+                "project it came from."
             ),
         ),
-    ] = "20 %",
+    ] = "",
     zone_outline: Annotated[
         bool,
         typer.Option(
