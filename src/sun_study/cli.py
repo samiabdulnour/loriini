@@ -1925,7 +1925,7 @@ def report_zone_bands(
                     *by_hour,
                 ),
                 every_sheet_title=(
-                    f"Sunlit communal open space by hour, {result.assessment_date:%d %B}"
+                    f"Communal open space in the sun, {result.assessment_date:%d %B}"
                 ),
                 schedule=schedule,
                 **common,  # type: ignore[arg-type]
