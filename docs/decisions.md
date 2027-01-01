@@ -9873,6 +9873,13 @@ two cells.
 On plan only what reaches above a quarter of that height counts: the lot's own
 ground slab had pulled the middle 5 to 10 per cent of a cell off the building.
 
+`sun-views --override` reached the 3D window's views and not the sheet: a
+document fills its surfaces in one pen's colour, over any override. Its
+documents, new and kept, now fill each surface in its own colour when an
+override is asked for. Everything the override leaves alone shows its material,
+so a white building wants a last rule that paints the rest white. Seen on
+Campsie with the living-room windows in yellow.
+
 The tables drawn on paper, the yield sheet and the summary of controls, go on
 Archicad's own layer like the legends. On the tools' own layers the yield sheet
 was blank in the sample, which hides them, and the run said it had been drawn.

@@ -593,12 +593,35 @@ def make_sun_eye_documents(
     home = folder or naming.named(f"{WORD} Documents")
     existing = {s.name: s for s in three_d_sources(connection) if s.kind == "DocumentFrom3DItem"}
 
+    # A document fills its surfaces with one pen's colour, which no override
+    # shows through: with one asked for, each surface takes its own.
+    painted: dict[str, Any] = (
+        {"uncutSurfaces": {"fill": True, "fillType": "materialNotShaded"}}
+        if settings.graphic_override
+        else {}
+    )
     sources: list[tuple[ModelSource, str]] = []
     reused: list[bool] = []
     kept: list[SunEye] = []
     for eye in eyes:
         name = naming.named(f"{WORD} {eye.label}")
         if name in existing:
+            try:
+                if painted:
+                    connection.run_loriini(
+                        "SetDocumentFrom3D",
+                        {
+                            "databaseId": {
+                                "guid": database_of(connection, existing[name].identifier)
+                            },
+                            **painted,
+                        },
+                    )
+            except ArchicadError as error:
+                if skipped is None:
+                    raise
+                skipped.append((eye.label, str(error)))
+                continue
             sources.append((existing[name], _view_name(eye, of_document=True)))
             reused.append(True)
             kept.append(eye)
@@ -612,6 +635,7 @@ def make_sun_eye_documents(
                     "viewAzimuth": eye.project_bearing_deg,
                     "viewAltitude": eye.altitude_deg,
                     "sun": eye.sun_for_archicad(),
+                    **painted,
                 },
             )
             identifier = (

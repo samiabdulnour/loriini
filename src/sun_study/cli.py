@@ -8783,7 +8783,11 @@ def sun_eye_views(
         str,
         typer.Option(
             "--override",
-            help="Graphic override combination that paints the glazing. None by default.",
+            help=(
+                "Graphic override combination that paints the glazing. None by default. The "
+                "drawings then show every surface's own colour, so for a white building the "
+                "combination needs a last rule that paints everything else white."
+            ),
         ),
     ] = "",
     renovation_filter: Annotated[
