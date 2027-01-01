@@ -93,6 +93,7 @@ from sun_study.archicad.draw import (
     BandStyle,
     Pen,
     _active_pen_table,
+    band_for,
     closest_pen,
     default_layer_name,
     draw_assessment,
@@ -380,6 +381,7 @@ from sun_study.rules.area_yield import (
     parse_rates,
     parse_unit,
 )
+from sun_study.rules.assessment import BuildingAssessment
 from sun_study.rules.days import DAY_HELP, day_tag, day_title, parse_day, with_day
 from sun_study.rules.ruleset import BUILTIN_RULESETS, Ruleset, RulesetError, load_ruleset
 from sun_study.site import pipeline as site_pipeline
@@ -845,6 +847,31 @@ def layer_matches(name: str, wanted: Sequence[str]) -> bool:
     return name.strip().casefold() in {entry.strip().casefold() for entry in wanted}
 
 
+def _apartment_key(
+    assessment: BuildingAssessment, styles: Sequence[BandStyle]
+) -> tuple[TableRow, ...]:
+    """Each colour of the apartment plans, and how many apartments are in it."""
+    held = collections.Counter(
+        band_for(a.governing_minutes, styles).label for a in assessment.apartments
+    )
+    total = sum(held.values())
+    if not total:
+        return ()
+    rows = [
+        TableRow(
+            band.label,
+            0.0,
+            held[band.label] / total,
+            fill_pen=band.fill_pen,
+            background_pen=band.background_pen,
+            rgb=band.colour,
+            count=held[band.label],
+        )
+        for band in reversed(styles)
+    ]
+    return (*rows, TableRow("all apartments", 0.0, 1.0, count=total))
+
+
 def report_layout(
     connection: ArchicadConnection,
     storeys: Sequence[int],
@@ -854,8 +881,14 @@ def report_layout(
     zoom: tuple[float, float, float, float] | None = None,
     subset: str = "",
     layout_after: str = AT_END,
+    key: Sequence[TableRow] = (),
+    key_title: str = "",
 ) -> None:
     """Put the drawn storeys on a sheet, and say what happened.
+
+    ``key`` is the colours and how many apartments are in each, written on the
+    sheet itself. The one drawn in the model stands clear of the building, so
+    no plan's frame reached it and the sheet had none (D253).
 
     Never fatal. The fills are already in the project by this point, and a
     sheet that could not be made is a worse reason to fail the run than to
@@ -866,9 +899,15 @@ def report_layout(
     of a solar analysis left at the book root, numbered 0, with its own
     statistics sheet filed and numbered beside the rest (D242).
     """
+    # Asked for at a scale they fit at, not shrunk to fit afterwards: a shrunk
+    # drawing is at no scale, and Archicad redrew its frame wider than the one
+    # it had been tiled by, over its neighbour and the title block.
+    scale = DEFAULT_LAYOUT_SCALE
+    if zoom is not None:
+        _, scale = _plan_frame([zoom], len(storeys), STOREY_SCALES)
     try:
         placed = layout_results(
-            connection, storeys, layout_name=name, master_layout=master, zoom=zoom
+            connection, storeys, layout_name=name, scale=scale, master_layout=master, zoom=zoom
         )
     except ArchicadError as error:
         typer.secho(
@@ -888,10 +927,25 @@ def report_layout(
     try:
         _save_or_read(connection, [placed.database_id])
         sheet, _ = layout_sheet(connection, placed.database_id)
-        typer.echo("  " + straighten_and_tile(connection, placed.database_id, sheet).describe())
+        room = replace(
+            sheet,
+            right_mm=sheet.right_mm + (KEEP_CLEAR_MM if key else 0.0),
+            bottom_mm=max(sheet.bottom_mm, FOOT_MM),
+        )
+        typer.echo("  " + straighten_and_tile(connection, placed.database_id, room).describe())
+        if key:
+            draw_table(
+                connection,
+                placed.database_id,
+                title=key_title,
+                rows=key,
+                height_mm=2.5,
+                at=legend_place(sheet),
+                width_m=LEGEND_COLUMN_MM / 1000.0,
+            )
     except ArchicadError as error:
         typer.secho(
-            f"  the sheet is made; its drawings are still crooked: {error}",
+            f"  the sheet is made; its drawings or its key are not finished: {error}",
             fg=typer.colors.YELLOW,
         )
     finally:
@@ -1787,7 +1841,7 @@ def report_zone_bands(
         )
         if whole_day:
             typer.echo("")
-            zoom, scale = _communal_frame(extents, len(storeys))
+            zoom, scale = _plan_frame(extents, len(storeys))
             _sheet_per_instant(
                 connection,
                 zoom=zoom,
@@ -1803,7 +1857,7 @@ def report_zone_bands(
             # One sheet per storey carrying every hour, and one table on it
             # covering the day. Keyed on the sheet's own name, which is the
             # storey's, so every storey sheet gets the same day.
-            zoom, scale = _communal_frame(
+            zoom, scale = _plan_frame(
                 extents, cells_for(sheet_chunks(len(times), parse_sheet_mode(sheets_mode)))
             )
             _sheet_per_instant(
@@ -2346,10 +2400,17 @@ def _extent_of(
 COMMUNAL_SCALES = (100.0, 150.0, 200.0, 250.0, 300.0)
 
 
-def _communal_frame(
-    extents: Sequence[tuple[float, float, float, float] | None], cells: int
+#: The same for the sheet of a building's storeys, which on a large building
+#: has to go smaller.
+STOREY_SCALES = (*COMMUNAL_SCALES, 400.0, 500.0)
+
+
+def _plan_frame(
+    extents: Sequence[tuple[float, float, float, float] | None],
+    cells: int,
+    scales: Sequence[float] = COMMUNAL_SCALES,
 ) -> tuple[tuple[float, float, float, float] | None, float]:
-    """What a communal plan shows, and the largest scale it fits an A1 at.
+    """What a sheet's plans show, and the largest scale they fit an A1 at.
 
     ``extents`` are tried in order, widest first. At a fixed 1:300 the one
     whole-day plan was a tenth of its sheet, with the building cut off beside
@@ -2367,12 +2428,12 @@ def _communal_frame(
         if extent is None:
             continue
         x_min, y_min, x_max, y_max = extent
-        for scale in COMMUNAL_SCALES:
+        for scale in scales:
             if tile_positions(
                 page, max(cells, 1), ((x_max - x_min) / scale, (y_max - y_min) / scale)
             ).fits:
                 return extent, scale
-    return extents[-1], COMMUNAL_SCALES[-1]
+    return extents[-1], scales[-1]
 
 
 def _storey_at(connection: ArchicadConnection, level_m: float) -> int | None:
@@ -6552,7 +6613,7 @@ def _synthetic_assessment(
     a rounding disagreement cannot make the test look like a banding bug.
     """
     from sun_study.archicad.write import ApartmentMatch
-    from sun_study.rules.assessment import ApartmentResult, BuildingAssessment
+    from sun_study.rules.assessment import ApartmentResult
     from sun_study.rules.ruleset import Continuity
 
     lower = 0.0
@@ -7384,9 +7445,13 @@ def archicad_run(
                         drawn.storeys,
                         name=sheet_name,
                         master=master_layout,
-                        zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
+                        # Inside the 5 m the model's own key stands off at,
+                        # so the sheet does not carry a cut piece of it.
+                        zoom=assessed_extent(read_zones(connection), match, margin_m=3.0),
                         subset=adg_subset or "",
                         layout_after=layout_after,
+                        key=_apartment_key(result.assessment, styles),
+                        key_title="Hours of sun to each apartment",
                     )
 
         # Only with sheets: on the sheet is the only place that route draws,

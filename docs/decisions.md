@@ -9849,6 +9849,13 @@ fifteen rows they no longer met. All bands of a Zone are traced on its one grid.
 A second run under the same prefix kept the first run's communal sheets, so a
 plan at the new scale showed through the old plan's frame. They are made afresh.
 
+The apartments' sheet had two faults of its own. Nine storeys at 1:200 were
+shrunk to 81% to fit, and the last row stood in the title block, each drawing
+over the next one's edge. The plans are now asked for at the largest scale, 1:100
+to 1:500, that the page has room for, and drawn at that scale. And its key was
+in the model, clear of the building, where no plan's frame reached it. The sheet
+has a key of its own, with how many apartments are in each colour.
+
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
 

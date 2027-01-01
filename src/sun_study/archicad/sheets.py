@@ -431,6 +431,13 @@ class TableRow:
     heading: bool = False
     """A line that names the drawing the rows under it belong to, on a
     sheet carrying several drawings' figures: the label alone, no numbers."""
+    count: int | None = None
+    """How many there are, for a row that counts things and measures none."""
+
+    @property
+    def amount(self) -> str:
+        """The middle column, as it is written."""
+        return f"{self.area_m2:.1f} m²" if self.count is None else str(self.count)
 
 
 #: Archicad takes a Text's height in the database's own length unit, which on
@@ -610,9 +617,7 @@ def draw_table(
         """Where the areas and the shares start, and where they end."""
         space = height * 2.0 * MM
         area = max((_line_width_m(row.label, height) for row in numbered), default=0.0) + space
-        share = area + max(
-            (_line_width_m(f"{row.area_m2:.1f} m²", height) for row in numbered), default=0.0
-        )
+        share = area + max((_line_width_m(row.amount, height) for row in numbered), default=0.0)
         end = max((_line_width_m(f"{row.share:.1%}", height) for row in numbered), default=0.0)
         return area, share + space, share + space + end
 
@@ -713,7 +718,7 @@ def draw_table(
             }
             for along, words in (
                 (0.0, row.label),
-                (area_at, f"{row.area_m2:.1f} m²"),
+                (area_at, row.amount),
                 (share_at, f"{row.share:.1%}"),
             )
         )

@@ -9,8 +9,9 @@ from typing import Any
 import pytest
 
 from sun_study.archicad import plan_sheet
+from sun_study.archicad import sheets as sheets_module
 from sun_study.archicad.connection import ArchicadConnection
-from sun_study.archicad.draw import Pen
+from sun_study.archicad.draw import DEFAULT_BANDS, Pen
 from sun_study.archicad.layout import LayoutSheet
 from sun_study.archicad.plan_sheet import (
     LOWEST_SUN_DEG,
@@ -27,6 +28,7 @@ from sun_study.archicad.plan_sheet import (
     ring_window,
     shadow_reach,
 )
+from sun_study.archicad.sheets import SheetReport
 
 
 class Project:
@@ -655,9 +657,66 @@ def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
 
 
 def test_a_communal_plan_takes_the_largest_scale_its_sheet_has_room_for() -> None:
-    from sun_study.cli import _communal_frame
+    from sun_study.cli import _plan_frame
 
     building, space = (0.0, 0.0, 60.0, 55.0), (20.0, 0.0, 66.0, 45.0)
-    assert _communal_frame((building, space), 1) == (building, 150.0)
-    frame, scale = _communal_frame((building, space), 7)
+    assert _plan_frame((building, space), 1) == (building, 150.0)
+    frame, scale = _plan_frame((building, space), 7)
     assert frame == space and scale == 300.0
+
+
+def test_nine_storeys_stand_on_one_sheet_at_a_true_scale() -> None:
+    from sun_study.cli import STOREY_SCALES, _plan_frame
+
+    campsie = (0.0, 0.0, 28.0, 30.0)
+    assert _plan_frame([campsie], 9, STOREY_SCALES) == (campsie, 200.0)
+    broad = (0.0, 0.0, 90.0, 60.0)
+    assert _plan_frame([broad], 4, STOREY_SCALES)[1] == 400.0
+
+
+def test_the_storey_sheet_carries_its_colours_and_how_many_are_in_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The model's own key stands clear of the plan, and no frame reached it."""
+    from types import SimpleNamespace
+
+    import sun_study.cli as cli
+
+    flats = [SimpleNamespace(governing_minutes=minutes) for minutes in (30.0, 150.0, 155.0)]
+    assessed: Any = SimpleNamespace(apartments=flats)
+    key = cli._apartment_key(assessed, DEFAULT_BANDS)
+    assert [row.label for row in key[:-1]] == [band.label for band in reversed(DEFAULT_BANDS)]
+    assert sum(int(row.amount) for row in key[:-1]) == 3 == int(key[-1].amount)
+
+    rooms: list[LayoutSheet] = []
+    tables: list[dict[str, Any]] = []
+    page = LayoutSheet(841.0, 594.0)
+    placed = SimpleNamespace(describe=lambda: "", complete=True, database_id="lay")
+    asked: list[float] = []
+
+    def results(*_: Any, scale: float, **__: Any) -> Any:
+        asked.append(scale)
+        return placed
+
+    def tile(_connection: Any, _layout: str, room: LayoutSheet) -> SheetReport:
+        rooms.append(room)
+        return SheetReport(0, 0)
+
+    monkeypatch.setattr(cli, "layout_results", results)
+    monkeypatch.setattr(cli, "_save_or_read", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "layout_sheet", lambda *a, **k: (page, False))
+    monkeypatch.setattr(cli, "straighten_and_tile", tile)
+    monkeypatch.setattr(cli, "draw_table", lambda *a, **k: tables.append(k))
+    monkeypatch.setattr(cli, "ensure_model_database", lambda *a, **k: None)
+    cli.report_layout(
+        None,  # type: ignore[arg-type]
+        list(range(9)),
+        name="Solar Analysis",
+        zoom=(0.0, 0.0, 28.0, 30.0),
+        key=key,
+        key_title="Hours of sun to each apartment",
+    )
+    assert asked == [200.0]
+    assert rooms[0].bottom_mm == sheets_module.FOOT_MM, "clear of the title block"
+    assert rooms[0].right_mm > page.right_mm, "and of the key"
+    assert tables[0]["rows"] == key
