@@ -1873,7 +1873,7 @@ def report_zone_bands(
         extents = tuple(blank)
         if whole_day:
             typer.echo("")
-            zoom, scale = _plan_frame(extents, len(storeys))
+            zoom, scale = _plan_frame(extents, len(storeys), alike=3)
             _sheet_per_instant(
                 connection,
                 zoom=zoom,
@@ -1891,7 +1891,9 @@ def report_zone_bands(
             # covering the day. Keyed on the sheet's own name, which is the
             # storey's, so every storey sheet gets the same day.
             zoom, scale = _plan_frame(
-                extents, cells_for(sheet_chunks(len(times), parse_sheet_mode(sheets_mode)))
+                extents,
+                cells_for(sheet_chunks(len(times), parse_sheet_mode(sheets_mode))),
+                alike=3,
             )
             _sheet_per_instant(
                 connection,
@@ -2462,6 +2464,8 @@ def _plan_frame(
     extents: Sequence[tuple[float, float, float, float] | None],
     cells: int,
     scales: Sequence[float] = COMMUNAL_SCALES,
+    *,
+    alike: int = 1,
 ) -> tuple[tuple[float, float, float, float] | None, float]:
     """What a sheet's plans show, and the largest scale they fit an A1 at.
 
@@ -2469,6 +2473,10 @@ def _plan_frame(
     whole-day plan was a tenth of its sheet, with the building cut off beside
     it. Asked before there is a layout, so the page is taken as an A1; on a
     smaller master the drawings are shrunk to fit, as ever.
+
+    The first ``alike`` extents are one view at less and less margin, so of
+    those it is the one that fits at the largest scale, and not the first that
+    fits at any.
     """
     page = replace(
         DEFAULT_SHEET,
@@ -2477,14 +2485,19 @@ def _plan_frame(
         right_mm=15.0 + KEEP_CLEAR_MM,
         bottom_mm=sheet_layout.clear_of_the_foot(15.0) + TITLE_DROP_MM,
     )
-    for extent in extents:
-        if extent is None:
-            continue
+
+    def fits(extent: tuple[float, float, float, float], scale: float) -> bool:
         x_min, y_min, x_max, y_max = extent
+        size = ((x_max - x_min) / scale, (y_max - y_min) / scale)
+        return tile_positions(page, max(cells, 1), size).fits
+
+    for scale in scales:
+        for extent in extents[:alike]:
+            if extent is not None and fits(extent, scale):
+                return extent, scale
+    for extent in extents[alike:]:
         for scale in scales:
-            if tile_positions(
-                page, max(cells, 1), ((x_max - x_min) / scale, (y_max - y_min) / scale)
-            ).fits:
+            if extent is not None and fits(extent, scale):
                 return extent, scale
     return extents[-1], scales[-1]
 

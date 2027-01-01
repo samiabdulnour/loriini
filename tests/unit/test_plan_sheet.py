@@ -680,6 +680,10 @@ def test_a_communal_plan_takes_the_largest_scale_its_sheet_has_room_for() -> Non
     assert _plan_frame((building, space), 1) == (building, 150.0)
     frame, scale = _plan_frame((building, space), 7)
     assert frame == space and scale == 300.0
+    # Campsie: 60 m wide with 5 m round it, which is 1:150; with 3 m it is 1:100.
+    wide, close = (0.0, 0.0, 60.5, 38.0), (2.0, 2.0, 58.5, 36.0)
+    assert _plan_frame((wide, close), 1, alike=2) == (close, 100.0)
+    assert _plan_frame((wide, close), 1) == (wide, 150.0)
 
 
 def test_nine_storeys_stand_on_one_sheet_at_a_true_scale() -> None:
