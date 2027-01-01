@@ -72,6 +72,7 @@ from sun_study.archicad.layout import (
 )
 from sun_study.archicad.read import GeoLocation
 from sun_study.archicad.series import _worksheets, clear_database, database_of
+from sun_study.archicad.sheets import ARCHICAD_LAYER_INDEX
 from sun_study.archicad.sun_eyes import TITLE_BLOCK_MM
 from sun_study.archicad.views import (
     ModelSource,
@@ -6660,17 +6661,19 @@ def _fill_data(fill: Fill, attributes: _Attributes) -> dict[str, Any]:
 def _flush_on_paper(
     connection: ArchicadConnection, drawing: Drawing, attributes: _Attributes
 ) -> tuple[int, int, list[str]]:
-    """The drawing's fills, rules and texts into the current layout, on no
-    layer of the tool's own: a layout element sits on the Fill, Line or Text
-    tool's own layer, and a layer made for a table on paper is one more layer
-    for nothing. Figures are not drawn on paper. Returns ``(lines, texts,
-    fills refused)``; a refused fill is left out, as on a worksheet, and
+    """The drawing's fills, rules and texts into the current layout, on
+    Archicad's own layer: one made for a table on paper is one more layer for
+    nothing, and left to the Fill, Line and Text tools' layers the yield sheet
+    came out blank where those were hidden (D253). Figures are not drawn on
+    paper. Returns ``(lines, texts, fills refused)``; a refused fill is left
+    out, as on a worksheet, and
     described (``_refusal``) for the run's notes (D232)."""
     refused: list[str] = []
     for fill in drawing.fills:
         data = _fill_data(fill, attributes)
         # A layout element takes no element ID (draw_summary's note).
         data.pop("elementId", None)
+        data["layerIndex"] = ARCHICAD_LAYER_INDEX
         try:
             _created(connection.run_loriini("CreateFills", {"fills": [data]}), "CreateFills")
         except ArchicadError as error:
@@ -6680,7 +6683,10 @@ def _flush_on_paper(
         points = _polyline(line.points)
         if not points:
             continue
-        one_line: dict[str, Any] = {"coordinates": [{"x": x, "y": y} for x, y in points]}
+        one_line: dict[str, Any] = {
+            "coordinates": [{"x": x, "y": y} for x, y in points],
+            "layerIndex": ARCHICAD_LAYER_INDEX,
+        }
         pen = attributes.pen(line.colour)
         if pen is not None:
             one_line["linePenIndex"] = pen
@@ -6711,7 +6717,7 @@ def _flush_on_paper(
         if pen is not None:
             one["pen"] = pen
         rows.append(one)
-    create_texts(connection, rows, on_layout=True)
+    create_texts(connection, rows, layer_index=ARCHICAD_LAYER_INDEX, on_layout=True)
     return len(lines), len(rows), refused
 
 

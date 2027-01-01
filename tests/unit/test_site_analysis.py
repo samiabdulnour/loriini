@@ -2636,6 +2636,8 @@ def test_a_fill_refused_on_a_layout_is_described_too() -> None:
 
     assert (lines, texts) == (0, 0) and len(refused) == 1
     assert refused[0].startswith("'SA LEGEND' on ") and "3 vertices" in refused[0]
+    (asked,) = transport_.parameters_for("CreateFills")["fills"]
+    assert asked["layerIndex"] == 1, "the layer nothing can hide (D253)"
 
 
 def test_the_solid_line_type_is_found_by_its_names() -> None:

@@ -9871,6 +9871,10 @@ of the 3D boxes, on the layers showing, of what stands wholly inside the site
 outline. On Campsie the building is at one end of the lot and touched the edge of
 two cells.
 
+The tables drawn on paper, the yield sheet and the summary of controls, go on
+Archicad's own layer like the legends. On the tools' own layers the yield sheet
+was blank in the sample, which hides them, and the run said it had been drawn.
+
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
 
