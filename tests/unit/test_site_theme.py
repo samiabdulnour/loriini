@@ -195,6 +195,10 @@ def test_kingfisher_fills_each_building_in_the_ink_of_its_ground() -> None:
     figures = {c.figure for c in theme.theme("kingfisher").categories if c.figure}
     assert roof.colour in figures | {"#d9d9d6"} and roof.colour != "#ffffff"
     assert roof.contour == "#ffffff" and roof.weight_mm == 0.4
+    # And its legend row is not the map's white edge round white paper.
+    assert drawing.legend is not None
+    row = next(r for r in drawing.legend[1] if r.label.startswith("BUILDING FOOTPRINTS"))
+    assert "#ffffff" not in (row.colour, row.contour)
 
 
 def _off(x: float, y: float, a: tuple[float, float], b: tuple[float, float]) -> float:

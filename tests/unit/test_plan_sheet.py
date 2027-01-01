@@ -571,6 +571,47 @@ def test_the_legends_words_are_black_and_level_with_their_swatch(
     assert texts[1]["coordinate"]["y"] == pytest.approx((min(ys) + max(ys)) / 2.0)
 
 
+def test_a_hatch_no_layout_pen_has_the_colour_of_is_drawn_as_fills(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D253: a layout's black and white pen set drew the legend's hatch grey."""
+    green = (74, 138, 106)
+    grey = (Pen(1, (0, 0, 0)), Pen(2, (120, 120, 120)))
+    assert plan_sheet.pen_near(grey, green) is None
+    assert plan_sheet.pen_near((*grey, Pen(3, (70, 140, 100))), green) == 3
+    project = Project(
+        {"CreateFills": lambda given: {"elements": given["fills"]}, **_pens_of(BLUE_AND_BLACK)}
+    )
+    for name in ("enter_layout", "clear_layout", "_to_the_top"):
+        monkeypatch.setattr(plan_sheet, name, lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
+    monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: 4)
+    monkeypatch.setattr(plan_sheet, "create_texts", lambda *_a, **_k: ([], True))
+    draw_legend_and_outline(
+        ArchicadConnection(project),
+        "LAYOUT",
+        title="SHADOW LEGEND",
+        rows=[("LEP HEIGHT", (207, 218, 223))],
+        cells=[],
+        window=None,
+        scale=1000.0,
+        title_block_mm=100.0,
+        row_edges=[None],
+        row_hatches=[(12, green)],
+    )
+    (asked,) = project.asked("CreateFills")
+    swatch, *dashes = asked["fills"]
+    assert len(dashes) > 10 and all(one["fillIndex"] == 4 for one in asked["fills"])
+    assert len({str(one["foregroundColour"]) for one in dashes}) == 1
+    assert dashes[0]["foregroundColour"] != swatch["foregroundColour"]
+    box = swatch["contours"][0]["points"]
+    for axis in ("x", "y"):
+        low, high = min(p[axis] for p in box), max(p[axis] for p in box)
+        for one in dashes:
+            for point in one["contours"][0]["points"]:
+                assert low - 1e-9 <= point[axis] <= high + 1e-9
+
+
 def test_the_drawing_titles_are_set_in_the_layouts_black() -> None:
     from sun_study.archicad.layout import ink_titles
 

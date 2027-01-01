@@ -2985,7 +2985,12 @@ def context_drawing(
         if cat.id in present and cat.id != "site"
     ]
     if roofs:
-        rows.append(Row("fill", "#ffffff", t.cadastre, "BUILDING FOOTPRINTS (OSM)"))
+        # Filled as on the map; an edge of the map's white is not seen on paper.
+        inked = t.buildings == "colour"
+        edge = "#9a9a96" if inked or t.cadastre.lower() == "#ffffff" else t.cadastre
+        rows.append(
+            Row("fill", "#d9d9d6" if inked else "#ffffff", edge, "BUILDING FOOTPRINTS (OSM)")
+        )
     numbered = t.places == "numbers"
     solid = t.roundel == "solid"
     roundel_kind = "disc" if solid else "ring"

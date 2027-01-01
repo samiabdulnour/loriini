@@ -9894,6 +9894,10 @@ of the first row as drawn, its left edge where the next column would stand
 3.5 mm and its rows 2.5 mm on every sheet but the site ones, the figures right-aligned in columns;
 the communal table was 4.5 mm. The site sheets' legend is level with the map.
 
+A hatched row's lines go by a pen of the layouts' own set. Where that set has no
+pen near the colour, as in one that is black and white, the LEP's green hatch was
+grey in the legend beside green plans: its dashes are then drawn as fills.
+
 **What is measured has a line round it.** *"some border ... so its clear it is
 COS space we analyze"*: a black line along each communal Zone's edge, on
 the plan's own layer, and a box in the legend that says so. It is drawn in the
@@ -9922,7 +9926,8 @@ hatch had printed solid. A fill refused on the sheet itself is asked for again
 like one on the map; the breeze symbol was missing from the legend.
 The legend's fills have no contour: theirs was the layout's white, which
 printed at its pen's width over the thinner strokes, so a building's outline
-was missing. Heritage is hatched there as on the map, and vehicular access and
+was missing. Kingfisher's building row, edged in the map's white, was white on
+white paper: it is filled grey in a grey edge. Heritage is hatched there as on the map, and vehicular access and
 noise are named only where the sheet shows some. No hatch or lot line
 runs through a stop's or a place's disc. The neighbours' numbers are
 placed after the suns and the winds, which covered them, and the fall and the

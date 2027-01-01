@@ -601,6 +601,51 @@ TEXT_MM = 2.5
 TITLE_MM = 3.5
 
 
+def _in_colour(rgb: tuple[int, int, int]) -> dict[str, Any]:
+    return {"foregroundColour": _rgb(rgb), "backgroundColour": _rgb(rgb)}
+
+
+def _dashes(left: float, bottom: float, width: float, height: float) -> list[list[dict[str, Any]]]:
+    """A swatch's dashed diagonals, each dash a thin four-cornered outline.
+
+    Lines at 45 degrees every 1.2 mm across, in dashes of 1.6 mm with 0.7 mm
+    between and every other line half a step on, kept inside the swatch.
+    """
+    step, on, off, half = 1.7 * MM, 1.6 * MM, 0.7 * MM, 0.065 * MM
+    diagonal = math.sqrt(0.5)
+    out: list[list[dict[str, Any]]] = []
+    for number in range(1, int((width + height) / step) + 1):
+        # The line y = x + height - number * step, from the swatch's corner.
+        shift = height - number * step
+        start = max(0.0, -shift)
+        length = (min(width, height - shift) - start) / diagonal
+        at = -(on + off) / 2.0 if number % 2 else 0.0
+        while at < length:
+            a, b = max(at, 0.0), min(at + on, length)
+            at += on + off
+            if b - a < 0.3 * MM:
+                continue
+            ends = [(start + t * diagonal, start + t * diagonal + shift) for t in (a, b)]
+            side = half * diagonal
+            (ax, ay), (bx, by) = ends
+            corners = [
+                (ax - side, ay + side),
+                (bx - side, by + side),
+                (bx + side, by - side),
+                (ax + side, ay - side),
+            ]
+            out.append(
+                [
+                    {
+                        "x": left + min(max(x, 0.0), width),
+                        "y": bottom + min(max(y, 0.0), height),
+                    }
+                    for x, y in corners
+                ]
+            )
+    return out
+
+
 def draw_legend_and_outline(
     connection: ArchicadConnection,
     layout_database_id: str,
@@ -624,7 +669,8 @@ def draw_legend_and_outline(
     for no edge, and ``edge_line`` the line type of those edges: a row whose
     shadow is outlined on the plans shows that outline in the legend.
     ``row_hatches`` is, row for row, the fill type and the colour of its
-    lines for a row drawn hatched, over the row's own colour.
+    lines for a row drawn hatched, over the row's own colour; with no edge
+    beside it, the lines are drawn as fills of that exact colour.
     ``cells`` are the sheet's filled cells, in layout metres, each holding a
     drawing whose window centre is at the cell's centre at ``scale``;
     ``rings`` are the boundary in project metres, drawn in ``outline_pen``
@@ -682,7 +728,19 @@ def draw_legend_and_outline(
             fill["fillIndex"] = hatch[0]
             fill["foregroundColour"] = _rgb(hatch[1])
         edge = row_edges[number - 1] if number <= len(row_edges) else None
-        if hatch is not None and edge is not None:
+        strokes: list[dict[str, Any]] = []
+        if hatch is not None and edge is None:
+            # No pen of the layout's has the hatch's colour (a black and white
+            # pen set), and a hatch's lines go by pen: the plain swatch, with
+            # its dashes as fills of their own, which carry any colour.
+            fill["foregroundColour"] = _rgb(colour)
+            if solid is not None:
+                fill["fillIndex"] = solid
+            strokes = [
+                {**fill, "contours": [{"points": dash}], **_in_colour(hatch[1])}
+                for dash in _dashes(left, y - swatch_h, swatch_w, swatch_h)
+            ]
+        elif hatch is not None:
             # A hatch's lines go by pen alone: given a colour over the pen,
             # a PDF saved from the sheet draws them black. The edge's pen is
             # the same colour's.
@@ -692,7 +750,7 @@ def draw_legend_and_outline(
             fill["contourPen"] = edge
             if edge_line is not None:
                 fill["lineTypeIndex"] = edge_line
-        fills.append(fill)
+        fills += [fill, *strokes]
         # Hung by the middle of its left side, level with the swatch's middle.
         texts.append(
             {
@@ -793,6 +851,17 @@ def _to_the_top(connection: ArchicadConnection) -> None:
         ]
     if asked:
         connection.run_tapir("SetDetailsOfElements", {"elementsWithDetails": asked})
+
+
+#: How far a layout's pen may be from a hatch's colour and still draw it.
+NEAR_ENOUGH = 40.0
+
+
+def pen_near(pens: Sequence[Pen], rgb: tuple[int, int, int]) -> int | None:
+    """The pen nearest a colour, or ``None`` where that is another colour."""
+    index = nearest_pen(pens, rgb)
+    found = next((pen.rgb for pen in pens if pen.index == index), None)
+    return index if found is not None and math.dist(found, rgb) <= NEAR_ENOUGH else None
 
 
 def nearest_pen(pens: Sequence[Pen], rgb: tuple[int, int, int]) -> int | None:

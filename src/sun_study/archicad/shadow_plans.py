@@ -68,7 +68,7 @@ from sun_study.archicad.layout import (
     remove_stale_layouts,
     update_drawings,
 )
-from sun_study.archicad.plan_sheet import PlanWindow, draw_legend_and_outline, nearest_pen
+from sun_study.archicad.plan_sheet import PlanWindow, draw_legend_and_outline, pen_near
 from sun_study.archicad.read import GeoLocation
 from sun_study.archicad.series import database_of
 from sun_study.archicad.sheeting import DEFAULT_SHEET_MODE, cells_for, sheet_chunks
@@ -986,7 +986,7 @@ def make_stack_sheets(
             layout_pens = pen_table(connection, layout=True)
         except ArchicadError:
             layout_pens = ()
-        edges = [nearest_pen(layout_pens, one[1]) if one else None for one in legend_hatches]
+        edges = [pen_near(layout_pens, one[1]) if one else None for one in legend_hatches]
     for report, (_, piles) in zip(reports, groups, strict=True):
         if not report.database_id:
             continue
