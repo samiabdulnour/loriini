@@ -195,8 +195,6 @@ To update, close Archicad and replace both files with the ones from a newer
 folder. After moving to a newer Archicad, swap the add-on for the one with
 the new version's number.
 
-{PRODUCT} is a prototype. Its figures are not validated for a DA submission.
-
 {built}.
 """
 

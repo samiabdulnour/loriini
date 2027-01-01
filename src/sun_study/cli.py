@@ -1,8 +1,8 @@
 """Command line interface. No GUI, per brief section 3.
 
-Every run prints the disclaimer, the resolved site and the ruleset before any
-number, so the human can catch a wrong location, a wrong north or a wrong
-threshold before reading a result rather than after quoting one.
+Every run prints the resolved site and the ruleset before any number, so the
+human can catch a wrong location, a wrong north or a wrong threshold before
+reading a result rather than after quoting one.
 """
 
 from __future__ import annotations
@@ -325,7 +325,6 @@ from sun_study.core.shadow import (
     DEFAULT_MARGIN_M as SHADOW_MARGIN_M,
 )
 from sun_study.core.solar import assessment_times, resolve_timezone, solar_position
-from sun_study.disclaimer import DISCLAIMER, STATUS
 from sun_study.ingest.ifc import GeoreferencingError, read_model
 from sun_study.ingest.scene import (
     DEFAULT_MASSING_SPACING_M,
@@ -505,14 +504,8 @@ _CLOCK = re.compile(r"\d{1,2}:\d{2}")
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
-    help="Direct sunlight hours from an Archicad IFC export. " + STATUS,
+    help="Direct sunlight hours from an Archicad IFC export.",
 )
-
-
-def banner() -> None:
-    typer.secho(f"sun-study {__version__}  --  {STATUS}", fg=typer.colors.YELLOW, bold=True)
-    typer.secho(DISCLAIMER, fg=typer.colors.YELLOW)
-    typer.echo("")
 
 
 @app.command()
@@ -527,7 +520,6 @@ def info(
 
     The fastest way to find out that a project has no north direction set.
     """
-    banner()
     try:
         model = read_model(ifc)
     except GeoreferencingError as error:
@@ -540,7 +532,6 @@ def info(
 @app.command("rulesets")
 def list_rulesets() -> None:
     """List the built-in rulesets and the thresholds they carry."""
-    banner()
     for name in BUILTIN_RULESETS:
         rules = load_ruleset(name)
         typer.secho(f"{rules.identifier}  {rules.title}", bold=True)
@@ -722,7 +713,6 @@ def run(
     ] = None,
 ) -> None:
     """Assess an IFC model's solar access and write the results."""
-    banner()
 
     config = scene_config(
         timezone=timezone,
@@ -756,8 +746,6 @@ def run(
         raise typer.Exit(code=2) from error
 
     report_assessment(result, timezone=timezone, area=area, csv_out=csv_out, json_out=json_out)
-    typer.echo("")
-    typer.secho(DISCLAIMER, fg=typer.colors.YELLOW)
 
 
 def resolve_bands(
@@ -1943,7 +1931,6 @@ def _write_zone_csv(
             f"grid {_zone_grid_m(result):g} m",
             f"# zones {list(result.scene.config.zone_layers)} "
             f"{list(result.scene.config.zone_names) or '(all on the layer)'}",
-            f"# {STATUS}",
             "# No compliance verdict: the ruleset is ADG 4A-1, which is about apartments.",
         ):
             handle.write(f"{line}\n")
@@ -1991,8 +1978,7 @@ def _write_zone_table(destination: Path, result: MassingResult, *, hours: float 
             "Sunlit area of each communal open space Zone at each hour; "
             "percentage = sunlit area / the Zone's area.",
             f"{PRODUCT} {__version__}, grid {_zone_grid_m(result):g} m, "
-            f"{_zone_plane_m(result):g} m above the Zone floor. {STATUS}.",
-            DISCLAIMER,
+            f"{_zone_plane_m(result):g} m above the Zone floor.",
         ),
     )
     return len(tables)
@@ -2176,7 +2162,6 @@ def _zone_statistics_sheet(
         ("No compliance verdict is offered.", ""),
         ("The ruleset carries ADG 4A-1, which is about apartments.", ""),
         ("", ""),
-        (STATUS, ""),
         (f"{PRODUCT} {__version__} by {AUTHOR}", ""),
     ]
 
@@ -3301,7 +3286,6 @@ def statistics_rows(result: PipelineResult) -> list[tuple[str, str]]:
         ("", ""),
         ("Result", f"{verdict}"),
         ("", ""),
-        (STATUS, ""),
         (f"{PRODUCT} {__version__} by {AUTHOR}", ""),
     ]
 
@@ -4470,7 +4454,6 @@ def massing(
     the ADG per-apartment criterion and must not be quoted as one; use `run`
     once the model has Zones and windows.
     """
-    banner()
 
     # Before anything is named. Every layer, combination, surface, view and
     # layout below is built from this prefix at the moment it is made, so it
@@ -4716,8 +4699,6 @@ def massing(
         if json_out:
             typer.echo(f"  wrote {write_bands_json(json_out, surfaces, header)}")
 
-    typer.echo("")
-    typer.secho(DISCLAIMER, fg=typer.colors.YELLOW)
     _finish_partial(missing)
 
 
@@ -5299,7 +5280,6 @@ def locate(
     everything already modelled, and which way a project faces is a decision
     somebody made, not something an address can answer.
     """
-    banner()
     connection = _connect(port, timeout, switch_database=False)
 
     before = read_geo_location(connection)
@@ -5343,7 +5323,6 @@ def archicad_ports() -> None:
     closed -- nothing at all, which reads as "Archicad is not running" and
     sends people to check a setting that was never off.
     """
-    banner()
     typer.echo(f"scanning ports {PORT_RANGE.start}-{PORT_RANGE.stop - 1} on this machine...")
     instances = find_instances()
     if not instances:
@@ -5401,7 +5380,6 @@ def archicad_info(
     as a confusing error in the middle of a real run. It also lists the zone
     names, which is how you find out what to pass to ``--living-room``.
     """
-    banner()
     connection = _connect(port, timeout)
     typer.echo(describe_connection(connection))
     typer.echo(f"  teamwork: {_teamwork_line(connection)}")
@@ -5603,7 +5581,6 @@ def init_properties_command(
     Teamwork job this changes what everybody sees. Safe to run again -- it
     creates only what is missing.
     """
-    banner()
     connection = _connect(port, timeout)
 
     try:
@@ -5715,7 +5692,6 @@ def archicad_rooms(
     actually contain a labelled living room, which is the ceiling on what the
     assessment can measure.
     """
-    banner()
     connection = _connect(port, timeout)
     try:
         names = layer_names(connection)
@@ -5848,7 +5824,6 @@ def archicad_objects(
     here: parameter names are the library part author's business, and every
     office library names them differently.
     """
-    banner()
     connection = _connect(port, timeout)
     try:
         found = library_objects(connection)
@@ -6025,7 +6000,6 @@ def archicad_report(
     Read-only throughout. It creates nothing, writes no property and draws
     nothing, so it is safe on a live project someone else has open.
     """
-    banner()
     connection = _connect(port, timeout)
     with _also_writing_to(out):
         _report_everything(connection)
@@ -6166,7 +6140,6 @@ def archicad_probe(
     Anything it manages to create is left behind; delete it from the Property
     Manager afterwards.
     """
-    banner()
     connection = _connect(port, timeout)
 
     try:
@@ -6345,7 +6318,6 @@ def archicad_selftest(
     every one is stamped SELFTEST. Re-run a real assessment, or delete the
     layer and clear the properties, before anybody looks at the result.
     """
-    banner()
     typer.secho(
         "SELF TEST: this writes invented numbers onto real Zones and draws them. "
         "Nothing it produces is a measurement.",
@@ -6990,7 +6962,6 @@ def archicad_run(
     the site is gets cross-checked against the export before any number is
     printed, so a lost or re-interpreted georeference stops the run.
     """
-    banner()
 
     # Before anything is named. Every layer, combination, surface, view and
     # layout below is built from this prefix at the moment it is made, so it
@@ -7397,8 +7368,6 @@ def archicad_run(
                 typer.secho(f"  statistics sheet: {error}", fg=typer.colors.YELLOW, err=True)
                 partial = True
 
-    typer.echo("")
-    typer.secho(DISCLAIMER, fg=typer.colors.YELLOW)
     if partial:
         # A non-zero exit so a partial write cannot pass unnoticed in a script.
         raise typer.Exit(code=asking.PARTIAL_EXIT)
@@ -8597,7 +8566,6 @@ def sun_eye_views(
     Needs the Loriini add-on: the projection is the one thing Tapir has no
     command for.
     """
-    banner()
     naming.set_prefix(layer_prefix, default=naming.SUN_VIEW_PREFIX)
     rules = _ruleset_for(ruleset, date=date)
     connection = _connect(port, timeout, switch_database=False)
@@ -9266,7 +9234,6 @@ def shadow_plan_documents(
     Needs the Loriini add-on, current build: the document's sun shadows are
     switched on as it is made, which older builds cannot do.
     """
-    banner()
     _left_out.clear()
     naming.set_prefix(layer_prefix, default=naming.SHADOW_PREFIX)
     ground = list(dict.fromkeys(name.strip() for name in terrain or [] if name.strip()))
@@ -11288,7 +11255,6 @@ def site_analysis(
     worksheet can only be drawn into in the session that made it through the
     add-on's own command.
     """
-    banner()
     naming.set_prefix(layer_prefix, default=naming.SITE_PREFIX)
     # The context is filed under the office's site group rather than the
     # tool's own number: it is the neighbourhood, not the study.
@@ -12075,7 +12041,6 @@ def area_yield(
     counts, as residential. Printed, drawn on a sheet of its own, and written
     as a live workbook, one sheet per option.
     """
-    banner()
     naming.set_prefix(layer_prefix, default=naming.YIELD_PREFIX)
     residential = [name for name in residential_layer or [] if name.strip()]
     commercial = [name for name in commercial_layer or [] if name.strip()]
@@ -13327,8 +13292,8 @@ def main() -> None:
     if sys.stdin is not None and sys.stdin.isatty():
         sheet_layout.ask_master = _ask_master_at_terminal
 
-    # Before the banner, and before anything is read or written. A build past
-    # its term should not get as far as opening somebody's project; nor should
+    # Before anything is printed, read or written. A build past its term
+    # should not get as far as opening somebody's project; nor should
     # a build that takes licence keys and has none it can use -- except for
     # the commands that only say something, and the one that installs a key.
     try:

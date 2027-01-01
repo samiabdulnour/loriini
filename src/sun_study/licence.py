@@ -6,12 +6,12 @@ to come back for a current one.
 
 Why a build expires at all
 --------------------------
-It is a PROTOTYPE, and it says so on every sheet it draws. The disclaimer is
-the honest version of that while somebody is reading it; this is the version
-that still works in two years, when the executable has been copied to a
-network drive, the person who was told what it is has moved on, and it is
-producing ADG figures for a DA nobody here has seen. An unmaintained tool
-that quietly keeps answering is worse than one that stops.
+Its figures are for design-stage iteration, as the terms of use say. A build
+that expires is the version of that which still works in two years, when the
+executable has been copied to a network drive, the person who was told what it
+is has moved on, and it is producing ADG figures for a DA nobody here has
+seen. An unmaintained tool that quietly keeps answering is worse than one
+that stops.
 
 What is deliberately not here
 -----------------------------
@@ -197,8 +197,8 @@ def _term_applies(found: Standing) -> bool:
 
 def credential(today: dt.date | None = None) -> str:
     """The one line the window carries at its foot: whose build this is,
-    which one, and until when. Not a warning, so it is not set in red; the
-    prototype disclaimer stays on every sheet, where the figures are.
+    which one, and until when. Not a warning, so it is not set in red; what
+    the figures are for is said in the terms of use, and only there.
 
     With a licence key, whose licence it is instead of whose build: with an
     offline key, until the earlier of its last day and the build's own end; a

@@ -1673,7 +1673,9 @@ def test_the_foot_of_the_window_carries_the_licence_not_a_warning(hidden_window:
 
     said = labels(hidden_window.root)
     assert credential() in said
-    assert not [line for line in said if "PROTOTYPE" in line], "the warning lives on the sheets"
+    assert not [line for line in said if "PROTOTYPE" in line], (
+        "the notice lives in the terms of use (D251)"
+    )
 
 
 def test_the_foot_of_the_window_follows_a_change_of_licence(
@@ -5163,19 +5165,18 @@ def test_the_info_box_hands_over_the_credit_rather_than_describing_it(
         box._close()
 
 
-def test_the_info_box_carries_the_licence_and_the_prototype_notice(
+def test_the_info_box_carries_the_licence_and_no_prototype_notice(
     hidden_window: Any,
 ) -> None:
-    """The other half of what it is for, and the notice that is on every
-    sheet, the README and the run bar already."""
+    """The other half of what it is for. The prototype notice is said only in
+    the terms of use, which the licence summary is (D251)."""
     from sun_study import licence
     from sun_study.app import about
-    from sun_study.disclaimer import STATUS
 
     box = about.show(hidden_window.root)
     try:
         said = _every_word(box)
-        assert STATUS in said
+        assert "PROTOTYPE" not in said
         for clause in licence.summary():
             assert clause in said
     finally:

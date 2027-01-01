@@ -15,7 +15,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from sun_study import __version__
-from sun_study.disclaimer import DISCLAIMER, STATUS
 from sun_study.rules.assessment import BuildingAssessment
 from sun_study.rules.ruleset import Ruleset
 
@@ -39,8 +38,6 @@ def build_header(
     """
     area = ruleset.area(assessment.area_key)
     return {
-        "status": STATUS,
-        "disclaimer": DISCLAIMER,
         "tool": f"sun-study {__version__}",
         **({"licence": licensee} if licensee else {}),
         "generated_at": generated_at,

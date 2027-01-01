@@ -13,16 +13,12 @@ import os
 import sys
 from pathlib import Path
 
-from sun_study.disclaimer import DISCLAIMER, STATUS
-
 __all__ = [
     "ADDON_FILE",
     "AUTHOR",
     "COPYRIGHT",
-    "DISCLAIMER",
     "PRODUCT",
     "RUN_CLI_VAR",
-    "STATUS",
     "STOP_FILE_VAR",
     "__version__",
     "user_folder",
@@ -32,7 +28,7 @@ __version__ = "1.0.0"
 
 #: Who wrote it. Carried into the window, the packaged executable's file
 #: properties and every sheet the tool draws, from here, so the three cannot
-#: drift apart -- the same reason the disclaimer has a module of its own.
+#: drift apart.
 AUTHOR = "Sami Abdulnour"
 PRODUCT = "Loriini"
 

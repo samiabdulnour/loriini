@@ -16,7 +16,6 @@ import pytest
 from typer.testing import CliRunner
 
 from sun_study.cli import app
-from sun_study.disclaimer import STATUS
 from sun_study.ingest.scene import SceneConfig
 from sun_study.pipeline import PipelineResult, run_assessment
 
@@ -171,12 +170,13 @@ def test_a_mismatched_timezone_is_rejected() -> None:
 # ---------------------------------------------------------------------------
 # The command line.
 # ---------------------------------------------------------------------------
-def test_run_prints_the_disclaimer_and_the_numbers(tmp_path: Path) -> None:
+def test_run_prints_the_numbers_and_no_prototype_notice(tmp_path: Path) -> None:
     invocation = runner.invoke(app, ["run", str(SAMPLE), "--timezone", "Australia/Sydney"])
     assert invocation.exit_code == 0, invocation.output
 
-    assert STATUS in invocation.output
-    assert "must not be used as a compliance figure" in invocation.output
+    # D251: the notice is in the terms of use, not in what a run prints.
+    assert "PROTOTYPE" not in invocation.output
+    assert "must not be used as a compliance figure" not in invocation.output
     # Site, ruleset and interpretation are all echoed before any result.
     assert "Australia/Sydney" in invocation.output
     assert "true north bearing of model +Y 30.000 deg" in invocation.output
@@ -222,7 +222,7 @@ def test_run_writes_csv_and_json(tmp_path: Path) -> None:
     document = json.loads(json_path.read_text(encoding="utf-8"))
     assert document["summary"]["complies"] is True
     assert document["summary"]["compliant_share"] == pytest.approx(0.75)
-    assert document["header"]["status"] == STATUS
+    assert "status" not in document["header"]
     assert "4A-1" in document["header"]["ruleset"]["minimum_sunlight_citation"]
 
 
@@ -1068,13 +1068,13 @@ def test_the_summary_counts_apartments_with_no_open_space(monkeypatch: Any) -> N
 
 
 def test_the_summary_signs_itself(monkeypatch: Any) -> None:
-    """Whose tool produced the numbers, and the disclaimer, on the sheet
-    itself -- a page of figures outlives the session that made it."""
+    """Whose tool produced the numbers, on the sheet itself -- a page of
+    figures outlives the session that made it. No prototype notice (D251)."""
     from sun_study import AUTHOR
 
     labels = [label for label, _ in _summary(monkeypatch)]
     assert any(AUTHOR in label for label in labels)
-    assert any("PROTOTYPE" in label for label in labels)
+    assert not any("PROTOTYPE" in label for label in labels)
 
 
 def test_the_layer_prefix_is_offered_by_the_commands_that_create_things() -> None:

@@ -21,7 +21,6 @@ from typing import Any
 
 from sun_study import __version__
 from sun_study.core.analysis import BandedResult
-from sun_study.disclaimer import DISCLAIMER, STATUS
 from sun_study.report.csv_out import _comment_lines
 from sun_study.rules.ruleset import Ruleset
 
@@ -55,8 +54,6 @@ def build_massing_header(
     """
     area = ruleset.area(area_key)
     return {
-        "status": STATUS,
-        "disclaimer": DISCLAIMER,
         "tool": f"sun-study {__version__}",
         **({"licence": licensee} if licensee else {}),
         "mode": "massing",
