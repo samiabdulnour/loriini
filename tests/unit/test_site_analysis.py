@@ -592,6 +592,8 @@ def test_drawing_makes_the_worksheet_through_the_add_on_and_fills_in_colour() ->
     assert pens[site_line["linePenIndex"]]["color"] == pytest.approx(
         {"red": 0xCF / 255, "green": 0x4A / 255, "blue": 0x2E / 255}
     ), "Heron's red"
+    assert pens[site_line["linePenIndex"]]["width"] == 0.9, "a line prints at its pen's width"
+    assert min(pen["width"] for pen in table["pens"]) == 0.13
     assert "isActiveForModel" not in table, "never made the model's table"
     texts = [t for call in transport_.all_parameters_for("CreateTexts") for t in call["texts"]]
     site_text = next(t for t in texts if t["text"] == "TEST ST")
@@ -2604,7 +2606,7 @@ def test_a_refused_fill_is_named_in_the_note_with_archicads_answer() -> None:
     )
     connection, transport_ = _flush_project(drawing, 1)
     transport_.responses["CreateFills"] = Sequential(
-        _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}, _REFUSAL
+        _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}, _REFUSAL, _REFUSAL
     )
 
     *_, fills, _lines, _texts, _on_layer, refused = _flush(
@@ -2619,6 +2621,52 @@ def test_a_refused_fill_is_named_in_the_note_with_archicads_answer() -> None:
     assert note.startswith("Archicad refused 3 fills; they are left out of the sheet: ")
     assert note.count("SA INFRASTRUCTURE") == 2 and note.endswith("; and 1 more.")
     assert _refused_note(refused).startswith("Archicad refused 1 fill; ")
+
+
+def test_a_title_block_the_height_of_the_page_narrows_the_map_and_not_its_corners() -> None:
+    """The north point was trimmed off with the field's right edge."""
+    from sun_study.archicad import site_analysis
+
+    try:
+        site_analysis.fit_the_map(115.0)
+        assert site_analysis._map_width_mm == 690.0, "an office's own block changes nothing"
+        site_analysis.fit_the_map(180.0)
+        assert site_analysis._map_width_mm == 626.0
+    finally:
+        site_analysis.fit_the_map(115.0)
+
+
+def test_a_refused_fill_is_asked_for_again_with_its_rings_parted() -> None:
+    """Campsie, 1 January 2027: one residential zone left a white hole in the
+    context map on one site centre and was drawn on another 3 m along."""
+    from shapely.geometry import Polygon
+
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush
+
+    drawing = Drawing(3000.0, "Context Analysis")
+    touching = [
+        [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)],
+        [(100.0, 50.0), (60.0, 30.0), (60.0, 70.0)],
+    ]
+    drawing.fill("Zoning", touching, "#f0f0f0", element_id="SA R3")
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = Sequential(
+        _REFUSAL, _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}
+    )
+    *_, refused = _flush(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+    assert refused == []
+    asked = transport_.all_parameters_for("CreateFills")[-1]["fills"]
+    area = 0.0
+    for fill in asked:
+        rings = [[(p["x"], p["y"]) for p in ring["points"]] for ring in fill["contours"]]
+        piece = Polygon(rings[0], rings[1:])
+        assert piece.is_valid and fill["elementId"] == "SA R3"
+        for hole in rings[1:]:
+            assert Polygon(hole).distance(Polygon(rings[0]).exterior) > 0.0
+        area += piece.area
+    assert area == pytest.approx(9200.0, rel=0.005), "and the same ground"
 
 
 def test_a_fill_refused_on_a_layout_is_described_too() -> None:

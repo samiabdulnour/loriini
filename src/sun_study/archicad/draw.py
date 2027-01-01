@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import colorsys
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -1432,7 +1432,7 @@ def write_pen_table(
     pens: Sequence[tuple[int, tuple[int, int, int], str]],
     *,
     source_id: str | None = None,
-    width_mm: float = 0.13,
+    width_mm: float | Mapping[int, float] = 0.13,
 ) -> None:
     """A pen table of the tool's own, made or remade under ``name``: the 255
     pens of ``source_id`` (the model's active table) with ``pens`` --
@@ -1444,7 +1444,7 @@ def write_pen_table(
             {
                 "index": index,
                 "color": {"red": r / 255.0, "green": g / 255.0, "blue": b / 255.0},
-                "width": width_mm,
+                "width": width_mm if isinstance(width_mm, float) else width_mm[index],
                 "description": description[:60],
             }
             for index, (r, g, b), description in pens

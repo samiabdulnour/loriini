@@ -11460,7 +11460,11 @@ def site_analysis(
     layout_after: LayoutAfter = AT_END,
     title_block_mm: Annotated[
         float,
-        typer.Option("--title-block-mm", help="Width of the master's title block, kept clear."),
+        typer.Option(
+            "--title-block-mm",
+            help="Width kept clear beside the map, for the legend and the title block under it. "
+            "For a title block the height of the page, its width and 115 more.",
+        ),
     ] = TITLE_BLOCK_MM,
     title_foot_mm: Annotated[
         float,
@@ -11653,6 +11657,7 @@ def site_analysis(
     banner()
     naming.set_prefix(layer_prefix, default=naming.SITE_PREFIX)
     sheet_layout.keep_foot_clear(title_foot_mm)
+    site_drawing.fit_the_map(title_block_mm)
     # The context is filed under the office's site group rather than the
     # tool's own number: it is the neighbourhood, not the study.
     try:

@@ -9894,6 +9894,15 @@ only the model's belong on a client's sheet. The hours' legend gives each colour
 once, sun and shade, then each hour's figures; and the hourly plans try for the
 whole plan, at a smaller margin, before the communal Zones alone.
 
+**The site sheets print as they are drawn.** The view pinned the sheet's own pen
+table, and the drawing placed from it printed in the project's active one, where
+street names and the site's outline were pale grey: the drawing is now given the
+table too. Each weight of a colour is a pen of its own in that table, as a line
+prints at its pen's width. A fill Archicad refuses because two of its rings
+touch is asked for again with its edges drawn in 0.01 mm on paper. And where
+`--title-block-mm` leaves less than the map's own width, the map is drawn for
+what is left, so its north point stays on it.
+
 **The block along the foot is asked for everywhere.** An office's title block is
 down the right, so the 72 mm above is no longer kept clear by every table sheet:
 `--title-foot-mm` is on those commands too.

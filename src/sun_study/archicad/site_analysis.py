@@ -40,7 +40,7 @@ import base64
 import math
 import textwrap
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
@@ -220,6 +220,8 @@ LEGEND_FOOT_MM = 90.0
 #: The legend column on a layout: its gap from the map field, on paper, and
 #: the width the key is measured against (the title block's, less the gap).
 LEGEND_GAP_MM = 8.0
+#: The widest the legend is on a layout.
+LEGEND_MOST_MM = 105.0
 LEGEND_COLUMN_MM = 92.0
 #: How far inside the map field a hole is cut, in metres on the ground.
 HOLE_INSET_M = 0.3
@@ -1395,6 +1397,21 @@ def _midpoint(points: Sequence[Point]) -> Point:
     return ((ax + bx) / 2, (ay + by) / 2)
 
 
+#: How wide the map field is drawn: ``fit_the_map`` narrows it.
+_map_width_mm = MAP_WIDTH_MM
+
+
+def fit_the_map(title_block_mm: float) -> None:
+    """Draw for the field an A1 has room for beside ``title_block_mm``.
+
+    The sheet trims a wider map to its room, and the north point and the wind
+    notes in the map's corners went with it. Asked before there is a layout,
+    so the page is taken as an A1 with 35 mm of margins.
+    """
+    global _map_width_mm
+    _map_width_mm = min(MAP_WIDTH_MM, max(841.0 - 35.0 - title_block_mm, 200.0))
+
+
 def _map_rectangle(bundle: ContextBundle | SiteBundle, frame: Frame) -> list[Point]:
     """The bundle's own extent as the project sees it: four corners,
     anticlockwise. North-up on the ground, so turned in a turned frame; the
@@ -1415,7 +1432,7 @@ def _sheet_field(bundle: ContextBundle | SiteBundle, frame: Frame) -> list[Point
     its site the two crossed, and the sheet printed with its corners bare.
     """
     cx, cy = frame.project(*bundle.centre_lonlat)
-    half_w = MAP_WIDTH_MM * bundle.scale / 1000.0 / 2.0
+    half_w = _map_width_mm * bundle.scale / 1000.0 / 2.0
     half_h = MAP_HEIGHT_MM * bundle.scale / 1000.0 / 2.0
     return [
         (cx - half_w, cy - half_h),
@@ -3554,7 +3571,7 @@ def _climate_radius(
     mm = drawing.mm
     reach = max((math.dist(centroid, pt) for pt in site), default=mm(20))
     cx, cy = _sheet_mm(bundle, frame, centroid)
-    room = min(cx, MAP_WIDTH_MM - cx, cy, MAP_HEIGHT_MM - cy) - (5 + 16)
+    room = min(cx, _map_width_mm - cx, cy, MAP_HEIGHT_MM - cy) - (5 + 16)
     wanted = max(reach * 1.3, reach + mm(17 + 17 + 13.8 + 30 + 7))
     return max(mm(40), min(wanted, mm(room)))
 
@@ -3817,8 +3834,8 @@ def _winds(
     if look.wind == "banners":
         # The office's white banners at the reference sheet's corners, pointing in.
         for x_mm, y_mm, label in (
-            (MAP_WIDTH_MM - 95, 55, "NE SUMMER SEA BREEZE"),
-            (MAP_WIDTH_MM - 85, MAP_HEIGHT_MM - 75, "S & SE COOL SUMMER WIND"),
+            (_map_width_mm - 95, 55, "NE SUMMER SEA BREEZE"),
+            (_map_width_mm - 85, MAP_HEIGHT_MM - 75, "S & SE COOL SUMMER WIND"),
             (90, MAP_HEIGHT_MM - 60, "W & SW WINTER WINDS"),
         ):
             at = _map_point(bundle, frame, x_mm, y_mm)
@@ -3884,7 +3901,7 @@ def _winds(
             # project's, so the bearing goes through the frame.
             ux, uy = frame.direction(bearing)
             uy = -uy
-            x0, x1, y0, y1 = 90.0, MAP_WIDTH_MM - 90.0, 55.0, MAP_HEIGHT_MM - 60.0
+            x0, x1, y0, y1 = 90.0, _map_width_mm - 90.0, 55.0, MAP_HEIGHT_MM - 60.0
             tx = (x1 - cx) / ux if ux > 0 else (x0 - cx) / ux if ux < 0 else math.inf
             ty = (y1 - cy) / uy if uy > 0 else (y0 - cy) / uy if uy < 0 else math.inf
             t = max(0.0, min(tx, ty))
@@ -4150,7 +4167,7 @@ def site_drawing(
     site_rings = [frame.ring(ring) for ring in bundle.site_rings]
     site = max(site_rings, key=lambda r: abs(ring_area(r))) if site_rings else []
     centroid = ring_centroid(site) if site else frame.project(*bundle.centre_lonlat)
-    map_w = MAP_WIDTH_MM * bundle.scale / 1000.0
+    map_w = _map_width_mm * bundle.scale / 1000.0
     map_h = MAP_HEIGHT_MM * bundle.scale / 1000.0
 
     # Reserve the fixed furniture first so every later label keeps clear.
@@ -5377,7 +5394,9 @@ class _Attributes:
     def dotted_or_dashed(self) -> int | None:
         return self.dotted if self.dotted is not None else self.dashed
 
-    def pen(self, colour: str) -> int | None:
+    def pen(self, colour: str, weight_mm: float | None = None) -> int | None:
+        if weight_mm is not None and (own := self.custom.get(_pen_key(colour, weight_mm))):
+            return own
         if colour.lower() in self.custom:
             return self.custom[colour.lower()]
         if not self.pens:
@@ -5440,18 +5459,37 @@ SOLID_LINES: tuple[str, ...] = ("Solid Line", "Solid", "Continuous")
 CUSTOM_PENS = tuple(range(255, 135, -1))
 
 
-def _pen_colours(drawing: Drawing) -> list[str]:
-    """Every colour the drawing asks a pen for -- its lines, its texts, its
-    fills' contours -- the most used first."""
+def _pen_key(colour: str, weight_mm: float | None) -> str:
+    """What a pen is made for: a colour, and a weight where one is asked for."""
+    return colour.lower() if weight_mm is None else f"{colour.lower()} {weight_mm:g} mm"
+
+
+#: What a pen is drawn at where nothing asks for a weight.
+PEN_MM = 0.13
+
+
+def _pen_colours(drawing: Drawing) -> dict[str, tuple[str, float]]:
+    """Every pen the drawing asks for -- its lines, its texts, its fills'
+    contours -- the most used first: its key, its colour and its width.
+
+    A line prints at its pen's width whatever weight it is given, so each
+    weight of a colour is a pen of its own (D253).
+    """
     count: dict[str, int] = {}
+    pens: dict[str, tuple[str, float]] = {}
+
+    def ask(colour: str, weight_mm: float | None, times: int) -> None:
+        key = _pen_key(colour, weight_mm)
+        count[key] = count.get(key, 0) + times
+        pens[key] = (colour.lower(), PEN_MM if weight_mm is None else weight_mm)
+
     for line in drawing.lines:
-        count[line.colour.lower()] = count.get(line.colour.lower(), 0) + len(line.points)
+        ask(line.colour, line.weight_mm, len(line.points))
     for text in drawing.texts:
-        count[text.colour.lower()] = count.get(text.colour.lower(), 0) + 1
+        ask(text.colour, None, 1)
     for fill in drawing.fills:
-        key = (fill.contour or fill.colour).lower()
-        count[key] = count.get(key, 0) + 1
-    return sorted(count, key=lambda colour: (-count[colour], colour))
+        ask(fill.contour or fill.colour, fill.weight_mm, 1)
+    return {key: pens[key] for key in sorted(count, key=lambda key: (-count[key], key))}
 
 
 def _sheet_pens(
@@ -5467,17 +5505,19 @@ def _sheet_pens(
     own colour is an RGB and needs none of this.
     """
     colours = _pen_colours(drawing)
-    chosen = colours[: len(CUSTOM_PENS)]
+    chosen = list(colours)[: len(CUSTOM_PENS)]
     pens = [
-        (index, tuple(round(v * 255) for v in curate.rgb(colour)), f"Loriini {colour}")
-        for index, colour in zip(CUSTOM_PENS, chosen, strict=False)
+        (index, tuple(round(v * 255) for v in curate.rgb(colours[key][0])), f"Loriini {key}")
+        for index, key in zip(CUSTOM_PENS, chosen, strict=False)
     ]
+    widths = {index: colours[key][1] for index, key in zip(CUSTOM_PENS, chosen, strict=False)}
     try:
         write_pen_table(
             connection,
             name,
             [(index, (rgb[0], rgb[1], rgb[2]), text) for index, rgb, text in pens],
             source_id=active_pen_table_id(connection),
+            width_mm=widths,
         )
     except ArchicadError as error:
         return (
@@ -5491,7 +5531,7 @@ def _sheet_pens(
             f"{len(colours) - len(chosen)} of the sheet's {len(colours)} pen colours did not "
             f"fit its pen table and take the nearest pen."
         )
-    return {colour: index for index, colour in zip(CUSTOM_PENS, chosen, strict=False)}, name, note
+    return {key: index for index, key in zip(CUSTOM_PENS, chosen, strict=False)}, name, note
 
 
 class WorksheetNotEnteredError(ArchicadError):
@@ -5825,6 +5865,56 @@ def _figures(
     return placed
 
 
+#: How far a refused fill's edges are drawn in, on paper, before it is asked
+#: for again: too little to see, and enough to part two rings that touch.
+MEND_MM = 0.01
+
+
+def _drawn_mended(
+    connection: ArchicadConnection, fill: Fill, data: Mapping[str, Any], gap: float
+) -> bool:
+    """A refused fill asked for once more, with its rings parted.
+
+    Archicad refuses a polygon whose hole touches its edge or another hole
+    (``APIERR_IRREGULARPOLY``). Whether two do is settled in the last digits
+    of the coordinates, so one residential zone was drawn on a sheet and left
+    a white hole in the next, with the site 3 m along (Campsie, 1 January
+    2027). All of the fill's pieces go in one request, so it is whole or not
+    there.
+    """
+    from shapely.errors import GEOSException
+    from shapely.geometry import Polygon
+
+    try:
+        outline = Polygon(fill.rings[0], fill.rings[1:]).buffer(0)
+        parted = outline.buffer(-gap, join_style=2).simplify(gap / 4.0)
+    except (ValueError, IndexError, GEOSException):
+        return False
+    pieces = [
+        one
+        for one in getattr(parted, "geoms", [parted])
+        if one.geom_type == "Polygon" and one.area > gap * gap
+    ]
+    # Mended to a different shape is not mended.
+    if not pieces or abs(parted.area - outline.area) > outline.length * gap * 2.0:
+        return False
+    fills = [
+        {
+            **data,
+            "contours": [
+                {"points": [{"x": float(x), "y": float(y)} for x, y in ring.coords[:-1]]}
+                for ring in (piece.exterior, *piece.interiors)
+            ],
+        }
+        for piece in pieces
+    ]
+    try:
+        _created(connection.run_loriini("CreateFills", {"fills": fills}), "CreateFills")
+    except ArchicadError:
+        return False
+    return True
+
+
 def _refusal(fill: Fill, error: Exception) -> str:
     """A refused fill in a few words, so a run says which and why (D232):
     what it is, its layer, its vertices, its outline's area in the drawing's
@@ -5887,7 +5977,9 @@ def _flush(
                 try:
                     _created(connection.run_loriini("CreateFills", {"fills": [one]}), "CreateFills")
                 except ArchicadError as error:
-                    refused.append(_refusal(drawing.fills[start + offset], error))
+                    fill = drawing.fills[start + offset]
+                    if not _drawn_mended(connection, fill, one, drawing.mm(MEND_MM)):
+                        refused.append(_refusal(fill, error))
 
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
@@ -5898,7 +5990,7 @@ def _flush(
             "coordinates": [{"x": x, "y": y} for x, y in points],
             "layerIndex": indices[line.layer],
         }
-        pen = attributes.pen(line.colour)
+        pen = attributes.pen(line.colour, line.weight_mm)
         if pen is not None:
             data["linePenIndex"] = pen
         if line.dashed and attributes.dashed is not None:
@@ -6052,6 +6144,7 @@ def place_on_layout(
     master_layout: str | None = None,
     title_block_mm: float = TITLE_BLOCK_MM,
     notes: list[str] | None = None,
+    pen_set: str | None = None,
 ) -> str:
     """The view on a sheet of its own, the map field centred on the site,
     and the drawing's legend in the column beside it, above the title block.
@@ -6082,18 +6175,22 @@ def place_on_layout(
     if name not in placed:
         raise ArchicadError(f"the drawing {name!r} is not on the layout {name!r}")
     x0, y0, x1, y1 = _sheet_frame(
-        sheet, width_mm=MAP_WIDTH_MM, height_mm=MAP_HEIGHT_MM, title_block_mm=title_block_mm
+        sheet, width_mm=_map_width_mm, height_mm=MAP_HEIGHT_MM, title_block_mm=title_block_mm
     )
     origin = (
         (x0 + x1) / 2.0 - site_centre[0] / drawing.scale,
         (y0 + y1) / 2.0 - site_centre[1] / drawing.scale,
     )
+    # The view pins the sheet's own pen table, and a drawing placed from it
+    # prints in the project's active one all the same.
+    pens = attribute_index(connection, "PenTable", (pen_set,)) if pen_set else None
     response = connection.run_loriini(
         "ArrangeDrawings",
         {
             "layoutDatabaseId": {"guid": report.database_id},
             "drawings": [
                 {
+                    **({"penTableIndex": pens} if pens is not None else {}),
                     "guid": str(placed[name]["elementId"]["guid"]),
                     "x": origin[0],
                     "y": origin[1],
@@ -6308,13 +6405,17 @@ def _legend_on_layout(
     _x0, _y0, x1, y1 = field
     left = x1 + LEGEND_GAP_MM / MM_PER_M
     right = (sheet.width_mm - sheet.right_mm) / MM_PER_M
-    width_mm = max((right - left) * MM_PER_M - 2.0, 40.0)
+    # No wider than the column beside a map takes: a title block the height of
+    # the page stands right of it where ``title_block_mm`` leaves room for both.
+    width_mm = min(max((right - left) * MM_PER_M - 2.0, 40.0), LEGEND_MOST_MM)
     if not _enter_layout(connection, database_id):
         raise ArchicadError("the layout could not be entered to draw on")
     paper = Drawing(1.0, drawing.word)
     # Its title is written 6 mm over the rows, by its middle: the top of its
-    # letters is level with the top of the map.
-    drop = 6.0 + LEGEND_MM * 1.4 / 2.0
+    # letters is level with the top of the map, or
+    # a millimetre under it, as the map can reach the page's top margin and the
+    # letters' box is taller than they are.
+    drop = 7.0 + LEGEND_MM * 1.4 / 2.0
     _legend(paper, rows, (left, y1 - drop / MM_PER_M), title=title, width_mm=width_mm)
     attributes = _attributes(connection, layout=True)
     return _flush_on_paper(connection, _in_fills(paper), attributes)[2]
@@ -6423,6 +6524,7 @@ def _draw(
                     made_view,
                     drawing,
                     notes=notes,
+                    pen_set=pen_set or _site_pen_set(connection),
                     site_centre=site_centre,
                     master_layout=master_layout,
                     title_block_mm=title_block_mm,
@@ -6647,7 +6749,7 @@ def _fill_data(fill: Fill, attributes: _Attributes) -> dict[str, Any]:
         del data["backgroundColour"]
     elif attributes.solid_fill is not None:
         data["fillIndex"] = attributes.solid_fill
-    contour_pen = attributes.pen(fill.contour or fill.colour)
+    contour_pen = attributes.pen(fill.contour or fill.colour, fill.weight_mm)
     if contour_pen is not None:
         data["contourPen"] = contour_pen
     if fill.dashed and attributes.dashed is not None:
@@ -6690,7 +6792,7 @@ def _flush_on_paper(
             "coordinates": [{"x": x, "y": y} for x, y in points],
             "layerIndex": ARCHICAD_LAYER_INDEX,
         }
-        pen = attributes.pen(line.colour)
+        pen = attributes.pen(line.colour, line.weight_mm)
         if pen is not None:
             one_line["linePenIndex"] = pen
         if line.dashed and attributes.dashed is not None:
