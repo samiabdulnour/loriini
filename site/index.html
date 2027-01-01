@@ -69,6 +69,16 @@
       <a class="pill" href="product.html#site">See the sheets</a>
     </div>
     <figure class="clip"><video class="loop" muted loop playsinline preload="none" poster="clips/site-analysis.jpg?v=2" width="1280" height="720" aria-label="A site analysis sheet drawn in Archicad from one address."><source src="clips/site-analysis.mp4?v=2" type="video/mp4"></video></figure>
+    <!-- The drawings themselves, out of Archicad: the same neighbourhood in
+         three of the styles and the same site in two. Each opens whole, at
+         the size it was drawn. -->
+    <div class="drawn">
+      <figure><a href="out/drawn/context-flamingo-full.webp?v=2" target="_blank" rel="noopener"><img src="out/drawn/context-flamingo.webp?v=2" alt="Archicad with a context analysis drawing open: streets, buildings, transport stops and open space around the site, in sand and brown." width="1500" height="941" loading="lazy" decoding="async"></a><figcaption>Context analysis, Flamingo</figcaption></figure>
+      <figure><a href="out/drawn/context-kingfisher-full.webp?v=2" target="_blank" rel="noopener"><img src="out/drawn/context-kingfisher.webp?v=2" alt="The same context analysis in purple, pink and salmon." width="1500" height="941" loading="lazy" decoding="async"></a><figcaption>Context analysis, Kingfisher</figcaption></figure>
+      <figure><a href="out/drawn/context-canary-full.webp?v=2" target="_blank" rel="noopener"><img src="out/drawn/context-canary.webp?v=2" alt="The same context analysis over an aerial photograph, zones in yellow and pink." width="1500" height="941" loading="lazy" decoding="async"></a><figcaption>Context analysis, Canary</figcaption></figure>
+      <figure><a href="out/drawn/site-canary-full.webp?v=2" target="_blank" rel="noopener"><img src="out/drawn/site-canary.webp?v=2" alt="Archicad with a site analysis drawing open, over an aerial photograph: lot lines, storeys, tree canopies, zoning colours and the arc of the sun round the site." width="1500" height="941" loading="lazy" decoding="async"></a><figcaption>Site analysis, Canary</figcaption></figure>
+      <figure><a href="out/drawn/site-flamingo-full.webp?v=2" target="_blank" rel="noopener"><img src="out/drawn/site-flamingo.webp?v=2" alt="The same site analysis on white, with the sun positions in gold." width="1500" height="941" loading="lazy" decoding="async"></a><figcaption>Site analysis, Flamingo</figcaption></figure>
+    </div>
   </div>
   <div class="frow">
     <div class="words">
@@ -698,6 +708,7 @@
 
   // -- the canvas, the camera and the sun --------------------------------------------------
   var inkm, FINE = 0, slow = 0, timed = 0;
+  var sized = '';
   var W = 0, H = 0, HS = 0, img, px, depth, mark, fid, soft, hits, stamp, kind, face = 0, faceSoft = 0, rkind = 0, pass = 0, PXL = 4;
   var yaw = .55, spin = 0, D = 6.5, base = 1, f = 1, cx = 0, cy = 0;
   var cam = { yaw: .55, pitch: .38, zoom: 1, pivot: .62 };
@@ -708,6 +719,13 @@
     // place and size in the box
     var box = canvas.parentNode, br = box.getBoundingClientRect();
     if (!br.width || !br.height) return;
+    // a phone's address bar hides and shows as the page scrolls, and each
+    // time the window says it was resized: the picture is as wide as the
+    // window and no taller for it, so nothing is redone (a fresh canvas is
+    // blank until the next paint, which showed as a flicker)
+    var key = Math.round(br.width) + 'x' + Math.round(br.height) + '+' + Math.round(br.left) + '+' + Math.round(br.top + window.scrollY) + '@' + (window.devicePixelRatio || 1) + '/' + FINE;
+    if (key === sized) return;
+    sized = key;
     box.style.setProperty('--up', Math.round(br.top + window.scrollY) + 'px');
     box.style.setProperty('--side', Math.round(br.left) + 'px');
     // below, it runs on behind the words under the picture, so that no
@@ -1128,5 +1146,6 @@
   window.requestAnimationFrame(frame);
 })();
 </script>
+<script src="drag.js?v=1" defer></script>
 </body>
 </html>

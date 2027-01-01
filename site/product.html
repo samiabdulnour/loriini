@@ -51,6 +51,20 @@
     <h2>Type an address. Get the site.</h2>
     <p class="lead">A NSW street address is all it needs. Minutes later the neighbourhood stands in 3D and the context, site and controls sheets are drawn, in any of four styles. The site data comes from <a href="https://site-analyst.com">Site Analyst</a>.</p>
     <div class="strip">
+    <div class="shots layouts">
+      <figure class="shot">
+        <img src="out/context-flamingo.webp?v=2" alt="A context analysis drawing: streets, buildings, transport stops and open space around the site." width="1500" height="941" loading="lazy" decoding="async">
+        <figcaption>Context analysis.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="out/site-analysis.webp?v=2" alt="A site analysis drawing: the site on an aerial photograph with zoning colours, tree canopies and the arc of the sun." width="1800" height="1129" loading="lazy" decoding="async">
+        <figcaption>Site analysis.</figcaption>
+      </figure>
+      <figure class="shot">
+        <a href="out/controls-sheet-full.webp" title="Open the whole sheet" target="_blank" rel="noopener"><img src="out/controls.webp" alt="A summary of planning controls: address, lot, site area, land use, building height, floor space ratio, heritage and ADG figures." width="2000" height="1320" loading="lazy" decoding="async"></a>
+        <figcaption>Summary of controls.</figcaption>
+      </figure>
+    </div>
     <div class="shots">
       <figure class="shot">
         <img src="out/window-site.webp?v=2" alt="The Site analysis page of the Loriini window: an address field, outputs, and the Context Analysis panel with origin, north, scale and style." width="1700" height="1145" loading="lazy" decoding="async">
@@ -59,20 +73,6 @@
       <figure class="shot">
         <img src="out/shot-3d.webp" alt="Archicad’s 3D window showing a model of the city blocks around the site." width="1800" height="1129" loading="lazy" decoding="async">
         <figcaption>The context model, built in Archicad.</figcaption>
-      </figure>
-    </div>
-    <div class="shots layouts">
-      <figure class="shot">
-        <img src="out/context-flamingo.webp" alt="A context analysis drawing: streets, buildings, transport stops and open space around the site." width="1500" height="877" loading="lazy" decoding="async">
-        <figcaption>Context analysis.</figcaption>
-      </figure>
-      <figure class="shot">
-        <img src="out/site-analysis.webp" alt="A site analysis drawing: the site on an aerial photograph with zoning colours, tree canopies and the arc of the sun." width="1800" height="1052" loading="lazy" decoding="async">
-        <figcaption>Site analysis.</figcaption>
-      </figure>
-      <figure class="shot">
-        <a href="out/controls-sheet-full.webp" title="Open the whole sheet" target="_blank" rel="noopener"><img src="out/controls.webp" alt="A summary of planning controls: address, lot, site area, land use, building height, floor space ratio, heritage and ADG figures." width="2000" height="1320" loading="lazy" decoding="async"></a>
-        <figcaption>Summary of controls.</figcaption>
       </figure>
     </div>
     <div class="reel">
@@ -194,15 +194,15 @@
     </div>
     <div class="shots layouts">
       <figure class="shot">
-        <img src="out/sun-view-white-0900.webp" alt="A residential building seen from the sun at 9 am." width="1500" height="844" loading="lazy" decoding="async">
+        <img src="out/sun-view-white-0900.webp?v=2" alt="A residential building seen from the sun at 9 am." width="1500" height="844" loading="lazy" decoding="async">
         <figcaption>9 am.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="out/sun-view-white-1200.webp" alt="The same building seen from the sun at noon." width="1500" height="844" loading="lazy" decoding="async">
+        <img src="out/sun-view-white-1200.webp?v=2" alt="The same building seen from the sun at noon." width="1500" height="844" loading="lazy" decoding="async">
         <figcaption>12 pm.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="out/sun-view-white-1500.webp" alt="The same building seen from the sun at 3 pm." width="1500" height="844" loading="lazy" decoding="async">
+        <img src="out/sun-view-white-1500.webp?v=2" alt="The same building seen from the sun at 3 pm." width="1500" height="844" loading="lazy" decoding="async">
         <figcaption>3 pm.</figcaption>
       </figure>
     </div>
@@ -258,7 +258,7 @@
     <div class="shots layouts asks">
       <figure class="shot">
         <p class="ask">“Run the site analysis for this address, in the Flamingo style.”</p>
-        <img src="out/context-flamingo.webp" alt="A context analysis drawing of the streets, buildings, transport stops and open space around the site." width="1500" height="877" loading="lazy" decoding="async">
+        <img src="out/context-flamingo.webp?v=2" alt="A context analysis drawing of the streets, buildings, transport stops and open space around the site." width="1500" height="941" loading="lazy" decoding="async">
       </figure>
       <figure class="shot">
         <p class="ask">“Show the shadows at 11:12 am on 21 June.”</p>
@@ -270,7 +270,7 @@
       </figure>
       <figure class="shot">
         <p class="ask">“Sun’s eye views of the building, every hour from 9 to 3.”</p>
-        <img src="out/sun-view-white-1200.webp" alt="The building seen from the sun at noon, as a white model with the living-room glazing in yellow." width="1500" height="844" loading="lazy" decoding="async">
+        <img src="out/sun-view-white-1200.webp?v=2" alt="The building seen from the sun at noon, as a white model with the living-room glazing in yellow." width="1500" height="844" loading="lazy" decoding="async">
       </figure>
       <figure class="shot">
         <p class="ask">“How many hours of sun does the communal open space get?”</p>
@@ -358,5 +358,6 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
 </script>
+<script src="drag.js?v=1" defer></script>
 </body>
 </html>

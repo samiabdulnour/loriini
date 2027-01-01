@@ -220,7 +220,11 @@ footer.slim .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
    page behind the wordmark and the tabs, to both edges of the window, and
    a little below. The script measures how far (--up, --side). */
 .picture:has(canvas.building) { overflow: visible; }
-header.top.front { position: relative; z-index: 2; pointer-events: none; }
+header.top.front { position: relative; pointer-events: none; }
+/* the sun (z-index 3) passes over the wordmark but under the menu's pills,
+   whose outline it otherwise broke as it crossed them */
+header.top.front .mark { position: relative; z-index: 2; }
+header.top.front nav.main { position: relative; z-index: 4; }
 header.top.front a { pointer-events: auto; }
 html:has(canvas.building) { overflow-x: clip; }
 .picture canvas.building, .picture canvas.sun { left: calc(-1 * var(--side, 0px)) !important; top: calc(-1 * var(--up, 0px)) !important; width: calc(100% + 2 * var(--side, 0px)) !important; height: calc(100% + var(--up, 0px) + var(--down, 0px)) !important; }
@@ -291,9 +295,9 @@ html:has(canvas.building) { overflow-x: clip; }
 .faq p { margin: 0 0 1.2em; max-width: 44rem; color: var(--accent); }
 /* on the front an answer stands in the second column, beside its question */
 @media (min-width: 761px) {
-  .more .faq details { display: flow-root; }
-  .more .faq details[open] summary { float: left; width: 50%; box-sizing: border-box; padding-right: clamp(.75rem, 1.85vw, 1.8rem); }
-  .more .faq details p { margin: 0 0 0 calc(50% + clamp(.75rem, 1.85vw, 1.8rem)); padding: .9em 0; max-width: none; }
+  .more .faq details, .about .faq details { display: flow-root; }
+  .more .faq details[open] summary, .about .faq details[open] summary { float: left; width: 50%; box-sizing: border-box; padding-right: clamp(.75rem, 1.85vw, 1.8rem); }
+  .more .faq details p, .about .faq details p { margin: 0 0 0 calc(50% + clamp(.75rem, 1.85vw, 1.8rem)); padding: .9em 0; max-width: none; }
 }
 .bigcta { display: block; margin-top: clamp(3rem, 7.4vw, 7rem); background: var(--accent); color: #fff; text-decoration: none; text-align: center; font-size: clamp(2rem, 7.3vw, 9rem); line-height: 1.1; letter-spacing: -.035em; padding: .68em .2em .72em; border-radius: .65em; }
 .bigcta:hover { background: var(--app-yellow); color: var(--accent); }
@@ -501,3 +505,66 @@ footer a, footer strong { color: inherit; }
 .price .pill:hover, .download-box .pill:hover { background: var(--accent); }
 /* Front: the drawing runs on under the picture, behind the words; the words and links stay on top of it */
 main:has(canvas.building) ~ .say, main:has(canvas.building) ~ .more { position: relative; z-index: 2; }
+/* Phones: the top menu's pills stand on whole pixels (top, height, gaps, left
+   edge), so that their one-pixel outline is drawn the same on every side
+   and is not thinned or blurred on one of them. */
+@media (max-width: 640px) {
+  header.top.wide, header.top.front { padding-top: 38px; }
+  header.top.front nav.main { padding-top: 11px; }
+  header.top.front .mark img { width: 175px; height: 51px; }
+  .home.mark img { height: 21px; }
+  nav.main { gap: 6px; }
+  nav.main a, .picture .views button { box-sizing: border-box; height: 30px; line-height: 16px; padding-top: 6px; padding-bottom: 6px; }
+  nav.main a { padding-left: 10px; padding-right: 10px; }
+  @supports (width: round(up, 1.5px, 1px)) { nav.main { margin-left: calc(round(up, 5.6vw, 1px) - 5.6vw); } }
+}
+
+/* Try and Buy (account.html#try and #buy), set out as Graphisoft sets out
+   its trial and its pricing pages: the offer, what is included, what is
+   needed, the form, the questions. In the site's own parts: the page head
+   at the left, rows under orange lines, the plans on the yellow band,
+   outlined pills, pictures in the orange outline. */
+.wrap.wide.account:has(.land:not([hidden])) { max-width: none; }
+.land .feature { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(2 * var(--gut)); align-items: start; margin: 0 0 clamp(2rem, 4vw, 3.6rem); }
+.land .feature .clip { order: 0 !important; margin: 0; }
+.land .feature .clip video { display: block; width: 100%; height: auto; box-sizing: border-box; border: 1px solid var(--accent); border-radius: clamp(7px, .85vw, 14px); }
+.land h1 { margin: 0; }
+.land .lead { font-size: var(--head); line-height: 1.22; letter-spacing: -.035em; color: var(--ink); max-width: none; margin: 0; }
+.land > h1, .land > .lead { max-width: var(--half); }
+.land > .lead { margin-bottom: clamp(2rem, 4vw, 3.6rem); }
+.land .cta-row { margin-top: clamp(1.4rem, 2.4vw, 2.4rem); }
+.account button.pill { font-family: inherit; background: #fff; cursor: pointer; }
+.account button.pill:hover { background: var(--accent); }
+.land .cta-row .pill { font-size: var(--read); letter-spacing: -.03em; padding: .75em 1.6em; }
+.land .shots.layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem calc(2 * var(--gut)); margin: 0 0 clamp(2rem, 4.2vw, 4.2rem); }
+.land .shots.layouts .shot img { aspect-ratio: 3 / 2; object-fit: contain; object-position: center; box-sizing: border-box; border: 1px solid var(--accent); border-radius: clamp(7px, .85vw, 14px); }
+.land .shot figcaption { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .8rem; }
+.land .row ul { max-width: none; padding-left: 1.1em; }
+.land .row li { margin: .2em 0; }
+.land .row li:first-child { margin-top: 0; }
+.land .price .fine { color: var(--ink); }
+#signed-out:has(.land:not([hidden])) .formrow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem calc(2 * var(--gut)); padding: clamp(1.6rem, 4.2vw, 4.2rem) 0; }
+#signed-out:has(.land:not([hidden])) .formrow::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); border-top: 1px solid var(--accent); }
+#signed-out:has(.land:not([hidden])) #form-title { font-size: var(--read); font-weight: 400; line-height: 1.32; letter-spacing: -.03em; color: var(--accent); margin: 0; }
+#signed-out:has(.land:not([hidden])) #form-note { font-size: var(--read); line-height: 1.32; letter-spacing: -.03em; color: var(--ink); max-width: 22em; margin: .6em 0 0; }
+#signed-out:has(.land:not([hidden])) .forms .ask { margin: 0; max-width: none; }
+#signed-out:has(.land:not([hidden])) .forms .ask input { border-color: var(--accent); border-radius: clamp(7px, .85vw, 14px); padding: .8rem 1rem; }
+#signed-out:has(.land:not([hidden])) .forms .ask .actions .button { display: block; width: 100%; box-sizing: border-box; background: #fff; color: var(--accent); border: 1px solid var(--accent); font-size: var(--read); letter-spacing: -.03em; text-transform: lowercase; padding: .75em 1em; }
+#signed-out:has(.land:not([hidden])) .forms .ask .actions .button:hover { background: var(--accent); color: #fff; }
+#signed-out:has(.land:not([hidden])) .about { position: relative; max-width: none; margin: 0; padding-top: clamp(1.6rem, 4.2vw, 4.2rem); }
+#signed-out:has(.land:not([hidden])) .about::before { content: ""; position: absolute; top: 0; left: calc(-1 * var(--side)); right: calc(-1 * var(--side)); border-top: 1px solid var(--accent); }
+#signed-out:has(.land:not([hidden])) .about h2 { font-size: var(--read); font-weight: 400; line-height: 1.32; letter-spacing: -.03em; color: var(--accent); margin: 0 0 clamp(1.2rem, 2.4vw, 2.4rem); }
+@media (max-width: 760px) {
+  .land .feature, .land .shots.layouts, #signed-out:has(.land:not([hidden])) .formrow { grid-template-columns: 1fr; }
+  .land > h1, .land > .lead { max-width: none; }
+}
+/* Front: under a row, the drawings themselves in a line that runs off the
+   right edge, each one height, in the pictures' orange outline; a click
+   opens the drawing whole */
+.frow .drawn { grid-column: 1 / -1; --pic: clamp(200px, 27vw, 540px); display: flex; gap: clamp(1rem, 2.6vw, 2.6rem); margin: clamp(.6rem, 1.4vw, 1.4rem) calc(-1 * max(16px, 5.6vw)) 0 0; padding-right: max(16px, 5.6vw); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.frow .drawn::-webkit-scrollbar { display: none; }
+.frow .drawn figure { flex: 0 0 auto; margin: 0; scroll-snap-align: start; }
+.frow .drawn a { display: block; cursor: zoom-in; }
+.frow .drawn img { display: block; height: var(--pic); width: auto; max-width: none; box-sizing: content-box; border: 1px solid var(--accent); border-radius: clamp(7px, .85vw, 14px); }
+.frow .drawn figcaption { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .8rem; }
+@media (max-width: 760px) { .frow .drawn { --pic: 50vw; } }
