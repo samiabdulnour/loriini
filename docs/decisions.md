@@ -9856,6 +9856,11 @@ to 1:500, that the page has room for, and drawn at that scale. And its key was
 in the model, clear of the building, where no plan's frame reached it. The sheet
 has a key of its own, with how many apartments are in each colour.
 
+The last of seven shadow plans stood in the sample's title block too. Those and
+the sun views are dealt for an office whose block is down the right, and taking
+72 mm off every page would make its sheets smaller, so there it is asked for:
+`--title-foot-mm`, for a master with its title block along the bottom.
+
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
 

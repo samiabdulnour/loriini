@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 
 from sun_study.archicad import plan_sheet
-from sun_study.archicad import sheets as sheets_module
 from sun_study.archicad.connection import ArchicadConnection
 from sun_study.archicad.draw import DEFAULT_BANDS, Pen
 from sun_study.archicad.layout import LayoutSheet
@@ -717,6 +716,26 @@ def test_the_storey_sheet_carries_its_colours_and_how_many_are_in_each(
         key_title="Hours of sun to each apartment",
     )
     assert asked == [200.0]
-    assert rooms[0].bottom_mm == sheets_module.FOOT_MM, "clear of the title block"
+    assert rooms[0].bottom_mm == page.foot_mm == 72.0, "clear of the title block"
     assert rooms[0].right_mm > page.right_mm, "and of the key"
     assert tables[0]["rows"] == key
+
+
+def test_a_grid_stands_clear_of_a_title_block_along_the_bottom() -> None:
+    """The 3:00 pm plan of seven stood in the sample's title block."""
+    from sun_study.archicad import layout
+    from sun_study.archicad.sun_eyes import sheet_cells_for
+
+    page = {"horizontalSize": 841.0, "verticalSize": 594.0, "topMargin": 15.0, "bottomMargin": 5.0}
+    project: Any = Project({"GetLayoutSettings": {"layoutSettings": [page]}})
+    connection = ArchicadConnection(project)
+    try:
+        layout.keep_foot_clear(60.0)
+        sheet, _ = layout.layout_sheet(connection, "lay")
+    finally:
+        layout.keep_foot_clear(0.0)
+    cells = sheet_cells_for(sheet, 7, title_block_mm=195.0)
+    assert min(y0 for _, y0, _, _ in cells) >= 0.060
+    assert max(y1 for *_, y1 in cells) <= 0.594 - 0.015, "and inside the top margin"
+    assert layout.layout_sheet(connection, "lay")[0].bottom_mm == 5.0, "only when asked"
+    assert LayoutSheet(420.0, 297.0).foot_mm == 36.0, "a smaller sheet has a smaller block"

@@ -167,6 +167,13 @@ class NavigatorItem:
             return None
 
 
+#: How far up the page a sheet keeps clear of drawings, for a title block along
+#: the bottom. Archicad does not say where a master has its own: on the sample's
+#: A1 the block and its scale bar reach 60 mm up, and a drawing's title hangs
+#: another 12 under its frame (D253).
+FOOT_MM = 72.0
+
+
 @dataclass(frozen=True)
 class LayoutSheet:
     """A layout's page, in millimetres, and the part of it that can be drawn on."""
@@ -184,6 +191,13 @@ class LayoutSheet:
         width = max(self.width_mm - self.left_mm - self.right_mm, 1.0)
         height = max(self.height_mm - self.top_mm - self.bottom_mm, 1.0)
         return self.left_mm, self.top_mm, width, height
+
+    @property
+    def foot_mm(self) -> float:
+        """Where drawings may start, up from the bottom edge: the margin, or
+        ``FOOT_MM`` where that is more -- in proportion on a smaller sheet,
+        whose title block is smaller too."""
+        return max(self.bottom_mm, min(FOOT_MM, FOOT_MM * self.height_mm / 594.0))
 
     def grid(self, count: int) -> list[tuple[float, float]]:
         """``count`` positions, tiled across the usable area, row by row.
@@ -289,6 +303,17 @@ class LayoutReport:
         return "\n".join(lines)
 
 
+_title_foot_mm = 0.0
+
+
+def keep_foot_clear(height_mm: float) -> None:
+    """Take this much off the bottom of every page read from now on, for a
+    master whose title block is along the bottom. Archicad does not say where
+    a master has its own, so the run is told (``--title-foot-mm``)."""
+    global _title_foot_mm
+    _title_foot_mm = max(height_mm, 0.0)
+
+
 def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[LayoutSheet, bool]:
     """One layout's page size and margins, and whether they had to be assumed.
 
@@ -315,7 +340,7 @@ def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[Layo
             left_mm=float(first.get("leftMargin", 0.0)),
             top_mm=float(first.get("topMargin", 0.0)),
             right_mm=float(first.get("rightMargin", 0.0)),
-            bottom_mm=float(first.get("bottomMargin", 0.0)),
+            bottom_mm=max(float(first.get("bottomMargin", 0.0)), _title_foot_mm),
         )
     except (KeyError, TypeError, ValueError):
         return DEFAULT_SHEET, True

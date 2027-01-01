@@ -710,7 +710,7 @@ def sheet_cells_for(
     """
     if count <= 0:
         return []
-    left, top, width, height = sheet.usable
+    left, _, width, height = sheet.usable
     width = max(width - title_block_mm, 1.0)
     shape = aspect or 1.0
 
@@ -725,7 +725,7 @@ def sheet_cells_for(
     cells: list[tuple[float, float, float, float]] = []
     for index in range(count):
         x0 = left + (index % columns) * cell_w
-        y1 = top + height - (index // columns) * cell_h
+        y1 = sheet.bottom_mm + height - (index // columns) * cell_h
         cells.append(
             (
                 (x0 + gap_mm) / MM_PER_M,

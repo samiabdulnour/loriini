@@ -456,12 +456,6 @@ MM = 0.001
 #: communal table was drawn and could not be seen (D253).
 ARCHICAD_LAYER_INDEX = 1
 
-#: How far up the page a sheet with a figures table keeps clear of drawings,
-#: for a title block along the bottom. Archicad does not say where a master
-#: has its own: on the sample's A1 the block and its scale bar reach 60 mm up,
-#: and a drawing's title hangs another 12 under its frame.
-FOOT_MM = 72.0
-
 
 def clear_layout(connection: ArchicadConnection, layout_database_id: str) -> None:
     """Every text and fill on one of the tool's own layouts, which has to be

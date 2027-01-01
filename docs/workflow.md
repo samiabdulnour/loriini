@@ -404,7 +404,7 @@ origin at the centre of its cell and its frame clipped to the cell, so each
 is a window around the building rather than the whole site. The content fills
 the frame once Archicad has regenerated it, which happens when the layout is
 next opened. `--scale`,
-`--sheets` and `--title-block-mm` change the size, the split and the strip
+`--sheets`, `--title-block-mm` and `--title-foot-mm` change the size, the split and the strip
 kept clear.
 
 Two things to know. **Save before closing**: views, documents and combinations

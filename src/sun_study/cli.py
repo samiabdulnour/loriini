@@ -107,6 +107,7 @@ from sun_study.archicad.layout import (
     AT_END,
     DEFAULT_LAYOUT_SCALE,
     DEFAULT_SHEET,
+    FOOT_MM,
     NavigatorItem,
     _create_layout,
     _layout_named,
@@ -241,7 +242,6 @@ from sun_study.archicad.sheeting import (
     sheet_title,
 )
 from sun_study.archicad.sheets import (
-    FOOT_MM,
     LEGEND_COLUMN_MM,
     TableRow,
     draw_statistics,
@@ -930,7 +930,7 @@ def report_layout(
         room = replace(
             sheet,
             right_mm=sheet.right_mm + (KEEP_CLEAR_MM if key else 0.0),
-            bottom_mm=max(sheet.bottom_mm, FOOT_MM),
+            bottom_mm=sheet.foot_mm,
         )
         typer.echo("  " + straighten_and_tile(connection, placed.database_id, room).describe())
         if key:
@@ -3321,7 +3321,7 @@ def _sheet_per_instant(
                     sheet = replace(
                         sheet,
                         right_mm=sheet.right_mm + KEEP_CLEAR_MM,
-                        bottom_mm=max(sheet.bottom_mm, FOOT_MM),
+                        bottom_mm=sheet.foot_mm,
                     )
                 if label in scheduled and schedule is not None:
                     # And the schedule left where it was put, at its own size.
@@ -8735,6 +8735,13 @@ def sun_eye_views(
             help="Width of the master's title block strip on the right, kept clear of drawings.",
         ),
     ] = TITLE_BLOCK_MM,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -8760,6 +8767,7 @@ def sun_eye_views(
     """
     banner()
     naming.set_prefix(layer_prefix, default=naming.SUN_VIEW_PREFIX)
+    sheet_layout.keep_foot_clear(title_foot_mm)
     rules = _ruleset_for(ruleset, date=date)
     connection = _connect(port, timeout, switch_database=False)
 
@@ -9394,6 +9402,13 @@ def shadow_plan_documents(
             help="Width of the master's title block strip on the right, kept clear of drawings.",
         ),
     ] = TITLE_BLOCK_MM,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -9430,6 +9445,7 @@ def shadow_plan_documents(
     banner()
     _left_out.clear()
     naming.set_prefix(layer_prefix, default=naming.SHADOW_PREFIX)
+    sheet_layout.keep_foot_clear(title_foot_mm)
     ground = list(dict.fromkeys(name.strip() for name in terrain or [] if name.strip()))
     if ground and layer_combination.strip():
         raise typer.BadParameter(
