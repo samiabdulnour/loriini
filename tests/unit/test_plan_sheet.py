@@ -280,6 +280,7 @@ def test_the_legend_and_the_outline_go_on_the_sheet_where_the_drawings_are(
     monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "ink_pen", lambda *_a, **_k: 1)
     monkeypatch.setattr(
         plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0, 10, 10, 10, 10), False)
     )
@@ -342,6 +343,7 @@ def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
     monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
     monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "create_texts", lambda *_a, **_k: ([], True))
+    monkeypatch.setattr(plan_sheet, "ink_pen", lambda *_a, **_k: None)
     shown = draw_legend_and_outline(
         ArchicadConnection(project),
         "LAYOUT",
@@ -510,3 +512,85 @@ def test_a_legend_is_not_drawn_over_a_sheet_that_could_not_be_confirmed() -> Non
         )
 
     assert _deleted(project) == []
+
+
+def _pens_of(layout_pens: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "GetAttributesByType": {
+            "attributes": [{"attributeId": {"guid": "T"}, "index": 1, "name": "x"}]
+        },
+        "GetPenTables": {
+            "penTables": [
+                {"penTableAttribute": {"attributeId": {"guid": "T"}, "pens": layout_pens}}
+            ]
+        },
+    }
+
+
+BLUE_AND_BLACK = [
+    {"index": 4, "color": {"red": 0.36, "green": 0.63, "blue": 0.96}},
+    {"index": 7, "color": {"red": 0.0, "green": 0.0, "blue": 0.0}},
+]
+
+
+def test_the_legends_words_are_black_and_level_with_their_swatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D253: no pen given, a text took the Text tool's, a light blue."""
+    project = Project(
+        {"CreateFills": lambda given: {"elements": given["fills"]}, **_pens_of(BLUE_AND_BLACK)}
+    )
+    texts: list[dict[str, Any]] = []
+    monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
+    monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: None)
+
+    def write(_c: object, given: Any, **_k: Any) -> tuple[list[Any], bool]:
+        texts.extend(given)
+        return [], True
+
+    monkeypatch.setattr(plan_sheet, "create_texts", write)
+    draw_legend_and_outline(
+        ArchicadConnection(project),
+        "LAYOUT",
+        title="SHADOW LEGEND",
+        rows=[("EXISTING", (235, 235, 235))],
+        cells=[],
+        window=None,
+        scale=1000.0,
+        title_block_mm=100.0,
+    )
+    assert [text["pen"] for text in texts] == [7, 7]
+    assert [text["anchor"] for text in texts] == ["LeftTop", "LeftMiddle"]
+    (asked,) = project.asked("CreateFills")
+    ys = [point["y"] for point in asked["fills"][0]["contours"][0]["points"]]
+    assert texts[1]["coordinate"]["y"] == pytest.approx((min(ys) + max(ys)) / 2.0)
+
+
+def test_the_drawing_titles_are_set_in_the_layouts_black() -> None:
+    from sun_study.archicad.layout import ink_titles
+
+    project = Project(
+        {
+            "SetDrawingTitlePen": {"success": True, "changed": 2, "failures": []},
+            **_pens_of(BLUE_AND_BLACK),
+        }
+    )
+    assert ink_titles(ArchicadConnection(project), "LAYOUT") is None
+    (asked,) = project.asked("SetDrawingTitlePen")
+    assert asked == {"layoutDatabaseId": {"guid": "LAYOUT"}, "penIndex": 7}
+
+
+def test_an_older_add_on_leaves_the_titles_and_says_so() -> None:
+    from sun_study.archicad.layout import ink_titles
+
+    project = Project(
+        {
+            "SetDrawingTitlePen": {"error": {"code": 4010, "message": "not registered"}},
+            **_pens_of(BLUE_AND_BLACK),
+        }
+    )
+    note = ink_titles(ArchicadConnection(project), "LAYOUT")
+    assert note is not None and "older" in note

@@ -56,6 +56,7 @@ from sun_study.archicad.draw import clear_layer, ensure_layer, pen_table
 from sun_study.archicad.layout import (
     LayoutReport,
     clone_into_view_folder,
+    ink_titles,
     layout_from_views,
     layout_sheet,
     one_title_per_pile,
@@ -1576,7 +1577,10 @@ def make_flat_sheets(
                     drawing["penTableIndex"] = int(pen_table_index)
                 arranged.append(drawing)
         _arrange(connection, report.database_id, arranged, stack=True)
-        notes = [one_title_per_pile(connection, report.database_id, piles)]
+        notes = [
+            one_title_per_pile(connection, report.database_id, piles),
+            ink_titles(connection, report.database_id),
+        ]
         if by_hour:
             # A drawing of a 3D Document keeps showing what its document was
             # until it is redrawn, as on the combined sheets.

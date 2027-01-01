@@ -203,6 +203,14 @@ the diagram with nothing on the plan (roadmap R1). The caller now halves a
 refused batch until it has the fill, leaves that one out, draws the rest and
 names what it left out (`archicad.shadows._create_legend_fills`).
 
+### `Loriini.SetDrawingTitlePen`
+
+`layoutDatabaseId`, `penIndex`. The title under every Drawing on a layout, its
+words and its line, in one pen: `API_DrawingTitle`'s `textPen` and `pen`, with
+both of its *uniform* switches on so they are the ones used. A drawing placed
+by a command otherwise takes the Drawing tool's title pens. Drawings with no
+title are skipped. Compiled against the kits; not yet seen in Archicad (D253).
+
 ### `Loriini.ArrangeDrawings`
 
 What a placed Drawing is, once Tapir has placed it. `CreateDrawings` puts a

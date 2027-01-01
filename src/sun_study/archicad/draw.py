@@ -454,6 +454,25 @@ def closest_pen(pens: Sequence[Pen], rgb: tuple[int, int, int]) -> Pen | None:
     return min(pens, key=lambda pen: (_looks_like(rgb, pen.rgb), pen.index))
 
 
+#: What the words on a shadow sheet are written in: black (D253).
+INK_RGB: tuple[int, int, int] = (0, 0, 0)
+
+
+def ink_pen(connection: ArchicadConnection, *, layout: bool = False) -> int | None:
+    """The pen nearest black, in the layouts' pen table or the model's.
+
+    A text given no pen takes the Text tool's, which is whatever the project
+    was left in: a light blue on the sample (D253). ``None`` when the pens
+    cannot be read, where the text keeps the tool's.
+    """
+    try:
+        pens = pen_table(connection, layout=layout)
+    except ArchicadError:
+        return None
+    # Plain distance: ``_looks_like`` goes by hue, and black has none.
+    return min(pens, key=lambda pen: (_distance(pen.rgb, INK_RGB), pen.index)).index
+
+
 def match_pens(
     bands: Sequence[BandStyle], pens: Sequence[Pen]
 ) -> tuple[tuple[BandStyle, ...], dict[str, float]]:
@@ -1284,7 +1303,9 @@ def create_texts(
     except CommandFailedError as error:
         if "not have the registered" not in str(error):
             raise
-    made = create_elements(connection, "CreateTexts", "textsData", list(texts))
+    # Tapir refuses a text with a key it does not know, and these are the add-on's.
+    plain = [{k: v for k, v in one.items() if k not in ("anchor", "elementId")} for one in texts]
+    made = create_elements(connection, "CreateTexts", "textsData", plain)
     return made, False
 
 

@@ -46,6 +46,12 @@ namespace Loriini {
 LORIINI_LAYOUT_COMMAND (GetDrawingsCommand)
 LORIINI_LAYOUT_COMMAND (ArrangeDrawingsCommand)
 
+//   SetDrawingTitlePen   The pen of the title under each Drawing on a layout,
+//                     its words and its line. Both otherwise come from the
+//                     Drawing tool's settings in the project, whatever colour
+//                     those were left in.
+LORIINI_LAYOUT_COMMAND (SetDrawingTitlePenCommand)
+
 //   GetDrawingPrimitives   What a placed Drawing draws, as polygons: Archicad
 //                     decomposes the drawing into the primitives of its content
 //                     (`ACAPI_Element_ShapePrims`), and the filled ones are

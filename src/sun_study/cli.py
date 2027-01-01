@@ -110,6 +110,7 @@ from sun_study.archicad.layout import (
     _layout_named,
     choose_master,
     file_under_subset,
+    ink_titles,
     layout_from_views,
     layout_results,
     layout_sheet,
@@ -9594,6 +9595,9 @@ def shadow_plan_documents(
                 typer.echo(f"  removed the earlier sheet {name!r}")
             for report in placed:
                 typer.echo(report.describe())
+            inked = [ink_titles(connection, r.database_id) for r in placed if r.database_id]
+            for note in dict.fromkeys(note for note in inked if note):
+                typer.secho(f"  {note}", fg=typer.colors.YELLOW)
             if subset:
                 filing = file_under_subset(
                     connection,

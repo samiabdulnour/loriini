@@ -512,6 +512,111 @@ GS::ObjectState ArrangeDrawingsCommand::Execute (const GS::ObjectState& paramete
 }
 
 
+// -- SetDrawingTitlePen ------------------------------------------------------
+
+GS::String SetDrawingTitlePenCommand::GetName () const			{ return "SetDrawingTitlePen"; }
+
+GS::Optional<GS::UniString> SetDrawingTitlePenCommand::GetInputParametersSchema () const
+{
+	return GS::UniString (R"({
+		"type": "object",
+		"properties": {
+			"layoutDatabaseId": {
+				"type": "object",
+				"description": "The layout whose drawings to change. Left out, the current database.",
+				"properties": { "guid": { "type": "string" } },
+				"required": [ "guid" ]
+			},
+			"penIndex": { "type": "integer", "minimum": 1, "maximum": 255, "description": "The pen of every title's words and line." }
+		},
+		"required": [ "penIndex" ],
+		"additionalProperties": false
+	})");
+}
+
+GS::Optional<GS::UniString> SetDrawingTitlePenCommand::GetResponseSchema () const
+{
+	return GS::UniString (R"({
+		"type": "object",
+		"properties": {
+			"success": { "type": "boolean" },
+			"changed": { "type": "integer" },
+			"failures": { "type": "array", "items": { "type": "object" } },
+			"error": { "type": "object" }
+		}
+	})");
+}
+
+GS::ObjectState SetDrawingTitlePenCommand::Execute (const GS::ObjectState& parameters,
+													GS::ProcessControl& /*processControl*/) const
+{
+	Int32 pen = 0;
+	if (!ReadInt (parameters, "penIndex", pen) || pen < 1 || pen > 255) {
+		return Failed ("penIndex must be a pen, 1 to 255.", APIERR_BADPARS);
+	}
+
+	GS::Optional<VisitDatabase> visit;
+	GS::ObjectState failure;
+	if (!VisitNamedLayout (parameters, visit, failure)) {
+		return failure;
+	}
+
+	GS::Array<API_Guid> found;
+	const GSErrCode listed = ACAPI_Element_GetElemList (API_DrawingID, &found);
+	if (listed != NoError) {
+		return Failed ("Failed to list the Drawings in the current database.", listed);
+	}
+
+	Int32 changed = 0;
+	GS::Array<GS::ObjectState> failures;
+	const GSErrCode err = ACAPI_CallUndoableCommand ("Set drawing title pens", [&] () -> GSErrCode {
+		for (const API_Guid& guid : found) {
+			API_Element element = {};
+			element.header.guid = guid;
+			GSErrCode one = ACAPI_Element_Get (&element);
+			if (one == NoError) {
+				API_DrawingTitle& title = element.drawing.title;
+				// No title, as on every drawing of a stack but the top one.
+				if (title.libInd <= 0) {
+					continue;
+				}
+				// The title page's two "uniform" switches: on, the one pen
+				// given here is used and not those in the title object.
+				title.useUniformTextFormat = true;
+				title.textPen = static_cast<short> (pen);
+				title.useUniformSymbolPens = true;
+				title.pen = static_cast<short> (pen);
+
+				API_Element mask;
+				ACAPI_ELEMENT_MASK_CLEAR (mask);
+				ACAPI_ELEMENT_MASK_SET (mask, API_DrawingType, title.useUniformTextFormat);
+				ACAPI_ELEMENT_MASK_SET (mask, API_DrawingType, title.textPen);
+				ACAPI_ELEMENT_MASK_SET (mask, API_DrawingType, title.useUniformSymbolPens);
+				ACAPI_ELEMENT_MASK_SET (mask, API_DrawingType, title.pen);
+				one = ACAPI_Element_Change (&element, &mask, nullptr, 0, true);
+			}
+			if (one == NoError) {
+				++changed;
+			} else {
+				GS::ObjectState failed;
+				failed.Add ("guid", APIGuidToString (guid));
+				failed.Add ("code", static_cast<Int32> (one));
+				failures.Push (failed);
+			}
+		}
+		return NoError;
+	});
+	if (err != NoError) {
+		return Failed ("Failed to open an undo step for the drawing titles.", err);
+	}
+
+	GS::ObjectState result = Succeeded ();
+	result.Add ("changed", changed);
+	result.Add ("failures", failures);
+	return result;
+}
+
+
 // -- GetDrawingPrimitives ----------------------------------------------------
 
 namespace {

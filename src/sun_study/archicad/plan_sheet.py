@@ -54,7 +54,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
-from sun_study.archicad.draw import Pen, create_texts
+from sun_study.archicad.draw import Pen, create_texts, ink_pen
 from sun_study.archicad.layers import combination_states
 from sun_study.archicad.layout import LayoutSheet, layout_sheet
 from sun_study.archicad.series import database_of
@@ -586,12 +586,20 @@ def draw_legend_and_outline(
     solid = attribute_index(connection, "Fill", ("Solid Fill", "Solid", "Foreground"))
     swatch_w, swatch_h = SWATCH_MM[0] * MM, SWATCH_MM[1] * MM
     fills: list[dict[str, Any]] = []
+    # The words' pen and anchor are given, never left to the Text tool: its
+    # pen was a light blue on the sample and its anchor set each row's words
+    # above their swatch (D253).
+    ink = ink_pen(connection, layout=True)
+    written: dict[str, Any] = {"justification": "Left"}
+    if ink is not None:
+        written["pen"] = ink
     texts: list[dict[str, Any]] = [
         {
             "coordinate": {"x": left, "y": top, "z": 0.0},
             "text": title,
             "height": TITLE_MM * MM,
-            "justification": "Left",
+            "anchor": "LeftTop",
+            **written,
         }
     ]
     for number, (words, colour) in enumerate(rows, start=1):
@@ -632,19 +640,18 @@ def draw_legend_and_outline(
             if edge_line is not None:
                 fill["lineTypeIndex"] = edge_line
         fills.append(fill)
-        # A text is placed by its top-left corner (measured on the sample
-        # project's sheet), so it is set down by half the gap between the
-        # swatch's height and its own to sit level with the swatch.
+        # Hung by the middle of its left side, level with the swatch's middle.
         texts.append(
             {
                 "coordinate": {
                     "x": left + swatch_w + 4 * MM,
-                    "y": y - (swatch_h - TEXT_MM * MM) / 2.0,
+                    "y": y - swatch_h / 2.0,
                     "z": 0.0,
                 },
                 "text": words,
                 "height": TEXT_MM * MM,
-                "justification": "Left",
+                "anchor": "LeftMiddle",
+                **written,
             }
         )
 

@@ -9784,3 +9784,26 @@ Stripe, cancel any time).
 **Not done.** Changing the account's email address (write in: the keys are
 signed over it). Two-step sign-in. Checking a password against lists of
 leaked ones, which would mean a request to somebody else's service.
+
+### D253 — The words on a shadow sheet are black, whatever the tools were left in
+
+1 January 2027. Sami, of the shadow diagrams: *"is it possible to change the
+shadow diagram graphics? I dont like the blue colour text there"*.
+
+Nothing here chose the blue. The legend's words were created with no pen, so
+they took the Text tool's; the titles under the drawings, and the line they
+stand on, took the Drawing tool's. In the sample project both are a light blue.
+
+**Now** the legend's words, the every-hour drawing's hour labels and the
+drawing titles with their line are in the pen nearest black: the layouts' pen
+table for what is on a sheet, the model's for the labels on the plan. The
+titles need a new add-on command, `SetDrawingTitlePen`; with an older add-on
+they stay as they were and the run says so.
+
+**The legend's words sit level with their swatch.** They were placed by
+whatever anchor the Text tool had, and in the sample stood above the swatch.
+The anchor is given now.
+
+*What this does not change:* the shadows' colours, the swatches, the site
+outline, text sizes and the font, and every other study's sheets, which still
+take the tools' pens.

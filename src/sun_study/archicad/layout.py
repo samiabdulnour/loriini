@@ -71,11 +71,13 @@ from typing import Any
 
 from sun_study.archicad import naming
 from sun_study.archicad.connection import (
+    NOT_REGISTERED_CODE,
     ArchicadConnection,
     ArchicadError,
     CommandFailedError,
     activate,
 )
+from sun_study.archicad.draw import ink_pen
 
 __all__ = [
     "AT_END",
@@ -97,6 +99,7 @@ __all__ = [
     "clone_into_view_folder",
     "file_under_subset",
     "find_subset",
+    "ink_titles",
     "layout_from_views",
     "layout_results",
     "layout_sheet",
@@ -1518,6 +1521,37 @@ def one_title_per_pile(
             f"{len(refused)} of the drawings' titles could not be set; "
             f"those cells show more than one"
         )
+    return None
+
+
+def ink_titles(connection: ArchicadConnection, database_id: str) -> str | None:
+    """The title under every drawing of a sheet, words and line, in black.
+    ``None``, or why not.
+
+    A placed drawing's title takes the Drawing tool's pens, which on the
+    sample are a light blue (D253). Best effort, like ``update_drawings``:
+    an add-on from before the command leaves the titles as they were.
+    """
+    pen = ink_pen(connection, layout=True)
+    if pen is None:
+        return "the layouts' pens could not be read; the drawings' titles keep their own colour"
+    try:
+        answer = connection.run_loriini(
+            "SetDrawingTitlePen",
+            {"layoutDatabaseId": {"guid": database_id}, "penIndex": pen},
+        )
+    except ArchicadError as error:
+        if getattr(error, "code", None) == NOT_REGISTERED_CODE:
+            return (
+                "the drawings' titles keep their own colour: "
+                "the Loriini add-on in Archicad is older than this; update it"
+            )
+        return f"the drawings' titles keep their own colour ({error})"
+    if not isinstance(answer, dict) or answer.get("success") is False:
+        return f"the drawings' titles keep their own colour ({answer!r})"
+    failures = answer.get("failures") or []
+    if failures:
+        return f"{len(failures)} of the drawings' titles could not be set in black"
     return None
 
 

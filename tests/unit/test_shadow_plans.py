@@ -746,6 +746,7 @@ def test_the_combined_sheets_remove_their_stale_sheets_and_clear_the_upper_drawi
     monkeypatch.setattr(module, "place_stacks_on_sheets", place_one)
     monkeypatch.setattr(module, "update_drawings", redraw)
     monkeypatch.setattr(module, "one_title_per_pile", one_title)
+    monkeypatch.setattr(module, "ink_titles", lambda *_a: "could not ink")
     stack = _stack(dt.date(2024, 6, 21), [9, 12], "PROPOSED", "EXISTING")
 
     reports, gone, said = make_stack_sheets(
@@ -757,7 +758,7 @@ def test_the_combined_sheets_remove_their_stale_sheets_and_clear_the_upper_drawi
     ((titled_sheet, titled_piles),) = titled
     assert titled_sheet == f"DB-{SS} Shadow Plans Combined - JUNE 21"
     assert [name for _, name in titled_piles[0]] == ["JUNE 21 -9AM PROPOSED", "JUNE 21 -9AM"]
-    assert said == ["could not title", "could not redraw"]
+    assert said == ["could not title", "could not ink", "could not redraw"]
 
     assert removed == [
         (f"{SS} Shadow Plans Combined - ", {f"{SS} Shadow Plans Combined - JUNE 21"})

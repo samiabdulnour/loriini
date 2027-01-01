@@ -61,6 +61,7 @@ from sun_study.archicad.connection import ArchicadConnection, ArchicadError, Com
 from sun_study.archicad.design_options import pin_views
 from sun_study.archicad.layout import (
     LayoutReport,
+    ink_titles,
     layout_sheet,
     one_title_per_pile,
     remove_stale_layouts,
@@ -971,6 +972,7 @@ def make_stack_sheets(
             continue
         for note in (
             one_title_per_pile(connection, report.database_id, piles),
+            ink_titles(connection, report.database_id),
             update_drawings(connection, report.database_id),
         ):
             if note and note not in said:
