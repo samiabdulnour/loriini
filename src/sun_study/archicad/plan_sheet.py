@@ -55,7 +55,7 @@ from typing import Any
 
 from sun_study.archicad.connection import ArchicadConnection, ArchicadError
 from sun_study.archicad.draw import Pen, create_texts, ink_pen
-from sun_study.archicad.layers import combination_states
+from sun_study.archicad.layers import combination_states, read_layers
 from sun_study.archicad.layout import LayoutSheet, layout_sheet
 from sun_study.archicad.series import database_of
 from sun_study.archicad.sheets import (
@@ -242,6 +242,49 @@ def _model_elements_on(connection: ArchicadConnection, indexes: set[int]) -> lis
             and row.get("type") in MODEL_TYPES
         ]
     return wanted
+
+
+#: How far past the site outline a building may reach and still be the one on
+#: the site: an eave, an awning over the footpath.
+SITE_SLACK_M = 2.0
+
+
+def middle_of_the_building(
+    connection: ArchicadConnection, site: PlanWindow
+) -> tuple[float, float, float] | None:
+    """The middle of what stands on the site, from the 3D boxes of the model
+    elements on the layers that are showing (D253).
+
+    What reaches past the outline is not part of it: the terrain, a street, a
+    neighbour across the boundary. ``None`` when nothing is within it.
+    """
+    shown = {layer.index for layer in read_layers(connection) if not layer.hidden}
+    elements = _model_elements_on(connection, shown)
+    held: list[tuple[float, ...]] = []
+    for start in range(0, len(elements), 500):
+        boxes = connection.run_official(
+            "API.Get3DBoundingBoxes", {"elements": elements[start : start + 500]}
+        )
+        for entry in (boxes or {}).get("boundingBoxes3D") or []:
+            box = entry.get("boundingBox3D") if isinstance(entry, dict) else None
+            if not isinstance(box, dict):
+                continue
+            x0, y0, z0 = (float(box[key]) for key in ("xMin", "yMin", "zMin"))
+            x1, y1, z1 = (float(box[key]) for key in ("xMax", "yMax", "zMax"))
+            if (
+                x0 >= site.x_min - SITE_SLACK_M
+                and y0 >= site.y_min - SITE_SLACK_M
+                and x1 <= site.x_max + SITE_SLACK_M
+                and y1 <= site.y_max + SITE_SLACK_M
+                and z1 > z0
+            ):
+                held.append((x0, y0, z0, x1, y1, z1))
+    if not held:
+        return None
+    low = [min(box[axis] for box in held) for axis in range(3)]
+    high = [max(box[axis + 3] for box in held) for axis in range(3)]
+    x, y, z = ((a + b) / 2.0 for a, b in zip(low, high, strict=True))
+    return x, y, z
 
 
 def shadow_reach(height_m: float, altitudes_deg: Sequence[float]) -> float:

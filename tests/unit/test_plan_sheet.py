@@ -739,3 +739,26 @@ def test_a_grid_stands_clear_of_a_title_block_along_the_bottom() -> None:
     assert max(y1 for *_, y1 in cells) <= 0.594 - 0.015, "and inside the top margin"
     assert layout.layout_sheet(connection, "lay")[0].bottom_mm == 5.0, "only when asked"
     assert LayoutSheet(420.0, 297.0).foot_mm == 36.0, "a smaller sheet has a smaller block"
+
+
+def test_the_sun_views_are_centred_on_the_building_and_not_on_its_lot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Campsie: a building at one end of its lot stood against the cell's edge.
+    The terrain reaches past the outline, and a hidden layer is not asked for."""
+    from types import SimpleNamespace
+
+    project = _reach_project(
+        [
+            {"xMin": 2.0, "yMin": 1.0, "zMin": 0.0, "xMax": 22.0, "yMax": 21.0, "zMax": 30.0},
+            {"xMin": -90.0, "yMin": -90.0, "zMin": -4.0, "xMax": 90.0, "yMax": 90.0, "zMax": 2.0},
+        ]
+    )
+    layers = [SimpleNamespace(index=7, hidden=False), SimpleNamespace(index=8, hidden=True)]
+    monkeypatch.setattr(plan_sheet, "read_layers", lambda _connection: layers)
+    connection = ArchicadConnection(project)
+    site = PlanWindow(0.0, 0.0, 60.0, 25.0)
+    assert plan_sheet.middle_of_the_building(connection, site) == (12.0, 11.0, 15.0)
+    (asked,) = project.asked("API.Get3DBoundingBoxes")
+    assert asked["elements"] == [{"elementId": {"guid": g}} for g in ("P1", "P2")]
+    assert plan_sheet.middle_of_the_building(connection, PlanWindow(0, 0, 5, 5)) is None

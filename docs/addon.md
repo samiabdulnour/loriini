@@ -117,6 +117,10 @@ the defaults and onto the document. The answer carries `effects3D` and
 `shadowFill` read back from the document, which is how the first live run
 will say what Archicad did (`docs/shadow-plans.md`).
 
+The same defaults carry `vect3DHatching`, the surfaces' own patterns, and every
+document is made with it off: a terrain's dots drawn at the model's size print
+solid dark grey at 1:500 (D253).
+
 | Parameter | |
 |---|---|
 | `name`, `referenceId` | the document's name and reference ID in the Project Map |

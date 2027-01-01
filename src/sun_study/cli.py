@@ -139,6 +139,7 @@ from sun_study.archicad.plan_sheet import (
     cell_size_mm,
     fitted_scale,
     legend_pen_set,
+    middle_of_the_building,
     nearest_pen,
     overlap,
     pen_table_index,
@@ -8816,9 +8817,19 @@ def sun_eye_views(
             site = None
         if site is not None:
             centre = ((site.x_min + site.x_max) / 2.0, (site.y_min + site.y_max) / 2.0, 0.0)
+            on = "site"
+            # The building itself where it can be told: on a lot it stands at
+            # one end of, the lot's middle put it against the cell's edge.
+            try:
+                standing = middle_of_the_building(connection, site)
+            except ArchicadError as error:
+                typer.secho(f"  the building was not measured: {error}", fg=typer.colors.YELLOW)
+                standing = None
+            if standing is not None:
+                centre, on = standing, "building"
             typer.echo(
-                f"  each cell centred on the site, at ({centre[0]:.0f}, {centre[1]:.0f}) "
-                f"from {boundary!r}"
+                f"  each cell centred on the {on}, at ({centre[0]:.0f}, {centre[1]:.0f}), "
+                f"the site read from {boundary!r}"
             )
         else:
             typer.secho(
@@ -11357,6 +11368,13 @@ def site_analysis(
         float,
         typer.Option("--title-block-mm", help="Width of the master's title block, kept clear."),
     ] = TITLE_BLOCK_MM,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     model: Annotated[
         bool,
         typer.Option(
@@ -11540,6 +11558,7 @@ def site_analysis(
     """
     banner()
     naming.set_prefix(layer_prefix, default=naming.SITE_PREFIX)
+    sheet_layout.keep_foot_clear(title_foot_mm)
     # The context is filed under the office's site group rather than the
     # tool's own number: it is the neighbourhood, not the study.
     try:

@@ -9856,10 +9856,20 @@ to 1:500, that the page has room for, and drawn at that scale. And its key was
 in the model, clear of the building, where no plan's frame reached it. The sheet
 has a key of its own, with how many apartments are in each colour.
 
-The last of seven shadow plans stood in the sample's title block too. Those and
-the sun views are dealt for an office whose block is down the right, and taking
+The last of seven shadow plans stood in the sample's title block too. Those,
+the sun views and the site sheets are dealt for an office whose block is down the right, and taking
 72 mm off every page would make its sheets smaller, so there it is asked for:
 `--title-foot-mm`, for a master with its title block along the bottom.
+
+The ground of the shadow plans and sun views printed solid dark grey, over the
+shadows. It was the terrain material's dot pattern, which a 3D Document draws at
+the model's size, and the walls had theirs; the add-on now makes every document
+with `vect3DHatching` off. One an earlier build made keeps it until it is deleted.
+
+The sun views are centred on the building rather than its lot (D241): the middle
+of the 3D boxes, on the layers showing, of what stands wholly inside the site
+outline. On Campsie the building is at one end of the lot and touched the edge of
+two cells.
 
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
