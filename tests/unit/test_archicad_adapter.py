@@ -5700,6 +5700,32 @@ def test_a_demo_copy_that_cannot_save_is_finished_where_its_sheets_can_be_read(
     assert "would not save" in capsys.readouterr().err
 
 
+def test_a_communal_sheet_is_made_afresh_and_not_drawn_over() -> None:
+    """Reused, it showed a plan at a new scale through the old one's frame."""
+    import sun_study.cli as cli
+
+    removed: list[str] = []
+    monkey = pytest.MonkeyPatch()
+    _sheet_collaborators(monkey)
+    monkey.setattr(cli, "layout_sheet", lambda *a, **k: (layout_module.DEFAULT_SHEET, None))
+    monkey.setattr(
+        "sun_study.archicad.site_analysis._remove_layout",
+        lambda _connection, name: removed.append(name),
+    )
+    try:
+        cli._sheet_per_instant(
+            _SaveRefusing(refuse_from=99),  # type: ignore[arg-type]
+            labels=["Communal"],
+            storeys=[8],
+            layer_prefix="14 |",
+            master_layout=None,
+            table_beside=True,
+        )
+    finally:
+        monkey.undo()
+    assert removed == [naming.named("Sun Study Communal")]
+
+
 def test_no_sheets_are_made_for_a_run_that_drew_nothing(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

@@ -3125,6 +3125,12 @@ def _sheet_per_instant(
     scheduled: set[str] = set()
     for name, chunk_labels, views, cells in grouped:
         try:
+            if table_beside:
+                # The communal sheets, which ``remove_previous`` misses: it was
+                # given the layers' group, and a sheet is named without it. A
+                # sheet kept from a run at another scale showed the new plan
+                # through the old plan's frame, under the old table.
+                site_drawing._remove_layout(connection, naming.named(f"Sun Study {name}"))
             placed = layout_from_views(
                 connection,
                 [(view.navigator_id, view.name) for view in views],

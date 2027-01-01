@@ -9846,6 +9846,9 @@ stood between two bands: a grid's step is stretched to end on the Zone's edges,
 each band was traced at the step asked for, from its own corner, and after
 fifteen rows they no longer met. All bands of a Zone are traced on its one grid.
 
+A second run under the same prefix kept the first run's communal sheets, so a
+plan at the new scale showed through the old plan's frame. They are made afresh.
+
 *What this does not change:* the shadows' colours, the swatches, the site
 outline and the font.
 
