@@ -55,7 +55,7 @@ is allowed to depend on.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -372,6 +372,60 @@ def contours_on_lattice(positions: FloatArray, lit: BoolArray, spacing_m: float)
     return [
         tuple((corner[0] + x * pitch[0], corner[1] + y * pitch[1]) for x, y in ring)
         for ring in drawable_contours(unit, lit, 1.0)
+    ]
+
+
+def contours_to_an_edge(
+    positions: FloatArray,
+    groups: Sequence[BoolArray],
+    spacing_m: float,
+    crosses: Callable[[FloatArray], BoolArray],
+) -> list[list[Ring]]:
+    """``contours_on_lattice`` for every group of one surface, grown to its edge.
+
+    A cell is measured when its middle is on the surface, so along an edge
+    that is not on the grid up to half a cell of ground has no cell. Each such
+    place beside a measured cell takes that cell's group where ``crosses``
+    says the edge runs through it, given the four corners of each as
+    ``(n, 4, 2)``. The caller cuts the shapes to the edge; nothing inside the
+    surface is filled in.
+    """
+    grid = np.asarray(positions, dtype=np.float64)
+    masks = [np.asarray(group, dtype=bool) for group in groups]
+    pitch = lattice_pitch(grid, spacing_m) if len(grid) else None
+    if pitch is None:
+        return [contours_on_lattice(grid, mask, spacing_m) for mask in masks]
+    corner = grid[:, :2].min(axis=0)
+    step = np.array(pitch)
+    cells = np.rint((grid[:, :2] - corner) / step).astype(int)
+    whose = np.full(len(cells), -1)
+    for number, mask in enumerate(masks):
+        whose[mask] = number
+    held = {(int(x), int(y)): int(n) for (x, y), n in zip(cells, whose, strict=True)}
+    beside: dict[tuple[int, int], int] = {}
+    # Side by side first, so a corner only decides where nothing else does.
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+        for (x, y), number in held.items():
+            there = (x + dx, y + dy)
+            if number >= 0 and there not in held:
+                beside.setdefault(there, number)
+    if beside:
+        places = np.array(list(beside), dtype=np.float64)
+        box = np.array([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]])
+        on_edge = crosses(corner + (places[:, None, :] + box[None, :, :]) * step)
+        for place, wanted in zip(list(beside), on_edge, strict=True):
+            if wanted:
+                held[place] = beside[place]
+    unit = np.array([(x, y, 0.0) for x, y in held], dtype=np.float64)
+    numbers = np.array(list(held.values()))
+    return [
+        [
+            tuple((corner[0] + x * step[0], corner[1] + y * step[1]) for x, y in ring)
+            for ring in drawable_contours(unit, numbers == number, 1.0)
+        ]
+        if (numbers == number).any()
+        else []
+        for number in range(len(masks))
     ]
 
 

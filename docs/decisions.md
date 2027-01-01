@@ -9883,8 +9883,13 @@ of the first row as drawn, its left edge where the next column would stand
 the communal table was 4.5 mm. The site sheets' legend is level with the map.
 
 **What is measured has a line round it.** *"some border ... so its clear it is
-COS space we analyze"*: a 0.5 mm black line along each communal Zone's edge, on
-the plan's own layer, and a box in the legend that says so. Trees are not drawn:
+COS space we analyze"*: a black line along each communal Zone's edge, on
+the plan's own layer, and a box in the legend that says so. It is drawn in the
+heaviest black pen up to 0.5 mm, as Archicad prints a polyline at its pen's
+weight and not at the one it is given. The colours are cut to that line, and the
+places along it with no cell of their own take the colour beside them: cells are
+whole squares, and left a white strip inside the line. The figures are the
+cells', unchanged; the fills' own areas now add up to the Zone's. Trees are not drawn:
 only the model's belong on a client's sheet. The hours' legend gives each colour
 once, sun and shade, then each hour's figures; and the hourly plans try for the
 whole plan, at a smaller margin, before the communal Zones alone.

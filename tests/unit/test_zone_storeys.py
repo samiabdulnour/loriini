@@ -11,14 +11,17 @@ A Zone knows its own storey. The only question is whether the drawing asks.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
+import pytest
 
 from sun_study.archicad.connection import ArchicadConnection
 from sun_study.archicad.draw import BandStyle
-from sun_study.archicad.penetration import CellGroup, draw_cell_groups
+from sun_study.archicad.penetration import CellGroup, _cut_to_the_edge, draw_cell_groups
 from sun_study.archicad.read import ArchicadZone
+from sun_study.core.geometry import PlanTransform
 
 #: Two terraces, one above the other, each a 2 m square of cells. Square so
 #: the fitted frame is exact and the residual guard cannot be what fails.
@@ -357,6 +360,44 @@ def test_the_measured_ground_has_a_line_round_it_when_asked() -> None:
             edge=edge,
         )
         assert report.outlines == outlines, "the Zone measured, and not its neighbour"
+
+
+@pytest.mark.parametrize("turn_deg", [0.0, 30.0])
+def test_the_colours_meet_the_line_round_the_ground(turn_deg: float) -> None:
+    """Campsie, 1 January 2027: a white strip inside the line on one side, and
+    colour past it at a slanted end. Ground inside without a cell stays bare."""
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import unary_union
+
+    outline = ((0.0, 0.0), (10.4, 0.0), (8.0, 8.3), (0.0, 8.3))
+    ground = Polygon(outline)
+    hole = (4.5, 4.5)
+    turn = np.radians(turn_deg)
+    rotation = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+    middles = np.array(
+        [
+            (x + 0.5, y + 0.5)
+            for x in range(11)
+            for y in range(9)
+            if ground.contains(Point(x + 0.5, y + 0.5)) and (x + 0.5, y + 0.5) != hole
+        ]
+    )
+    lit = middles[:, 0] < 4.0
+    shapes = _cut_to_the_edge(
+        np.column_stack([middles, np.zeros(len(middles))]),
+        [lit, ~lit],
+        1.0,
+        replace(
+            LOWER, outline=tuple((float(x), float(y)) for x, y in np.array(outline) @ rotation.T)
+        ),
+        PlanTransform(rotation=rotation, offset=np.zeros(2), rmse_m=0.0),
+    )
+    sun, shade = (unary_union([Polygon(ring) for ring in rings]) for rings in shapes)
+    both = sun.union(shade)
+    assert sun.intersection(shade).area < 1e-6, "no ground drawn twice"
+    assert both.difference(ground).area < 1e-6, "none past the line"
+    bare = ground.difference(both)
+    assert abs(bare.area - 1.0) < 1e-6 and bare.contains(Point(hole)), "and none short of it"
 
 
 def test_each_fill_drawn_is_reported_with_the_group_it_was_drawn_for() -> None:

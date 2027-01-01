@@ -622,6 +622,20 @@ def test_a_text_that_names_no_pen_is_written_in_black() -> None:
     assert [text["penIndex"] for text in _texts_of(project)] == [7, 4]
 
 
+def test_a_line_to_be_seen_takes_the_heaviest_black_pen() -> None:
+    """A weight given to a polyline is not printed; its pen's is."""
+    from sun_study.archicad.draw import heavy_ink_pen
+
+    black = {"red": 0.0, "green": 0.0, "blue": 0.0}
+    pens = [
+        {"index": 1, "color": black, "width": 0.13},
+        {"index": 21, "color": black, "width": 0.35},
+        {"index": 30, "color": black, "width": 1.4},
+        {"index": 40, "color": {"red": 1.0, "green": 0.0, "blue": 0.0}, "width": 0.5},
+    ]
+    assert heavy_ink_pen(ArchicadConnection(Project(_pens_of(pens)))) == 21
+
+
 def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
     """On the communal sheet it ran off the right edge of the paper."""
     from sun_study.archicad.sheets import TableRow, _line_width_m, draw_table

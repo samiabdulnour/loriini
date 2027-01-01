@@ -2422,7 +2422,9 @@ def test_pen_colours_are_scaled_from_archicads_0_to_1_into_0_to_255() -> None:
             "GetPenTables": _pens((91, (1.0, 0.0, 0.5), "red-ish")),
         }
     )
-    assert pen_table(connection) == (Pen(index=91, rgb=(255, 0, 128), description="red-ish"),)
+    assert pen_table(connection) == (
+        Pen(index=91, rgb=(255, 0, 128), description="red-ish", width_mm=0.18),
+    )
 
 
 def test_the_pen_table_is_found_by_enumerating_first() -> None:
@@ -2475,7 +2477,9 @@ def test_the_pen_table_active_for_the_model_wins() -> None:
             "GetPenTables": Sequential(active, _pens((7, (1.0, 1.0, 1.0), "white"))),
         }
     )
-    assert pen_table(connection) == (Pen(index=7, rgb=(255, 255, 255), description="white"),)
+    assert pen_table(connection) == (
+        Pen(index=7, rgb=(255, 255, 255), description="white", width_mm=0.18),
+    )
 
     probe, fetch = transport.all_parameters_for("GetPenTables")
     assert probe["fields"] == ["isActiveForModel"], "the probe must not pull 2 x 255 pens"
@@ -2494,7 +2498,9 @@ def test_an_unreported_active_flag_falls_back_to_the_first_table() -> None:
             ),
         }
     )
-    assert pen_table(connection) == (Pen(index=3, rgb=(0, 255, 0), description="green"),)
+    assert pen_table(connection) == (
+        Pen(index=3, rgb=(0, 255, 0), description="green", width_mm=0.18),
+    )
 
 
 def test_a_project_with_no_pen_table_is_an_error_not_an_empty_palette() -> None:

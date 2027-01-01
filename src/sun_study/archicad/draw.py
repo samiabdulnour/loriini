@@ -259,6 +259,7 @@ class Pen:
     index: int
     rgb: tuple[int, int, int]
     description: str = ""
+    width_mm: float = 0.0
 
 
 def pen_table(
@@ -327,6 +328,7 @@ def pen_table(
                     _channel(colour, "blue"),
                 ),
                 description=str(pen.get("description", "")),
+                width_mm=float(pen.get("width") or 0.0),
             )
         )
     if not pens:
@@ -471,6 +473,24 @@ def ink_pen(connection: ArchicadConnection, *, layout: bool = False) -> int | No
         return None
     # Plain distance: ``_looks_like`` goes by hue, and black has none.
     return min(pens, key=lambda pen: (_distance(pen.rgb, INK_RGB), pen.index)).index
+
+
+def heavy_ink_pen(
+    connection: ArchicadConnection, *, layout: bool = False, most_mm: float = 0.5
+) -> int | None:
+    """The thickest pen as black as the blackest, up to ``most_mm``.
+
+    A polyline is drawn at its pen's own weight, whatever weight it is given,
+    so a line meant to be seen needs a pen that has one.
+    """
+    try:
+        pens = pen_table(connection, layout=layout)
+    except ArchicadError:
+        return None
+    blackest = min(_distance(pen.rgb, INK_RGB) for pen in pens)
+    black = [pen for pen in pens if _distance(pen.rgb, INK_RGB) <= blackest]
+    fit = [pen for pen in black if pen.width_mm <= most_mm] or black
+    return max(fit, key=lambda pen: (pen.width_mm, -pen.index)).index
 
 
 def match_pens(
