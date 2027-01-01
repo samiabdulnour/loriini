@@ -9784,3 +9784,45 @@ Stripe, cancel any time).
 **Not done.** Changing the account's email address (write in: the keys are
 signed over it). Two-step sign-in. Checking a password against lists of
 leaked ones, which would mean a request to somebody else's service.
+
+### D251 — What stands is cast onto the design's roofs when the design is drawn as fills too
+
+Asked 21 December 2026, on Darlinghurst's equinox sheets: *"the shadow is
+casted on proposed. that is wrong."* Each row of the sheet had been a run of
+its own -- EXISTING and LEP ENVELOPE as sources and one design each, LEP
++30% and DPHI (OPTION 21) drawn as hatched fills, PROPOSED kept live. On
+the PROPOSED row the neighbours' shadow stopped at the building and lay on
+its roofs only where it reaches them (D246). On the other two it covered
+the design's whole footprint: the sources' documents do not show the
+design, so their shadow lies on the ground the design stands on, and
+`receiving` asked for the design to be live before the footprint was read.
+
+Now the last `--shadow-scenario` -- the designed row -- has its footprint
+read and what stands kept to its roofs whether it is live or drawn as
+fills. Every other row drawn as fills is kept off the footprint, as before.
+The designed row's own fill is not: drawn as fills, it is the shadow the
+design casts, on its lower roofs as on the ground, read from documents
+that show it built. `--under-design` still draws every row as its
+documents saw it.
+
+Cost: the same one document of the design with no ground, per run, that a
+live design already had.
+
+### D252 — "Ongoing user input" is waited out for 15 minutes, and said
+
+Darlinghurst, 22 December 2026: a half-hourly run (EXISTING, LEP ENVELOPE,
+OPTION 22 as fills) made its 39 documents in 17 min 46 s, opened its working
+layout for Archicad 26 to draw them, and read the first hour. The next
+request was refused with "Invalid program status (ongoing user input)" for
+more than the 30 seconds `run_official` waited, and the run stopped with
+exit 2 and no sheets. Archicad went on refusing for over a minute; when it
+answered again, the run's own working layout was in front. Nobody needed
+to be at the mouse: Archicad refuses the API the same way while it is still
+drawing a layout full of documents.
+
+`run_official` now waits `INPUT_WAIT_S` = 15 minutes, as long as a dialog
+is waited for (D223). The first `INPUT_QUIET_S` = 30 seconds pass in
+silence, as before; then the run prints one line, what Archicad may be
+doing and to press Esc if something was half-done by hand, and in the
+window puts up a notice. When it does give up, the message says it also
+happens while a layout is being drawn, and how long it waited.

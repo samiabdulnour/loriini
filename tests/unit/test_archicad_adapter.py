@@ -3923,6 +3923,42 @@ def test_a_hand_that_never_lets_go_is_given_up_on_and_said_in_its_own_words(
     assert "ongoing user input" in message
     assert "Let go of the mouse" in message
     assert "Close the dialog" not in message, "there is no dialog to close"
+    assert "15 minutes" in message
+
+
+def test_archicad_still_drawing_a_layout_is_waited_out_and_said_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """D252. Darlinghurst, 22 Dec 2026: the run had opened its working layout
+    of 39 3D Documents, and Archicad 26, drawing them, refused it with
+    "ongoing user input" for over a minute with nobody at the mouse. The old
+    30-second wait threw away 18 minutes of documents. Two minutes of refusals
+    now pass; the run says what it waits for once, after the quiet half
+    minute, and goes on."""
+    from sun_study.archicad import connection as module
+
+    ticks = iter(range(0, 10_000))
+    monkeypatch.setattr(module, "_sleep", lambda _s: None)
+    monkeypatch.setattr(module, "_clock", lambda: float(next(ticks)))
+    transport = _HandOnTheMouse(refusals=120)
+    assert ArchicadConnection(transport).run_official("API.GetProjectInfo") == {"ok": True}
+    assert transport.sent == 121
+    said = capsys.readouterr().out
+    assert said.count("ongoing user input") == 1
+    assert "Press Esc" in said
+
+
+def test_a_moment_of_ongoing_input_passes_without_a_word(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from sun_study.archicad import connection as module
+
+    ticks = iter(range(0, 10_000))
+    monkeypatch.setattr(module, "_sleep", lambda _s: None)
+    monkeypatch.setattr(module, "_clock", lambda: float(next(ticks)))
+    transport = _HandOnTheMouse(refusals=5)
+    assert ArchicadConnection(transport).run_official("API.GetProjectInfo") == {"ok": True}
+    assert capsys.readouterr().out == ""
 
 
 def test_other_failures_keep_their_code_for_looking_up() -> None:
