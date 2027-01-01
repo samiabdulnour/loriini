@@ -900,8 +900,8 @@ def report_layout(
     statistics sheet filed and numbered beside the rest (D242).
     """
     # Asked for at a scale they fit at, not shrunk to fit afterwards: a shrunk
-    # drawing is at no scale, and Archicad redrew its frame wider than the one
-    # it had been tiled by, over its neighbour and the title block.
+    # drawing is at no scale, and Archicad keeps its frame at full size (210 x
+    # 220 mm at 81%, measured), over its neighbour and the title block.
     scale = DEFAULT_LAYOUT_SCALE
     if zoom is not None:
         _, scale = _plan_frame([zoom], len(storeys), STOREY_SCALES)
