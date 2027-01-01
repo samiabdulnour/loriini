@@ -25,7 +25,7 @@ import urllib.request
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import pytest
 
@@ -138,7 +138,16 @@ class FakeTransport:
     test reads as a list of the exchanges it expects rather than as a queue
     whose order has to be maintained by hand. A ``Sequential`` value covers
     the few commands that are called twice with different parameters.
+
+    The pens are asked for by everything that writes a word (D253), so a test
+    that is not about them may leave them out: the project then lists none,
+    and a text keeps the Text tool's.
     """
+
+    UNSCRIPTED: ClassVar[dict[str, Any]] = {
+        "GetAttributesByType": {"attributes": []},
+        "GetPenTables": {"penTables": []},
+    }
 
     def __init__(self, responses: dict[str, Any]) -> None:
         self.responses = responses
@@ -146,6 +155,8 @@ class FakeTransport:
 
     def _answer(self, command: str, kind: str) -> dict[str, Any]:
         if command not in self.responses:
+            if command in self.UNSCRIPTED:
+                return dict(self.UNSCRIPTED[command])
             raise AssertionError(f"unscripted {kind} command {command!r}")
         scripted = self.responses[command]
         return scripted.next() if isinstance(scripted, Sequential) else scripted
@@ -2773,9 +2784,11 @@ def test_layers_are_enumerated_not_asked_for_by_id() -> None:
 
     # GetLayers may be called, but only once an identifier is in hand.
     # The layers, and the fills too: a fill in its own colour is the solid one, by name.
+    # The pen table last, for the black the words are written in.
     assert transport.all_parameters_for("GetAttributesByType") == [
         {"attributeType": "Layer"},
         {"attributeType": "Fill"},
+        {"attributeType": "PenTable"},
     ]
     assert transport.parameters_for("GetLayers") == {
         "attributeIds": [{"attributeId": {"guid": "l"}}]

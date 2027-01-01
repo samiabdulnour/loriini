@@ -6711,7 +6711,7 @@ def _flush_on_paper(
         if pen is not None:
             one["pen"] = pen
         rows.append(one)
-    create_texts(connection, rows)
+    create_texts(connection, rows, on_layout=True)
     return len(lines), len(rows), refused
 
 

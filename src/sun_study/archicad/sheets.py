@@ -522,6 +522,35 @@ def draw_statistics(
     return written
 
 
+def _line_width_m(text: str, height_mm: float) -> float:
+    """About how wide a line of text prints, in metres, on the generous side.
+
+    Nothing measures a text before it is made. The widths are Arial's, in ems,
+    and an em is 1.25 of the height given: a 72-character title at 5.85 mm
+    printed 253 mm wide on the Campsie sheet, and this says 262.
+    """
+    ems = 0.0
+    for letter in text:
+        if letter in " .,:;|'ijlt()":
+            ems += 0.29
+        elif letter in "mwMW%":
+            ems += 0.88
+        else:
+            ems += 0.70 if letter.isupper() else 0.56
+    return ems * 1.25 * height_mm * MM
+
+
+def _wrapped(text: str, height_mm: float, width_m: float) -> list[str]:
+    """``text`` broken between words into lines no wider than ``width_m``."""
+    lines: list[str] = []
+    for word in text.split():
+        if lines and _line_width_m(f"{lines[-1]} {word}", height_mm) <= width_m:
+            lines[-1] = f"{lines[-1]} {word}"
+        else:
+            lines.append(word)
+    return lines or [text]
+
+
 def draw_table(
     connection: ArchicadConnection,
     layout_database_id: str,
@@ -534,6 +563,7 @@ def draw_table(
     beside: bool = False,
     placements: Sequence[DrawingPlacement] | None = None,
     at: tuple[float, float] | None = None,
+    width_m: float | None = None,
 ) -> int:
     """Put the figures table on the sheet itself. Returns the rows drawn.
 
@@ -548,12 +578,38 @@ def draw_table(
     table and each one sits somewhere in the building; on the sheet there is
     one, beside the drawings, where a reader looks for it.
 
+    ``width_m`` is the room there is for it: a longer title goes onto more
+    lines and the figures are written smaller. Without it the table runs as
+    wide as its words, and on the communal sheet that was off the paper.
+
     This works only because the project has been saved since the layout was
     made -- an unsaved layout cannot be activated, and creation follows the
     current database. Everything is in metres, as on any layout.
     """
     if not rows:
         return 0
+
+    def figures(row: TableRow) -> str:
+        return f"{row.label:<10} {row.area_m2:9.1f} m²   {row.share:6.1%}"
+
+    headings = {id(row): height_mm * 1.15 for row in rows if row.heading}
+    lines = [title]
+    if width_m is not None:
+        # One size for every line of figures, so the widest decides it. A
+        # heading is the only line that can be much longer than the rest, and
+        # shrinks alone rather than taking the figures with it.
+        room = width_m - swatch_m * 1.6
+        widest = max(
+            (_line_width_m(figures(row), height_mm) for row in rows if not row.heading),
+            default=0.0,
+        )
+        height_mm *= min(1.0, room / widest) if widest else 1.0
+        for row in rows:
+            if row.heading:
+                tall = height_mm * 1.15
+                wide = _line_width_m(row.label, tall)
+                headings[id(row)] = tall * min(1.0, width_m / wide) if wide else tall
+        lines = _wrapped(title, height_mm * 1.3, width_m)
 
     if placements is None:
         activate(connection, layout_database_id, "Layout")
@@ -582,13 +638,20 @@ def draw_table(
         top = min(p.y_min for p in placements) - step_m * 2
 
     fills: list[dict[str, Any]] = []
+    # The last line of the title where its one line always was, the others up
+    # from there.
     texts: list[dict[str, Any]] = [
         {
-            "coordinate": {"x": left, "y": top + step_m * 1.6, "z": 0.0},
-            "text": title,
+            "coordinate": {
+                "x": left,
+                "y": top + step_m * 1.6 + above * height_mm * 1.3 * 1.5 * MM,
+                "z": 0.0,
+            },
+            "text": line,
             "height": height_mm * 1.3 * MM,
             "justification": "Left",
         }
+        for above, line in zip(range(len(lines) - 1, -1, -1), lines, strict=True)
     ]
     for index, row in enumerate(rows):
         bottom = top - index * step_m
@@ -597,7 +660,7 @@ def draw_table(
                 {
                     "coordinate": {"x": left, "y": bottom, "z": 0.0},
                     "text": row.label,
-                    "height": height_mm * 1.15 * MM,
+                    "height": headings[id(row)] * MM,
                     "justification": "Left",
                 }
             )
@@ -621,7 +684,7 @@ def draw_table(
         texts.append(
             {
                 "coordinate": {"x": left + swatch_m * 1.6, "y": bottom, "z": 0.0},
-                "text": f"{row.label:<10} {row.area_m2:9.1f} m²   {row.share:6.1%}",
+                "text": figures(row),
                 "height": height_mm * MM,
                 "justification": "Left",
             }
@@ -846,7 +909,7 @@ def lay_study_on_sheet(
         ]
         polylines += len(_create(connection, "CreatePolylines", "polylinesData", lines))
         words = [onto_paper(one, frame) for one in held.texts]
-        made, _ = create_texts(connection, words)
+        made, _ = create_texts(connection, words, on_layout=True)
         texts += len(made)
 
     return (

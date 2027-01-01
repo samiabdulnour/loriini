@@ -9804,9 +9804,30 @@ they stay as they were and the run says so.
 whatever anchor the Text tool had, and in the sample stood above the swatch.
 The anchor is given now.
 
+**Every study's words, not only the shadows'.** Sami, the same day, of the
+hours of sun per apartment and the communal open space: *"same issue here. no
+blue text. only loriini colours. on sheet or inside the archicad window"*. So a
+text that names no pen is black wherever it is written (`draw.create_texts`),
+and every sheet made from views has its titles set (`layout_from_views`). The
+site and area sheets name their own pens and keep them. The outline round an
+assessed room asks for Lorikeet's green, not a green of its own.
+
+In those pictures the bands were pale and the legend's boxes empty. That is
+what Tapir's `CreateHatches` does with the Fill tool's own fill type, and is
+what D189 replaced: with the add-on's `CreateFills` both are the solid fill in
+the band's own colour. An add-on without that command still draws them pale.
+
+**The communal figures stay on the paper.** The table went to the right of
+wherever the plans ended, and ran off an A1. The plans are now dealt clear of
+the legend's column, as they are for a schedule, and the table goes in it: its
+title on as many lines as it needs, its figures small enough to fit. Plans that
+no longer fit beside it are shrunk, and the run says to what. The key drawn
+beside a banded plan is on a layer of its own, the plan's name and `Key`,
+which a sheet's views leave off: the sheet has the table, and the drawing's
+frame was cutting the key in half.
+
 *What this does not change:* the shadows' colours, the swatches, the site
-outline, text sizes and the font, and every other study's sheets, which still
-take the tools' pens.
+outline and the font.
 
 **Hatched and in Lorikeet's colours however a row reaches the sheet.** Asked
 the same day: *"can you also use loriini pallete and dashed hatched as we used

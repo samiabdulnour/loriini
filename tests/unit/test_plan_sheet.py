@@ -594,3 +594,58 @@ def test_an_older_add_on_leaves_the_titles_and_says_so() -> None:
     )
     note = ink_titles(ArchicadConnection(project), "LAYOUT")
     assert note is not None and "older" in note
+
+
+def _texts_of(project: Project) -> list[dict[str, Any]]:
+    return [text for call in project.asked("CreateTexts") for text in call["texts"]]
+
+
+def _writing() -> Project:
+    return Project(
+        {
+            "CreateTexts": {"elements": [{"guid": "t"}]},
+            "CreateHatches": {"elements": [{"elementId": {"guid": "h"}}]},
+            **_pens_of(BLUE_AND_BLACK),
+        }
+    )
+
+
+def test_a_text_that_names_no_pen_is_written_in_black() -> None:
+    """Every study's words, not only the shadow sheets' (D253)."""
+    from sun_study.archicad.draw import create_texts
+
+    project = _writing()
+    create_texts(ArchicadConnection(project), [{"text": "a"}, {"text": "b", "pen": 4}])
+    assert [text["penIndex"] for text in _texts_of(project)] == [7, 4]
+
+
+def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
+    """On the communal sheet it ran off the right edge of the paper."""
+    from sun_study.archicad.sheets import TableRow, _line_width_m, draw_table
+
+    title = "Communal open space, hours of direct sun by area, 21 June, 09:00 to 15:00"
+    rows = [
+        TableRow("COMMUNAL OPEN SPACE", 347.4, 1.0),
+        TableRow("0hr", 62.3, 0.179, fill_pen=3),
+        TableRow(title, 0.0, 0.0, heading=True),
+    ]
+    project = _writing()
+    draw_table(
+        ArchicadConnection(project),
+        "LAYOUT",
+        title=title,
+        rows=rows,
+        height_mm=4.5,
+        placements=[],
+        at=(0.6, 0.5),
+        width_m=0.095,
+    )
+    texts = _texts_of(project)
+    wrapped = texts[: -len(rows)]
+    assert len(wrapped) > 1 and " ".join(text["text"] for text in wrapped) == title
+    heights = [text["coordinate"]["y"] for text in wrapped]
+    assert heights == sorted(heights, reverse=True) and heights[-1] > 0.5
+    for text in texts:
+        right = text["coordinate"]["x"] + _line_width_m(text["text"], text["height"])
+        assert right <= 0.6 + 0.095 + 1e-9, text["text"]
+    assert {text["penIndex"] for text in texts} == {7}

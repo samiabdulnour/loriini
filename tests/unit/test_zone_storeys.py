@@ -58,11 +58,19 @@ class DrawingTransport:
         if command == "GetAttributesByType":
             if given.get("attributeType") == "Layer":
                 return {
-                    "attributes": [{"attributeId": {"guid": "L"}, "name": "14 | X", "index": 7}]
+                    "attributes": [
+                        {"attributeId": {"guid": "L"}, "name": "14 | X", "index": 7},
+                        {"attributeId": {"guid": "K"}, "name": "14 | X Key", "index": 8},
+                    ]
                 }
             return {"attributes": []}
         if command == "GetLayers":
-            return {"layers": [{"name": "14 | X", "isHidden": False, "isLocked": False}]}
+            return {
+                "layers": [
+                    {"name": name, "index": index, "isHidden": False, "isLocked": False}
+                    for name, index in (("14 | X", 7), ("14 | X Key", 8))
+                ]
+            }
         if command == "CreateHatches":
             self.hatches.extend(given["hatchesData"])
             return {"elements": [{"elementId": {"guid": f"h{n}"}} for n in given["hatchesData"]]}
@@ -128,6 +136,17 @@ def within(hatch: dict[str, Any], x0: float, x1: float) -> bool:
     outside both.
     """
     return all(x0 <= corner["x"] <= x1 for corner in hatch["coordinates"])
+
+
+def test_the_key_is_on_a_layer_of_its_own() -> None:
+    """A sheet's view frames the measured ground and leaves the key's layer
+    off. On the study's own layer the key was cut by the drawing's frame."""
+    hatches = draw(on_storey=None)
+    plan = [h for h in hatches if within(h, 0.0, 2.0) or within(h, 10.0, 12.0)]
+    key = [h for h in hatches if h not in plan]
+
+    assert {h["layerIndex"] for h in plan} == {7}
+    assert key and {h["layerIndex"] for h in key} == {8}
 
 
 def test_each_zone_is_drawn_on_its_own_storey() -> None:

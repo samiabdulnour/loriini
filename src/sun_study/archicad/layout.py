@@ -248,6 +248,9 @@ class LayoutReport:
     existing layout's master, so ``--master-layout`` has no effect on one.
     """
 
+    title_note: str | None = None
+    """Why the titles under the drawings are not in black, where they are not."""
+
     @property
     def complete(self) -> bool:
         return not self.missing_storeys
@@ -265,6 +268,8 @@ class LayoutReport:
                 "and cannot be read back. Nothing here can change an existing "
                 "layout's master; delete the layout to rebuild it."
             )
+        if self.title_note:
+            lines.append(f"  {self.title_note}")
         if self.storeys:
             shown = ", ".join(str(storey) for storey in self.storeys)
             lines.append(f"  storey index {shown}, one drawing each")
@@ -556,6 +561,7 @@ def layout_from_views(
         sheet=sheet,
         sheet_assumed=assumed,
         reused=existing is not None,
+        title_note=ink_titles(connection, layout),
     )
 
 

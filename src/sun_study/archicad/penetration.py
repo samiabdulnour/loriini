@@ -101,8 +101,11 @@ MAX_FIT_RESIDUAL_M = 0.5
 #: The patch. The same amber the office's own studies use for sun on a surface.
 PATCH_STYLE = BandStyle("in sun", float("inf"), fill_pen=124, rgb=SUN_RGB)
 
+#: What the layer of a banded plan's key is called, after the plan's own.
+KEY_SUFFIX = " Key"
+
 #: The assessed area's outline. Green, as the reference drawings have it.
-OUTLINE_STYLE = BandStyle("assessed", float("inf"), fill_pen=28, rgb=(0, 200, 0))
+OUTLINE_STYLE = BandStyle("assessed", float("inf"), fill_pen=28, rgb=(79, 154, 30))
 
 
 @dataclass(frozen=True)
@@ -629,10 +632,15 @@ def draw_cell_groups(
         )
 
     texts: list[dict[str, Any]] = []
+    # The key on a layer of its own, beside the study's. A sheet frames the
+    # measured ground and carries the figures in a table, so its views leave
+    # this layer off; on the study's own layer the key was cut by the frame.
+    key_layer = ensure_layer(connection, f"{layer_name}{KEY_SUFFIX}")
+    removed += clear_layer(connection, key_layer.index)
     legend_fills, legend_texts = _band_legend(
         groups,
         _legend_origin(matched.values()),
-        layer,
+        key_layer,
         storeys,
         title,
         caption_height_mm,
@@ -652,7 +660,7 @@ def draw_cell_groups(
         if len(made) >= measured
         else NOT_GROUPED
     )
-    _texts_on(connection, texts, layer)
+    _texts_on(connection, texts, key_layer)
     # Paired positionally, as the IDs are, and for the same reason: the order
     # of the answer is the only link between a fill and its group.
     measured_fills = (

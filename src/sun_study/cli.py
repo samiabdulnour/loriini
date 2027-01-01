@@ -3118,6 +3118,7 @@ def _sheet_per_instant(
                         height_mm=max(table_height_mm, 2.5),
                         placements=placements,
                         at=legend_place(sheet),
+                        width_m=LEGEND_COLUMN_MM / 1000.0,
                     )
                     if rows
                     else 0
@@ -3165,11 +3166,14 @@ def _sheet_per_instant(
         for label, database_id, chunk_labels, cells in finished:
             try:
                 sheet, _ = layout_sheet(connection, database_id)
+                page = sheet
                 leave: tuple[str, ...] = ()
-                if label in scheduled and schedule is not None:
-                    # Dealt clear of the schedule's column, and the schedule
-                    # itself left where it was put, at its own size.
+                if table_beside or label in scheduled:
+                    # Dealt clear of the column the figures go in. A table put
+                    # wherever the plans happened to end ran off the paper.
                     sheet = replace(sheet, right_mm=sheet.right_mm + KEEP_CLEAR_MM)
+                if label in scheduled and schedule is not None:
+                    # And the schedule left where it was put, at its own size.
                     leave = (schedule.name,)
                 pass_over = straighten_and_tile(
                     connection, database_id, sheet, cells=cells, leave=leave
@@ -3190,6 +3194,8 @@ def _sheet_per_instant(
                         rows=rows,
                         beside=table_beside,
                         height_mm=table_height_mm,
+                        at=legend_place(page) if table_beside else None,
+                        width_m=LEGEND_COLUMN_MM / 1000.0 if table_beside else None,
                     )
                     if rows and label not in scheduled
                     else 0

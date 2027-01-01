@@ -1255,6 +1255,7 @@ def create_texts(
     *,
     layer_index: int | None = None,
     heights_in_metres: bool = False,
+    on_layout: bool = False,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Write texts; returns what was made and whether they are on ``layer_index``.
 
@@ -1264,6 +1265,10 @@ def create_texts(
     unchanged it drew a 2.2 mm line 0.0022 mm tall -- a row of dots beside the
     swatches, on 21 September 2026. Converted here, where the route is chosen,
     because only here is it known which command will read the number.
+
+    A text that names no ``pen`` is written in black, never in the Text tool's
+    own pen (D253): from the layouts' pen table for a sheet's table or where
+    ``on_layout`` says the texts go onto a layout, from the model's otherwise.
 
     Through the add-on's ``CreateTexts`` first, and Tapir's only for an add-on
     built before the command existed or no add-on at all. The difference is
@@ -1279,6 +1284,10 @@ def create_texts(
     """
     if not texts:
         return [], True
+    if any("pen" not in text for text in texts):
+        ink = ink_pen(connection, layout=heights_in_metres or on_layout)
+        if ink is not None:
+            texts = [{"pen": ink, **text} for text in texts]
     wanted = [_addon_text(text, layer_index) for text in texts]
     if heights_in_metres:
         for one in wanted:
