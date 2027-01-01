@@ -9852,7 +9852,9 @@ plan at the new scale showed through the old plan's frame. They are made afresh.
 The apartments' sheet had two faults of its own. Nine storeys at 1:200 were
 shrunk to 81% to fit, but Archicad keeps a shrunk drawing's frame at full size:
 the last row stood in the title block, each drawing over the next one's edge. The plans are now asked for at the largest scale, 1:100
-to 1:500, that the page has room for, and drawn at that scale. And its key was
+to 1:1000, that the page has room for, and drawn at that scale (it stopped at
+1:500, and three buildings round one site, which need 1:600, were shrunk again:
+the plans slid out of their frames). And its key was
 in the model, clear of the building, where no plan's frame reached it. The sheet
 has a key of its own, with how many apartments are in each colour.
 

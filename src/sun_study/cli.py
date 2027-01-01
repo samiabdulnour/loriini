@@ -2456,8 +2456,9 @@ COMMUNAL_SCALES = (100.0, 150.0, 200.0, 250.0, 300.0)
 
 
 #: The same for the sheet of a building's storeys, which on a large building
-#: has to go smaller.
-STOREY_SCALES = (*COMMUNAL_SCALES, 400.0, 500.0)
+#: has to go smaller. A set of three buildings round one site fits an A1 only at
+#: 1:600: shrunk from 1:500 instead, its plans slid out of their frames.
+STOREY_SCALES = (*COMMUNAL_SCALES, 400.0, 500.0, 600.0, 750.0, 1000.0)
 
 
 def _plan_frame(

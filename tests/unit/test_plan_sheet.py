@@ -693,6 +693,10 @@ def test_nine_storeys_stand_on_one_sheet_at_a_true_scale() -> None:
     assert _plan_frame([campsie], 9, STOREY_SCALES) == (campsie, 200.0)
     broad = (0.0, 0.0, 90.0, 60.0)
     assert _plan_frame([broad], 4, STOREY_SCALES)[1] == 400.0
+    # Three buildings round one site: past 1:500, and still a scale rather than
+    # plans shrunk to whatever fits.
+    site = (340.0, 420.0, 450.0, 515.0)
+    assert _plan_frame([site], 8, STOREY_SCALES) == (site, 600.0)
 
 
 def test_the_storey_sheet_carries_its_colours_and_how_many_are_in_each(
