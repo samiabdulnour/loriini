@@ -9902,6 +9902,12 @@ prints at its pen's width. A fill Archicad refuses because two of its rings
 touch is asked for again with its edges drawn in 0.01 mm on paper. And where
 `--title-block-mm` leaves less than the map's own width, the map is drawn for
 what is left, so its north point stays on it.
+Its height is the 564 mm an A1 has between its margins, for the same reason. A
+dotted line takes Dense Dotted first: the sample's Dotted has a dot every 6 mm
+on paper, and the bus routes and walking circles all but vanished. A template
+with no empty fill uses Background with no background pen, where a heritage
+hatch had printed solid. A fill refused on the sheet itself is asked for again
+like one on the map; the breeze symbol was missing from the legend.
 
 **The block along the foot is asked for everywhere.** An office's title block is
 down the right, so the 72 mm above is no longer kept clear by every table sheet:

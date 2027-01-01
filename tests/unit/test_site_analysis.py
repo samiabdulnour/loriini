@@ -2318,16 +2318,21 @@ def test_the_credit_sits_under_the_map_and_not_in_it() -> None:
     assert all(text.at[0] == pytest.approx(left) for text in lines), "it does not start at the edge"
 
 
-def test_the_sheet_field_is_square_to_the_page_on_a_turned_project() -> None:
+def test_the_sheet_field_is_square_to_the_page_on_a_turned_project(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The page is the project's, so its field is too. It was the bundle's
     north-up extent, which on a project squared to its site crossed the
     page and left the corners bare (Campsie, 11 November 2026)."""
     from dataclasses import replace
 
+    from sun_study.archicad import site_analysis
     from sun_study.archicad.site_analysis import _fetched_field, _sheet_field
     from sun_study.site.geo import turned_window
     from sun_study.site.pipeline import MAP_HEIGHT_MM, MAP_WIDTH_MM
 
+    monkeypatch.setattr(site_analysis, "_map_width_mm", MAP_WIDTH_MM)
+    monkeypatch.setattr(site_analysis, "_map_height_mm", MAP_HEIGHT_MM)
     bundle = context_bundle()
     north_up = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
     frame = replace(north_up, plus_y_bearing_deg=64.58)
@@ -2632,6 +2637,8 @@ def test_a_title_block_the_height_of_the_page_narrows_the_map_and_not_its_corner
         assert site_analysis._map_width_mm == 690.0, "an office's own block changes nothing"
         site_analysis.fit_the_map(180.0)
         assert site_analysis._map_width_mm == 626.0
+        # Nor off its top edge: an A1 has 564 mm between its margins.
+        assert site_analysis._map_height_mm == 564.0
     finally:
         site_analysis.fit_the_map(115.0)
 
@@ -2684,8 +2691,45 @@ def test_a_fill_refused_on_a_layout_is_described_too() -> None:
 
     assert (lines, texts) == (0, 0) and len(refused) == 1
     assert refused[0].startswith("'SA LEGEND' on ") and "3 vertices" in refused[0]
-    (asked,) = transport_.parameters_for("CreateFills")["fills"]
+    (asked,) = transport_.all_parameters_for("CreateFills")[0]["fills"]
     assert asked["layerIndex"] == 1, "the layer nothing can hide (D253)"
+
+
+def test_a_fill_refused_on_a_layout_is_asked_for_again_too() -> None:
+    """The breeze symbol was missing from the legend (Surry Hills map,
+    1 January 2027)."""
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush_on_paper
+
+    drawing = Drawing(1.0, "Site Analysis")
+    drawing.fill("Legend", [[(0.0, 0.0), (0.01, 0.0), (0.01, 0.005)]], "#f0f0f0")
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = Sequential(
+        _REFUSAL, _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}
+    )
+    *_, refused = _flush_on_paper(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+    assert refused == [] and len(transport_.all_parameters_for("CreateFills")) == 3
+
+
+def test_a_template_without_an_empty_fill_or_a_plain_dotted_line_still_has_both() -> None:
+    """A heritage hatch printed solid, and a bus route as a dot every 6 mm."""
+    from sun_study.archicad.site_analysis import _attributes
+
+    connection, _ = connect(
+        {
+            "GetAttributesByType": {
+                "attributes": [
+                    {"name": "Foreground", "index": 64},
+                    {"name": "Background", "index": 65},
+                    {"name": "Dotted", "index": 4},
+                    {"name": "Dense Dotted", "index": 3},
+                ]
+            }
+        }
+    )
+    found = _attributes(connection)
+    assert (found.solid_fill, found.empty_fill, found.dotted) == (64, 65, 3)
 
 
 def test_the_solid_line_type_is_found_by_its_names() -> None:

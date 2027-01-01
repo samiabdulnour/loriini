@@ -149,6 +149,7 @@ def area_drawing(sheet: Feasibility, source: Sequence[str] = ()) -> Drawing:
 
     y -= 14.0
     text("Legend", 0.0, y, _LEGEND_MM)
+    y -= 2.0
     for use, colour in COLOURS.items():
         y -= 9.0
         _swatch(drawing, part, 0.0, y - 1.0, 8.0, 6.5, colour)

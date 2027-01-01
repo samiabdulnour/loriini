@@ -1397,8 +1397,9 @@ def _midpoint(points: Sequence[Point]) -> Point:
     return ((ax + bx) / 2, (ay + by) / 2)
 
 
-#: How wide the map field is drawn: ``fit_the_map`` narrows it.
+#: The map field as it is drawn: ``fit_the_map`` cuts it to the page.
 _map_width_mm = MAP_WIDTH_MM
+_map_height_mm = MAP_HEIGHT_MM
 
 
 def fit_the_map(title_block_mm: float) -> None:
@@ -1406,10 +1407,12 @@ def fit_the_map(title_block_mm: float) -> None:
 
     The sheet trims a wider map to its room, and the north point and the wind
     notes in the map's corners went with it. Asked before there is a layout,
-    so the page is taken as an A1 with 35 mm of margins.
+    so the page is taken as an A1 with 35 mm of margins across it and 30 mm
+    down it.
     """
-    global _map_width_mm
+    global _map_width_mm, _map_height_mm
     _map_width_mm = min(MAP_WIDTH_MM, max(841.0 - 35.0 - title_block_mm, 200.0))
+    _map_height_mm = min(MAP_HEIGHT_MM, 594.0 - 30.0)
 
 
 def _map_rectangle(bundle: ContextBundle | SiteBundle, frame: Frame) -> list[Point]:
@@ -1433,7 +1436,7 @@ def _sheet_field(bundle: ContextBundle | SiteBundle, frame: Frame) -> list[Point
     """
     cx, cy = frame.project(*bundle.centre_lonlat)
     half_w = _map_width_mm * bundle.scale / 1000.0 / 2.0
-    half_h = MAP_HEIGHT_MM * bundle.scale / 1000.0 / 2.0
+    half_h = _map_height_mm * bundle.scale / 1000.0 / 2.0
     return [
         (cx - half_w, cy - half_h),
         (cx + half_w, cy - half_h),
@@ -2609,7 +2612,7 @@ def _within_the_column(
     nearest the site are kept and the rest go, from the map as well as the
     key -- a sheet about a site names what is around it -- and the kept ones
     are numbered again in their order."""
-    budget = MAP_HEIGHT_MM - 30.0 - LEGEND_FOOT_MM - 12.0 - 10.0 * len(rows) - 12.0
+    budget = _map_height_mm - 30.0 - LEGEND_FOOT_MM - 12.0 - 10.0 * len(rows) - 12.0
     count = len(places) + len(stations)
 
     def row(place: Place) -> Row:
@@ -3571,7 +3574,7 @@ def _climate_radius(
     mm = drawing.mm
     reach = max((math.dist(centroid, pt) for pt in site), default=mm(20))
     cx, cy = _sheet_mm(bundle, frame, centroid)
-    room = min(cx, _map_width_mm - cx, cy, MAP_HEIGHT_MM - cy) - (5 + 16)
+    room = min(cx, _map_width_mm - cx, cy, _map_height_mm - cy) - (5 + 16)
     wanted = max(reach * 1.3, reach + mm(17 + 17 + 13.8 + 30 + 7))
     return max(mm(40), min(wanted, mm(room)))
 
@@ -3835,8 +3838,8 @@ def _winds(
         # The office's white banners at the reference sheet's corners, pointing in.
         for x_mm, y_mm, label in (
             (_map_width_mm - 95, 55, "NE SUMMER SEA BREEZE"),
-            (_map_width_mm - 85, MAP_HEIGHT_MM - 75, "S & SE COOL SUMMER WIND"),
-            (90, MAP_HEIGHT_MM - 60, "W & SW WINTER WINDS"),
+            (_map_width_mm - 85, _map_height_mm - 75, "S & SE COOL SUMMER WIND"),
+            (90, _map_height_mm - 60, "W & SW WINTER WINDS"),
         ):
             at = _map_point(bundle, frame, x_mm, y_mm)
             width, height = _text_width_m(drawing, label, STREET_MM) + mm(22), mm(14)
@@ -3901,7 +3904,7 @@ def _winds(
             # project's, so the bearing goes through the frame.
             ux, uy = frame.direction(bearing)
             uy = -uy
-            x0, x1, y0, y1 = 90.0, _map_width_mm - 90.0, 55.0, MAP_HEIGHT_MM - 60.0
+            x0, x1, y0, y1 = 90.0, _map_width_mm - 90.0, 55.0, _map_height_mm - 60.0
             tx = (x1 - cx) / ux if ux > 0 else (x0 - cx) / ux if ux < 0 else math.inf
             ty = (y1 - cy) / uy if uy > 0 else (y0 - cy) / uy if uy < 0 else math.inf
             t = max(0.0, min(tx, ty))
@@ -4168,7 +4171,7 @@ def site_drawing(
     site = max(site_rings, key=lambda r: abs(ring_area(r))) if site_rings else []
     centroid = ring_centroid(site) if site else frame.project(*bundle.centre_lonlat)
     map_w = _map_width_mm * bundle.scale / 1000.0
-    map_h = MAP_HEIGHT_MM * bundle.scale / 1000.0
+    map_h = _map_height_mm * bundle.scale / 1000.0
 
     # Reserve the fixed furniture first so every later label keeps clear.
     placer.reserve(centroid[0], centroid[1], mm(56), mm(24))
@@ -5441,8 +5444,13 @@ def _attributes(connection: ArchicadConnection, *, layout: bool = False) -> _Att
         wash_fill=attribute_index(
             connection, "Fill", ("50%", "50 %", "Percent 50", "Percentage 50")
         ),
-        empty_fill=attribute_index(connection, "Fill", ("Empty Fill", "Empty")),
-        dotted=attribute_index(connection, "Line", ("Dotted", "Dotted Line", "Dot")),
+        # A template with no empty fill has Background, which drawn with no
+        # background pen is one (the shadow sheets' own stand-in).
+        empty_fill=attribute_index(connection, "Fill", ("Empty Fill", "Empty", "Background")),
+        # Dense first: a dot every 6 mm on paper is a bus route nobody sees.
+        dotted=attribute_index(
+            connection, "Line", ("Dense Dotted", "Dotted", "Dotted Line", "Dot")
+        ),
         solid=attribute_index(connection, "Line", SOLID_LINES),
         pens=pens,
     )
@@ -6175,7 +6183,7 @@ def place_on_layout(
     if name not in placed:
         raise ArchicadError(f"the drawing {name!r} is not on the layout {name!r}")
     x0, y0, x1, y1 = _sheet_frame(
-        sheet, width_mm=_map_width_mm, height_mm=MAP_HEIGHT_MM, title_block_mm=title_block_mm
+        sheet, width_mm=_map_width_mm, height_mm=_map_height_mm, title_block_mm=title_block_mm
     )
     origin = (
         (x0 + x1) / 2.0 - site_centre[0] / drawing.scale,
@@ -6782,7 +6790,13 @@ def _flush_on_paper(
         try:
             _created(connection.run_loriini("CreateFills", {"fills": [data]}), "CreateFills")
         except ArchicadError as error:
-            refused.append(_refusal(fill, error))
+            # A legend's glyph is a few millimetres across, so a second try
+            # takes its closest vertices together as well.
+            if not any(
+                _drawn_mended(connection, fill, data, gap / MM_PER_M)
+                for gap in (MEND_MM, MEND_MM * 5.0)
+            ):
+                refused.append(_refusal(fill, error))
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
         points = _polyline(line.points)
