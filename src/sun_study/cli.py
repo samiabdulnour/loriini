@@ -2451,14 +2451,18 @@ def _extent_of(
 
 
 #: The scales a communal plan is drawn at, largest first. 1:300 is where it
-#: always was, and where a sheet that fits none of them stays.
+#: always was.
 COMMUNAL_SCALES = (100.0, 150.0, 200.0, 250.0, 300.0)
+
+#: Where a sheet that fits none of its scales goes next. Left at the last one it
+#: was shrunk on the page, and on a large site, far from the project's origin,
+#: the plans slid out of their frames.
+SMALLER_SCALES = (400.0, 500.0, 600.0, 750.0, 1000.0)
 
 
 #: The same for the sheet of a building's storeys, which on a large building
-#: has to go smaller. A set of three buildings round one site fits an A1 only at
-#: 1:600: shrunk from 1:500 instead, its plans slid out of their frames.
-STOREY_SCALES = (*COMMUNAL_SCALES, 400.0, 500.0, 600.0, 750.0, 1000.0)
+#: has to go smaller: three buildings round one site fit an A1 only at 1:600.
+STOREY_SCALES = (*COMMUNAL_SCALES, *SMALLER_SCALES)
 
 
 def _plan_frame(
@@ -2500,7 +2504,11 @@ def _plan_frame(
         for scale in scales:
             if extent is not None and fits(extent, scale):
                 return extent, scale
-    return extents[-1], scales[-1]
+    closest = extents[-1]
+    for scale in SMALLER_SCALES:
+        if closest is not None and scale > scales[-1] and fits(closest, scale):
+            return closest, scale
+    return closest, scales[-1]
 
 
 def _storey_at(connection: ArchicadConnection, level_m: float) -> int | None:

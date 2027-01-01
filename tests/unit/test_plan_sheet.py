@@ -684,6 +684,9 @@ def test_a_communal_plan_takes_the_largest_scale_its_sheet_has_room_for() -> Non
     wide, close = (0.0, 0.0, 60.5, 38.0), (2.0, 2.0, 58.5, 36.0)
     assert _plan_frame((wide, close), 1, alike=2) == (close, 100.0)
     assert _plan_frame((wide, close), 1) == (wide, 150.0)
+    # A space that fits at none of them goes smaller, and is never shrunk.
+    large = (340.0, 420.0, 450.0, 515.0)
+    assert _plan_frame((large,), 7) == (large, 600.0)
 
 
 def test_nine_storeys_stand_on_one_sheet_at_a_true_scale() -> None:

@@ -9854,7 +9854,8 @@ shrunk to 81% to fit, but Archicad keeps a shrunk drawing's frame at full size:
 the last row stood in the title block, each drawing over the next one's edge. The plans are now asked for at the largest scale, 1:100
 to 1:1000, that the page has room for, and drawn at that scale (it stopped at
 1:500, and three buildings round one site, which need 1:600, were shrunk again:
-the plans slid out of their frames). And its key was
+the plans slid out of their frames; the communal sheets, which stopped at 1:300,
+did the same and now go on as far). And its key was
 in the model, clear of the building, where no plan's frame reached it. The sheet
 has a key of its own, with how many apartments are in each colour.
 
