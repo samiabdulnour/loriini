@@ -558,3 +558,13 @@ main:has(canvas.building) ~ .say, main:has(canvas.building) ~ .more { position: 
   .land .feature, .land .shots.layouts, #signed-out:has(.land:not([hidden])) .formrow { grid-template-columns: 1fr; }
   .land > h1, .land > .lead { max-width: none; }
 }
+/* Front: under a row, the drawings themselves in a line that runs off the
+   right edge, each one height, in the pictures' orange outline; a click
+   opens the drawing whole */
+.frow .drawn { grid-column: 1 / -1; --pic: clamp(200px, 27vw, 540px); display: flex; gap: clamp(1rem, 2.6vw, 2.6rem); margin: clamp(.6rem, 1.4vw, 1.4rem) calc(-1 * max(16px, 5.6vw)) 0 0; padding-right: max(16px, 5.6vw); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.frow .drawn::-webkit-scrollbar { display: none; }
+.frow .drawn figure { flex: 0 0 auto; margin: 0; scroll-snap-align: start; }
+.frow .drawn a { display: block; cursor: zoom-in; }
+.frow .drawn img { display: block; height: var(--pic); width: auto; max-width: none; box-sizing: content-box; border: 1px solid var(--accent); border-radius: clamp(7px, .85vw, 14px); }
+.frow .drawn figcaption { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; line-height: 1.4; margin-top: .8rem; }
+@media (max-width: 760px) { .frow .drawn { --pic: 50vw; } }
