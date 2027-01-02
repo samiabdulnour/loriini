@@ -1256,6 +1256,20 @@ class Placer:
     def reserve(self, x: float, y: float, w: float, h: float) -> None:
         self.boxes.append((x - w / 2, y - h / 2, w, h))
 
+    def reserve_along(self, x: float, y: float, w: float, h: float, angle: float) -> None:
+        """A turned label's room: small boxes along it, since one box round
+        the whole would keep a large triangle either side of it empty."""
+        count = max(1, math.ceil(w / h))
+        for i in range(count):
+            off = ((i + 0.5) / count - 0.5) * w
+            self.reserve(x + off * math.cos(angle), y + off * math.sin(angle), h, h)
+
+    def reserve_ring(self, ring: Sequence[Point]) -> None:
+        xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+        self.reserve(
+            (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)
+        )
+
     def free(self, x: float, y: float, w: float, h: float, gap: float) -> bool:
         ax, ay = x - w / 2, y - h / 2
         return not any(
@@ -1295,6 +1309,26 @@ class Placer:
 def _text_width_m(drawing: Drawing, text: str, height_mm: float) -> float:
     longest = max((len(line) for line in text.split("\n")), default=0)
     return drawing.mm(longest * height_mm * drawing.text_scale * 0.6)
+
+
+#: How far a letter of the sheets' typeface carries the line, in heights of a
+#: capital: Arial's own widths over its capitals, by kind of letter.
+_LETTER = {**dict.fromkeys("0123456789", 0.78), **dict.fromkeys(" .,:;/I", 0.39), "-": 0.47}
+
+
+def _letters_width_m(drawing: Drawing, text: str, height_mm: float) -> float:
+    """The width a label is drawn at, its letters counted one by one.
+
+    ``_text_width_m`` takes every letter for 0.6 of its height, which suits
+    the street bands that were drawn to it and is a quarter short for a line
+    of capitals: "2 STOREY" prints 20 mm wide and was given 14, so neighbours
+    on narrow lots ran into each other (Surry Hills, 2 January 2027).
+    """
+    longest = max(
+        (sum(_LETTER.get(letter, 0.95) for letter in line) for line in text.split("\n")),
+        default=0.0,
+    )
+    return drawing.mm(longest * height_mm * drawing.text_scale)
 
 
 def _text_height_m(drawing: Drawing, text: str, height_mm: float) -> float:
@@ -3971,8 +4005,11 @@ def _winds(
     for bearing, label in WINDS:
         at = _on_arc(frame, c, bearing, sol.outer)
         inward = math.atan2(c[1] - at[1], c[0] - at[0])
+        swirl: list[Point] = []
         if look.wind == "drawn":
             for outer, holes in marks.polygons(marks.WIND, mm(17), at, inward):
+                swirl.extend(outer)
+                placer.reserve_ring(outer)
                 drawing.fill(
                     "Winds",
                     [outer, *holes],
@@ -4015,9 +4052,20 @@ def _winds(
                         contour="#ffffff",
                         element_id="SA WIND ARROW",
                     )
-        name_at = _on_arc(frame, c, bearing, wind_outer + mm(16))
+        # The name outside the ring, and far enough out that no letter of it
+        # stands under the wind's own mark.
+        width = _letters_width_m(drawing, label, STREET_MM)
+        height = _text_height_m(drawing, label, STREET_MM)
+        out = wind_outer + mm(16)
+        name_at = _on_arc(frame, c, bearing, out)
+        while any(
+            abs(x - name_at[0]) < width / 2 + mm(2) and abs(y - name_at[1]) < height / 2 + mm(2)
+            for x, y in swirl
+        ):
+            out += mm(1)
+            name_at = _on_arc(frame, c, bearing, out)
         drawing.text("Winds", label, name_at, height_mm=STREET_MM, colour=look.climate_ink)
-        placer.reserve(name_at[0], name_at[1], mm(40), mm(14))
+        placer.reserve(name_at[0], name_at[1], max(width, mm(40)), max(height, mm(14)))
 
 
 def _climate_circle(
@@ -4149,21 +4197,25 @@ def _climate_circle(
                 weight_mm=0.35,
                 element_id="SA WIND",
             )
-            name_at = _on_arc(frame, c, bearing, radius + band + mm(2.4 + SUN_MM * 0.6))
+            for near, far in zip(outer, reversed(inner), strict=True):
+                placer.reserve_ring([near, far])
+            name_at = _on_arc(frame, c, bearing, radius + band + mm(4.4 + SUN_MM * 0.6))
             tangent = _angle_of(frame, bearing) + math.pi / 2
             while tangent > math.pi / 2:
                 tangent -= math.pi
             while tangent <= -math.pi / 2:
                 tangent += math.pi
+            name = label.replace("\n", " ")
             drawing.text(
                 "Climate",
-                label.replace("\n", " "),
+                name,
                 name_at,
                 height_mm=STREET_MM,
                 angle_rad=tangent,
                 colour=look.climate_ink,
             )
-            placer.reserve(name_at[0], name_at[1], mm(50), mm(10))
+            width = _letters_width_m(drawing, name, STREET_MM)
+            placer.reserve_along(name_at[0], name_at[1], width, mm(STREET_MM * 1.5), tangent)
 
 
 def site_drawing(
@@ -4731,8 +4783,8 @@ def site_drawing(
                 )
         lines = envelope.caption.split("\n")
         at = ring_centroid(list(envelope.footprint))
-        width = _text_width_m(drawing, max(lines, key=len), NEIGHBOUR_MM)
-        height = mm(NEIGHBOUR_MM * 1.3) * len(lines)
+        width = _letters_width_m(drawing, "\n".join(lines), NEIGHBOUR_MM)
+        height = mm(NEIGHBOUR_MM * 1.4) * len(lines)
         spot = placer.place(at[0], at[1], width, height, step=mm(2), max_radius=mm(12))
         if spot:
             drawing.text(
@@ -4847,7 +4899,7 @@ def site_drawing(
             spot = placer.place(
                 x + ox / norm * mm(10),
                 y + oy / norm * mm(10) - mm(3.5),
-                _text_width_m(drawing, label, STREET_MM),
+                _letters_width_m(drawing, label, STREET_MM),
                 mm(6.4),
                 step=mm(4),
                 max_radius=mm(18),
@@ -4926,8 +4978,8 @@ def site_drawing(
         zone = curate.zone_label(zone_code_at(neighbour.lon, neighbour.lat))
         if zone and look.neighbour_zone:
             lines.append(zone)
-        width = _text_width_m(drawing, max(lines, key=len), NEIGHBOUR_MM)
-        height = mm(NEIGHBOUR_MM * 1.3) * len(lines)
+        width = _letters_width_m(drawing, "\n".join(lines), NEIGHBOUR_MM)
+        height = mm(NEIGHBOUR_MM * 1.4) * len(lines)
         spot = placer.place(at[0], at[1], width, height, step=mm(3), max_radius=mm(18))
         if spot:
             drawing.text(

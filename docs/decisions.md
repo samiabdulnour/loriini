@@ -9933,6 +9933,13 @@ runs through a stop's or a place's disc. The neighbours' numbers are
 placed after the suns and the winds, which covered them, and the fall and the
 area stand one each side of the fall's arrow.
 
+2 January 2027, the site sheets again: a neighbour's "2 STOREY" prints 20 mm
+wide and was given 14 of room, so numbers on narrow lots ran into each other,
+and the wind marks and turned wind names kept no room of their own. Neighbour,
+future and level labels are now measured letter by letter, the wind marks
+reserve what they cover, and a wind's name moves out until it clears its mark.
+The street bands keep the old measure: they were drawn to it.
+
 **The block along the foot is asked for everywhere.** An office's title block is
 down the right, so the 72 mm above is no longer kept clear by every table sheet:
 `--title-foot-mm` is on those commands too.

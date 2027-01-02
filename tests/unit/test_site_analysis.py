@@ -2820,6 +2820,38 @@ def test_a_neighbours_number_is_not_under_a_sun() -> None:
             )
 
 
+def test_a_line_of_capitals_is_given_the_width_it_prints_at() -> None:
+    """Surry Hills, 2 January 2027: "2 STOREY" printed 20 mm wide, was given
+    14, and the neighbours on narrow lots ran into each other."""
+    from sun_study.archicad.site_analysis import Drawing, _letters_width_m
+
+    drawing = Drawing(200.0, "Site Analysis")
+    width = _letters_width_m(drawing, "51\n2 STOREY", 3.0)
+    assert width == pytest.approx(drawing.mm(20.0), rel=0.06)
+    assert _letters_width_m(drawing, "", 3.0) == 0.0
+
+
+@pytest.mark.parametrize("theme", ["flamingo", "canary"])
+def test_no_label_stands_on_a_winds_mark(theme: str) -> None:
+    from sun_study.archicad.site_analysis import NEIGHBOUR_MM, STREET_MM, WINDS, _letters_width_m
+    from sun_study.site.geo import point_in_ring
+
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+    drawing = site_drawing(site_bundle(), frame, theme=theme)
+    winds = [fill.rings[0] for fill in drawing.fills if fill.element_id == "SA WIND"]
+    names = {label for _, label in WINDS} | {label.replace("\n", " ") for _, label in WINDS}
+    labels = [t for t in drawing.texts if t.text in names or t.part == "Neighbours"]
+    assert winds and len([t for t in labels if t.text in names]) == 3
+    for text in labels:
+        height = STREET_MM if text.text in names else NEIGHBOUR_MM
+        half = _letters_width_m(drawing, text.text, height) / 2
+        turn = (math.cos(text.angle_rad), math.sin(text.angle_rad))
+        for i in range(21):
+            off = half * (i / 10 - 1)
+            at = (text.at[0] + turn[0] * off, text.at[1] + turn[1] * off)
+            assert not any(point_in_ring(at[0], at[1], ring) for ring in winds), text.text
+
+
 def test_a_legend_names_only_what_the_sheet_shows() -> None:
     from sun_study.archicad.site_analysis import Drawing, _shows
 
