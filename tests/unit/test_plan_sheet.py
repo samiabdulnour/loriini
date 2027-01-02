@@ -10,7 +10,7 @@ import pytest
 
 from sun_study.archicad import plan_sheet
 from sun_study.archicad.connection import ArchicadConnection
-from sun_study.archicad.draw import Pen
+from sun_study.archicad.draw import DEFAULT_BANDS, Pen
 from sun_study.archicad.layout import LayoutSheet
 from sun_study.archicad.plan_sheet import (
     LOWEST_SUN_DEG,
@@ -27,6 +27,7 @@ from sun_study.archicad.plan_sheet import (
     ring_window,
     shadow_reach,
 )
+from sun_study.archicad.sheets import SheetReport
 
 
 class Project:
@@ -280,6 +281,7 @@ def test_the_legend_and_the_outline_go_on_the_sheet_where_the_drawings_are(
     monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "ink_pen", lambda *_a, **_k: 1)
     monkeypatch.setattr(
         plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0, 10, 10, 10, 10), False)
     )
@@ -330,6 +332,7 @@ def test_the_legend_and_the_outline_go_on_the_sheet_where_the_drawings_are(
     assert all(o["backgroundPen"] == 0 for o in outlines)
     assert [t["text"] for t in texts] == ["SHADOW LEGEND", *(words for words, _ in rows)]
     assert texts[0]["coordinate"]["x"] == pytest.approx(texts[1]["coordinate"]["x"] - 0.016)
+    assert texts[0]["coordinate"]["x"] == pytest.approx(0.54), "where the next column would stand"
 
 
 def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
@@ -342,6 +345,7 @@ def test_without_a_window_or_a_ring_the_legend_is_drawn_alone(
     monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
     monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: None)
     monkeypatch.setattr(plan_sheet, "create_texts", lambda *_a, **_k: ([], True))
+    monkeypatch.setattr(plan_sheet, "ink_pen", lambda *_a, **_k: None)
     shown = draw_legend_and_outline(
         ArchicadConnection(project),
         "LAYOUT",
@@ -452,7 +456,7 @@ def test_a_sheet_is_cleared_of_its_texts_and_fills_once_archicad_says_it_is_curr
 
     clear_layout(ArchicadConnection(project), "LAYOUT")
 
-    assert _deleted(project) == ["a-Text", "a-Hatch"]
+    assert _deleted(project) == ["a-Text", "a-Hatch", "a-PolyLine"]
     asked = [name for name, _ in project.sent]
     assert asked.index("GetCurrentDatabase") < asked.index("GetElementsByType")
 
@@ -510,3 +514,384 @@ def test_a_legend_is_not_drawn_over_a_sheet_that_could_not_be_confirmed() -> Non
         )
 
     assert _deleted(project) == []
+
+
+def _pens_of(layout_pens: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "GetAttributesByType": {
+            "attributes": [{"attributeId": {"guid": "T"}, "index": 1, "name": "x"}]
+        },
+        "GetPenTables": {
+            "penTables": [
+                {"penTableAttribute": {"attributeId": {"guid": "T"}, "pens": layout_pens}}
+            ]
+        },
+    }
+
+
+BLUE_AND_BLACK = [
+    {"index": 4, "color": {"red": 0.36, "green": 0.63, "blue": 0.96}},
+    {"index": 7, "color": {"red": 0.0, "green": 0.0, "blue": 0.0}},
+]
+
+
+def test_the_legends_words_are_black_and_level_with_their_swatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D253: no pen given, a text took the Text tool's, a light blue."""
+    project = Project(
+        {"CreateFills": lambda given: {"elements": given["fills"]}, **_pens_of(BLUE_AND_BLACK)}
+    )
+    texts: list[dict[str, Any]] = []
+    monkeypatch.setattr(plan_sheet, "enter_layout", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "clear_layout", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "_to_the_top", lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
+    monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: None)
+
+    def write(_c: object, given: Any, **_k: Any) -> tuple[list[Any], bool]:
+        texts.extend(given)
+        return [], True
+
+    monkeypatch.setattr(plan_sheet, "create_texts", write)
+    draw_legend_and_outline(
+        ArchicadConnection(project),
+        "LAYOUT",
+        title="SHADOW LEGEND",
+        rows=[("EXISTING", (235, 235, 235))],
+        cells=[],
+        window=None,
+        scale=1000.0,
+        title_block_mm=100.0,
+    )
+    assert [text["pen"] for text in texts] == [7, 7]
+    assert [text["anchor"] for text in texts] == ["LeftTop", "LeftMiddle"]
+    (asked,) = project.asked("CreateFills")
+    ys = [point["y"] for point in asked["fills"][0]["contours"][0]["points"]]
+    assert texts[1]["coordinate"]["y"] == pytest.approx((min(ys) + max(ys)) / 2.0)
+
+
+def test_a_hatch_no_layout_pen_has_the_colour_of_is_drawn_as_fills(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D253: a layout's black and white pen set drew the legend's hatch grey."""
+    green = (74, 138, 106)
+    grey = (Pen(1, (0, 0, 0)), Pen(2, (120, 120, 120)))
+    assert plan_sheet.pen_near(grey, green) is None
+    assert plan_sheet.pen_near((*grey, Pen(3, (70, 140, 100))), green) == 3
+    project = Project(
+        {"CreateFills": lambda given: {"elements": given["fills"]}, **_pens_of(BLUE_AND_BLACK)}
+    )
+    for name in ("enter_layout", "clear_layout", "_to_the_top"):
+        monkeypatch.setattr(plan_sheet, name, lambda *_a: None)
+    monkeypatch.setattr(plan_sheet, "layout_sheet", lambda *_a: (LayoutSheet(841.0, 594.0), False))
+    monkeypatch.setattr(plan_sheet, "attribute_index", lambda *_a: 4)
+    monkeypatch.setattr(plan_sheet, "create_texts", lambda *_a, **_k: ([], True))
+    draw_legend_and_outline(
+        ArchicadConnection(project),
+        "LAYOUT",
+        title="SHADOW LEGEND",
+        rows=[("LEP HEIGHT", (207, 218, 223))],
+        cells=[],
+        window=None,
+        scale=1000.0,
+        title_block_mm=100.0,
+        row_edges=[None],
+        row_hatches=[(12, green)],
+    )
+    (asked,) = project.asked("CreateFills")
+    swatch, *dashes = asked["fills"]
+    assert len(dashes) > 10 and all(one["fillIndex"] == 4 for one in asked["fills"])
+    assert len({str(one["foregroundColour"]) for one in dashes}) == 1
+    assert dashes[0]["foregroundColour"] != swatch["foregroundColour"]
+    box = swatch["contours"][0]["points"]
+    for axis in ("x", "y"):
+        low, high = min(p[axis] for p in box), max(p[axis] for p in box)
+        for one in dashes:
+            for point in one["contours"][0]["points"]:
+                assert low - 1e-9 <= point[axis] <= high + 1e-9
+
+
+def test_the_drawing_titles_are_set_in_the_layouts_black() -> None:
+    from sun_study.archicad.layout import ink_titles
+
+    project = Project(
+        {
+            "SetDrawingTitlePen": {"success": True, "changed": 2, "failures": []},
+            **_pens_of(BLUE_AND_BLACK),
+        }
+    )
+    assert ink_titles(ArchicadConnection(project), "LAYOUT") is None
+    (asked,) = project.asked("SetDrawingTitlePen")
+    assert asked == {"layoutDatabaseId": {"guid": "LAYOUT"}, "penIndex": 7}
+
+
+def test_an_older_add_on_leaves_the_titles_and_says_so() -> None:
+    from sun_study.archicad.layout import ink_titles
+
+    project = Project(
+        {
+            "SetDrawingTitlePen": {"error": {"code": 4010, "message": "not registered"}},
+            **_pens_of(BLUE_AND_BLACK),
+        }
+    )
+    note = ink_titles(ArchicadConnection(project), "LAYOUT")
+    assert note is not None and "older" in note
+
+
+def _texts_of(project: Project) -> list[dict[str, Any]]:
+    return [text for call in project.asked("CreateTexts") for text in call["texts"]]
+
+
+def _writing() -> Project:
+    return Project(
+        {
+            "CreateTexts": {"elements": [{"guid": "t"}]},
+            "CreateHatches": {"elements": [{"elementId": {"guid": "h"}}]},
+            "CreatePolylines": {"elements": [{"elementId": {"guid": "l"}}]},
+            **_pens_of(BLUE_AND_BLACK),
+        }
+    )
+
+
+def test_a_text_that_names_no_pen_is_written_in_black() -> None:
+    """Every study's words, not only the shadow sheets' (D253)."""
+    from sun_study.archicad.draw import create_texts
+
+    project = _writing()
+    create_texts(ArchicadConnection(project), [{"text": "a"}, {"text": "b", "pen": 4}])
+    assert [text["penIndex"] for text in _texts_of(project)] == [7, 4]
+
+
+def test_a_line_to_be_seen_takes_the_heaviest_black_pen() -> None:
+    """A weight given to a polyline is not printed; its pen's is."""
+    from sun_study.archicad.draw import heavy_ink_pen
+
+    black = {"red": 0.0, "green": 0.0, "blue": 0.0}
+    pens = [
+        {"index": 1, "color": black, "width": 0.13},
+        {"index": 21, "color": black, "width": 0.35},
+        {"index": 30, "color": black, "width": 1.4},
+        {"index": 40, "color": {"red": 1.0, "green": 0.0, "blue": 0.0}, "width": 0.5},
+    ]
+    assert heavy_ink_pen(ArchicadConnection(Project(_pens_of(pens)))) == 21
+
+
+def test_a_table_with_little_room_wraps_its_title_and_writes_smaller() -> None:
+    """On the communal sheet it ran off the right edge of the paper."""
+    from sun_study.archicad.sheets import TableRow, _line_width_m, draw_table
+
+    title = "Communal open space, hours of direct sun by area, 21 June, 09:00 to 15:00"
+    rows = [
+        TableRow("COMMUNAL OPEN SPACE", 347.4, 1.0),
+        TableRow("0hr", 62.3, 0.179, fill_pen=3),
+        TableRow(title, 0.0, 0.0, heading=True),
+    ]
+    project = _writing()
+    draw_table(
+        ArchicadConnection(project),
+        "LAYOUT",
+        title=title,
+        rows=rows,
+        height_mm=4.5,
+        placements=[],
+        at=(0.6, 0.5),
+        width_m=0.095,
+    )
+    texts = _texts_of(project)
+    wrapped = texts[:-7]
+    assert len(wrapped) > 1 and " ".join(text["text"] for text in wrapped) == title
+    heights = [text["coordinate"]["y"] for text in wrapped]
+    assert heights == sorted(heights, reverse=True) and heights[0] == 0.5, "hung from its corner"
+    for text in texts:
+        wide = _line_width_m(text["text"], text["height"])
+        ends = text["anchor"].startswith("Right")
+        right = text["coordinate"]["x"] + (0.0 if ends else wide)
+        assert right <= 0.6 + 0.095 + 1e-9, text["text"]
+    assert {text["penIndex"] for text in texts} == {7}
+    assert {text["layerIndex"] for text in texts} == {1}, "the layer nothing can hide"
+    shares = {text["coordinate"]["x"] for text in texts if text["text"].endswith("%")}
+    assert len(shares) == 1, "the figures stand in columns"
+
+
+def test_a_communal_plan_takes_the_largest_scale_its_sheet_has_room_for() -> None:
+    from sun_study.cli import _plan_frame
+
+    building, space = (0.0, 0.0, 60.0, 55.0), (20.0, 0.0, 66.0, 45.0)
+    assert _plan_frame((building, space), 1) == (building, 150.0)
+    frame, scale = _plan_frame((building, space), 7)
+    assert frame == space and scale == 300.0
+    # Campsie: 60 m wide with 5 m round it, which is 1:150; with 3 m it is 1:100.
+    wide, close = (0.0, 0.0, 60.5, 38.0), (2.0, 2.0, 58.5, 36.0)
+    assert _plan_frame((wide, close), 1, alike=2) == (close, 100.0)
+    assert _plan_frame((wide, close), 1) == (wide, 150.0)
+    # A space that fits at none of them goes smaller, and is never shrunk.
+    large = (340.0, 420.0, 450.0, 515.0)
+    assert _plan_frame((large,), 7) == (large, 600.0)
+
+
+def test_nine_storeys_stand_on_one_sheet_at_a_true_scale() -> None:
+    from sun_study.cli import STOREY_SCALES, _plan_frame
+
+    campsie = (0.0, 0.0, 28.0, 30.0)
+    assert _plan_frame([campsie], 9, STOREY_SCALES) == (campsie, 200.0)
+    broad = (0.0, 0.0, 90.0, 60.0)
+    assert _plan_frame([broad], 4, STOREY_SCALES)[1] == 400.0
+    # Three buildings round one site: past 1:500, and still a scale rather than
+    # plans shrunk to whatever fits.
+    site = (340.0, 420.0, 450.0, 515.0)
+    assert _plan_frame([site], 8, STOREY_SCALES) == (site, 600.0)
+
+
+def test_the_storey_sheet_carries_its_colours_and_how_many_are_in_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The model's own key stands clear of the plan, and no frame reached it."""
+    from types import SimpleNamespace
+
+    import sun_study.cli as cli
+
+    flats = [SimpleNamespace(governing_minutes=minutes) for minutes in (30.0, 150.0, 155.0)]
+    assessed: Any = SimpleNamespace(apartments=flats)
+    key = cli._apartment_key(assessed, DEFAULT_BANDS)
+    assert [row.label for row in key[:-1]] == [band.label for band in reversed(DEFAULT_BANDS)]
+    assert sum(int(row.amount) for row in key[:-1]) == 3 == int(key[-1].amount)
+
+    rooms: list[LayoutSheet] = []
+    tables: list[dict[str, Any]] = []
+    page = LayoutSheet(841.0, 594.0)
+    placed = SimpleNamespace(describe=lambda: "", complete=True, database_id="lay")
+    asked: list[float] = []
+
+    def results(*_: Any, scale: float, **__: Any) -> Any:
+        asked.append(scale)
+        return placed
+
+    def tile(_connection: Any, _layout: str, room: LayoutSheet) -> SheetReport:
+        rooms.append(room)
+        return SheetReport(0, 0)
+
+    monkeypatch.setattr(cli, "layout_results", results)
+    monkeypatch.setattr(cli, "_save_or_read", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "layout_sheet", lambda *a, **k: (page, False))
+    monkeypatch.setattr(cli, "straighten_and_tile", tile)
+    monkeypatch.setattr(cli, "draw_table", lambda *a, **k: tables.append(k))
+    frames = [(0.03, 0.4, 0.2, 0.579), (0.21, 0.4, 0.38, 0.579)]
+    monkeypatch.setattr(cli, "_frames_on", lambda *a, **k: frames)
+    monkeypatch.setattr(cli, "ensure_model_database", lambda *a, **k: None)
+    cli.report_layout(
+        None,  # type: ignore[arg-type]
+        list(range(9)),
+        name="Solar Analysis",
+        zoom=(0.0, 0.0, 28.0, 30.0),
+        key=key,
+        key_title="Hours of sun to each apartment",
+    )
+    assert asked == [200.0]
+    assert rooms[0].bottom_mm == page.foot_mm == 12.0, "room for the drawings' titles"
+    assert rooms[0].right_mm > page.right_mm, "and of the key"
+    assert tables[0]["rows"] == key
+    assert tables[0]["at"] == pytest.approx((0.39, 0.579 - 0.015)), "the next column, level"
+
+
+def test_a_legend_stands_on_the_drawings_grid() -> None:
+    """Sami: "better align the legend please. graphically"."""
+    from sun_study.archicad.sheets import legend_beside, legend_place
+
+    page = LayoutSheet(841.0, 594.0)
+    grid = [
+        (0.03 + 0.15 * column, y, 0.17 + 0.15 * column, y + 0.2)
+        for y in (0.36, 0.1)
+        for column in range(3)
+    ]
+    assert legend_beside(page, grid) == pytest.approx((0.48, 0.56))
+    assert legend_beside(page, grid[:1]) == pytest.approx((0.182, 0.56)), "one drawing"
+    wide = [(0.03, 0.1, 0.4, 0.5), (0.41, 0.1, 0.78, 0.5)]
+    assert legend_beside(page, wide)[0] == legend_place(page)[0], "never in the title block"
+
+
+def test_a_key_says_what_each_colour_is_and_boxes_what_was_measured() -> None:
+    from sun_study.archicad.sheets import TableRow, draw_table
+
+    project = _writing()
+    rows = [
+        TableRow("communal open space", 347.4, 1.0, hollow=True),
+        TableRow("in the sun", 0.0, 0.0, fill_pen=3, colour_only=True),
+        TableRow("sun at 09:00", 62.3, 0.179),
+    ]
+    draw_table(
+        ArchicadConnection(project), "LAYOUT", title="Key", rows=rows, placements=[], at=(0.6, 0.5)
+    )
+    texts = _texts_of(project)
+    assert [text["text"] for text in texts if "sun" in text["text"]] == [
+        "in the sun",
+        "sun at 09:00",
+    ]
+    assert not [text for text in texts if text["text"].startswith("0.0")], "no empty figures"
+    (boxes,) = project.asked("CreatePolylines")
+    (box,) = boxes["polylinesData"]
+    assert box["coordinates"][0] == box["coordinates"][-1] and len(box["coordinates"]) == 5
+    assert box["linePenIndex"] == 7, "black"
+
+
+def test_a_grid_stands_clear_of_a_title_block_along_the_bottom() -> None:
+    """The 3:00 pm plan of seven stood in the sample's title block."""
+    from sun_study.archicad import layout
+    from sun_study.archicad.sun_eyes import sheet_cells_for
+
+    page = {"horizontalSize": 841.0, "verticalSize": 594.0, "topMargin": 15.0, "bottomMargin": 5.0}
+    project: Any = Project({"GetLayoutSettings": {"layoutSettings": [page]}})
+    connection = ArchicadConnection(project)
+    try:
+        layout.keep_foot_clear(60.0)
+        sheet, _ = layout.layout_sheet(connection, "lay")
+    finally:
+        layout.keep_foot_clear(0.0)
+    cells = sheet_cells_for(sheet, 7, title_block_mm=195.0)
+    assert min(y0 for _, y0, _, _ in cells) >= 0.060
+    assert max(y1 for *_, y1 in cells) <= 0.594 - 0.015, "and inside the top margin"
+    assert layout.layout_sheet(connection, "lay")[0].bottom_mm == 5.0, "only when asked"
+
+
+def test_the_sun_views_are_centred_on_the_building_and_not_on_its_lot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Campsie: a building at one end of its lot stood against the cell's edge.
+    The terrain reaches past the outline, and a hidden layer is not asked for."""
+    from types import SimpleNamespace
+
+    project = _reach_project(
+        [
+            {"xMin": 2.0, "yMin": 1.0, "zMin": 0.0, "xMax": 22.0, "yMax": 21.0, "zMax": 30.0},
+            {"xMin": -90.0, "yMin": -90.0, "zMin": -4.0, "xMax": 90.0, "yMax": 90.0, "zMax": 2.0},
+        ]
+    )
+    layers = [SimpleNamespace(index=7, hidden=False), SimpleNamespace(index=8, hidden=True)]
+    monkeypatch.setattr(plan_sheet, "read_layers", lambda _connection: layers)
+    connection = ArchicadConnection(project)
+    site = PlanWindow(0.0, 0.0, 60.0, 25.0)
+    assert plan_sheet.middle_of_the_building(connection, site) == (12.0, 11.0, 15.0)
+    (asked,) = project.asked("API.Get3DBoundingBoxes")
+    assert asked["elements"] == [{"elementId": {"guid": g}} for g in ("P1", "P2")]
+    assert plan_sheet.middle_of_the_building(connection, PlanWindow(0, 0, 5, 5)) is None
+
+
+def test_a_slab_over_the_whole_lot_does_not_move_the_middle_of_the_building(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Campsie's ground slab is the lot's shape, and the building stood to one
+    side of every sun view."""
+    from types import SimpleNamespace
+
+    project = _reach_project(
+        [
+            {"xMin": 2.0, "yMin": 1.0, "zMin": 0.0, "xMax": 22.0, "yMax": 21.0, "zMax": 30.0},
+            {"xMin": 0.0, "yMin": 0.0, "zMin": -0.5, "xMax": 60.0, "yMax": 25.0, "zMax": 0.0},
+        ]
+    )
+    layers = [SimpleNamespace(index=7, hidden=False)]
+    monkeypatch.setattr(plan_sheet, "read_layers", lambda _connection: layers)
+    middle = plan_sheet.middle_of_the_building(
+        ArchicadConnection(project), PlanWindow(0.0, 0.0, 60.0, 25.0)
+    )
+    assert middle == (12.0, 11.0, 14.75)

@@ -8,6 +8,7 @@ bearing 319.052, and the office's own hand-aimed 9am view read back at
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import math
 
@@ -579,3 +580,44 @@ def test_the_sheets_centre_every_hour_on_the_site(monkeypatch: pytest.MonkeyPatc
     given.clear()
     make_sun_eye_sheets(object(), made, scale=500.0)  # type: ignore[arg-type]
     assert given["offsets"] == {}
+
+
+def test_an_override_reaches_the_documents_and_not_only_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Yellow living rooms showed in the 3D window and not on the sheet: a
+    document filled its surfaces in one pen's colour."""
+    from types import SimpleNamespace
+
+    from sun_study.archicad import sun_eyes as module
+
+    eyes = sun_eyes(KOGARAH, date=MIDWINTER, hours=[9, 10], timezone="Australia/Sydney")
+    there = SimpleNamespace(
+        name=naming.named(f"{module.WORD} {eyes[0].label}"),
+        kind="DocumentFrom3DItem",
+        identifier="NAV",
+    )
+    monkeypatch.setattr(module, "three_d_sources", lambda _c: [there])
+    monkeypatch.setattr(module, "database_of", lambda _c, _item: "DB")
+    monkeypatch.setattr(module, "_document_item", lambda _c, _name: there)
+    monkeypatch.setattr(module, "views_for_sources", lambda *_a, **_k: [])
+    monkeypatch.setattr(module, "_check", lambda *_a: None)
+    for override in ("", "Sun views - living rooms"):
+        connection, transport = connect(
+            {
+                "CreateDocumentFrom3D": {"databaseId": {"guid": "NEW"}},
+                "SetDocumentFrom3D": {"success": True},
+                "SetViewSettings": {"executionResults": []},
+            }
+        )
+        settings = SunEyeSettings(layer_combination="L", graphic_override=override)
+        with contextlib.suppress(ValueError):  # no views to pair, in this stand-in
+            module.make_sun_eye_documents(connection, eyes, settings=settings)
+        made = transport.parameters_for("CreateDocumentFrom3D")
+        reset = transport.all_parameters_for("SetDocumentFrom3D")
+        own = {"fill": True, "fillType": "materialNotShaded"}
+        if override:
+            assert made["uncutSurfaces"] == own
+            assert [one["uncutSurfaces"] for one in reset] == [own]
+        else:
+            assert "uncutSurfaces" not in made and reset == []

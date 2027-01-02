@@ -53,6 +53,7 @@ from sun_study.archicad.draw import (
     coloured,
     create_hatches,
     ensure_layer,
+    heavy_ink_pen,
     place_texts,
 )
 from sun_study.archicad.ids import (
@@ -70,7 +71,12 @@ from sun_study.archicad.paper import PaperSink
 from sun_study.archicad.read import ArchicadZone
 from sun_study.core.edges import on_lattice, traced_regions
 from sun_study.core.geometry import PlanTransform, rotation_about_z
-from sun_study.core.patches import Ring, drawable_contours
+from sun_study.core.patches import (
+    Ring,
+    contours_on_lattice,
+    contours_to_an_edge,
+    drawable_contours,
+)
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -101,8 +107,17 @@ MAX_FIT_RESIDUAL_M = 0.5
 #: The patch. The same amber the office's own studies use for sun on a surface.
 PATCH_STYLE = BandStyle("in sun", float("inf"), fill_pen=124, rgb=SUN_RGB)
 
+#: What the layer of a banded plan's key is called, after the plan's own.
+KEY_SUFFIX = " Key"
+
 #: The assessed area's outline. Green, as the reference drawings have it.
-OUTLINE_STYLE = BandStyle("assessed", float("inf"), fill_pen=28, rgb=(0, 200, 0))
+OUTLINE_STYLE = BandStyle("assessed", float("inf"), fill_pen=28, rgb=(79, 154, 30))
+
+#: The thickest the line round the ground a communal study measures may be.
+EDGE_MM = 0.5
+
+#: A piece left by cutting to that line that is too small to draw.
+SLIVER_M2 = 1e-4
 
 
 @dataclass(frozen=True)
@@ -511,6 +526,7 @@ def draw_cell_groups(
     outline: bool = True,
     paper: PaperSink | None = None,
     areas: FloatArray | None = None,
+    edge: bool = False,
 ) -> PenetrationReport:
     """Draw floor cells grouped by band, one colour each, plus a legend.
 
@@ -518,6 +534,9 @@ def draw_cell_groups(
     and cells in more than one Zone, the legend beside a plan is that Zone's
     own: its areas, and each as a share of that Zone. Without it every legend
     carries the groups' figures, which are the whole study's.
+
+    ``edge`` draws a black line round each measured Zone, on the study's
+    layer, so the plan says which ground the colours are about (D253).
 
     ``paper`` takes the fills instead of the floor plan, as it does for
     ``draw_penetration`` -- and then there is no legend, because the sheet
@@ -579,14 +598,38 @@ def draw_cell_groups(
     #: The group each fill was drawn for, parallel to ``fills``.
     drawn_for: list[str] = []
     storeys: set[int] = set()
+    parents = np.asarray(parent_ids)
+    edged: dict[str, list[list[Ring]]] = {}
+
+    def shapes_of(parent: str, own: BoolArray, number: int) -> Sequence[Ring]:
+        """One group's shapes on one Zone, cut to its line where that is drawn."""
+        zone = matched.get(parent)
+        if not edge or zone is None or len(zone.outline) < 3:
+            lit = np.asarray(groups[number].mask, dtype=bool)
+            return contours_on_lattice(positions[own], lit[own], spacing_m)
+        if parent not in edged:
+            edged[parent] = _cut_to_the_edge(
+                positions[own],
+                [np.asarray(group.mask, dtype=bool)[own] for group in groups],
+                spacing_m,
+                zone,
+                transform,
+            )
+        return edged[parent][number]
+
     if on_storey is not None:
         anywhere = next(iter(matched.values()), None)
-        for group in groups:
-            here = positions[np.asarray(group.mask, dtype=bool)]
-            if not len(here) or anywhere is None:
+        for number, group in enumerate(groups):
+            wanted = np.asarray(group.mask, dtype=bool)
+            if not wanted.any() or anywhere is None:
                 continue
             flat = replace(anywhere, storey_index=on_storey)
-            for shape in _contours(here, np.ones(len(here), dtype=bool), spacing_m):
+            for shape in (
+                shape
+                for parent in dict.fromkeys(parent_ids)
+                if (own := parents == parent)[wanted].any()
+                for shape in shapes_of(parent, own, number)
+            ):
                 fills.append(
                     _patch_fill(shape, transform, group.style, layer, flat, fill_index, outline)
                 )
@@ -594,15 +637,13 @@ def draw_cell_groups(
                 drawn_for.append(group.label)
             storeys.add(on_storey)
 
-    for group in groups if on_storey is None else ():
+    for number, group in enumerate(groups) if on_storey is None else ():
         for apartment, zone in matched.items():
-            mine = np.array([parent == apartment for parent in parent_ids]) & np.asarray(
-                group.mask, dtype=bool
-            )
+            own = parents == apartment
+            mine = own & np.asarray(group.mask, dtype=bool)
             if not mine.any():
                 continue
-            here = positions[mine]
-            for shape in _contours(here, np.ones(len(here), dtype=bool), spacing_m):
+            for shape in shapes_of(apartment, own, number):
                 fills.append(
                     _patch_fill(shape, transform, group.style, layer, zone, fill_index, outline)
                 )
@@ -611,13 +652,29 @@ def draw_cell_groups(
             if zone.storey_index is not None:
                 storeys.add(zone.storey_index)
 
+    from sun_study.archicad.site_analysis import SOLID_LINES, attribute_index
+
+    lines: list[dict[str, Any]] = []
+    for apartment, zone in matched.items() if edge else ():
+        if not zone.outline or not (parents == apartment).any():
+            continue
+        flat = zone if on_storey is None else replace(zone, storey_index=on_storey)
+        line = _outline(flat, OUTLINE_STYLE, layer)
+        solid = attribute_index(connection, "Line", SOLID_LINES)
+        if solid is not None:
+            line["lineTypeIndex"] = solid
+        pen = heavy_ink_pen(connection, layout=paper is not None, most_mm=EDGE_MM)
+        if pen is not None:
+            line["linePenIndex"] = pen
+        lines.append(line)
+
     if paper is not None:
-        paper.add(layer_name, fills=fills, outline=outline)
+        paper.add(layer_name, fills=fills, polylines=lines, outline=outline)
         return PenetrationReport(
             instants=(title or layer_name,),
             layers=(layer_name,),
             patches=len(fills),
-            outlines=0,
+            outlines=len(lines),
             labels=0,
             removed=0,
             fit_residual_m=transform.rmse_m,
@@ -629,10 +686,15 @@ def draw_cell_groups(
         )
 
     texts: list[dict[str, Any]] = []
+    # The key on a layer of its own, beside the study's. A sheet frames the
+    # measured ground and carries the figures in a table, so its views leave
+    # this layer off; on the study's own layer the key was cut by the frame.
+    key_layer = ensure_layer(connection, f"{layer_name}{KEY_SUFFIX}")
+    removed += clear_layer(connection, key_layer.index)
     legend_fills, legend_texts = _band_legend(
         groups,
         _legend_origin(matched.values()),
-        layer,
+        key_layer,
         storeys,
         title,
         caption_height_mm,
@@ -646,13 +708,16 @@ def draw_cell_groups(
     texts.extend(legend_texts)
 
     made = _create_fills(connection, fills, outline=outline)
+    if lines:
+        # After the fills, so the line lies over their edge.
+        _create(connection, "CreatePolylines", "polylinesData", lines)
     stamped = stamp_in_order(connection, made[:measured], band_ids)
     grouped = (
         group_by_value(connection, list(zip(made[:measured], band_ids, strict=True)))
         if len(made) >= measured
         else NOT_GROUPED
     )
-    _texts_on(connection, texts, layer)
+    _texts_on(connection, texts, key_layer)
     # Paired positionally, as the IDs are, and for the same reason: the order
     # of the answer is the only link between a fill and its group.
     measured_fills = (
@@ -665,7 +730,7 @@ def draw_cell_groups(
         instants=(title or layer_name,),
         layers=(layer_name,),
         patches=len(fills) - len(legend_fills),
-        outlines=0,
+        outlines=len(lines),
         labels=len(texts),
         removed=removed,
         fit_residual_m=transform.rmse_m,
@@ -871,6 +936,43 @@ def _contours(
             if traced:
                 return traced
     return drawable_contours(positions, lit, spacing_m)
+
+
+def _cut_to_the_edge(
+    positions: FloatArray,
+    groups: Sequence[BoolArray],
+    spacing_m: float,
+    zone: ArchicadZone,
+    transform: PlanTransform,
+) -> list[list[Ring]]:
+    """Each group's shapes on one Zone, meeting its outline and not past it.
+
+    In the export's frame, as ``_patch_fill`` takes them. Cells are whole
+    squares, so along an edge off the grid they stop short of it or stand over
+    it, which shows once the edge is drawn.
+    """
+    from shapely.geometry import Polygon
+
+    # A rotation's transpose is its inverse.
+    plan = np.array(zone.outline, dtype=np.float64)[:, :2]
+    back = (plan - transform.offset) @ transform.rotation
+    ground = Polygon(back).buffer(0)
+
+    def crosses(corners: FloatArray) -> BoolArray:
+        return np.array([ground.boundary.intersects(Polygon(box)) for box in corners], dtype=bool)
+
+    def pieces(ring: Sequence[tuple[float, float]]) -> list[Ring]:
+        cut = Polygon(ring).buffer(0).intersection(ground)
+        return [
+            tuple((float(x), float(y)) for x, y in one.exterior.coords[:-1])
+            for one in getattr(cut, "geoms", [cut])
+            if one.geom_type == "Polygon" and one.area > SLIVER_M2
+        ]
+
+    return [
+        [piece for ring in rings for piece in pieces(ring)]
+        for rings in contours_to_an_edge(positions, groups, spacing_m, crosses)
+    ]
 
 
 def _patch_fill(

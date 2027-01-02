@@ -541,28 +541,32 @@ GS::ObjectState CreateDocumentFrom3DCommand::Execute (const GS::ObjectState& par
 	const bool hasUncut = parameters.Get ("fillUncutSurfaces", fillUncut) ||
 						  parameters.Get ("uncutSurfaces", uncutWanted);
 
+	// The surfaces' own patterns, off every time. A terrain's dots and a
+	// brick's courses are drawn line by line at the model's size, so at 1:500
+	// they run together into solid dark grey over the shadows, and seven
+	// plans of them took Archicad a quarter of an hour to place (Campsie,
+	// 1 January 2027, D253). Like the shadows, `vect3DHatching` is a new
+	// document's switch.
 	API_DocumentFrom3DDefaults before = {};
-	bool defaultsChanged = false;
-	GSErrCode err = NoError;
-	if (askedShadows || hasShadowFill || hasUncut) {
-		err = Api::GetDocumentFrom3DDefaults (&before);
-		if (err != NoError) {
-			return Failed ("Could not read the 3D Document defaults to set the sun shadows.", err);
-		}
-		API_DocumentFrom3DDefaults wanted = before;
-		if (askedShadows) {
-			wanted.vectSunShadow = sunShadows;
-			wanted.contureOff = !shadowContours;
-		}
-		if (hasShadowFill) {
-			ApplyShadowFill (shadowFill, wanted.attributeOptions);
-		}
+	GSErrCode err = Api::GetDocumentFrom3DDefaults (&before);
+	if (err != NoError) {
+		return Failed ("Could not read the 3D Document defaults.", err);
+	}
+	API_DocumentFrom3DDefaults wanted = before;
+	wanted.vect3DHatching = false;
+	if (askedShadows) {
+		wanted.vectSunShadow = sunShadows;
+		wanted.contureOff = !shadowContours;
+	}
+	if (hasShadowFill) {
+		ApplyShadowFill (shadowFill, wanted.attributeOptions);
+	}
+	if (hasUncut) {
 		ApplyUncutSurfaces (parameters, wanted.attributeOptions);
-		err = Api::ChangeDocumentFrom3DDefaults (&wanted);
-		if (err != NoError) {
-			return Failed ("Could not set the 3D Document defaults for the sun shadows.", err);
-		}
-		defaultsChanged = true;
+	}
+	err = Api::ChangeDocumentFrom3DDefaults (&wanted);
+	if (err != NoError) {
+		return Failed ("Could not set the 3D Document defaults.", err);
 	}
 
 	// Not inside an undo scope, and that is not a choice. The kit documents
@@ -573,9 +577,7 @@ GS::ObjectState CreateDocumentFrom3DCommand::Execute (const GS::ObjectState& par
 	// any other is: by hand, in the Navigator. The name it is given is what
 	// makes that bearable.
 	err = Api::NewDatabase (&database);
-	if (defaultsChanged) {
-		Api::ChangeDocumentFrom3DDefaults (&before);
-	}
+	Api::ChangeDocumentFrom3DDefaults (&before);
 	if (err != NoError) {
 		return Failed ("Failed to create the 3D Document.", err);
 	}

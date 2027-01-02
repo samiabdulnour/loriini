@@ -25,7 +25,7 @@ import urllib.request
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import pytest
 
@@ -138,7 +138,16 @@ class FakeTransport:
     test reads as a list of the exchanges it expects rather than as a queue
     whose order has to be maintained by hand. A ``Sequential`` value covers
     the few commands that are called twice with different parameters.
+
+    The pens are asked for by everything that writes a word (D253), so a test
+    that is not about them may leave them out: the project then lists none,
+    and a text keeps the Text tool's.
     """
+
+    UNSCRIPTED: ClassVar[dict[str, Any]] = {
+        "GetAttributesByType": {"attributes": []},
+        "GetPenTables": {"penTables": []},
+    }
 
     def __init__(self, responses: dict[str, Any]) -> None:
         self.responses = responses
@@ -146,6 +155,8 @@ class FakeTransport:
 
     def _answer(self, command: str, kind: str) -> dict[str, Any]:
         if command not in self.responses:
+            if command in self.UNSCRIPTED:
+                return dict(self.UNSCRIPTED[command])
             raise AssertionError(f"unscripted {kind} command {command!r}")
         scripted = self.responses[command]
         return scripted.next() if isinstance(scripted, Sequential) else scripted
@@ -855,6 +866,28 @@ def test_an_ifc_global_id_is_offered_as_a_plain_guid_too() -> None:
         "0UHJKXnLzA2OlQcIwF4FFe",
         "1E453521-C55F-4A09-8BDA-992E8F10F3E8",
     ], "both spellings go in one request, not two"
+
+
+def test_a_plain_guid_is_offered_as_an_ifc_global_id_too() -> None:
+    """The add-on's model names an element by its plain GUID, and from AC28 the
+    lookup matches the 22-character spelling alone."""
+    plain = "1E453521-C55F-4A09-8BDA-992E8F10F3E8"
+    connection, transport = connect(
+        {
+            "GetElementsByIFCIds": {
+                "elementsByIFCIds": [
+                    {"ifcId": plain, "elements": []},
+                    {
+                        "ifcId": "0UHJKXnLzA2OlQcIwF4FFe",
+                        "elements": [{"elementId": {"guid": "zone-1"}}],
+                    },
+                ]
+            }
+        }
+    )
+    assert elements_by_ifc_ids(connection, [plain]) == {plain: ["zone-1"]}
+    sent = transport.parameters_for("GetElementsByIFCIds")["ifcIds"]
+    assert sent == [plain, "0UHJKXnLzA2OlQcIwF4FFe"]
 
 
 def test_elements_by_ifc_ids_reports_missing_and_ambiguous_matches() -> None:
@@ -2389,7 +2422,9 @@ def test_pen_colours_are_scaled_from_archicads_0_to_1_into_0_to_255() -> None:
             "GetPenTables": _pens((91, (1.0, 0.0, 0.5), "red-ish")),
         }
     )
-    assert pen_table(connection) == (Pen(index=91, rgb=(255, 0, 128), description="red-ish"),)
+    assert pen_table(connection) == (
+        Pen(index=91, rgb=(255, 0, 128), description="red-ish", width_mm=0.18),
+    )
 
 
 def test_the_pen_table_is_found_by_enumerating_first() -> None:
@@ -2442,7 +2477,9 @@ def test_the_pen_table_active_for_the_model_wins() -> None:
             "GetPenTables": Sequential(active, _pens((7, (1.0, 1.0, 1.0), "white"))),
         }
     )
-    assert pen_table(connection) == (Pen(index=7, rgb=(255, 255, 255), description="white"),)
+    assert pen_table(connection) == (
+        Pen(index=7, rgb=(255, 255, 255), description="white", width_mm=0.18),
+    )
 
     probe, fetch = transport.all_parameters_for("GetPenTables")
     assert probe["fields"] == ["isActiveForModel"], "the probe must not pull 2 x 255 pens"
@@ -2461,7 +2498,9 @@ def test_an_unreported_active_flag_falls_back_to_the_first_table() -> None:
             ),
         }
     )
-    assert pen_table(connection) == (Pen(index=3, rgb=(0, 255, 0), description="green"),)
+    assert pen_table(connection) == (
+        Pen(index=3, rgb=(0, 255, 0), description="green", width_mm=0.18),
+    )
 
 
 def test_a_project_with_no_pen_table_is_an_error_not_an_empty_palette() -> None:
@@ -2773,9 +2812,11 @@ def test_layers_are_enumerated_not_asked_for_by_id() -> None:
 
     # GetLayers may be called, but only once an identifier is in hand.
     # The layers, and the fills too: a fill in its own colour is the solid one, by name.
+    # The pen table last, for the black the words are written in.
     assert transport.all_parameters_for("GetAttributesByType") == [
         {"attributeType": "Layer"},
         {"attributeType": "Fill"},
+        {"attributeType": "PenTable"},
     ]
     assert transport.parameters_for("GetLayers") == {
         "attributeIds": [{"attributeId": {"guid": "l"}}]
@@ -5630,6 +5671,65 @@ def test_a_refused_last_save_does_not_throw_the_finished_study_away(
     said = capsys.readouterr()
     assert "would not save" in said.err
     assert "Save it in Archicad" in said.err, "and the run says what to do about it"
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_a_demo_copy_that_cannot_save_is_finished_where_its_sheets_can_be_read(
+    readable: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Archicad 30 reads a layout that was never saved; older ones do not."""
+    import sun_study.cli as cli
+    from sun_study.archicad.sheets import SheetReport
+
+    tiled: list[str] = []
+    monkey = pytest.MonkeyPatch()
+    _sheet_collaborators(monkey)
+    monkey.setattr(cli, "measure_drawings", lambda *_: [object()] if readable else [])
+
+    def tile(_: Any, database_id: str, *_a: Any, **_k: Any) -> SheetReport:
+        tiled.append(database_id)
+        return SheetReport(0, 0)
+
+    monkey.setattr(cli, "straighten_and_tile", tile)
+    try:
+        cli._sheet_per_instant(
+            _SaveRefusing(refuse_from=1),  # type: ignore[arg-type]
+            labels=["Communal"],
+            storeys=[8],
+            layer_prefix="14 |",
+            master_layout=None,
+        )
+    finally:
+        monkey.undo()
+
+    assert tiled == (["lay"] if readable else [])
+    assert "would not save" in capsys.readouterr().err
+
+
+def test_a_communal_sheet_is_made_afresh_and_not_drawn_over() -> None:
+    """Reused, it showed a plan at a new scale through the old one's frame."""
+    import sun_study.cli as cli
+
+    removed: list[str] = []
+    monkey = pytest.MonkeyPatch()
+    _sheet_collaborators(monkey)
+    monkey.setattr(cli, "layout_sheet", lambda *a, **k: (layout_module.DEFAULT_SHEET, None))
+    monkey.setattr(
+        "sun_study.archicad.site_analysis._remove_layout",
+        lambda _connection, name: removed.append(name),
+    )
+    try:
+        cli._sheet_per_instant(
+            _SaveRefusing(refuse_from=99),  # type: ignore[arg-type]
+            labels=["Communal"],
+            storeys=[8],
+            layer_prefix="14 |",
+            master_layout=None,
+            table_beside=True,
+        )
+    finally:
+        monkey.undo()
+    assert removed == [naming.named("Sun Study Communal")]
 
 
 def test_no_sheets_are_made_for_a_run_that_drew_nothing(

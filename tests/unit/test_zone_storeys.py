@@ -11,14 +11,17 @@ A Zone knows its own storey. The only question is whether the drawing asks.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
+import pytest
 
 from sun_study.archicad.connection import ArchicadConnection
 from sun_study.archicad.draw import BandStyle
-from sun_study.archicad.penetration import CellGroup, draw_cell_groups
+from sun_study.archicad.penetration import CellGroup, _cut_to_the_edge, draw_cell_groups
 from sun_study.archicad.read import ArchicadZone
+from sun_study.core.geometry import PlanTransform
 
 #: Two terraces, one above the other, each a 2 m square of cells. Square so
 #: the fitted frame is exact and the residual guard cannot be what fails.
@@ -58,14 +61,24 @@ class DrawingTransport:
         if command == "GetAttributesByType":
             if given.get("attributeType") == "Layer":
                 return {
-                    "attributes": [{"attributeId": {"guid": "L"}, "name": "14 | X", "index": 7}]
+                    "attributes": [
+                        {"attributeId": {"guid": "L"}, "name": "14 | X", "index": 7},
+                        {"attributeId": {"guid": "K"}, "name": "14 | X Key", "index": 8},
+                    ]
                 }
             return {"attributes": []}
         if command == "GetLayers":
-            return {"layers": [{"name": "14 | X", "isHidden": False, "isLocked": False}]}
+            return {
+                "layers": [
+                    {"name": name, "index": index, "isHidden": False, "isLocked": False}
+                    for name, index in (("14 | X", 7), ("14 | X Key", 8))
+                ]
+            }
         if command == "CreateHatches":
             self.hatches.extend(given["hatchesData"])
             return {"elements": [{"elementId": {"guid": f"h{n}"}} for n in given["hatchesData"]]}
+        if command == "CreatePolylines":
+            return {"elements": [{"elementId": {"guid": "l"}} for _ in given["polylinesData"]]}
         if command == "GetElementsByType":
             return {"elements": []}
         if command == "CreateTexts":
@@ -128,6 +141,17 @@ def within(hatch: dict[str, Any], x0: float, x1: float) -> bool:
     outside both.
     """
     return all(x0 <= corner["x"] <= x1 for corner in hatch["coordinates"])
+
+
+def test_the_key_is_on_a_layer_of_its_own() -> None:
+    """A sheet's view frames the measured ground and leaves the key's layer
+    off. On the study's own layer the key was cut by the drawing's frame."""
+    hatches = draw(on_storey=None)
+    plan = [h for h in hatches if within(h, 0.0, 2.0) or within(h, 10.0, 12.0)]
+    key = [h for h in hatches if h not in plan]
+
+    assert {h["layerIndex"] for h in plan} == {7}
+    assert key and {h["layerIndex"] for h in key} == {8}
 
 
 def test_each_zone_is_drawn_on_its_own_storey() -> None:
@@ -312,6 +336,68 @@ def test_without_cell_areas_every_legend_carries_the_groups_own_figures() -> Non
             "0hr   3.0 m²   30.0%",
         ]
     )
+
+
+def test_the_measured_ground_has_a_line_round_it_when_asked() -> None:
+    """Sami: "draw there some border ... so its clear it is COS space we analyze"."""
+    for edge, outlines in ((True, 1), (False, 0)):
+        transport = DrawingTransport()
+        report = draw_cell_groups(
+            ArchicadConnection(transport),
+            groups=[
+                CellGroup("sun", np.array([True]), BandStyle("sun", 1.0, fill_pen=1), 1.0, 1.0)
+            ],
+            positions=np.array([[0.5, 0.5, 0.0]], dtype=np.float64),
+            parent_ids=["ifc-lower"],
+            spacing_m=1.0,
+            zone_by_apartment={"ifc-lower": "guid-lower", "ifc-upper": "guid-upper"},
+            zones=[LOWER, UPPER],
+            export_extents={
+                "ifc-lower": np.array([[0.0, 0.0, 0.0], [2.0, 2.0, 0.0]]),
+                "ifc-upper": np.array([[10.0, 0.0, 0.0], [12.0, 2.0, 0.0]]),
+            },
+            layer_name="14 | X",
+            edge=edge,
+        )
+        assert report.outlines == outlines, "the Zone measured, and not its neighbour"
+
+
+@pytest.mark.parametrize("turn_deg", [0.0, 30.0])
+def test_the_colours_meet_the_line_round_the_ground(turn_deg: float) -> None:
+    """Campsie, 1 January 2027: a white strip inside the line on one side, and
+    colour past it at a slanted end. Ground inside without a cell stays bare."""
+    from shapely.geometry import Point, Polygon
+    from shapely.ops import unary_union
+
+    outline = ((0.0, 0.0), (10.4, 0.0), (8.0, 8.3), (0.0, 8.3))
+    ground = Polygon(outline)
+    hole = (4.5, 4.5)
+    turn = np.radians(turn_deg)
+    rotation = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+    middles = np.array(
+        [
+            (x + 0.5, y + 0.5)
+            for x in range(11)
+            for y in range(9)
+            if ground.contains(Point(x + 0.5, y + 0.5)) and (x + 0.5, y + 0.5) != hole
+        ]
+    )
+    lit = middles[:, 0] < 4.0
+    shapes = _cut_to_the_edge(
+        np.column_stack([middles, np.zeros(len(middles))]),
+        [lit, ~lit],
+        1.0,
+        replace(
+            LOWER, outline=tuple((float(x), float(y)) for x, y in np.array(outline) @ rotation.T)
+        ),
+        PlanTransform(rotation=rotation, offset=np.zeros(2), rmse_m=0.0),
+    )
+    sun, shade = (unary_union([Polygon(ring) for ring in rings]) for rings in shapes)
+    both = sun.union(shade)
+    assert sun.intersection(shade).area < 1e-6, "no ground drawn twice"
+    assert both.difference(ground).area < 1e-6, "none past the line"
+    bare = ground.difference(both)
+    assert abs(bare.area - 1.0) < 1e-6 and bare.contains(Point(hole)), "and none short of it"
 
 
 def test_each_fill_drawn_is_reported_with_the_group_it_was_drawn_for() -> None:

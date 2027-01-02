@@ -54,6 +54,7 @@ from sun_study.archicad.draw import (
     clear_layer,
     create_elements,
     ensure_layer,
+    ink_pen,
     pen_table,
     place_texts,
 )
@@ -72,6 +73,7 @@ from sun_study.archicad.layout import (
     Filing,
     choose_master,
     file_under_subset,
+    ink_titles,
     layout_from_views,
     master_layouts,
     remove_stale_layouts,
@@ -550,6 +552,8 @@ class ShadowSheetReport:
     """How each every-hour sheet was fitted to its shadows, as said (D149)."""
     printed_in: str = ""
     """What the sheets' drawings print in, as said; empty when not set (D244)."""
+    title_notes: tuple[str, ...] = ()
+    """Why the drawings' titles are not in black, if they are not (D253)."""
 
     def describe(self) -> str:
         lines = [
@@ -560,6 +564,7 @@ class ShadowSheetReport:
         lines.extend(f"  {line}" for line in self.fitted)
         if self.printed_in:
             lines.append(f"  {self.printed_in}")
+        lines += [f"  {note}" for note in self.title_notes]
         lines.extend(f"  removed {name!r}, a sheet of an earlier run" for name in self.removed)
         if self.filing is not None:
             lines.append("  " + self.filing.describe())
@@ -799,6 +804,7 @@ def _all_hours_elements(
     *,
     fill_index: int | None = None,
     line_type_index: int | None = None,
+    text_pen: int | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """One day's shadows as fills, in the add-on's ``CreateFills`` shape, and
     each hour's label.
@@ -869,6 +875,8 @@ def _all_hours_elements(
             "height": height_mm,
             "justification": "Center",
         }
+        if text_pen is not None:
+            text["pen"] = text_pen
         if storey is not None:
             text["floorIndex"] = storey
         texts.append(text)
@@ -1123,6 +1131,7 @@ def draw_shadow_series(
     )
 
     extents: list[tuple[str, tuple[float, float, float, float]]] = []
+    label_pen = ink_pen(connection) if days else None
     for day, instants in days.items():
         layer = ensure_layer(connection, all_hours_layer_name(day))
         cleared += clear_layer(connection, layer.index)
@@ -1141,6 +1150,7 @@ def draw_shadow_series(
             label_height_mm,
             fill_index=empty,
             line_type_index=continuous,
+            text_pen=label_pen,
         )
         if outlines:
             connection.run_loriini("CreateFills", {"fills": outlines})
@@ -1439,6 +1449,11 @@ def build_shadow_sheets(
             printed_in = (
                 f"the drawings' pen set could not be set, so they print in the layout's: {error}"
             )
+    title_notes: list[str] = []
+    for database in databases:
+        note = ink_titles(connection, database)
+        if note and note not in title_notes:
+            title_notes.append(note)
     # The sheets an earlier run made under another mode -- ``(1 of 2)``
     # beside a new ``JUNE 21`` -- would otherwise stand looking as current.
     removed = remove_stale_layouts(connection, naming.named(f"{naming.SHADOW_WORD}s - "), names)
@@ -1451,6 +1466,7 @@ def build_shadow_sheets(
         removed=tuple(removed),
         fitted=tuple(fitted),
         printed_in=printed_in,
+        title_notes=tuple(title_notes),
     )
 
 

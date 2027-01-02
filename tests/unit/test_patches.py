@@ -505,3 +505,21 @@ def _shoelace(ring: tuple[tuple[float, float], ...]) -> float:
     for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=True):
         total += x1 * y2 - x2 * y1
     return total / 2.0
+
+
+def test_two_bands_of_a_stretched_grid_meet_with_no_strip_between() -> None:
+    """A grid's step is near the spacing asked for, not equal to it. Each band
+    traced at the spacing, from its own corner, left 0.3 m of white between."""
+    from sun_study.core.patches import contours_on_lattice
+
+    x, y = np.meshgrid(np.arange(8) * 0.97 + 50.0, np.arange(40) * 1.012 - 3.0, indexing="ij")
+    positions = np.column_stack([x.ravel(), y.ravel(), np.zeros(x.size)])
+    upper = positions[:, 1] > positions[:, 1].min() + 24.5 * 1.012
+
+    (low,) = contours_on_lattice(positions, ~upper, 1.0)
+    (high,) = contours_on_lattice(positions, upper, 1.0)
+    assert max(v for _, v in low) == pytest.approx(min(v for _, v in high))
+    assert min(v for _, v in low) == pytest.approx(-3.0 - 1.012 / 2)
+    assert max(v for _, v in high) == pytest.approx(-3.0 + 39.5 * 1.012)
+    for ring in (low, high):
+        assert min(u for u, _ in ring) == pytest.approx(50.0 - 0.97 / 2)

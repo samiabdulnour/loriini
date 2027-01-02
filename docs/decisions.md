@@ -9784,3 +9784,184 @@ Stripe, cancel any time).
 **Not done.** Changing the account's email address (write in: the keys are
 signed over it). Two-step sign-in. Checking a password against lists of
 leaked ones, which would mean a request to somebody else's service.
+
+### D253 — The words on a shadow sheet are black, whatever the tools were left in
+
+1 January 2027. Sami, of the shadow diagrams: *"is it possible to change the
+shadow diagram graphics? I dont like the blue colour text there"*.
+
+Nothing here chose the blue. The legend's words were created with no pen, so
+they took the Text tool's; the titles under the drawings, and the line they
+stand on, took the Drawing tool's. In the sample project both are a light blue.
+
+**Now** the legend's words, the every-hour drawing's hour labels and the
+drawing titles with their line are in the pen nearest black: the layouts' pen
+table for what is on a sheet, the model's for the labels on the plan. The
+titles need a new add-on command, `SetDrawingTitlePen`; with an older add-on
+they stay as they were and the run says so.
+
+**The legend's words sit level with their swatch.** They were placed by
+whatever anchor the Text tool had, and in the sample stood above the swatch.
+The anchor is given now.
+
+**Every study's words, not only the shadows'.** Sami, the same day, of the
+hours of sun per apartment and the communal open space: *"same issue here. no
+blue text. only loriini colours. on sheet or inside the archicad window"*. So a
+text that names no pen is black wherever it is written (`draw.create_texts`),
+and every sheet made from views has its titles set (`layout_from_views`). The
+site and area sheets name their own pens and keep them. The outline round an
+assessed room asks for Lorikeet's green, not a green of its own.
+
+In those pictures the bands were pale and the legend's boxes empty. The boxes
+were drawn by Tapir's `CreateHatches` in the Fill tool's own fill type, which
+D189 replaced. The bands were pale by choice: `--zone-fill` was `20 %`, for the
+plan to be read through them, in any project that has a fill of that name. Its
+default is now none, which is the solid fill in the band's own colour; the
+percentage is there for a run that names it.
+
+**The communal figures stay on the paper.** The table went to the right of
+wherever the plans ended, and ran off an A1. The plans are now dealt clear of
+the legend's column, as they are for a schedule, and the table goes in it: its
+title on as many lines as it needs, its figures small enough to fit. Plans that
+no longer fit beside it are shrunk, and the run says to what. The key drawn
+beside a banded plan is on a layer of its own, the plan's name and `Key`,
+which a sheet's views leave off: the sheet has the table, and the drawing's
+frame was cutting the key in half.
+
+**Two faults the first run of this in Archicad 30 found.** The add-on's model
+names a Zone by its plain GUID, and from Archicad 28 `GetElementsByIFCIds`
+looks that up as a 22-character GlobalId, so none of 42 Zones were paired and
+no communal sheet was made. Both spellings are asked now, whichever came in.
+And a copy in demo mode cannot save, which ended the run before the tables:
+Archicad 30 reads a new layout unsaved, so the run goes on where it does.
+
+**And five the finished sheets showed.** The table was on the Text and Fill
+tools' layers, which were hidden: what is drawn on a sheet is now on the
+ARCHICAD layer, which nothing hides. The last row of hours ran through a title
+block along the foot of the page, which Archicad does not report: a sheet with
+a table keeps the lowest 72 mm clear. The table's figures are in columns. The
+whole-day plan is drawn at the largest of 1:100 to 1:300 its sheet has room
+for, with the whole plan round the space where that fits. And a white strip
+stood between two bands: a grid's step is stretched to end on the Zone's edges,
+each band was traced at the step asked for, from its own corner, and after
+fifteen rows they no longer met. All bands of a Zone are traced on its one grid.
+
+A second run under the same prefix kept the first run's communal sheets, so a
+plan at the new scale showed through the old plan's frame. They are made afresh.
+
+The apartments' sheet had two faults of its own. Nine storeys at 1:200 were
+shrunk to 81% to fit, but Archicad keeps a shrunk drawing's frame at full size:
+the last row stood in the title block, each drawing over the next one's edge. The plans are now asked for at the largest scale, 1:100
+to 1:1000, that the page has room for, and drawn at that scale (it stopped at
+1:500, and three buildings round one site, which need 1:600, were shrunk again:
+the plans slid out of their frames; the communal sheets, which stopped at 1:300,
+did the same and now go on as far). And its key was
+in the model, clear of the building, where no plan's frame reached it. The sheet
+has a key of its own, with how many apartments are in each colour.
+
+The last of seven shadow plans stood in the sample's title block too. Those,
+the sun views and the site sheets are dealt for an office whose block is down the right, and taking
+72 mm off every page would make its sheets smaller, so there it is asked for:
+`--title-foot-mm`, for a master with its title block along the bottom.
+
+The ground of the shadow plans and sun views printed solid dark grey, over the
+shadows. It was the terrain material's dot pattern, which a 3D Document draws at
+the model's size, and the walls had theirs; the add-on now makes every document
+with `vect3DHatching` off. One an earlier build made keeps it until it is deleted.
+
+The sun views are centred on the building rather than its lot (D241): the middle
+of the 3D boxes, on the layers showing, of what stands wholly inside the site
+outline. On Campsie the building is at one end of the lot and touched the edge of
+two cells.
+On plan only what reaches above a quarter of that height counts: the lot's own
+ground slab had pulled the middle 5 to 10 per cent of a cell off the building.
+
+`sun-views --override` reached the 3D window's views and not the sheet: a
+document fills its surfaces in one pen's colour, over any override. Its
+documents, new and kept, now fill each surface in its own colour when an
+override is asked for. Everything the override leaves alone shows its material,
+so a white building wants a last rule that paints the rest white. Seen on
+Campsie with the living-room windows in yellow.
+
+The tables drawn on paper, the yield sheet and the summary of controls, go on
+Archicad's own layer like the legends. On the tools' own layers the yield sheet
+was blank in the sample, which hides them, and the run said it had been drawn.
+
+**The legend stands on the drawings' grid.** Sami, of the communal sheet:
+*"better align the legend please. graphically"*. Its top is level with the top
+of the first row as drawn, its left edge where the next column would stand
+(`sheets.legend_beside`), and never further right than before. Its title is
+3.5 mm and its rows 2.5 mm on every sheet but the site ones, the figures right-aligned in columns;
+the communal table was 4.5 mm. The site sheets' legend is level with the map.
+
+A hatched row's lines go by a pen of the layouts' own set. Where that set has no
+pen near the colour, as in one that is black and white, the LEP's green hatch was
+grey in the legend beside green plans: its dashes are then drawn as fills.
+
+**What is measured has a line round it.** *"some border ... so its clear it is
+COS space we analyze"*: a black line along each communal Zone's edge, on
+the plan's own layer, and a box in the legend that says so. It is drawn in the
+heaviest black pen up to 0.5 mm, as Archicad prints a polyline at its pen's
+weight and not at the one it is given. The colours are cut to that line, and the
+places along it with no cell of their own take the colour beside them: cells are
+whole squares, and left a white strip inside the line. The figures are the
+cells', unchanged; the fills' own areas now add up to the Zone's. Trees are not drawn:
+only the model's belong on a client's sheet. The hours' legend gives each colour
+once, sun and shade, then each hour's figures; and the hourly plans try for the
+whole plan, at a smaller margin, before the communal Zones alone.
+
+**The site sheets print as they are drawn.** The view pinned the sheet's own pen
+table, and the drawing placed from it printed in the project's active one, where
+street names and the site's outline were pale grey: the drawing is now given the
+table too. Each weight of a colour is a pen of its own in that table, as a line
+prints at its pen's width. A fill Archicad refuses because two of its rings
+touch is asked for again with its edges drawn in 0.01 mm on paper. And where
+`--title-block-mm` leaves less than the map's own width, the map is drawn for
+what is left, so its north point stays on it.
+Its height is the 564 mm an A1 has between its margins, for the same reason. A
+dotted line takes Dense Dotted first: the sample's Dotted has a dot every 6 mm
+on paper, and the bus routes and walking circles all but vanished. A template
+with no empty fill uses Background with no background pen, where a heritage
+hatch had printed solid. A fill refused on the sheet itself is asked for again
+like one on the map; the breeze symbol was missing from the legend.
+The legend's fills have no contour: theirs was the layout's white, which
+printed at its pen's width over the thinner strokes, so a building's outline
+was missing. Kingfisher's building row, edged in the map's white, was white on
+white paper: it is filled grey in a grey edge. Heritage is hatched there as on the map, and vehicular access and
+noise are named only where the sheet shows some. No hatch or lot line
+runs through a stop's or a place's disc. The neighbours' numbers are
+placed after the suns and the winds, which covered them, and the fall and the
+area stand one each side of the fall's arrow.
+
+2 January 2027, the site sheets again: a neighbour's "2 STOREY" prints 20 mm
+wide and was given 14 of room, so numbers on narrow lots ran into each other,
+and the wind marks and turned wind names kept no room of their own. Neighbour,
+future and level labels are now measured letter by letter, the wind marks
+reserve what they cover, and a wind's name moves out until it clears its mark.
+The street bands keep the old measure: they were drawn to it.
+
+**The block along the foot is asked for everywhere.** An office's title block is
+down the right, so the 72 mm above is no longer kept clear by every table sheet:
+`--title-foot-mm` is on those commands too.
+
+*What this does not change:* the shadows' colours, the swatches, the site
+outline and the font.
+
+**Hatched and in Lorikeet's colours however a row reaches the sheet.** Asked
+the same day: *"can you also use loriini pallete and dashed hatched as we used
+in other projects for shadow?"*. A compared row drawn as worksheet fills has
+been dashed in green, orange, red or violet over its own blue since D188 and
+D191; one kept live, and every row of a stacked sheet, was still a flat pale
+blue. Its documents' shadows are now drawn in the project's dashed fill too:
+lines in the row's colour, and a background in the row's blue, which is opaque
+and so still covers the rows beneath. The stack's pen set holds the line colour
+exactly, in a pen no row uses. The legend's swatch is hatched alike. Before
+Archicad 27, with no pen set, the lines are the nearest pen. Only worksheet
+fills have the dashed outline; a live document has none.
+
+Each compared row's colour is settled over every row that might be built
+(`shadow_flat.scenario_outlines`). It was counted over the fills alone, so with
+the design live the row next under it was hatched in the design's blue.
+
+Rows whose documents are read stay solid, as they are read by their one pen;
+if nothing reads and they are stacked instead (D246), they are solid there.

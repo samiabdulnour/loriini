@@ -40,7 +40,7 @@ import base64
 import math
 import textwrap
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
@@ -72,6 +72,7 @@ from sun_study.archicad.layout import (
 )
 from sun_study.archicad.read import GeoLocation
 from sun_study.archicad.series import _worksheets, clear_database, database_of
+from sun_study.archicad.sheets import ARCHICAD_LAYER_INDEX
 from sun_study.archicad.sun_eyes import TITLE_BLOCK_MM
 from sun_study.archicad.views import (
     ModelSource,
@@ -219,6 +220,8 @@ LEGEND_FOOT_MM = 90.0
 #: The legend column on a layout: its gap from the map field, on paper, and
 #: the width the key is measured against (the title block's, less the gap).
 LEGEND_GAP_MM = 8.0
+#: The widest the legend is on a layout.
+LEGEND_MOST_MM = 105.0
 LEGEND_COLUMN_MM = 92.0
 #: How far inside the map field a hole is cut, in metres on the ground.
 HOLE_INSET_M = 0.3
@@ -1253,6 +1256,20 @@ class Placer:
     def reserve(self, x: float, y: float, w: float, h: float) -> None:
         self.boxes.append((x - w / 2, y - h / 2, w, h))
 
+    def reserve_along(self, x: float, y: float, w: float, h: float, angle: float) -> None:
+        """A turned label's room: small boxes along it, since one box round
+        the whole would keep a large triangle either side of it empty."""
+        count = max(1, math.ceil(w / h))
+        for i in range(count):
+            off = ((i + 0.5) / count - 0.5) * w
+            self.reserve(x + off * math.cos(angle), y + off * math.sin(angle), h, h)
+
+    def reserve_ring(self, ring: Sequence[Point]) -> None:
+        xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+        self.reserve(
+            (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)
+        )
+
     def free(self, x: float, y: float, w: float, h: float, gap: float) -> bool:
         ax, ay = x - w / 2, y - h / 2
         return not any(
@@ -1292,6 +1309,26 @@ class Placer:
 def _text_width_m(drawing: Drawing, text: str, height_mm: float) -> float:
     longest = max((len(line) for line in text.split("\n")), default=0)
     return drawing.mm(longest * height_mm * drawing.text_scale * 0.6)
+
+
+#: How far a letter of the sheets' typeface carries the line, in heights of a
+#: capital: Arial's own widths over its capitals, by kind of letter.
+_LETTER = {**dict.fromkeys("0123456789", 0.78), **dict.fromkeys(" .,:;/I", 0.39), "-": 0.47}
+
+
+def _letters_width_m(drawing: Drawing, text: str, height_mm: float) -> float:
+    """The width a label is drawn at, its letters counted one by one.
+
+    ``_text_width_m`` takes every letter for 0.6 of its height, which suits
+    the street bands that were drawn to it and is a quarter short for a line
+    of capitals: "2 STOREY" prints 20 mm wide and was given 14, so neighbours
+    on narrow lots ran into each other (Surry Hills, 2 January 2027).
+    """
+    longest = max(
+        (sum(_LETTER.get(letter, 0.95) for letter in line) for line in text.split("\n")),
+        default=0.0,
+    )
+    return drawing.mm(longest * height_mm * drawing.text_scale)
 
 
 def _text_height_m(drawing: Drawing, text: str, height_mm: float) -> float:
@@ -1394,6 +1431,24 @@ def _midpoint(points: Sequence[Point]) -> Point:
     return ((ax + bx) / 2, (ay + by) / 2)
 
 
+#: The map field as it is drawn: ``fit_the_map`` cuts it to the page.
+_map_width_mm = MAP_WIDTH_MM
+_map_height_mm = MAP_HEIGHT_MM
+
+
+def fit_the_map(title_block_mm: float) -> None:
+    """Draw for the field an A1 has room for beside ``title_block_mm``.
+
+    The sheet trims a wider map to its room, and the north point and the wind
+    notes in the map's corners went with it. Asked before there is a layout,
+    so the page is taken as an A1 with 35 mm of margins across it and 30 mm
+    down it.
+    """
+    global _map_width_mm, _map_height_mm
+    _map_width_mm = min(MAP_WIDTH_MM, max(841.0 - 35.0 - title_block_mm, 200.0))
+    _map_height_mm = min(MAP_HEIGHT_MM, 594.0 - 30.0)
+
+
 def _map_rectangle(bundle: ContextBundle | SiteBundle, frame: Frame) -> list[Point]:
     """The bundle's own extent as the project sees it: four corners,
     anticlockwise. North-up on the ground, so turned in a turned frame; the
@@ -1414,8 +1469,8 @@ def _sheet_field(bundle: ContextBundle | SiteBundle, frame: Frame) -> list[Point
     its site the two crossed, and the sheet printed with its corners bare.
     """
     cx, cy = frame.project(*bundle.centre_lonlat)
-    half_w = MAP_WIDTH_MM * bundle.scale / 1000.0 / 2.0
-    half_h = MAP_HEIGHT_MM * bundle.scale / 1000.0 / 2.0
+    half_w = _map_width_mm * bundle.scale / 1000.0 / 2.0
+    half_h = _map_height_mm * bundle.scale / 1000.0 / 2.0
     return [
         (cx - half_w, cy - half_h),
         (cx + half_w, cy - half_h),
@@ -2101,6 +2156,16 @@ CUT_CELL_M = 50.0
 CUT_SLIVER_M = 0.001
 
 
+def _shows(drawing: Drawing, part: str, field: Sequence[Point]) -> bool:
+    """Whether any of ``part`` stands on the sheet: what is asked for reaches
+    past the page, and a legend names only what a reader can find."""
+    points = [
+        *(pt for line in drawing.lines if line.part == part for pt in line.points),
+        *(pt for fill in drawing.fills if fill.part == part for ring in fill.rings for pt in ring),
+    ]
+    return any(point_in_ring(x, y, list(field)) for x, y in points)
+
+
 def _cut_under(lines: Sequence[Line], polygons: Sequence[Sequence[Sequence[Point]]]) -> list[Line]:
     """``lines`` with every stretch that runs inside one of ``polygons`` taken
     out, each polygon an outer ring and its holes.
@@ -2591,7 +2656,7 @@ def _within_the_column(
     nearest the site are kept and the rest go, from the map as well as the
     key -- a sheet about a site names what is around it -- and the kept ones
     are numbered again in their order."""
-    budget = MAP_HEIGHT_MM - 30.0 - LEGEND_FOOT_MM - 12.0 - 10.0 * len(rows) - 12.0
+    budget = _map_height_mm - 30.0 - LEGEND_FOOT_MM - 12.0 - 10.0 * len(rows) - 12.0
     count = len(places) + len(stations)
 
     def row(place: Place) -> Row:
@@ -2947,12 +3012,19 @@ def context_drawing(
     for code, label in sorted(lep_seen.items(), key=lambda pair: _lep_order(pair[0])):
         rows.append(Row("wash" if wash else "fill", themes.zone_fill(code), None, label))
     rows += [
-        _category_row(cat, on_paper=on_paper, wash=wash, dots_mm=dots_mm)
+        Row("hatch", t.heritage, t.heritage, cat.label)
+        if cat.id == "heritage"
+        else _category_row(cat, on_paper=on_paper, wash=wash, dots_mm=dots_mm)
         for cat in t.categories
         if cat.id in present and cat.id != "site"
     ]
     if roofs:
-        rows.append(Row("fill", "#ffffff", t.cadastre, "BUILDING FOOTPRINTS (OSM)"))
+        # Filled as on the map; an edge of the map's white is not seen on paper.
+        inked = t.buildings == "colour"
+        edge = "#9a9a96" if inked or t.cadastre.lower() == "#ffffff" else t.cadastre
+        rows.append(
+            Row("fill", "#d9d9d6" if inked else "#ffffff", edge, "BUILDING FOOTPRINTS (OSM)")
+        )
     numbered = t.places == "numbers"
     solid = t.roundel == "solid"
     roundel_kind = "disc" if solid else "ring"
@@ -3079,6 +3151,15 @@ def context_drawing(
             )
             if spot:
                 drawing.text("Labels", text, spot, height_mm=LABEL_MM, colour=t.street_ink)
+
+    # A disc is a fill and every line is drawn over one, so the hatches and
+    # the lots ran through its number.
+    discs = [
+        fill.rings
+        for fill in drawing.fills
+        if fill.part in ("Bus stops", "Stations") or fill.element_id.startswith("SA PLACE ")
+    ]
+    drawing.lines[:] = _cut_under(drawing.lines, discs)
 
     _street_labels(
         drawing,
@@ -3553,7 +3634,7 @@ def _climate_radius(
     mm = drawing.mm
     reach = max((math.dist(centroid, pt) for pt in site), default=mm(20))
     cx, cy = _sheet_mm(bundle, frame, centroid)
-    room = min(cx, MAP_WIDTH_MM - cx, cy, MAP_HEIGHT_MM - cy) - (5 + 16)
+    room = min(cx, _map_width_mm - cx, cy, _map_height_mm - cy) - (5 + 16)
     wanted = max(reach * 1.3, reach + mm(17 + 17 + 13.8 + 30 + 7))
     return max(mm(40), min(wanted, mm(room)))
 
@@ -3816,9 +3897,9 @@ def _winds(
     if look.wind == "banners":
         # The office's white banners at the reference sheet's corners, pointing in.
         for x_mm, y_mm, label in (
-            (MAP_WIDTH_MM - 95, 55, "NE SUMMER SEA BREEZE"),
-            (MAP_WIDTH_MM - 85, MAP_HEIGHT_MM - 75, "S & SE COOL SUMMER WIND"),
-            (90, MAP_HEIGHT_MM - 60, "W & SW WINTER WINDS"),
+            (_map_width_mm - 95, 55, "NE SUMMER SEA BREEZE"),
+            (_map_width_mm - 85, _map_height_mm - 75, "S & SE COOL SUMMER WIND"),
+            (90, _map_height_mm - 60, "W & SW WINTER WINDS"),
         ):
             at = _map_point(bundle, frame, x_mm, y_mm)
             width, height = _text_width_m(drawing, label, STREET_MM) + mm(22), mm(14)
@@ -3883,7 +3964,7 @@ def _winds(
             # project's, so the bearing goes through the frame.
             ux, uy = frame.direction(bearing)
             uy = -uy
-            x0, x1, y0, y1 = 90.0, MAP_WIDTH_MM - 90.0, 55.0, MAP_HEIGHT_MM - 60.0
+            x0, x1, y0, y1 = 90.0, _map_width_mm - 90.0, 55.0, _map_height_mm - 60.0
             tx = (x1 - cx) / ux if ux > 0 else (x0 - cx) / ux if ux < 0 else math.inf
             ty = (y1 - cy) / uy if uy > 0 else (y0 - cy) / uy if uy < 0 else math.inf
             t = max(0.0, min(tx, ty))
@@ -3924,8 +4005,11 @@ def _winds(
     for bearing, label in WINDS:
         at = _on_arc(frame, c, bearing, sol.outer)
         inward = math.atan2(c[1] - at[1], c[0] - at[0])
+        swirl: list[Point] = []
         if look.wind == "drawn":
             for outer, holes in marks.polygons(marks.WIND, mm(17), at, inward):
+                swirl.extend(outer)
+                placer.reserve_ring(outer)
                 drawing.fill(
                     "Winds",
                     [outer, *holes],
@@ -3968,9 +4052,20 @@ def _winds(
                         contour="#ffffff",
                         element_id="SA WIND ARROW",
                     )
-        name_at = _on_arc(frame, c, bearing, wind_outer + mm(16))
+        # The name outside the ring, and far enough out that no letter of it
+        # stands under the wind's own mark.
+        width = _letters_width_m(drawing, label, STREET_MM)
+        height = _text_height_m(drawing, label, STREET_MM)
+        out = wind_outer + mm(16)
+        name_at = _on_arc(frame, c, bearing, out)
+        while any(
+            abs(x - name_at[0]) < width / 2 + mm(2) and abs(y - name_at[1]) < height / 2 + mm(2)
+            for x, y in swirl
+        ):
+            out += mm(1)
+            name_at = _on_arc(frame, c, bearing, out)
         drawing.text("Winds", label, name_at, height_mm=STREET_MM, colour=look.climate_ink)
-        placer.reserve(name_at[0], name_at[1], mm(40), mm(14))
+        placer.reserve(name_at[0], name_at[1], max(width, mm(40)), max(height, mm(14)))
 
 
 def _climate_circle(
@@ -4063,6 +4158,7 @@ def _climate_circle(
                 colour=look.sun_ink,
             )
             placer.reserve(name_at[0], name_at[1], mm(30), mm(14))
+            placer.reserve(at[0], at[1], mm(28), mm(28))
         base = _on_arc(frame, c, 0.0, radius + mm(1))
         tip = _on_arc(frame, c, 0.0, radius + mm(12))
         nx, ny = frame.direction(90.0)
@@ -4101,21 +4197,25 @@ def _climate_circle(
                 weight_mm=0.35,
                 element_id="SA WIND",
             )
-            name_at = _on_arc(frame, c, bearing, radius + band + mm(2.4 + SUN_MM * 0.6))
+            for near, far in zip(outer, reversed(inner), strict=True):
+                placer.reserve_ring([near, far])
+            name_at = _on_arc(frame, c, bearing, radius + band + mm(4.4 + SUN_MM * 0.6))
             tangent = _angle_of(frame, bearing) + math.pi / 2
             while tangent > math.pi / 2:
                 tangent -= math.pi
             while tangent <= -math.pi / 2:
                 tangent += math.pi
+            name = label.replace("\n", " ")
             drawing.text(
                 "Climate",
-                label.replace("\n", " "),
+                name,
                 name_at,
                 height_mm=STREET_MM,
                 angle_rad=tangent,
                 colour=look.climate_ink,
             )
-            placer.reserve(name_at[0], name_at[1], mm(50), mm(10))
+            width = _letters_width_m(drawing, name, STREET_MM)
+            placer.reserve_along(name_at[0], name_at[1], width, mm(STREET_MM * 1.5), tangent)
 
 
 def site_drawing(
@@ -4149,8 +4249,8 @@ def site_drawing(
     site_rings = [frame.ring(ring) for ring in bundle.site_rings]
     site = max(site_rings, key=lambda r: abs(ring_area(r))) if site_rings else []
     centroid = ring_centroid(site) if site else frame.project(*bundle.centre_lonlat)
-    map_w = MAP_WIDTH_MM * bundle.scale / 1000.0
-    map_h = MAP_HEIGHT_MM * bundle.scale / 1000.0
+    map_w = _map_width_mm * bundle.scale / 1000.0
+    map_h = _map_height_mm * bundle.scale / 1000.0
 
     # Reserve the fixed furniture first so every later label keeps clear.
     placer.reserve(centroid[0], centroid[1], mm(56), mm(24))
@@ -4683,8 +4783,8 @@ def site_drawing(
                 )
         lines = envelope.caption.split("\n")
         at = ring_centroid(list(envelope.footprint))
-        width = _text_width_m(drawing, max(lines, key=len), NEIGHBOUR_MM)
-        height = mm(NEIGHBOUR_MM * 1.3) * len(lines)
+        width = _letters_width_m(drawing, "\n".join(lines), NEIGHBOUR_MM)
+        height = mm(NEIGHBOUR_MM * 1.4) * len(lines)
         spot = placer.place(at[0], at[1], width, height, step=mm(2), max_radius=mm(12))
         if spot:
             drawing.text(
@@ -4723,35 +4823,6 @@ def site_drawing(
             t = max(0.0, min(1.0, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / l2)) if l2 else 0.0
             best = min(best, math.dist(at, (a[0] + t * dx, a[1] + t * dy)))
         return best
-
-    near = sorted(
-        ((distance_to_site(frame.project(n.lon, n.lat)), n) for n in bundle.neighbours),
-        key=lambda pair: pair[0],
-    )
-    for distance, neighbour in near:
-        if distance > 70.0:
-            break
-        at = frame.project(neighbour.lon, neighbour.lat)
-        if site and point_in_ring(at[0], at[1], site):
-            continue
-        lines = [neighbour.house_number.upper()]
-        storeys = storeys_at(at)
-        if storeys:
-            lines.append(f"{storeys} STOREY")
-        zone = curate.zone_label(zone_code_at(neighbour.lon, neighbour.lat))
-        if zone and look.neighbour_zone:
-            lines.append(zone)
-        width = _text_width_m(drawing, max(lines, key=len), NEIGHBOUR_MM)
-        height = mm(NEIGHBOUR_MM * 1.3) * len(lines)
-        spot = placer.place(at[0], at[1], width, height, step=mm(4), max_radius=mm(30))
-        if spot:
-            drawing.text(
-                "Neighbours",
-                "\n".join(lines),
-                spot,
-                height_mm=NEIGHBOUR_MM,
-                colour=look.neighbour_ink,
-            )
 
     _street_labels(
         drawing,
@@ -4828,7 +4899,7 @@ def site_drawing(
             spot = placer.place(
                 x + ox / norm * mm(10),
                 y + oy / norm * mm(10) - mm(3.5),
-                _text_width_m(drawing, label, STREET_MM),
+                _letters_width_m(drawing, label, STREET_MM),
                 mm(6.4),
                 step=mm(4),
                 max_radius=mm(18),
@@ -4837,7 +4908,7 @@ def site_drawing(
                 drawing.text("Levels", label, spot, height_mm=STREET_MM, colour=look.level_ink)
 
     fall: float | None = None
-    fall_angle = 0.0
+    fall_angle, fall_middle = 0.0, centroid
     if len(corner_levels) >= 2:
         hi = max(corner_levels, key=lambda pair: pair[1])
         lo = min(corner_levels, key=lambda pair: pair[1])
@@ -4856,19 +4927,28 @@ def site_drawing(
             )
             fall = hi[1] - lo[1]
             fall_angle = _along([a, b])
+            fall_middle = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
 
     area = abs(ring_area(site)) if site else 0.0
     info = [f"AREA {area:,.0f} m²"]
+    middle, beside = centroid, 0.0
     if fall is not None:
+        # One each side of the arrow, which ran through the two lines set as
+        # one text at the lot's middle.
         info.insert(0, f"FALL {fall:.2f}m")
-    drawing.text(
-        "Dimensions",
-        "\n".join(info),
-        centroid,
-        height_mm=STREET_MM,
-        angle_rad=fall_angle,
-        colour=look.fall_ink,
-    )
+        middle, beside = fall_middle, mm(STREET_MM * drawing.text_scale * 0.95)
+    for words, way in zip(info, (1.0, -1.0), strict=False):
+        drawing.text(
+            "Dimensions",
+            words,
+            (
+                middle[0] - math.sin(fall_angle) * beside * way,
+                middle[1] + math.cos(fall_angle) * beside * way,
+            ),
+            height_mm=STREET_MM,
+            angle_rad=fall_angle,
+            colour=look.fall_ink,
+        )
 
     # The climate: the sun paths and the suns, the prevailing winds, in the
     # theme's hand. The winds' crescents go down before the suns, so a sun
@@ -4878,6 +4958,38 @@ def site_drawing(
     _winds(drawing, bundle, frame, placer, look, sol)
     _suns(drawing, frame, placer, look, sol, bundle.centre_lonlat[1])
     _climate_circle(drawing, bundle, frame, placer, look, sol, site)
+
+    # The neighbours' numbers last of the lettering: a sun and its name stand
+    # where the sky puts them, and a number can move a little on its lot.
+    near = sorted(
+        ((distance_to_site(frame.project(n.lon, n.lat)), n) for n in bundle.neighbours),
+        key=lambda pair: pair[0],
+    )
+    for distance, neighbour in near:
+        if distance > 70.0:
+            break
+        at = frame.project(neighbour.lon, neighbour.lat)
+        if site and point_in_ring(at[0], at[1], site):
+            continue
+        lines = [neighbour.house_number.upper()]
+        storeys = storeys_at(at)
+        if storeys:
+            lines.append(f"{storeys} STOREY")
+        zone = curate.zone_label(zone_code_at(neighbour.lon, neighbour.lat))
+        if zone and look.neighbour_zone:
+            lines.append(zone)
+        width = _letters_width_m(drawing, "\n".join(lines), NEIGHBOUR_MM)
+        height = mm(NEIGHBOUR_MM * 1.4) * len(lines)
+        spot = placer.place(at[0], at[1], width, height, step=mm(3), max_radius=mm(18))
+        if spot:
+            drawing.text(
+                "Neighbours",
+                "\n".join(lines),
+                spot,
+                height_mm=NEIGHBOUR_MM,
+                colour=look.neighbour_ink,
+            )
+
     # The suns, the winds and the paths stand on the map, not in it: a fill
     # cannot cover a line in Archicad, so every line drawn before them -- the
     # zones' hatches, the lots, the roofs' outlines -- is cut where it runs
@@ -4890,6 +5002,7 @@ def site_drawing(
     if marks and look.sun != "band" and not look.bitmap_mm:
         drawing.lines[:] = [*_cut_under(drawing.lines[:under], marks), *drawing.lines[under:]]
 
+    sheet_field = _sheet_field(bundle, frame)
     legend_at = _furniture_of_sheet(drawing, bundle, frame, title="SITE ANALYSIS")
     rows = [
         Row("dashed", look.site, None, "SITE"),
@@ -4922,7 +5035,7 @@ def site_drawing(
             if look.parking == "hatch"
             else Row("fill", bay_colour, look.park_ink, "STREET PARKING ZONE")
         )
-    if bundle.furniture.driveways:
+    if _shows(drawing, "Access", sheet_field):
         rows.append(Row("fill", DRIVEWAY_YELLOW, "#c9bb00", "VEHICULAR ACCESS"))
     if any(r.lanes for r in bundle.roads) or bundle.furniture.oneway_roads:
         rows.append(
@@ -4990,14 +5103,15 @@ def site_drawing(
             )
     if future:
         rows.append(Row("dashed", FUTURE_MAGENTA, None, "FUTURE CONTEXT: LEP + ADG 3F ENVELOPE"))
-    rows.append(
-        Row(
-            {"band": "wave", "zigzag": "zigzag"}.get(look.noise, "line"),
-            look.noise_pen,
-            None,
-            "NOISE SOURCE",
+    if _shows(drawing, "Noise", sheet_field):
+        rows.append(
+            Row(
+                {"band": "wave", "zigzag": "zigzag"}.get(look.noise, "line"),
+                look.noise_pen,
+                None,
+                "NOISE SOURCE",
+            )
         )
-    )
     if look.wind in ("banners", "strands"):
         rows.append(Row("arrow", "#ffffff", look.wind_pen, "PREVAILING BREEZES"))
     elif look.wind == "circle":
@@ -5376,7 +5490,9 @@ class _Attributes:
     def dotted_or_dashed(self) -> int | None:
         return self.dotted if self.dotted is not None else self.dashed
 
-    def pen(self, colour: str) -> int | None:
+    def pen(self, colour: str, weight_mm: float | None = None) -> int | None:
+        if weight_mm is not None and (own := self.custom.get(_pen_key(colour, weight_mm))):
+            return own
         if colour.lower() in self.custom:
             return self.custom[colour.lower()]
         if not self.pens:
@@ -5421,8 +5537,13 @@ def _attributes(connection: ArchicadConnection, *, layout: bool = False) -> _Att
         wash_fill=attribute_index(
             connection, "Fill", ("50%", "50 %", "Percent 50", "Percentage 50")
         ),
-        empty_fill=attribute_index(connection, "Fill", ("Empty Fill", "Empty")),
-        dotted=attribute_index(connection, "Line", ("Dotted", "Dotted Line", "Dot")),
+        # A template with no empty fill has Background, which drawn with no
+        # background pen is one (the shadow sheets' own stand-in).
+        empty_fill=attribute_index(connection, "Fill", ("Empty Fill", "Empty", "Background")),
+        # Dense first: a dot every 6 mm on paper is a bus route nobody sees.
+        dotted=attribute_index(
+            connection, "Line", ("Dense Dotted", "Dotted", "Dotted Line", "Dot")
+        ),
         solid=attribute_index(connection, "Line", SOLID_LINES),
         pens=pens,
     )
@@ -5439,18 +5560,37 @@ SOLID_LINES: tuple[str, ...] = ("Solid Line", "Solid", "Continuous")
 CUSTOM_PENS = tuple(range(255, 135, -1))
 
 
-def _pen_colours(drawing: Drawing) -> list[str]:
-    """Every colour the drawing asks a pen for -- its lines, its texts, its
-    fills' contours -- the most used first."""
+def _pen_key(colour: str, weight_mm: float | None) -> str:
+    """What a pen is made for: a colour, and a weight where one is asked for."""
+    return colour.lower() if weight_mm is None else f"{colour.lower()} {weight_mm:g} mm"
+
+
+#: What a pen is drawn at where nothing asks for a weight.
+PEN_MM = 0.13
+
+
+def _pen_colours(drawing: Drawing) -> dict[str, tuple[str, float]]:
+    """Every pen the drawing asks for -- its lines, its texts, its fills'
+    contours -- the most used first: its key, its colour and its width.
+
+    A line prints at its pen's width whatever weight it is given, so each
+    weight of a colour is a pen of its own (D253).
+    """
     count: dict[str, int] = {}
+    pens: dict[str, tuple[str, float]] = {}
+
+    def ask(colour: str, weight_mm: float | None, times: int) -> None:
+        key = _pen_key(colour, weight_mm)
+        count[key] = count.get(key, 0) + times
+        pens[key] = (colour.lower(), PEN_MM if weight_mm is None else weight_mm)
+
     for line in drawing.lines:
-        count[line.colour.lower()] = count.get(line.colour.lower(), 0) + len(line.points)
+        ask(line.colour, line.weight_mm, len(line.points))
     for text in drawing.texts:
-        count[text.colour.lower()] = count.get(text.colour.lower(), 0) + 1
+        ask(text.colour, None, 1)
     for fill in drawing.fills:
-        key = (fill.contour or fill.colour).lower()
-        count[key] = count.get(key, 0) + 1
-    return sorted(count, key=lambda colour: (-count[colour], colour))
+        ask(fill.contour or fill.colour, fill.weight_mm, 1)
+    return {key: pens[key] for key in sorted(count, key=lambda key: (-count[key], key))}
 
 
 def _sheet_pens(
@@ -5466,17 +5606,19 @@ def _sheet_pens(
     own colour is an RGB and needs none of this.
     """
     colours = _pen_colours(drawing)
-    chosen = colours[: len(CUSTOM_PENS)]
+    chosen = list(colours)[: len(CUSTOM_PENS)]
     pens = [
-        (index, tuple(round(v * 255) for v in curate.rgb(colour)), f"Loriini {colour}")
-        for index, colour in zip(CUSTOM_PENS, chosen, strict=False)
+        (index, tuple(round(v * 255) for v in curate.rgb(colours[key][0])), f"Loriini {key}")
+        for index, key in zip(CUSTOM_PENS, chosen, strict=False)
     ]
+    widths = {index: colours[key][1] for index, key in zip(CUSTOM_PENS, chosen, strict=False)}
     try:
         write_pen_table(
             connection,
             name,
             [(index, (rgb[0], rgb[1], rgb[2]), text) for index, rgb, text in pens],
             source_id=active_pen_table_id(connection),
+            width_mm=widths,
         )
     except ArchicadError as error:
         return (
@@ -5490,7 +5632,7 @@ def _sheet_pens(
             f"{len(colours) - len(chosen)} of the sheet's {len(colours)} pen colours did not "
             f"fit its pen table and take the nearest pen."
         )
-    return {colour: index for index, colour in zip(CUSTOM_PENS, chosen, strict=False)}, name, note
+    return {key: index for index, key in zip(CUSTOM_PENS, chosen, strict=False)}, name, note
 
 
 class WorksheetNotEnteredError(ArchicadError):
@@ -5824,6 +5966,56 @@ def _figures(
     return placed
 
 
+#: How far a refused fill's edges are drawn in, on paper, before it is asked
+#: for again: too little to see, and enough to part two rings that touch.
+MEND_MM = 0.01
+
+
+def _drawn_mended(
+    connection: ArchicadConnection, fill: Fill, data: Mapping[str, Any], gap: float
+) -> bool:
+    """A refused fill asked for once more, with its rings parted.
+
+    Archicad refuses a polygon whose hole touches its edge or another hole
+    (``APIERR_IRREGULARPOLY``). Whether two do is settled in the last digits
+    of the coordinates, so one residential zone was drawn on a sheet and left
+    a white hole in the next, with the site 3 m along (Campsie, 1 January
+    2027). All of the fill's pieces go in one request, so it is whole or not
+    there.
+    """
+    from shapely.errors import GEOSException
+    from shapely.geometry import Polygon
+
+    try:
+        outline = Polygon(fill.rings[0], fill.rings[1:]).buffer(0)
+        parted = outline.buffer(-gap, join_style=2).simplify(gap / 4.0)
+    except (ValueError, IndexError, GEOSException):
+        return False
+    pieces = [
+        one
+        for one in getattr(parted, "geoms", [parted])
+        if one.geom_type == "Polygon" and one.area > gap * gap
+    ]
+    # Mended to a different shape is not mended.
+    if not pieces or abs(parted.area - outline.area) > outline.length * gap * 2.0:
+        return False
+    fills = [
+        {
+            **data,
+            "contours": [
+                {"points": [{"x": float(x), "y": float(y)} for x, y in ring.coords[:-1]]}
+                for ring in (piece.exterior, *piece.interiors)
+            ],
+        }
+        for piece in pieces
+    ]
+    try:
+        _created(connection.run_loriini("CreateFills", {"fills": fills}), "CreateFills")
+    except ArchicadError:
+        return False
+    return True
+
+
 def _refusal(fill: Fill, error: Exception) -> str:
     """A refused fill in a few words, so a run says which and why (D232):
     what it is, its layer, its vertices, its outline's area in the drawing's
@@ -5886,7 +6078,9 @@ def _flush(
                 try:
                     _created(connection.run_loriini("CreateFills", {"fills": [one]}), "CreateFills")
                 except ArchicadError as error:
-                    refused.append(_refusal(drawing.fills[start + offset], error))
+                    fill = drawing.fills[start + offset]
+                    if not _drawn_mended(connection, fill, one, drawing.mm(MEND_MM)):
+                        refused.append(_refusal(fill, error))
 
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
@@ -5897,7 +6091,7 @@ def _flush(
             "coordinates": [{"x": x, "y": y} for x, y in points],
             "layerIndex": indices[line.layer],
         }
-        pen = attributes.pen(line.colour)
+        pen = attributes.pen(line.colour, line.weight_mm)
         if pen is not None:
             data["linePenIndex"] = pen
         if line.dashed and attributes.dashed is not None:
@@ -6051,6 +6245,7 @@ def place_on_layout(
     master_layout: str | None = None,
     title_block_mm: float = TITLE_BLOCK_MM,
     notes: list[str] | None = None,
+    pen_set: str | None = None,
 ) -> str:
     """The view on a sheet of its own, the map field centred on the site,
     and the drawing's legend in the column beside it, above the title block.
@@ -6081,18 +6276,22 @@ def place_on_layout(
     if name not in placed:
         raise ArchicadError(f"the drawing {name!r} is not on the layout {name!r}")
     x0, y0, x1, y1 = _sheet_frame(
-        sheet, width_mm=MAP_WIDTH_MM, height_mm=MAP_HEIGHT_MM, title_block_mm=title_block_mm
+        sheet, width_mm=_map_width_mm, height_mm=_map_height_mm, title_block_mm=title_block_mm
     )
     origin = (
         (x0 + x1) / 2.0 - site_centre[0] / drawing.scale,
         (y0 + y1) / 2.0 - site_centre[1] / drawing.scale,
     )
+    # The view pins the sheet's own pen table, and a drawing placed from it
+    # prints in the project's active one all the same.
+    pens = attribute_index(connection, "PenTable", (pen_set,)) if pen_set else None
     response = connection.run_loriini(
         "ArrangeDrawings",
         {
             "layoutDatabaseId": {"guid": report.database_id},
             "drawings": [
                 {
+                    **({"penTableIndex": pens} if pens is not None else {}),
                     "guid": str(placed[name]["elementId"]["guid"]),
                     "x": origin[0],
                     "y": origin[1],
@@ -6256,18 +6455,25 @@ def _line_fills(line: Line, mm: Callable[[float], float]) -> list[list[Point]]:
     return pieces
 
 
+#: The contour of a fill that has none: drawn in Archicad's transparent pen.
+NO_EDGE = "none"
+
+
 def _in_fills(paper: Drawing) -> Drawing:
     """A drawing on paper with every colour in a fill's RGB, none in a pen.
 
     A layout's own elements take the pen table active for layouts, which is
     every title block's, so the tool writes no pens of its own into it:
     each line becomes the thin fills that draw it, a contour that is a colour
-    of its own becomes its line, and every fill's own contour is a hairline
-    of the layout's white, which the white paper hides (D139)."""
+    of its own becomes its line, and no fill has a contour. It had one in the
+    layout's white (D139), which printed at that pen's width and covered the
+    thinner strokes it went round: a building's outline and a sun's were
+    missing from the legend."""
     out = replace(paper, fills=[], lines=[], texts=list(paper.texts), figures=[])
     for fill in paper.fills:
-        own = fill.contour and fill.contour.lower() != fill.colour.lower()
-        out.fills.append(replace(fill, contour="#ffffff", weight_mm=0.01, dashed=False))
+        # An emptied fill has only its edge and its hatch to be seen by.
+        own = fill.contour and (fill.hatch or fill.contour.lower() != fill.colour.lower())
+        out.fills.append(replace(fill, contour=NO_EDGE, weight_mm=None, dashed=False))
         if own:
             for ring in fill.rings:
                 edge = Line(
@@ -6281,11 +6487,7 @@ def _in_fills(paper: Drawing) -> Drawing:
                 out.lines.append(edge)
     for line in [*paper.lines, *out.lines]:
         for piece in _line_fills(line, paper.mm):
-            out.fills.append(
-                Fill(
-                    line.layer, [piece], line.colour, "#ffffff", "", weight_mm=0.01, part=line.part
-                )
-            )
+            out.fills.append(Fill(line.layer, [piece], line.colour, NO_EDGE, "", part=line.part))
     out.lines = []
     return out
 
@@ -6307,11 +6509,18 @@ def _legend_on_layout(
     _x0, _y0, x1, y1 = field
     left = x1 + LEGEND_GAP_MM / MM_PER_M
     right = (sheet.width_mm - sheet.right_mm) / MM_PER_M
-    width_mm = max((right - left) * MM_PER_M - 2.0, 40.0)
+    # No wider than the column beside a map takes: a title block the height of
+    # the page stands right of it where ``title_block_mm`` leaves room for both.
+    width_mm = min(max((right - left) * MM_PER_M - 2.0, 40.0), LEGEND_MOST_MM)
     if not _enter_layout(connection, database_id):
         raise ArchicadError("the layout could not be entered to draw on")
     paper = Drawing(1.0, drawing.word)
-    _legend(paper, rows, (left, y1 - 12.0 / MM_PER_M), title=title, width_mm=width_mm)
+    # Its title is written 6 mm over the rows, by its middle: the top of its
+    # letters is level with the top of the map, or
+    # a millimetre under it, as the map can reach the page's top margin and the
+    # letters' box is taller than they are.
+    drop = 7.0 + LEGEND_MM * 1.4 / 2.0
+    _legend(paper, rows, (left, y1 - drop / MM_PER_M), title=title, width_mm=width_mm)
     attributes = _attributes(connection, layout=True)
     return _flush_on_paper(connection, _in_fills(paper), attributes)[2]
 
@@ -6419,6 +6628,7 @@ def _draw(
                     made_view,
                     drawing,
                     notes=notes,
+                    pen_set=pen_set or _site_pen_set(connection),
                     site_centre=site_centre,
                     master_layout=master_layout,
                     title_block_mm=title_block_mm,
@@ -6643,7 +6853,11 @@ def _fill_data(fill: Fill, attributes: _Attributes) -> dict[str, Any]:
         del data["backgroundColour"]
     elif attributes.solid_fill is not None:
         data["fillIndex"] = attributes.solid_fill
-    contour_pen = attributes.pen(fill.contour or fill.colour)
+    contour_pen = (
+        0
+        if fill.contour == NO_EDGE
+        else attributes.pen(fill.contour or fill.colour, fill.weight_mm)
+    )
     if contour_pen is not None:
         data["contourPen"] = contour_pen
     if fill.dashed and attributes.dashed is not None:
@@ -6660,28 +6874,39 @@ def _fill_data(fill: Fill, attributes: _Attributes) -> dict[str, Any]:
 def _flush_on_paper(
     connection: ArchicadConnection, drawing: Drawing, attributes: _Attributes
 ) -> tuple[int, int, list[str]]:
-    """The drawing's fills, rules and texts into the current layout, on no
-    layer of the tool's own: a layout element sits on the Fill, Line or Text
-    tool's own layer, and a layer made for a table on paper is one more layer
-    for nothing. Figures are not drawn on paper. Returns ``(lines, texts,
-    fills refused)``; a refused fill is left out, as on a worksheet, and
+    """The drawing's fills, rules and texts into the current layout, on
+    Archicad's own layer: one made for a table on paper is one more layer for
+    nothing, and left to the Fill, Line and Text tools' layers the yield sheet
+    came out blank where those were hidden (D253). Figures are not drawn on
+    paper. Returns ``(lines, texts, fills refused)``; a refused fill is left
+    out, as on a worksheet, and
     described (``_refusal``) for the run's notes (D232)."""
     refused: list[str] = []
     for fill in drawing.fills:
         data = _fill_data(fill, attributes)
         # A layout element takes no element ID (draw_summary's note).
         data.pop("elementId", None)
+        data["layerIndex"] = ARCHICAD_LAYER_INDEX
         try:
             _created(connection.run_loriini("CreateFills", {"fills": [data]}), "CreateFills")
         except ArchicadError as error:
-            refused.append(_refusal(fill, error))
+            # A legend's glyph is a few millimetres across, so a second try
+            # takes its closest vertices together as well.
+            if not any(
+                _drawn_mended(connection, fill, data, gap / MM_PER_M)
+                for gap in (MEND_MM, MEND_MM * 5.0)
+            ):
+                refused.append(_refusal(fill, error))
     lines: list[dict[str, Any]] = []
     for line in drawing.lines:
         points = _polyline(line.points)
         if not points:
             continue
-        one_line: dict[str, Any] = {"coordinates": [{"x": x, "y": y} for x, y in points]}
-        pen = attributes.pen(line.colour)
+        one_line: dict[str, Any] = {
+            "coordinates": [{"x": x, "y": y} for x, y in points],
+            "layerIndex": ARCHICAD_LAYER_INDEX,
+        }
+        pen = attributes.pen(line.colour, line.weight_mm)
         if pen is not None:
             one_line["linePenIndex"] = pen
         if line.dashed and attributes.dashed is not None:
@@ -6711,7 +6936,7 @@ def _flush_on_paper(
         if pen is not None:
             one["pen"] = pen
         rows.append(one)
-    create_texts(connection, rows)
+    create_texts(connection, rows, layer_index=ARCHICAD_LAYER_INDEX, on_layout=True)
     return len(lines), len(rows), refused
 
 

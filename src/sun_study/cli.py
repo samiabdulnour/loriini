@@ -21,7 +21,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
@@ -93,6 +93,7 @@ from sun_study.archicad.draw import (
     BandStyle,
     Pen,
     _active_pen_table,
+    band_for,
     closest_pen,
     default_layer_name,
     draw_assessment,
@@ -105,16 +106,20 @@ from sun_study.archicad.layers import combination_states, export_state, read_lay
 from sun_study.archicad.layout import (
     AT_END,
     DEFAULT_LAYOUT_SCALE,
+    DEFAULT_SHEET,
+    TITLE_DROP_MM,
     NavigatorItem,
     _create_layout,
     _layout_named,
     choose_master,
     file_under_subset,
+    ink_titles,
     layout_from_views,
     layout_results,
     layout_sheet,
     master_layouts,
     project_map,
+    tile_positions,
 )
 from sun_study.archicad.model_bands import draw_model_bands, fit_to_project
 from sun_study.archicad.paper import PaperSink
@@ -134,6 +139,7 @@ from sun_study.archicad.plan_sheet import (
     cell_size_mm,
     fitted_scale,
     legend_pen_set,
+    middle_of_the_building,
     nearest_pen,
     overlap,
     pen_table_index,
@@ -242,7 +248,9 @@ from sun_study.archicad.sheets import (
     draw_statistics,
     draw_table,
     lay_study_on_sheet,
+    legend_beside,
     legend_place,
+    measure_drawings,
     straighten_and_tile,
 )
 from sun_study.archicad.site_analysis import attribute_index
@@ -375,6 +383,7 @@ from sun_study.rules.area_yield import (
     parse_rates,
     parse_unit,
 )
+from sun_study.rules.assessment import BuildingAssessment
 from sun_study.rules.days import DAY_HELP, day_tag, day_title, parse_day, with_day
 from sun_study.rules.ruleset import BUILTIN_RULESETS, Ruleset, RulesetError, load_ruleset
 from sun_study.site import pipeline as site_pipeline
@@ -840,6 +849,46 @@ def layer_matches(name: str, wanted: Sequence[str]) -> bool:
     return name.strip().casefold() in {entry.strip().casefold() for entry in wanted}
 
 
+def _apartment_key(
+    assessment: BuildingAssessment, styles: Sequence[BandStyle]
+) -> tuple[TableRow, ...]:
+    """Each colour of the apartment plans, and how many apartments are in it."""
+    held = collections.Counter(
+        band_for(a.governing_minutes, styles).label for a in assessment.apartments
+    )
+    total = sum(held.values())
+    if not total:
+        return ()
+    rows = [
+        TableRow(
+            band.label,
+            0.0,
+            held[band.label] / total,
+            fill_pen=band.fill_pen,
+            background_pen=band.background_pen,
+            rgb=band.colour,
+            count=held[band.label],
+        )
+        for band in reversed(styles)
+    ]
+    return (*rows, TableRow("all apartments", 0.0, 1.0, count=total))
+
+
+#: Round the building on the sheet of storeys, in metres on the ground.
+STOREY_MARGIN_M = 3.0
+
+
+def _frames_on(
+    connection: ArchicadConnection, layout_database_id: str, leave: Collection[str] = ()
+) -> list[tuple[float, float, float, float]]:
+    """The drawings' frames on a sheet, in layout metres."""
+    return [
+        (one.x_min, one.y_min, one.x_max, one.y_max)
+        for one in measure_drawings(connection, layout_database_id)
+        if one.name not in leave
+    ]
+
+
 def report_layout(
     connection: ArchicadConnection,
     storeys: Sequence[int],
@@ -849,8 +898,14 @@ def report_layout(
     zoom: tuple[float, float, float, float] | None = None,
     subset: str = "",
     layout_after: str = AT_END,
+    key: Sequence[TableRow] = (),
+    key_title: str = "",
 ) -> None:
     """Put the drawn storeys on a sheet, and say what happened.
+
+    ``key`` is the colours and how many apartments are in each, written on the
+    sheet itself. The one drawn in the model stands clear of the building, so
+    no plan's frame reached it and the sheet had none (D253).
 
     Never fatal. The fills are already in the project by this point, and a
     sheet that could not be made is a worse reason to fail the run than to
@@ -861,9 +916,15 @@ def report_layout(
     of a solar analysis left at the book root, numbered 0, with its own
     statistics sheet filed and numbered beside the rest (D242).
     """
+    # Asked for at a scale they fit at, not shrunk to fit afterwards: a shrunk
+    # drawing is at no scale, and Archicad keeps its frame at full size (210 x
+    # 220 mm at 81%, measured), over its neighbour and the title block.
+    scale = DEFAULT_LAYOUT_SCALE
+    if zoom is not None:
+        _, scale = _plan_frame([zoom], len(storeys), STOREY_SCALES)
     try:
         placed = layout_results(
-            connection, storeys, layout_name=name, master_layout=master, zoom=zoom
+            connection, storeys, layout_name=name, scale=scale, master_layout=master, zoom=zoom
         )
     except ArchicadError as error:
         typer.secho(
@@ -881,12 +942,31 @@ def report_layout(
     # the Drawing tool's default -- the project's own north -- and its size is
     # only knowable once it exists; saving is what makes the layout readable.
     try:
-        save_project(connection)
+        _save_or_read(connection, [placed.database_id])
         sheet, _ = layout_sheet(connection, placed.database_id)
-        typer.echo("  " + straighten_and_tile(connection, placed.database_id, sheet).describe())
+        room = replace(
+            sheet,
+            right_mm=sheet.right_mm + (KEEP_CLEAR_MM if key else 0.0),
+            bottom_mm=sheet.foot_mm,
+        )
+        typer.echo("  " + straighten_and_tile(connection, placed.database_id, room).describe())
+        if key:
+            draw_table(
+                connection,
+                placed.database_id,
+                title=key_title,
+                rows=key,
+                height_mm=2.5,
+                at=legend_beside(
+                    sheet,
+                    _frames_on(connection, placed.database_id),
+                    inset_m=STOREY_MARGIN_M / scale,
+                ),
+                width_m=LEGEND_COLUMN_MM / 1000.0,
+            )
     except ArchicadError as error:
         typer.secho(
-            f"  the sheet is made; its drawings are still crooked: {error}",
+            f"  the sheet is made; its drawings or its key are not finished: {error}",
             fg=typer.colors.YELLOW,
         )
     finally:
@@ -1228,7 +1308,7 @@ def report_model_views(
     # project's own north, 279.9 degrees -- and its size is only knowable
     # once it exists. Saving is what makes the new layout readable at all.
     try:
-        save_project(connection)
+        _save_or_read(connection, [placed.database_id])
         sheet, _ = layout_sheet(connection, placed.database_id)
         typer.echo("    " + straighten_and_tile(connection, placed.database_id, sheet).describe())
     except ArchicadError as error:
@@ -1536,8 +1616,7 @@ def report_zone_bands(
     )
     if fill_name and fill_index is None:
         typer.secho(
-            f"  no fill attribute named {fill_name!r}; the patches take the Fill tool's "
-            f"own default, which is whatever it was last set to.",
+            f"  no fill attribute named {fill_name!r}; the patches are drawn in the solid fill.",
             fg=typer.colors.YELLOW,
         )
     elif fill_index is not None:
@@ -1552,6 +1631,7 @@ def report_zone_bands(
         "parent_ids": samples.parent_ids,
         "areas": samples.areas,
         "spacing_m": spacing_m,
+        "edge": True,
         "zone_by_apartment": paired,
         "zones": zones,
         "turn_deg": turn_deg,
@@ -1621,7 +1701,11 @@ def report_zone_bands(
     problem |= bands and (drawn is None or not drawn.complete)
     if drawn is not None:
         made.append((label, layer))
-        tables[label] = _table_rows("communal open space", banded, styles)
+        whole, *bands_of_it = _table_rows("communal open space", banded, styles)
+        tables[label] = [
+            replace(whole, label="communal open space", hollow=True),
+            *bands_of_it,
+        ]
         titles[label] = f"Communal open space, hours of direct sun by area, {when}"
 
     # 2. The threshold, as two areas. What a DCP asks is not how the hours
@@ -1681,7 +1765,7 @@ def report_zone_bands(
                     fill_pen=styles[0].fill_pen,
                     rgb=styles[0].colour,
                 ),
-                TableRow("all communal open space", total, 1.0),
+                TableRow("all communal open space", total, 1.0, hollow=True),
             ]
             titles[label] = f"Communal open space receiving {hours:g} hours or more, {when}"
 
@@ -1734,10 +1818,10 @@ def report_zone_bands(
                     fill_pen=styles[0].fill_pen,
                     rgb=styles[0].colour,
                 ),
-                TableRow("all communal open space", total, 1.0),
+                TableRow("all communal open space", total, 1.0, hollow=True),
             ]
             titles[label] = f"Communal open space in sun at {clock}, {result.assessment_date:%d %B}"
-            by_hour.append(TableRow(clock, area, share, fill_pen=sun.fill_pen, rgb=sun.colour))
+            by_hour.append(TableRow(f"sun at {clock}", area, share))
             hour_fills.append(
                 HourFills(clock_words(when_at), share, drawn.fills_of(f"in sun at {clock}"))
             )
@@ -1764,25 +1848,37 @@ def report_zone_bands(
             "storeys": storeys,
             "layer_prefix": layer_prefix,
             "master_layout": master_layout,
-            # Framed on the Zones measured, not on the ones borrowed for the
-            # fit: those are spread across the whole building, and a view
-            # pinned to them would put the communal area in a corner of an A1.
-            "zoom": _extent_of(zones, mine, margin_m=10.0),
-            "scale": 300.0,
-            # Beside the plan and larger. This study's whole output is an
-            # area and a share, so the figures are the deliverable and not a
-            # caption on it.
+            # Beside the plan, at the one size every sheet's legend has.
             "table_beside": True,
-            "table_height_mm": 4.5,
+            "table_height_mm": 2.5,
             "base_combination": view_combination,
             "also_hide": tuple(also_hide),
             "analysis_subset": subset,
             "layout_after": layout_after,
         }
+        # Framed on the Zones measured, or on the whole plan round them where
+        # that still fits at a readable scale.
+        around = {zone.guid for zone in zones if zone.storey_index in storeys} | mine
+        blank = {
+            _extent_of(zones, which, margin_m=margin): margin
+            for which, margin in (
+                (around, 5.0),
+                (around, 3.0),
+                (around, 1.5),
+                (mine, 10.0),
+                (mine, 8.0),
+                (mine, 6.0),
+            )
+        }
+        extents = tuple(blank)
         if whole_day:
             typer.echo("")
+            zoom, scale = _plan_frame(extents, len(storeys), alike=3)
             _sheet_per_instant(
                 connection,
+                zoom=zoom,
+                scale=scale,
+                table_inset_m=blank[zoom] / scale,
                 labels=[name for name, _ in whole_day],
                 layers=[layer for _, layer in whole_day],
                 tables=tables,
@@ -1794,15 +1890,42 @@ def report_zone_bands(
             # One sheet per storey carrying every hour, and one table on it
             # covering the day. Keyed on the sheet's own name, which is the
             # storey's, so every storey sheet gets the same day.
+            zoom, scale = _plan_frame(
+                extents,
+                cells_for(sheet_chunks(len(times), parse_sheet_mode(sheets_mode))),
+                alike=3,
+            )
             _sheet_per_instant(
                 connection,
+                zoom=zoom,
+                scale=scale,
+                table_inset_m=blank[zoom] / scale,
                 labels=[name for name, _ in times],
                 layers=[layer for _, layer in times],
                 per_storey=True,
                 sheets=sheets_mode,
-                every_sheet_table=by_hour,
+                every_sheet_table=(
+                    TableRow("communal open space", float(samples.areas.sum()), 1.0, hollow=True),
+                    TableRow(
+                        "in the sun",
+                        0.0,
+                        0.0,
+                        fill_pen=_sun_style(styles).fill_pen,
+                        rgb=_sun_style(styles).colour,
+                        colour_only=True,
+                    ),
+                    TableRow(
+                        "in the shade",
+                        0.0,
+                        0.0,
+                        fill_pen=styles[0].fill_pen,
+                        rgb=styles[0].colour,
+                        colour_only=True,
+                    ),
+                    *by_hour,
+                ),
                 every_sheet_title=(
-                    f"Sunlit communal open space by hour, {result.assessment_date:%d %B}"
+                    f"Communal open space in the sun, {result.assessment_date:%d %B}"
                 ),
                 schedule=schedule,
                 **common,  # type: ignore[arg-type]
@@ -2186,7 +2309,7 @@ def _zone_statistics_sheet(
         database = _layout_named(connection, name)
         if database is None:
             database = _create_layout(connection, name, master)
-            save_project(connection)
+            _save_or_read(connection, [database], drawings=False)
         written = draw_statistics(
             connection, database, title="Communal open space -- areas", rows=rows
         )
@@ -2325,6 +2448,67 @@ def _extent_of(
     xs = [x for x, _ in points]
     ys = [y for _, y in points]
     return (min(xs) - margin_m, min(ys) - margin_m, max(xs) + margin_m, max(ys) + margin_m)
+
+
+#: The scales a communal plan is drawn at, largest first. 1:300 is where it
+#: always was.
+COMMUNAL_SCALES = (100.0, 150.0, 200.0, 250.0, 300.0)
+
+#: Where a sheet that fits none of its scales goes next. Left at the last one it
+#: was shrunk on the page, and on a large site, far from the project's origin,
+#: the plans slid out of their frames.
+SMALLER_SCALES = (400.0, 500.0, 600.0, 750.0, 1000.0)
+
+
+#: The same for the sheet of a building's storeys, which on a large building
+#: has to go smaller: three buildings round one site fit an A1 only at 1:600.
+STOREY_SCALES = (*COMMUNAL_SCALES, *SMALLER_SCALES)
+
+
+def _plan_frame(
+    extents: Sequence[tuple[float, float, float, float] | None],
+    cells: int,
+    scales: Sequence[float] = COMMUNAL_SCALES,
+    *,
+    alike: int = 1,
+) -> tuple[tuple[float, float, float, float] | None, float]:
+    """What a sheet's plans show, and the largest scale they fit an A1 at.
+
+    ``extents`` are tried in order, widest first. At a fixed 1:300 the one
+    whole-day plan was a tenth of its sheet, with the building cut off beside
+    it. Asked before there is a layout, so the page is taken as an A1; on a
+    smaller master the drawings are shrunk to fit, as ever.
+
+    The first ``alike`` extents are one view at less and less margin, so of
+    those it is the one that fits at the largest scale, and not the first that
+    fits at any.
+    """
+    page = replace(
+        DEFAULT_SHEET,
+        left_mm=15.0,
+        top_mm=15.0,
+        right_mm=15.0 + KEEP_CLEAR_MM,
+        bottom_mm=sheet_layout.clear_of_the_foot(15.0) + TITLE_DROP_MM,
+    )
+
+    def fits(extent: tuple[float, float, float, float], scale: float) -> bool:
+        x_min, y_min, x_max, y_max = extent
+        size = ((x_max - x_min) / scale, (y_max - y_min) / scale)
+        return tile_positions(page, max(cells, 1), size).fits
+
+    for scale in scales:
+        for extent in extents[:alike]:
+            if extent is not None and fits(extent, scale):
+                return extent, scale
+    for extent in extents[alike:]:
+        for scale in scales:
+            if extent is not None and fits(extent, scale):
+                return extent, scale
+    closest = extents[-1]
+    for scale in SMALLER_SCALES:
+        if closest is not None and scale > scales[-1] and fits(closest, scale):
+            return closest, scale
+    return closest, scales[-1]
 
 
 def _storey_at(connection: ArchicadConnection, level_m: float) -> int | None:
@@ -2841,6 +3025,36 @@ def assessed_extent(
     )
 
 
+def _save_or_read(
+    connection: ArchicadConnection, layouts: Sequence[str], *, drawings: bool = True
+) -> None:
+    """Save, or carry on where Archicad reads the new layouts without one.
+
+    Older Archicads describe a layout only once it has been saved (D39), and
+    a copy in demo mode never saves. Archicad 30 was seen to read one that was
+    not (Campsie, 1 January 2027), so a refused save is raised only if the
+    layouts cannot be read either. ``drawings`` off is for a sheet of text,
+    which has none to measure.
+    """
+    try:
+        save_project(connection)
+        return
+    except ArchicadError as refused:
+        for layout in layouts:
+            try:
+                readable = bool(measure_drawings(connection, layout)) or not drawings
+            except ArchicadError:
+                readable = False
+            if not readable:
+                raise refused from None
+        typer.secho(
+            f"  Archicad would not save ({refused}), and reads the new sheets without it, "
+            "so they are finished here. They are only in the open project until it is saved.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+
+
 def _sheet_table(
     labels: Sequence[str],
     tables: dict[str, Sequence[TableRow]] | None,
@@ -2897,6 +3111,7 @@ def _sheet_per_instant(
     titles: dict[str, str] | None = None,
     table_beside: bool = False,
     table_height_mm: float = 2.2,
+    table_inset_m: float = 0.0,
     base_combination: str = "",
     folder: str = "",
     also_hide: Sequence[str] = (),
@@ -3047,6 +3262,12 @@ def _sheet_per_instant(
     scheduled: set[str] = set()
     for name, chunk_labels, views, cells in grouped:
         try:
+            if table_beside:
+                # The communal sheets, which ``remove_previous`` misses: it was
+                # given the layers' group, and a sheet is named without it. A
+                # sheet kept from a run at another scale showed the new plan
+                # through the old plan's frame, under the old table.
+                site_drawing._remove_layout(connection, naming.named(f"Sun Study {name}"))
             placed = layout_from_views(
                 connection,
                 [(view.navigator_id, view.name) for view in views],
@@ -3116,7 +3337,12 @@ def _sheet_per_instant(
                         # practice's own sheets, and a key is not small print.
                         height_mm=max(table_height_mm, 2.5),
                         placements=placements,
-                        at=legend_place(sheet),
+                        at=legend_beside(
+                            sheet,
+                            [(p.x_min, p.y_min, p.x_max, p.y_max) for p in placements],
+                            inset_m=table_inset_m,
+                        ),
+                        width_m=LEGEND_COLUMN_MM / 1000.0,
                     )
                     if rows
                     else 0
@@ -3132,12 +3358,15 @@ def _sheet_per_instant(
         # Saving is what makes a layout readable, and everything below reads it:
         # a drawing's angle and size are only knowable once it exists. See D39.
         #
-        # A project that refuses to save therefore has no readable sheets -- but
+        # Archicad 30 reads one unsaved, so a demo copy, which never saves, is
+        # finished there all the same: ``_save_or_read`` tries before giving up.
+        #
+        # A project that refuses both therefore has no readable sheets -- but
         # it does have the fills, which are already in the model, and it has
         # whatever was written to disk before this. So this says what is missing
         # and returns, rather than throwing the run away at its last step.
         try:
-            save_project(connection)
+            _save_or_read(connection, [database_id for _, database_id, _, _ in finished])
         except ArchicadError as error:
             typer.secho(
                 "  the layouts are made and the fills are drawn, but Archicad "
@@ -3164,11 +3393,18 @@ def _sheet_per_instant(
         for label, database_id, chunk_labels, cells in finished:
             try:
                 sheet, _ = layout_sheet(connection, database_id)
+                page = sheet
                 leave: tuple[str, ...] = ()
+                if table_beside or label in scheduled:
+                    # Dealt clear of the column the figures go in. A table put
+                    # wherever the plans happened to end ran off the paper.
+                    sheet = replace(
+                        sheet,
+                        right_mm=sheet.right_mm + KEEP_CLEAR_MM,
+                        bottom_mm=sheet.foot_mm,
+                    )
                 if label in scheduled and schedule is not None:
-                    # Dealt clear of the schedule's column, and the schedule
-                    # itself left where it was put, at its own size.
-                    sheet = replace(sheet, right_mm=sheet.right_mm + KEEP_CLEAR_MM)
+                    # And the schedule left where it was put, at its own size.
                     leave = (schedule.name,)
                 pass_over = straighten_and_tile(
                     connection, database_id, sheet, cells=cells, leave=leave
@@ -3189,6 +3425,14 @@ def _sheet_per_instant(
                         rows=rows,
                         beside=table_beside,
                         height_mm=table_height_mm,
+                        at=legend_beside(
+                            page,
+                            _frames_on(connection, database_id, leave),
+                            inset_m=table_inset_m,
+                        )
+                        if table_beside
+                        else None,
+                        width_m=LEGEND_COLUMN_MM / 1000.0 if table_beside else None,
                     )
                     if rows and label not in scheduled
                     else 0
@@ -3326,8 +3570,7 @@ def report_statistics(
     database = _layout_named(connection, sheet_name)
     if database is None:
         database = _create_layout(connection, sheet_name, master)
-        # A layout is only readable, and only drawable, once it has been saved.
-        save_project(connection)
+        _save_or_read(connection, [database], drawings=False)
 
     rows = statistics_rows(result)
     written = draw_statistics(connection, database, title="Solar access -- summary", rows=rows)
@@ -4047,14 +4290,14 @@ def massing(
         typer.Option(
             "--zone-fill",
             help=(
-                "Name of the fill attribute the communal patches are drawn with. A "
-                "percentage fill, so the plan underneath is read through the patch "
-                "rather than covered by it. Named, not indexed: a fill index means "
-                "nothing outside the project it came from. Empty leaves the Fill "
-                "tool's own default, which is whatever it was last set to."
+                "Name of the fill attribute the communal patches are drawn with, "
+                "instead of the solid fill. A percentage fill such as '20 %' lets "
+                "the plan be read through the patch and makes its colour as pale. "
+                "Named, not indexed: a fill index means nothing outside the "
+                "project it came from."
             ),
         ),
-    ] = "20 %",
+    ] = "",
     zone_outline: Annotated[
         bool,
         typer.Option(
@@ -4306,6 +4549,13 @@ def massing(
             ),
         ),
     ] = 0.5,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -4478,6 +4728,7 @@ def massing(
     # error, not a traceback four minutes into a run.
     try:
         naming.set_prefix(layer_prefix, default=naming.SOLAR_PREFIX)
+        sheet_layout.keep_foot_clear(title_foot_mm)
     except ValueError as error:
         raise typer.BadParameter(str(error), param_hint="--layer-prefix") from error
 
@@ -6456,7 +6707,7 @@ def _synthetic_assessment(
     a rounding disagreement cannot make the test look like a banding bug.
     """
     from sun_study.archicad.write import ApartmentMatch
-    from sun_study.rules.assessment import ApartmentResult, BuildingAssessment
+    from sun_study.rules.assessment import ApartmentResult
     from sun_study.rules.ruleset import Continuity
 
     lower = 0.0
@@ -6647,6 +6898,13 @@ def archicad_run(
             ),
         ),
     ] = False,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -6998,6 +7256,7 @@ def archicad_run(
     # error, not a traceback four minutes into a run.
     try:
         naming.set_prefix(layer_prefix, default=naming.SOLAR_PREFIX)
+        sheet_layout.keep_foot_clear(title_foot_mm)
     except ValueError as error:
         raise typer.BadParameter(str(error), param_hint="--layer-prefix") from error
 
@@ -7288,9 +7547,15 @@ def archicad_run(
                         drawn.storeys,
                         name=sheet_name,
                         master=master_layout,
-                        zoom=assessed_extent(read_zones(connection), match, margin_m=10.0),
+                        # Inside the 5 m the model's own key stands off at,
+                        # so the sheet does not carry a cut piece of it.
+                        zoom=assessed_extent(
+                            read_zones(connection), match, margin_m=STOREY_MARGIN_M
+                        ),
                         subset=adg_subset or "",
                         layout_after=layout_after,
+                        key=_apartment_key(result.assessment, styles),
+                        key_title="Hours of sun to each apartment",
                     )
 
         # Only with sheets: on the sheet is the only place that route draws,
@@ -8527,7 +8792,11 @@ def sun_eye_views(
         str,
         typer.Option(
             "--override",
-            help="Graphic override combination that paints the glazing. None by default.",
+            help=(
+                "Graphic override combination that paints the glazing. None by default. The "
+                "drawings then show every surface's own colour, so for a white building the "
+                "combination needs a last rule that paints everything else white."
+            ),
         ),
     ] = "",
     renovation_filter: Annotated[
@@ -8574,6 +8843,13 @@ def sun_eye_views(
             help="Width of the master's title block strip on the right, kept clear of drawings.",
         ),
     ] = TITLE_BLOCK_MM,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -8599,6 +8875,7 @@ def sun_eye_views(
     """
     banner()
     naming.set_prefix(layer_prefix, default=naming.SUN_VIEW_PREFIX)
+    sheet_layout.keep_foot_clear(title_foot_mm)
     rules = _ruleset_for(ruleset, date=date)
     connection = _connect(port, timeout, switch_database=False)
 
@@ -8647,9 +8924,19 @@ def sun_eye_views(
             site = None
         if site is not None:
             centre = ((site.x_min + site.x_max) / 2.0, (site.y_min + site.y_max) / 2.0, 0.0)
+            on = "site"
+            # The building itself where it can be told: on a lot it stands at
+            # one end of, the lot's middle put it against the cell's edge.
+            try:
+                standing = middle_of_the_building(connection, site)
+            except ArchicadError as error:
+                typer.secho(f"  the building was not measured: {error}", fg=typer.colors.YELLOW)
+                standing = None
+            if standing is not None:
+                centre, on = standing, "building"
             typer.echo(
-                f"  each cell centred on the site, at ({centre[0]:.0f}, {centre[1]:.0f}) "
-                f"from {boundary!r}"
+                f"  each cell centred on the {on}, at ({centre[0]:.0f}, {centre[1]:.0f}), "
+                f"the site read from {boundary!r}"
             )
         else:
             typer.secho(
@@ -9080,7 +9367,7 @@ def shadow_plan_documents(
         typer.Option(
             "--scenario-fill",
             help=(
-                "LABEL=FILL: with --flat, the fill type one legend row is drawn in "
+                "LABEL=FILL: the fill type one legend row is drawn in "
                 "instead of the solid one, by the fill's name in the project -- a "
                 "hatch, so that envelopes whose legend colours are near one another "
                 "are told apart. Its lines are the colour of the row's dashed outline, "
@@ -9233,6 +9520,13 @@ def shadow_plan_documents(
             help="Width of the master's title block strip on the right, kept clear of drawings.",
         ),
     ] = TITLE_BLOCK_MM,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     layer_prefix: Annotated[
         str | None,
         typer.Option(
@@ -9269,6 +9563,7 @@ def shadow_plan_documents(
     banner()
     _left_out.clear()
     naming.set_prefix(layer_prefix, default=naming.SHADOW_PREFIX)
+    sheet_layout.keep_foot_clear(title_foot_mm)
     ground = list(dict.fromkeys(name.strip() for name in terrain or [] if name.strip()))
     if ground and layer_combination.strip():
         raise typer.BadParameter(
@@ -9594,6 +9889,9 @@ def shadow_plan_documents(
                 typer.echo(f"  removed the earlier sheet {name!r}")
             for report in placed:
                 typer.echo(report.describe())
+            inked = [ink_titles(connection, r.database_id) for r in placed if r.database_id]
+            for note in dict.fromkeys(note for note in inked if note):
+                typer.secho(f"  {note}", fg=typer.colors.YELLOW)
             if subset:
                 filing = file_under_subset(
                     connection,
@@ -9708,6 +10006,42 @@ def _legend_pens(
         pen = given.get(row.label, band.fill_pen)
         chosen[row.label] = (pen, asked.rgb, colour_of.get(pen))
     return chosen
+
+
+def _live_hatches(
+    connection: ArchicadConnection,
+    labels: Sequence[str],
+    named: Mapping[str, str],
+    outlines: Mapping[str, tuple[int, int, int]],
+    pens: Sequence[Pen],
+    *,
+    taken: Collection[int],
+) -> dict[str, tuple[int, int]]:
+    """The fill type and the pen of its lines for each compared row whose own
+    documents stand on the sheet, by label.
+
+    The fill is the one ``--scenario-fill`` names for the row, else the
+    project's dashed fill; *Solid Fill* leaves the row solid. The pen is the
+    nearest to the row's outline colour that no legend row is drawn in, since
+    the stack's pen set then sets it to that colour. A row is left solid in a
+    project with no such fill, or whose pens could not be read.
+    """
+    solid = site_drawing.attribute_index(connection, "Fill", shadow_flat.SOLID_FILLS)
+    used = set(taken)
+    found: dict[str, tuple[int, int]] = {}
+    for label in labels:
+        words = (named[label],) if label in named else shadow_flat.DEFAULT_HATCH
+        fill = site_drawing.attribute_index(connection, "Fill", words)
+        # Never a near-black pen: the linework is drawn in those, and the pen
+        # set would turn it the row's colour with the hatch.
+        free = [one for one in pens if one.index not in used and max(one.rgb) > 80]
+        pen = nearest_pen(free, outlines[label])
+        if fill is None or fill == solid or pen is None:
+            continue
+        used.add(pen)
+        found[label] = (fill, pen)
+        typer.echo(f"  {label}: its documents hatched in {words[0]!r}, lines in pen {pen}")
+    return found
 
 
 def _legend_words(label: str) -> str:
@@ -9962,6 +10296,21 @@ def _stacked_shadow_plans(
     # set to the legend's colour, so the drawings print in the legend's
     # colours and not the nearest the office's table happens to have (D143).
     exact = {pen: asked for label, (pen, asked, _) in chosen.items() if label not in given_pens}
+    # A compared row's documents are hatched as its worksheet fills are: the
+    # project's dashed fill, lines in Lorikeet's colour for the row, over the
+    # row's own blue. The designed row, the last, stays solid, and so does a
+    # row whose documents are read: they are read by one pen (D253).
+    compared = [row.label for row in legend if row.role == SCENARIO]
+    outlines_of = shadow_flat.scenario_outlines([(name, chosen[name][1]) for name in compared])
+    live_hatch = _live_hatches(
+        connection,
+        [name for name in compared[:-1] if not flat or name.casefold() in kept_live],
+        hatches or {},
+        outlines_of,
+        table,
+        taken={*pens.values()},
+    )
+    exact.update({pen: outlines_of[label] for label, (_, pen) in live_hatch.items()})
     pen_set_name = naming.named(SET_WORD)
     pen_index = legend_pen_set(connection, pen_set_name, source_guid, exact) if exact else None
     # Where no pen set could be made (before Archicad 27), the pens are the
@@ -10011,6 +10360,8 @@ def _stacked_shadow_plans(
             layer_combination=combos[row.label],
             shadow_pen=pens[row.label],
             renovation_filter_guid=(filters or {}).get(row.label),
+            hatch=live_hatch[row.label][0] if row.label in live_hatch else None,
+            hatch_pen=live_hatch[row.label][1] if row.label in live_hatch else None,
         )
         for row in stack_order(legend)
     ]
@@ -10155,6 +10506,8 @@ def _stacked_shadow_plans(
                 pen_table_index=print_index,
                 stack_if_unread=unreadable,
                 onto_design=onto_design,
+                outlines_of=outlines_of,
+                live_hatch={label: fill for label, (fill, _) in live_hatch.items()},
             )
         except _NothingReadError:
             typer.secho(
@@ -10208,6 +10561,12 @@ def _stacked_shadow_plans(
                 legend=[(_legend_words(row.label), swatches[row.label]) for row in legend],
                 rings=rings,
                 outline_pen=outline_pen,
+                legend_hatches=[
+                    (live_hatch[row.label][0], outlines_of[row.label])
+                    if row.label in live_hatch
+                    else None
+                    for row in legend
+                ],
             )
         except ArchicadError as error:
             typer.secho(
@@ -10449,6 +10808,8 @@ def _flat_shadow_plans(
     pen_table_index: int | None = None,
     stack_if_unread: bool = False,
     onto_design: bool = False,
+    outlines_of: Mapping[str, tuple[int, int, int]] | None = None,
+    live_hatch: Mapping[str, int] | None = None,
 ) -> None:
     """The flat mode of the stacked shadow plans (``archicad.shadow_flat``).
 
@@ -10701,6 +11062,7 @@ def _flat_shadow_plans(
                 documents=tuple(made),
                 alone=alone.get(label, ()),
                 hatch=hatch_of.get(label),
+                outline=(outlines_of or {}).get(label),
             )
             for label, made in stack.piles
             if label.casefold() not in on_sheet
@@ -10839,8 +11201,14 @@ def _flat_shadow_plans(
             rings=rings,
             outline_pen=outline_pen,
             aspect=aspect,
-            legend_outlines=[shadow_flat.outline_colours(rows).get(row.label) for row in legend],
-            legend_hatches=[hatch_of.get(row.label) for row in legend],
+            legend_outlines=[
+                shadow_flat.outline_colours(rows).get(row.label)
+                or ((outlines_of or {}).get(row.label) if row.label in (live_hatch or {}) else None)
+                for row in legend
+            ],
+            legend_hatches=[
+                hatch_of.get(row.label) or (live_hatch or {}).get(row.label) for row in legend
+            ],
             live=[(label, made) for label, made in stack.piles if label.casefold() in on_sheet],
             order=order,
             pen_table_index=pen_table_index,
@@ -11105,8 +11473,19 @@ def site_analysis(
     layout_after: LayoutAfter = AT_END,
     title_block_mm: Annotated[
         float,
-        typer.Option("--title-block-mm", help="Width of the master's title block, kept clear."),
+        typer.Option(
+            "--title-block-mm",
+            help="Width kept clear beside the map, for the legend and the title block under it. "
+            "For a title block the height of the page, its width and 115 more.",
+        ),
     ] = TITLE_BLOCK_MM,
+    title_foot_mm: Annotated[
+        float,
+        typer.Option(
+            "--title-foot-mm",
+            help="Height kept clear along the bottom, for a master with its title block there.",
+        ),
+    ] = 0.0,
     model: Annotated[
         bool,
         typer.Option(
@@ -11290,6 +11669,8 @@ def site_analysis(
     """
     banner()
     naming.set_prefix(layer_prefix, default=naming.SITE_PREFIX)
+    sheet_layout.keep_foot_clear(title_foot_mm)
+    site_drawing.fit_the_map(title_block_mm)
     # The context is filed under the office's site group rather than the
     # tool's own number: it is the neighbourhood, not the study.
     try:

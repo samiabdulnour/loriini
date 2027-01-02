@@ -56,6 +56,7 @@ from sun_study.archicad.draw import clear_layer, ensure_layer, pen_table
 from sun_study.archicad.layout import (
     LayoutReport,
     clone_into_view_folder,
+    ink_titles,
     layout_from_views,
     layout_sheet,
     one_title_per_pile,
@@ -122,6 +123,7 @@ __all__ = [
     "own_shadow",
     "read_roofs",
     "read_shadows",
+    "scenario_outlines",
     "seen_of_each",
     "shadow_pieces",
     "smaller_above",
@@ -229,6 +231,9 @@ class FlatRow:
     documents: tuple[MadePlan, ...]
     alone: tuple[MadePlan, ...] = ()
     hatch: int | None = None
+    outline: tuple[int, int, int] | None = None
+    """The colour of its outline and its hatch, from ``scenario_outlines``;
+    ``None`` is by its place among the rows given."""
 
 
 @dataclass(frozen=True)
@@ -552,12 +557,30 @@ def outline_colours(rows: Sequence[FlatRow]) -> dict[str, tuple[int, int, int]]:
     """
     colours: dict[str, tuple[int, int, int]] = {}
     for depth, row in enumerate(reversed([row for row in rows if row.alone])):
-        colours[row.label] = (
+        colours[row.label] = row.outline or (
             outline_colour(row.rgb)
             if depth == 0
             else OTHER_OUTLINES[(depth - 1) % len(OTHER_OUTLINES)]
         )
     return colours
+
+
+def scenario_outlines(
+    scenarios: Sequence[tuple[str, tuple[int, int, int]]],
+) -> dict[str, tuple[int, int, int]]:
+    """What each row that might be built is outlined and hatched in, by label.
+
+    ``scenarios`` are label and legend colour, bottom to top, the designed
+    row last. Settled over all of them, whether a row is drawn as fills or
+    kept live: counted over the fills alone, the row under a live design took
+    the design's own blue (D253).
+    """
+    return {
+        label: outline_colour(rgb)
+        if depth == 0
+        else OTHER_OUTLINES[(depth - 1) % len(OTHER_OUTLINES)]
+        for depth, (label, rgb) in enumerate(reversed(scenarios))
+    }
 
 
 def drawable(shape: BaseGeometry) -> list[Polygon]:
@@ -1576,7 +1599,10 @@ def make_flat_sheets(
                     drawing["penTableIndex"] = int(pen_table_index)
                 arranged.append(drawing)
         _arrange(connection, report.database_id, arranged, stack=True)
-        notes = [one_title_per_pile(connection, report.database_id, piles)]
+        notes = [
+            one_title_per_pile(connection, report.database_id, piles),
+            ink_titles(connection, report.database_id),
+        ]
         if by_hour:
             # A drawing of a 3D Document keeps showing what its document was
             # until it is redrawn, as on the combined sheets.

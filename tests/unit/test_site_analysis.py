@@ -328,9 +328,11 @@ def test_the_site_drawing_dimensions_levels_and_orients_the_site() -> None:
         t.text for t in drawing.texts if t.layer.endswith(".Site") and t.text.startswith("RL ")
     ]
     assert len(levels) == 4
-    info = next(
-        t.text for t in drawing.texts if t.layer.endswith(".Site") and t.text.startswith("FALL")
-    )
+    (fall,) = [t for t in drawing.texts if t.text.startswith("FALL ") and t.text[5].isdigit()]
+    (area,) = [t for t in drawing.texts if t.text.startswith("AREA")]
+    info = area.text
+    # One each side of the fall's arrow, which ran through them.
+    assert math.dist(fall.at, area.at) > drawing.mm(fall.height_mm * 1.5)
     assert "AREA 400" in info or "AREA 399" in info or "AREA 401" in info
     assert "3\n2 STOREY" in texts
     assert any(f.element_id == "SA ACCESS" for f in drawing.fills), "a driveway becomes a triangle"
@@ -592,6 +594,8 @@ def test_drawing_makes_the_worksheet_through_the_add_on_and_fills_in_colour() ->
     assert pens[site_line["linePenIndex"]]["color"] == pytest.approx(
         {"red": 0xCF / 255, "green": 0x4A / 255, "blue": 0x2E / 255}
     ), "Heron's red"
+    assert pens[site_line["linePenIndex"]]["width"] == 0.9, "a line prints at its pen's width"
+    assert min(pen["width"] for pen in table["pens"]) == 0.13
     assert "isActiveForModel" not in table, "never made the model's table"
     texts = [t for call in transport_.all_parameters_for("CreateTexts") for t in call["texts"]]
     site_text = next(t for t in texts if t["text"] == "TEST ST")
@@ -2316,16 +2320,21 @@ def test_the_credit_sits_under_the_map_and_not_in_it() -> None:
     assert all(text.at[0] == pytest.approx(left) for text in lines), "it does not start at the edge"
 
 
-def test_the_sheet_field_is_square_to_the_page_on_a_turned_project() -> None:
+def test_the_sheet_field_is_square_to_the_page_on_a_turned_project(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The page is the project's, so its field is too. It was the bundle's
     north-up extent, which on a project squared to its site crossed the
     page and left the corners bare (Campsie, 11 November 2026)."""
     from dataclasses import replace
 
+    from sun_study.archicad import site_analysis
     from sun_study.archicad.site_analysis import _fetched_field, _sheet_field
     from sun_study.site.geo import turned_window
     from sun_study.site.pipeline import MAP_HEIGHT_MM, MAP_WIDTH_MM
 
+    monkeypatch.setattr(site_analysis, "_map_width_mm", MAP_WIDTH_MM)
+    monkeypatch.setattr(site_analysis, "_map_height_mm", MAP_HEIGHT_MM)
     bundle = context_bundle()
     north_up = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
     frame = replace(north_up, plus_y_bearing_deg=64.58)
@@ -2604,7 +2613,7 @@ def test_a_refused_fill_is_named_in_the_note_with_archicads_answer() -> None:
     )
     connection, transport_ = _flush_project(drawing, 1)
     transport_.responses["CreateFills"] = Sequential(
-        _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}, _REFUSAL
+        _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}, _REFUSAL, _REFUSAL
     )
 
     *_, fills, _lines, _texts, _on_layer, refused = _flush(
@@ -2619,6 +2628,54 @@ def test_a_refused_fill_is_named_in_the_note_with_archicads_answer() -> None:
     assert note.startswith("Archicad refused 3 fills; they are left out of the sheet: ")
     assert note.count("SA INFRASTRUCTURE") == 2 and note.endswith("; and 1 more.")
     assert _refused_note(refused).startswith("Archicad refused 1 fill; ")
+
+
+def test_a_title_block_the_height_of_the_page_narrows_the_map_and_not_its_corners() -> None:
+    """The north point was trimmed off with the field's right edge."""
+    from sun_study.archicad import site_analysis
+
+    try:
+        site_analysis.fit_the_map(115.0)
+        assert site_analysis._map_width_mm == 690.0, "an office's own block changes nothing"
+        site_analysis.fit_the_map(180.0)
+        assert site_analysis._map_width_mm == 626.0
+        # Nor off its top edge: an A1 has 564 mm between its margins.
+        assert site_analysis._map_height_mm == 564.0
+    finally:
+        site_analysis.fit_the_map(115.0)
+
+
+def test_a_refused_fill_is_asked_for_again_with_its_rings_parted() -> None:
+    """Campsie, 1 January 2027: one residential zone left a white hole in the
+    context map on one site centre and was drawn on another 3 m along."""
+    from shapely.geometry import Polygon
+
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush
+
+    drawing = Drawing(3000.0, "Context Analysis")
+    touching = [
+        [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)],
+        [(100.0, 50.0), (60.0, 30.0), (60.0, 70.0)],
+    ]
+    drawing.fill("Zoning", touching, "#f0f0f0", element_id="SA R3")
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = Sequential(
+        _REFUSAL, _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}
+    )
+    *_, refused = _flush(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+    assert refused == []
+    asked = transport_.all_parameters_for("CreateFills")[-1]["fills"]
+    area = 0.0
+    for fill in asked:
+        rings = [[(p["x"], p["y"]) for p in ring["points"]] for ring in fill["contours"]]
+        piece = Polygon(rings[0], rings[1:])
+        assert piece.is_valid and fill["elementId"] == "SA R3"
+        for hole in rings[1:]:
+            assert Polygon(hole).distance(Polygon(rings[0]).exterior) > 0.0
+        area += piece.area
+    assert area == pytest.approx(9200.0, rel=0.005), "and the same ground"
 
 
 def test_a_fill_refused_on_a_layout_is_described_too() -> None:
@@ -2636,6 +2693,45 @@ def test_a_fill_refused_on_a_layout_is_described_too() -> None:
 
     assert (lines, texts) == (0, 0) and len(refused) == 1
     assert refused[0].startswith("'SA LEGEND' on ") and "3 vertices" in refused[0]
+    (asked,) = transport_.all_parameters_for("CreateFills")[0]["fills"]
+    assert asked["layerIndex"] == 1, "the layer nothing can hide (D253)"
+
+
+def test_a_fill_refused_on_a_layout_is_asked_for_again_too() -> None:
+    """The breeze symbol was missing from the legend (Surry Hills map,
+    1 January 2027)."""
+    from sun_study.archicad.site_analysis import Drawing, _Attributes, _flush_on_paper
+
+    drawing = Drawing(1.0, "Site Analysis")
+    drawing.fill("Legend", [[(0.0, 0.0), (0.01, 0.0), (0.01, 0.005)]], "#f0f0f0")
+    connection, transport_ = _flush_project(drawing, 1)
+    transport_.responses["CreateFills"] = Sequential(
+        _REFUSAL, _REFUSAL, {"success": True, "elements": [{"guid": "F0"}]}
+    )
+    *_, refused = _flush_on_paper(
+        connection, drawing, _Attributes(solid_fill=1, dashed=2, pens=(), wash_fill=3)
+    )
+    assert refused == [] and len(transport_.all_parameters_for("CreateFills")) == 3
+
+
+def test_a_template_without_an_empty_fill_or_a_plain_dotted_line_still_has_both() -> None:
+    """A heritage hatch printed solid, and a bus route as a dot every 6 mm."""
+    from sun_study.archicad.site_analysis import _attributes
+
+    connection, _ = connect(
+        {
+            "GetAttributesByType": {
+                "attributes": [
+                    {"name": "Foreground", "index": 64},
+                    {"name": "Background", "index": 65},
+                    {"name": "Dotted", "index": 4},
+                    {"name": "Dense Dotted", "index": 3},
+                ]
+            }
+        }
+    )
+    found = _attributes(connection)
+    assert (found.solid_fill, found.empty_fill, found.dotted) == (64, 65, 3)
 
 
 def test_the_solid_line_type_is_found_by_its_names() -> None:
@@ -2700,3 +2796,88 @@ def test_a_stroke_is_drawn_as_fills_as_wide_as_it_is_meant() -> None:
     ring = [(math.cos(i * math.pi / 36) * 5, math.sin(i * math.pi / 36) * 5) for i in range(73)]
     pieces = _stroke_fills(ring, 0.2)
     assert len(pieces) == 6 and _stroke_fills([(1.0, 1.0)], 1.0) == []
+
+
+def test_a_neighbours_number_is_not_under_a_sun() -> None:
+    """Surry Hills, 1 January 2027: a sun stood on three of them."""
+    from sun_study.archicad.site_analysis import NEIGHBOUR_MM, _text_width_m
+
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+    drawing = site_drawing(site_bundle(), frame, theme="canary")
+    suns = [
+        ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        for fill in drawing.fills
+        if fill.element_id == "SA SUN"
+        for xs, ys in [zip(*fill.rings[0], strict=True)]
+    ]
+    numbers = [text for text in drawing.texts if text.part == "Neighbours"]
+    assert len(suns) == 4 and numbers
+    for text in numbers:
+        half = _text_width_m(drawing, text.text, NEIGHBOUR_MM) / 2
+        for x, y in suns:
+            assert abs(text.at[0] - x) > half + drawing.mm(5) or abs(text.at[1] - y) > drawing.mm(
+                NEIGHBOUR_MM + 5
+            )
+
+
+def test_a_line_of_capitals_is_given_the_width_it_prints_at() -> None:
+    """Surry Hills, 2 January 2027: "2 STOREY" printed 20 mm wide, was given
+    14, and the neighbours on narrow lots ran into each other."""
+    from sun_study.archicad.site_analysis import Drawing, _letters_width_m
+
+    drawing = Drawing(200.0, "Site Analysis")
+    width = _letters_width_m(drawing, "51\n2 STOREY", 3.0)
+    assert width == pytest.approx(drawing.mm(20.0), rel=0.06)
+    assert _letters_width_m(drawing, "", 3.0) == 0.0
+
+
+@pytest.mark.parametrize("theme", ["flamingo", "canary"])
+def test_no_label_stands_on_a_winds_mark(theme: str) -> None:
+    from sun_study.archicad.site_analysis import NEIGHBOUR_MM, STREET_MM, WINDS, _letters_width_m
+    from sun_study.site.geo import point_in_ring
+
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+    drawing = site_drawing(site_bundle(), frame, theme=theme)
+    winds = [fill.rings[0] for fill in drawing.fills if fill.element_id == "SA WIND"]
+    names = {label for _, label in WINDS} | {label.replace("\n", " ") for _, label in WINDS}
+    labels = [t for t in drawing.texts if t.text in names or t.part == "Neighbours"]
+    assert winds and len([t for t in labels if t.text in names]) == 3
+    for text in labels:
+        height = STREET_MM if text.text in names else NEIGHBOUR_MM
+        half = _letters_width_m(drawing, text.text, height) / 2
+        turn = (math.cos(text.angle_rad), math.sin(text.angle_rad))
+        for i in range(21):
+            off = half * (i / 10 - 1)
+            at = (text.at[0] + turn[0] * off, text.at[1] + turn[1] * off)
+            assert not any(point_in_ring(at[0], at[1], ring) for ring in winds), text.text
+
+
+def test_a_legend_names_only_what_the_sheet_shows() -> None:
+    from sun_study.archicad.site_analysis import Drawing, _shows
+
+    drawing = Drawing(200.0, "Site Analysis")
+    field = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]
+    drawing.line("Noise", [(200.0, 0.0), (300.0, 0.0)])
+    assert not _shows(drawing, "Noise", field) and not _shows(drawing, "Access", field)
+    drawing.line("Noise", [(50.0, 50.0), (300.0, 0.0)])
+    assert _shows(drawing, "Noise", field)
+
+
+def test_no_line_runs_through_a_stops_disc() -> None:
+    from sun_study.archicad.site_analysis import context_drawing
+    from sun_study.site.geo import point_in_ring
+
+    frame = frame_for(KOGARAH, site_centre=(LON, LAT), anchor="site")
+    drawing = context_drawing(context_bundle(), frame, theme="canary")
+    discs = [
+        fill.rings[0]
+        for fill in drawing.fills
+        if fill.part in ("Bus stops", "Stations") or fill.element_id.startswith("SA PLACE ")
+    ]
+    assert discs
+    for line in drawing.lines:
+        if line.part in ("Legend", "Furniture"):
+            continue
+        for a, b in pairwise(line.points):
+            middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            assert not any(point_in_ring(*middle, disc) for disc in discs), line.part

@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import colorsys
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -259,6 +259,7 @@ class Pen:
     index: int
     rgb: tuple[int, int, int]
     description: str = ""
+    width_mm: float = 0.0
 
 
 def pen_table(
@@ -327,6 +328,7 @@ def pen_table(
                     _channel(colour, "blue"),
                 ),
                 description=str(pen.get("description", "")),
+                width_mm=float(pen.get("width") or 0.0),
             )
         )
     if not pens:
@@ -452,6 +454,43 @@ def closest_pen(pens: Sequence[Pen], rgb: tuple[int, int, int]) -> Pen | None:
     if not pens:
         return None
     return min(pens, key=lambda pen: (_looks_like(rgb, pen.rgb), pen.index))
+
+
+#: What the words on a shadow sheet are written in: black (D253).
+INK_RGB: tuple[int, int, int] = (0, 0, 0)
+
+
+def ink_pen(connection: ArchicadConnection, *, layout: bool = False) -> int | None:
+    """The pen nearest black, in the layouts' pen table or the model's.
+
+    A text given no pen takes the Text tool's, which is whatever the project
+    was left in: a light blue on the sample (D253). ``None`` when the pens
+    cannot be read, where the text keeps the tool's.
+    """
+    try:
+        pens = pen_table(connection, layout=layout)
+    except ArchicadError:
+        return None
+    # Plain distance: ``_looks_like`` goes by hue, and black has none.
+    return min(pens, key=lambda pen: (_distance(pen.rgb, INK_RGB), pen.index)).index
+
+
+def heavy_ink_pen(
+    connection: ArchicadConnection, *, layout: bool = False, most_mm: float = 0.5
+) -> int | None:
+    """The thickest pen as black as the blackest, up to ``most_mm``.
+
+    A polyline is drawn at its pen's own weight, whatever weight it is given,
+    so a line meant to be seen needs a pen that has one.
+    """
+    try:
+        pens = pen_table(connection, layout=layout)
+    except ArchicadError:
+        return None
+    blackest = min(_distance(pen.rgb, INK_RGB) for pen in pens)
+    black = [pen for pen in pens if _distance(pen.rgb, INK_RGB) <= blackest]
+    fit = [pen for pen in black if pen.width_mm <= most_mm] or black
+    return max(fit, key=lambda pen: (pen.width_mm, -pen.index)).index
 
 
 def match_pens(
@@ -1236,6 +1275,7 @@ def create_texts(
     *,
     layer_index: int | None = None,
     heights_in_metres: bool = False,
+    on_layout: bool = False,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Write texts; returns what was made and whether they are on ``layer_index``.
 
@@ -1245,6 +1285,10 @@ def create_texts(
     unchanged it drew a 2.2 mm line 0.0022 mm tall -- a row of dots beside the
     swatches, on 21 September 2026. Converted here, where the route is chosen,
     because only here is it known which command will read the number.
+
+    A text that names no ``pen`` is written in black, never in the Text tool's
+    own pen (D253): from the layouts' pen table for a sheet's table or where
+    ``on_layout`` says the texts go onto a layout, from the model's otherwise.
 
     Through the add-on's ``CreateTexts`` first, and Tapir's only for an add-on
     built before the command existed or no add-on at all. The difference is
@@ -1260,6 +1304,10 @@ def create_texts(
     """
     if not texts:
         return [], True
+    if any("pen" not in text for text in texts):
+        ink = ink_pen(connection, layout=heights_in_metres or on_layout)
+        if ink is not None:
+            texts = [{"pen": ink, **text} for text in texts]
     wanted = [_addon_text(text, layer_index) for text in texts]
     if heights_in_metres:
         for one in wanted:
@@ -1284,7 +1332,9 @@ def create_texts(
     except CommandFailedError as error:
         if "not have the registered" not in str(error):
             raise
-    made = create_elements(connection, "CreateTexts", "textsData", list(texts))
+    # Tapir refuses a text with a key it does not know, and these are the add-on's.
+    plain = [{k: v for k, v in one.items() if k not in ("anchor", "elementId")} for one in texts]
+    made = create_elements(connection, "CreateTexts", "textsData", plain)
     return made, False
 
 
@@ -1382,7 +1432,7 @@ def write_pen_table(
     pens: Sequence[tuple[int, tuple[int, int, int], str]],
     *,
     source_id: str | None = None,
-    width_mm: float = 0.13,
+    width_mm: float | Mapping[int, float] = 0.13,
 ) -> None:
     """A pen table of the tool's own, made or remade under ``name``: the 255
     pens of ``source_id`` (the model's active table) with ``pens`` --
@@ -1394,7 +1444,7 @@ def write_pen_table(
             {
                 "index": index,
                 "color": {"red": r / 255.0, "green": g / 255.0, "blue": b / 255.0},
-                "width": width_mm,
+                "width": width_mm if isinstance(width_mm, float) else width_mm[index],
                 "description": description[:60],
             }
             for index, (r, g, b), description in pens

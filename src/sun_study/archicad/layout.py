@@ -71,11 +71,13 @@ from typing import Any
 
 from sun_study.archicad import naming
 from sun_study.archicad.connection import (
+    NOT_REGISTERED_CODE,
     ArchicadConnection,
     ArchicadError,
     CommandFailedError,
     activate,
 )
+from sun_study.archicad.draw import ink_pen
 
 __all__ = [
     "AT_END",
@@ -97,6 +99,7 @@ __all__ = [
     "clone_into_view_folder",
     "file_under_subset",
     "find_subset",
+    "ink_titles",
     "layout_from_views",
     "layout_results",
     "layout_sheet",
@@ -164,6 +167,11 @@ class NavigatorItem:
             return None
 
 
+#: How far under its frame a drawing's title hangs, which a row of drawings
+#: at the foot of a sheet has to leave room for.
+TITLE_DROP_MM = 12.0
+
+
 @dataclass(frozen=True)
 class LayoutSheet:
     """A layout's page, in millimetres, and the part of it that can be drawn on."""
@@ -181,6 +189,12 @@ class LayoutSheet:
         width = max(self.width_mm - self.left_mm - self.right_mm, 1.0)
         height = max(self.height_mm - self.top_mm - self.bottom_mm, 1.0)
         return self.left_mm, self.top_mm, width, height
+
+    @property
+    def foot_mm(self) -> float:
+        """Where a drawing's frame may start, up from the bottom edge: the
+        margin, and room under it for the drawing's title."""
+        return self.bottom_mm + TITLE_DROP_MM
 
     def grid(self, count: int) -> list[tuple[float, float]]:
         """``count`` positions, tiled across the usable area, row by row.
@@ -245,6 +259,9 @@ class LayoutReport:
     existing layout's master, so ``--master-layout`` has no effect on one.
     """
 
+    title_note: str | None = None
+    """Why the titles under the drawings are not in black, where they are not."""
+
     @property
     def complete(self) -> bool:
         return not self.missing_storeys
@@ -262,6 +279,8 @@ class LayoutReport:
                 "and cannot be read back. Nothing here can change an existing "
                 "layout's master; delete the layout to rebuild it."
             )
+        if self.title_note:
+            lines.append(f"  {self.title_note}")
         if self.storeys:
             shown = ", ".join(str(storey) for storey in self.storeys)
             lines.append(f"  storey index {shown}, one drawing each")
@@ -279,6 +298,22 @@ class LayoutReport:
             )
         lines.append("  the drawings are linked, so re-running the study updates the sheet")
         return "\n".join(lines)
+
+
+_title_foot_mm = 0.0
+
+
+def keep_foot_clear(height_mm: float) -> None:
+    """Take this much off the bottom of every page read from now on, for a
+    master whose title block is along the bottom. Archicad does not say where
+    a master has its own, so the run is told (``--title-foot-mm``)."""
+    global _title_foot_mm
+    _title_foot_mm = max(height_mm, 0.0)
+
+
+def clear_of_the_foot(margin_mm: float) -> float:
+    """A bottom margin, or what ``keep_foot_clear`` was told where that is more."""
+    return max(margin_mm, _title_foot_mm)
 
 
 def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[LayoutSheet, bool]:
@@ -307,7 +342,7 @@ def layout_sheet(connection: ArchicadConnection, database_id: str) -> tuple[Layo
             left_mm=float(first.get("leftMargin", 0.0)),
             top_mm=float(first.get("topMargin", 0.0)),
             right_mm=float(first.get("rightMargin", 0.0)),
-            bottom_mm=float(first.get("bottomMargin", 0.0)),
+            bottom_mm=clear_of_the_foot(float(first.get("bottomMargin", 0.0))),
         )
     except (KeyError, TypeError, ValueError):
         return DEFAULT_SHEET, True
@@ -553,6 +588,7 @@ def layout_from_views(
         sheet=sheet,
         sheet_assumed=assumed,
         reused=existing is not None,
+        title_note=ink_titles(connection, layout),
     )
 
 
@@ -794,8 +830,10 @@ def tile_positions(
     """
     if count <= 0:
         return Tiling([], 0, 0)
-    left_mm, top_mm, wide_mm, high_mm = sheet.usable
-    x0, y0 = left_mm / MM_PER_M, top_mm / MM_PER_M
+    left_mm, _, wide_mm, high_mm = sheet.usable
+    # A position is measured up from the bottom of the page, so the block
+    # starts at the bottom margin; ``usable`` gives the top one.
+    x0, y0 = left_mm / MM_PER_M, sheet.bottom_mm / MM_PER_M
     usable_w, usable_h = wide_mm / MM_PER_M, high_mm / MM_PER_M
     width, height = max(tile_m[0], 1e-6) + gap_m, max(tile_m[1], 1e-6) + gap_m
 
@@ -1518,6 +1556,37 @@ def one_title_per_pile(
             f"{len(refused)} of the drawings' titles could not be set; "
             f"those cells show more than one"
         )
+    return None
+
+
+def ink_titles(connection: ArchicadConnection, database_id: str) -> str | None:
+    """The title under every drawing of a sheet, words and line, in black.
+    ``None``, or why not.
+
+    A placed drawing's title takes the Drawing tool's pens, which on the
+    sample are a light blue (D253). Best effort, like ``update_drawings``:
+    an add-on from before the command leaves the titles as they were.
+    """
+    pen = ink_pen(connection, layout=True)
+    if pen is None:
+        return "the layouts' pens could not be read; the drawings' titles keep their own colour"
+    try:
+        answer = connection.run_loriini(
+            "SetDrawingTitlePen",
+            {"layoutDatabaseId": {"guid": database_id}, "penIndex": pen},
+        )
+    except ArchicadError as error:
+        if getattr(error, "code", None) == NOT_REGISTERED_CODE:
+            return (
+                "the drawings' titles keep their own colour: "
+                "the Loriini add-on in Archicad is older than this; update it"
+            )
+        return f"the drawings' titles keep their own colour ({error})"
+    if not isinstance(answer, dict) or answer.get("success") is False:
+        return f"the drawings' titles keep their own colour ({answer!r})"
+    failures = answer.get("failures") or []
+    if failures:
+        return f"{len(failures)} of the drawings' titles could not be set in black"
     return None
 
 

@@ -746,6 +746,7 @@ def test_the_combined_sheets_remove_their_stale_sheets_and_clear_the_upper_drawi
     monkeypatch.setattr(module, "place_stacks_on_sheets", place_one)
     monkeypatch.setattr(module, "update_drawings", redraw)
     monkeypatch.setattr(module, "one_title_per_pile", one_title)
+    monkeypatch.setattr(module, "ink_titles", lambda *_a: "could not ink")
     stack = _stack(dt.date(2024, 6, 21), [9, 12], "PROPOSED", "EXISTING")
 
     reports, gone, said = make_stack_sheets(
@@ -757,7 +758,7 @@ def test_the_combined_sheets_remove_their_stale_sheets_and_clear_the_upper_drawi
     ((titled_sheet, titled_piles),) = titled
     assert titled_sheet == f"DB-{SS} Shadow Plans Combined - JUNE 21"
     assert [name for _, name in titled_piles[0]] == ["JUNE 21 -9AM PROPOSED", "JUNE 21 -9AM"]
-    assert said == ["could not title", "could not redraw"]
+    assert said == ["could not title", "could not ink", "could not redraw"]
 
     assert removed == [
         (f"{SS} Shadow Plans Combined - ", {f"{SS} Shadow Plans Combined - JUNE 21"})
@@ -1865,3 +1866,48 @@ def test_a_document_made_whole_by_the_add_on_is_said_once() -> None:
 
     assert said.count(MADE_WHOLE) == 1
     assert len(said) == 1
+
+
+def test_a_compared_rows_documents_are_hatched_over_their_own_blue() -> None:
+    """D253: an opaque background in the row's pen, so a hatched row still
+    covers what is under it; the designed row stays solid."""
+    transport = PlanTransport()
+    make_shadow_plan_stack(
+        ArchicadConnection(transport),
+        _plans([9]),
+        settings=ShadowPlanSettings("x", shadow_fill={"fillIndex": 65}),
+        members=[
+            PlanSet("LEP", "x", 20, hatch=12, hatch_pen=31),
+            PlanSet("PROPOSED", "x", 21),
+        ],
+    )
+    asked = [one["shadowFill"] for one in transport.asked("CreateDocumentFrom3D")]
+    assert asked == [
+        {"fillIndex": 12, "fillPen": 31, "backgroundPen": 20},
+        {"fillIndex": 65, "fillPen": 21, "backgroundPen": 21},
+    ]
+
+
+def test_the_hatch_takes_a_free_pen_that_is_not_the_lineworks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sun_study import cli
+    from sun_study.archicad import site_analysis
+    from sun_study.archicad.draw import Pen
+
+    monkeypatch.setattr(
+        site_analysis,
+        "attribute_index",
+        lambda _c, _kind, names: {"Dashed": 12, "Solid Fill": 65}.get(names[0]),
+    )
+    pens = [Pen(1, (0, 0, 0)), Pen(4, (80, 150, 40)), Pen(9, (90, 160, 60)), Pen(7, (250, 150, 40))]
+    green, orange = (79, 154, 30), (255, 160, 30)
+    found = cli._live_hatches(
+        ArchicadConnection(PlanTransport()),
+        ["TOD", "LEP", "PLAIN"],
+        {"PLAIN": "Solid Fill"},
+        {"TOD": orange, "LEP": green, "PLAIN": green},
+        pens,
+        taken={4},
+    )
+    assert found == {"TOD": (12, 7), "LEP": (12, 9)}

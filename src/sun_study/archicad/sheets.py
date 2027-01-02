@@ -34,7 +34,7 @@ from sun_study.archicad.connection import (
     activate,
     confirm_current_database,
 )
-from sun_study.archicad.draw import COLOUR_KEY, create_hatches, create_texts
+from sun_study.archicad.draw import COLOUR_KEY, create_hatches, create_texts, ink_pen
 from sun_study.archicad.layout import LayoutSheet, Tiling, tile_positions
 from sun_study.archicad.paper import PaperFrame, StudyElements, onto_paper
 
@@ -49,6 +49,7 @@ __all__ = [
     "draw_table",
     "enter_layout",
     "lay_study_on_sheet",
+    "legend_beside",
     "legend_place",
     "measure_drawings",
     "straighten_and_tile",
@@ -431,6 +432,19 @@ class TableRow:
     heading: bool = False
     """A line that names the drawing the rows under it belong to, on a
     sheet carrying several drawings' figures: the label alone, no numbers."""
+    colour_only: bool = False
+    """A line of the key that says what a colour is: a swatch and its words,
+    no numbers."""
+    hollow: bool = False
+    """The swatch is an outline in black with nothing in it, for the line
+    drawn round what was measured."""
+    count: int | None = None
+    """How many there are, for a row that counts things and measures none."""
+
+    @property
+    def amount(self) -> str:
+        """The middle column, as it is written."""
+        return f"{self.area_m2:.1f} m²" if self.count is None else str(self.count)
 
 
 #: Archicad takes a Text's height in the database's own length unit, which on
@@ -442,9 +456,20 @@ class TableRow:
 #: was reported.
 MM = 0.001
 
+#: Archicad's own layer, index 1 in every project. Nothing can hide or lock
+#: it, which is what a legend on a sheet needs: a layer of the tool's own is
+#: hidden in every layer combination the project already had, and a layout
+#: shows what its combination shows. Left to the tools' default layers, the
+#: communal table was drawn and could not be seen (D253).
+ARCHICAD_LAYER_INDEX = 1
+
+
+#: A legend's title is this much taller than its words: 3.5 mm over 2.5.
+TITLE_TO_TEXT = 1.4
+
 
 def clear_layout(connection: ArchicadConnection, layout_database_id: str) -> None:
-    """Every text and fill on one of the tool's own layouts, which has to be
+    """Every text, fill and polyline on one of the tool's own layouts, which has to be
     the current database: the last run's figures, legend and outlines. The
     drawings are another element type and stay.
 
@@ -457,7 +482,7 @@ def clear_layout(connection: ArchicadConnection, layout_database_id: str) -> Non
     confirm_current_database(
         connection, layout_database_id, "Layout", before="clear the sheet's texts and fills"
     )
-    for kind in ("Text", "Hatch"):
+    for kind in ("Text", "Hatch", "PolyLine"):
         found = connection.run_tapir("GetElementsByType", {"elementType": kind})
         elements = found.get("elements") if isinstance(found, dict) else None
         if isinstance(elements, list) and elements:
@@ -518,8 +543,37 @@ def draw_statistics(
         )
         written += 1
 
-    create_texts(connection, texts, heights_in_metres=True)
+    create_texts(connection, texts, layer_index=ARCHICAD_LAYER_INDEX, heights_in_metres=True)
     return written
+
+
+def _line_width_m(text: str, height_mm: float) -> float:
+    """About how wide a line of text prints, in metres, on the generous side.
+
+    Nothing measures a text before it is made. The widths are Arial's, in ems,
+    and an em is 1.25 of the height given: a 72-character title at 5.85 mm
+    printed 253 mm wide on the Campsie sheet, and this says 262.
+    """
+    ems = 0.0
+    for letter in text:
+        if letter in " .,:;|'ijlt()":
+            ems += 0.29
+        elif letter in "mwMW%":
+            ems += 0.88
+        else:
+            ems += 0.70 if letter.isupper() else 0.56
+    return ems * 1.25 * height_mm * MM
+
+
+def _wrapped(text: str, height_mm: float, width_m: float) -> list[str]:
+    """``text`` broken between words into lines no wider than ``width_m``."""
+    lines: list[str] = []
+    for word in text.split():
+        if lines and _line_width_m(f"{lines[-1]} {word}", height_mm) <= width_m:
+            lines[-1] = f"{lines[-1]} {word}"
+        else:
+            lines.append(word)
+    return lines or [text]
 
 
 def draw_table(
@@ -534,6 +588,7 @@ def draw_table(
     beside: bool = False,
     placements: Sequence[DrawingPlacement] | None = None,
     at: tuple[float, float] | None = None,
+    width_m: float | None = None,
 ) -> int:
     """Put the figures table on the sheet itself. Returns the rows drawn.
 
@@ -548,12 +603,49 @@ def draw_table(
     table and each one sits somewhere in the building; on the sheet there is
     one, beside the drawings, where a reader looks for it.
 
+    ``width_m`` is the room there is for it: a longer title goes onto more
+    lines and the figures are written smaller. Without it the table runs as
+    wide as its words, and on the communal sheet that was off the paper.
+
     This works only because the project has been saved since the layout was
     made -- an unsaved layout cannot be activated, and creation follows the
     current database. Everything is in metres, as on any layout.
     """
     if not rows:
         return 0
+
+    # Three columns, each a text of its own: padded into one string, the
+    # figures of a proportional font stood at a different place on each line.
+    numbered = [row for row in rows if not row.heading and not row.colour_only]
+    worded = [row for row in rows if not row.heading]
+
+    def columns(height: float) -> tuple[float, float]:
+        """Where the areas end and where the shares do: figures are read down
+        a column by their last digit."""
+        space = height * 2.0 * MM
+        words = max((_line_width_m(row.label, height) for row in worded), default=0.0)
+        if not numbered:
+            return words, words
+        area = words + space + max(_line_width_m(row.amount, height) for row in numbered)
+        share = area + space + max(_line_width_m(f"{row.share:.1%}", height) for row in numbered)
+        return area, share
+
+    headings = {id(row): height_mm * 1.15 for row in rows if row.heading}
+    lines = [title]
+    title_mm = height_mm * TITLE_TO_TEXT
+    if width_m is not None:
+        # One size for every line of figures, so the widest decides it. A
+        # heading is the only line that can be much longer than the rest, and
+        # shrinks alone rather than taking the figures with it.
+        room = width_m - swatch_m * 1.6
+        widest = columns(height_mm)[1]
+        height_mm *= min(1.0, room / widest) if widest else 1.0
+        for row in rows:
+            if row.heading:
+                tall = height_mm * 1.15
+                wide = _line_width_m(row.label, tall)
+                headings[id(row)] = tall * min(1.0, width_m / wide) if wide else tall
+        lines = _wrapped(title, title_mm, width_m)
 
     if placements is None:
         activate(connection, layout_database_id, "Layout")
@@ -562,13 +654,15 @@ def draw_table(
         clear_layout(connection, layout_database_id)
         placements = measure_drawings(connection, layout_database_id)
 
+    # The title, then the rows, hung from one corner: the title's lines at
+    # half as much again as their height, and a row's step to the first swatch.
+    leading = title_mm * 1.5 * MM
+    title_deep = leading * (len(lines) - 1) + step_m
     if at is not None:
-        # One place on every sheet, chosen by the caller from the page and not
-        # from the drawings: a legend that follows the plan is somewhere else
-        # on each sheet of a set, and a reader has to find it each time.
-        left, top = at
+        # The corner, chosen by the caller: in line with the drawings.
+        left, corner = at
     elif not placements:
-        left, top = 0.02, 0.20
+        left, corner = 0.02, 0.20 + title_deep
     elif beside:
         # To the right of the drawing, starting level with its top edge. A
         # tiled plan uses a fraction of an A1 and leaves the whole right of
@@ -576,60 +670,91 @@ def draw_table(
         # and a scale bar end up -- so the figures went in the one place on
         # the page somebody was not looking.
         left = max(p.x_max for p in placements) + step_m * 2
-        top = max(p.y_max for p in placements)
+        corner = max(p.y_max for p in placements)
     else:
         left = min(p.x_min for p in placements)
-        top = min(p.y_min for p in placements) - step_m * 2
+        corner = min(p.y_min for p in placements) - step_m * 2
 
     fills: list[dict[str, Any]] = []
+    boxes: list[dict[str, Any]] = []
+    area_ends, share_ends = columns(height_mm)
     texts: list[dict[str, Any]] = [
         {
-            "coordinate": {"x": left, "y": top + step_m * 1.6, "z": 0.0},
-            "text": title,
-            "height": height_mm * 1.3 * MM,
+            "coordinate": {"x": left, "y": corner - number * leading, "z": 0.0},
+            "text": line,
+            "height": title_mm * MM,
             "justification": "Left",
+            "anchor": "LeftTop",
         }
+        for number, line in enumerate(lines)
     ]
     for index, row in enumerate(rows):
-        bottom = top - index * step_m
+        top = corner - title_deep - index * step_m
+        bottom = top - swatch_m
+        middle = top - swatch_m / 2.0
         if row.heading:
             texts.append(
                 {
-                    "coordinate": {"x": left, "y": bottom, "z": 0.0},
+                    "coordinate": {"x": left, "y": middle, "z": 0.0},
                     "text": row.label,
-                    "height": height_mm * 1.15 * MM,
+                    "height": headings[id(row)] * MM,
                     "justification": "Left",
+                    "anchor": "LeftMiddle",
                 }
             )
             continue
-        if row.fill_pen is not None:
+        square = [
+            {"x": left, "y": bottom},
+            {"x": left + swatch_m, "y": bottom},
+            {"x": left + swatch_m, "y": top},
+            {"x": left, "y": top},
+        ]
+        if row.hollow:
+            boxes.append({"coordinates": [*square, square[0]], "layerIndex": ARCHICAD_LAYER_INDEX})
+        elif row.fill_pen is not None:
             fills.append(
                 {
-                    "coordinates": [
-                        {"x": left, "y": bottom},
-                        {"x": left + swatch_m, "y": bottom},
-                        {"x": left + swatch_m, "y": bottom + swatch_m},
-                        {"x": left, "y": bottom + swatch_m},
-                    ],
+                    "coordinates": square,
                     "fillPenIndex": row.fill_pen,
                     "fillBackgroundPenIndex": row.background_pen,
                     "contourPenIndex": row.fill_pen,
+                    "layerIndex": ARCHICAD_LAYER_INDEX,
                     "showArea": False,
                     **({COLOUR_KEY: row.rgb} if row.rgb is not None else {}),
                 }
             )
-        texts.append(
+        # Each hung by its middle, level with the middle of the swatch.
+        words_at = left + swatch_m * 1.6
+        written = [(words_at, row.label, "Left")]
+        if not row.colour_only:
+            written += [
+                (words_at + area_ends, row.amount, "Right"),
+                (words_at + share_ends, f"{row.share:.1%}", "Right"),
+            ]
+        texts.extend(
             {
-                "coordinate": {"x": left + swatch_m * 1.6, "y": bottom, "z": 0.0},
-                "text": f"{row.label:<10} {row.area_m2:9.1f} m²   {row.share:6.1%}",
+                "coordinate": {"x": x, "y": middle, "z": 0.0},
+                "text": words,
                 "height": height_mm * MM,
-                "justification": "Left",
+                "justification": side,
+                "anchor": f"{side}Middle",
             }
+            for x, words, side in written
         )
 
+    if boxes:
+        ink = ink_pen(connection, layout=True)
+        connection.run_tapir(
+            "CreatePolylines",
+            {
+                "polylinesData": [
+                    {**box, **({"linePenIndex": ink} if ink is not None else {})} for box in boxes
+                ]
+            },
+        )
     if fills:
         create_hatches(connection, fills)
-    create_texts(connection, texts, heights_in_metres=True)
+    create_texts(connection, texts, layer_index=ARCHICAD_LAYER_INDEX, heights_in_metres=True)
     return len(rows)
 
 
@@ -659,6 +784,33 @@ def legend_place(sheet: LayoutSheet, title_block_mm: float = TITLE_BLOCK_MM) -> 
     x = left + width - title_block_mm - LEGEND_COLUMN_MM
     y = sheet.height_mm - top - LEGEND_DROP_MM
     return (max(x, left) / 1000.0, y / 1000.0)
+
+
+def legend_beside(
+    sheet: LayoutSheet,
+    frames: Sequence[tuple[float, float, float, float]],
+    *,
+    title_block_mm: float = TITLE_BLOCK_MM,
+    inset_m: float = 0.0,
+) -> tuple[float, float]:
+    """The legend's top-left corner, on the grid the drawings stand on (D253).
+
+    ``frames`` are theirs, as ``(x0, y0, x1, y1)`` in layout metres. Its left
+    edge is where the next column's would be, never past ``legend_place``'s,
+    which is as far right as the title block lets it go; its top is the top of
+    the first row, less ``inset_m`` -- the blank a plan has inside its frame,
+    in paper metres -- so it is level with what is seen and not with a frame
+    that is not drawn.
+    """
+    limit, height = legend_place(sheet, title_block_mm)
+    if not frames:
+        return limit, height
+    lefts = sorted({round(frame[0], 4) for frame in frames})
+    if len(lefts) > 1:
+        left = lefts[-1] + (lefts[1] - lefts[0])
+    else:
+        left = max(frame[2] for frame in frames) + 0.012
+    return min(left, limit), max(frame[3] for frame in frames) - inset_m
 
 
 @dataclass(frozen=True)
@@ -834,19 +986,19 @@ def lay_study_on_sheet(
         # A cell a quarter of a metre across is under a millimetre at 1:300,
         # and one that loses nodes to `paper._ring` may have no area left.
         on_paper = [
-            fill
+            {**fill, "layerIndex": ARCHICAD_LAYER_INDEX}
             for fill in (onto_paper(fill, frame) for fill in held.fills)
             if len(fill.get("coordinates") or ()) >= 3
         ]
         fills += len(_create_fills(connection, on_paper, outline=held.outline))
         lines = [
-            line
+            {**line, "layerIndex": ARCHICAD_LAYER_INDEX}
             for line in (onto_paper(line, frame) for line in held.polylines)
             if len(line.get("coordinates") or ()) >= 2
         ]
         polylines += len(_create(connection, "CreatePolylines", "polylinesData", lines))
         words = [onto_paper(one, frame) for one in held.texts]
-        made, _ = create_texts(connection, words)
+        made, _ = create_texts(connection, words, layer_index=ARCHICAD_LAYER_INDEX, on_layout=True)
         texts += len(made)
 
     return (

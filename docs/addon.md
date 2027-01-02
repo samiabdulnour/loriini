@@ -117,6 +117,10 @@ the defaults and onto the document. The answer carries `effects3D` and
 `shadowFill` read back from the document, which is how the first live run
 will say what Archicad did (`docs/shadow-plans.md`).
 
+The same defaults carry `vect3DHatching`, the surfaces' own patterns, and every
+document is made with it off: a terrain's dots drawn at the model's size print
+solid dark grey at 1:500 (D253).
+
 | Parameter | |
 |---|---|
 | `name`, `referenceId` | the document's name and reference ID in the Project Map |
@@ -202,6 +206,14 @@ for a run -- on a larger model one outline Archicad would not draw stopped
 the diagram with nothing on the plan (roadmap R1). The caller now halves a
 refused batch until it has the fill, leaves that one out, draws the rest and
 names what it left out (`archicad.shadows._create_legend_fills`).
+
+### `Loriini.SetDrawingTitlePen`
+
+`layoutDatabaseId`, `penIndex`. The title under every Drawing on a layout, its
+words and its line, in one pen: `API_DrawingTitle`'s `textPen` and `pen`, with
+both of its *uniform* switches on so they are the ones used. A drawing placed
+by a command otherwise takes the Drawing tool's title pens. Drawings with no
+title are skipped. Compiled against the kits; not yet seen in Archicad (D253).
 
 ### `Loriini.ArrangeDrawings`
 
