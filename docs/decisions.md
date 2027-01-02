@@ -9978,3 +9978,9 @@ asks it says "A new version of Loriini, 1.1.0, is ready to download" as its
 window closes, once and then weekly, and its menu reads "Update to Loriini
 1.1.0". The install note in the download already says to replace both files.
 No minimum is set, so 1.0.0 goes on working.
+
+**And the site now hears that the builds are done.** `rebuild-download.yml`
+starts both builds with the repository's own token, and GitHub raises no
+further event from a run started so: the Website workflow, which waits for
+"completed", never ran, and a rebuild reached the site only with the next
+change to a page. The same workflow now waits for the two and starts Website.

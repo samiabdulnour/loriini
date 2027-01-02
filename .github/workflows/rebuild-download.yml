@@ -13,8 +13,10 @@ name: Rebuild the download
 # windows is what the site serves.
 #
 # Started with Run workflow's own event, which is the one a workflow may
-# raise with the repository's token. The Website workflow serves a build
-# started that way from this repository, and deploys when each finishes.
+# raise with the repository's token. GitHub raises nothing further from a run
+# started that way, so the Website workflow never hears that these builds
+# finished: on 2 January 2027 both were good and loriini.app still offered
+# December's. The second job waits for the two and starts Website itself.
 #
 # What this does not do is tell anybody. The update reminder (D198) speaks
 # only of a higher version number, so a rebuild at the same number reaches
@@ -35,6 +37,8 @@ on:
 
 permissions:
   actions: write
+  # gh run watch reads the run's annotations.
+  checks: read
   contents: read
 
 jobs:
@@ -55,3 +59,35 @@ jobs:
             gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref windows
             echo "Started $workflow"
           done
+
+  serve:
+    name: Put the new builds on the site
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Wait for both builds, then start the Website workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for workflow in archicad-addon.yml archicad-addon-macos.yml; do
+            id=""
+            for _ in $(seq 20); do
+              id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" \
+                --branch windows --event workflow_dispatch --commit "$GITHUB_SHA" \
+                --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+              [ -n "$id" ] && break
+              sleep 15
+            done
+            # No run of this commit: a later push moved windows on, and that
+            # push's own run of this workflow serves what it builds.
+            [ -n "$id" ] || { echo "::warning::No $workflow run of $GITHUB_SHA."; continue; }
+            gh run watch "$id" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status > /dev/null \
+              || { echo "::error::$workflow did not succeed; the site keeps its last good build."; failed=1; }
+          done
+          # Even with one of them failed: the other is new, and the site takes
+          # the newest good build of each.
+          gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref windows
+          exit "$failed"
