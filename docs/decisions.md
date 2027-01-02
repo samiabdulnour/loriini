@@ -9965,3 +9965,16 @@ the design live the row next under it was hatched in the design's blue.
 
 Rows whose documents are read stay solid, as they are read by their one pen;
 if nothing reads and they are stacked instead (D246), they are solid there.
+
+### D254 — 1.1.0, so that the people who have 1.0.0 hear of it
+
+2 January 2027. The number has been 1.0.0 since 20 November 2026 (D197), and a
+build at the same number is never announced (D198). What has changed since --
+last of all the sheets' new look (D253), which needs the new add-on as well as
+the new program -- would have reached only whoever downloaded next.
+
+Nothing but the number changes. When both builds are on the site, a 1.0.0 that
+asks it says "A new version of Loriini, 1.1.0, is ready to download" as its
+window closes, once and then weekly, and its menu reads "Update to Loriini
+1.1.0". The install note in the download already says to replace both files.
+No minimum is set, so 1.0.0 goes on working.

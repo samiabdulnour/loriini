@@ -28,7 +28,7 @@ __all__ = [
     "user_folder",
     "utf8_for_the_window",
 ]
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 #: Who wrote it. Carried into the window, the packaged executable's file
 #: properties and every sheet the tool draws, from here, so the three cannot
